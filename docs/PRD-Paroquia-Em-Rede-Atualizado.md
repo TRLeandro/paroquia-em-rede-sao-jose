@@ -219,3 +219,134 @@ A especificação funcional a seguir consolida o levantamento de contexto, as en
 | **U.C 8.2** | Visualizar Relatórios | O sistema deve permitir que o pároco e coordenadores visualizem os relatórios criados |
 
 ---
+
+## 5. Requisitos Não Funcionais
+
+Abaixo estão os requisitos de atributos de qualidade do sistema, alinhados à nova arquitetura enxuta e fluxos do MVP, garantindo segurança e usabilidade.
+
+### 5.1 Segurança e Privacidade
+| Identificador | Nome do Requisito | Descrição |
+| :--- | :--- | :--- |
+| **RNF 1.1** | **Autenticação Baseada em Token (Magic Link)** | O acesso de membros voluntários e responsáveis deve ser realizado via URL única contendo um token criptográfico, sem exigir criação de conta, login ou senha convencional. |
+| **RNF 1.2** | **Expiração Automática de Formulário** | Para garantir a regra de negócio, os links com token para a coleta de disponibilidade devem ser invalidados automaticamente e impreterivelmente após o prazo de 5 dias corridos da sua geração. |
+| **RNF 1.3** | **Acesso Restrito a Dados Pessoais (LGPD)** | Os dados sensíveis (nome, idade, telefone dos membros e responsáveis) devem ser rigorosamente protegidos no banco de dados e visíveis estritamente pelos Administradores, pelo Pároco e pelo Coordenador da respectiva pastoral do membro. |
+| **RNF 1.4** | **Isolamento de Sessão Pública** | O acesso via Magic Link não deve permitir nenhum tipo de elevação de privilégio. Seu uso deve ser restrito e isolado apenas à visualização do grid de missas e envio/edição de disponibilidade, impedindo acesso à rotas administrativas. |
+
+### 5.2 Integrações
+| Identificador | Nome do Requisito | Descrição |
+| :--- | :--- | :--- |
+| **RNF 2.1** | **Integração de Mensageria (WhatsApp)** | O backend do sistema deve se comunicar com uma API (ex: WhatsApp Cloud API, Evolution API, Baileys, etc.) para disparar notificações, avisos e os Magic Links no privado de cada membro e responsável. |
+
+### 5.3 Usabilidade e Acessibilidade
+| Identificador | Nome do Requisito | Descrição |
+| :--- | :--- | :--- |
+| **RNF 3.1** | **Interface Mobile-First para Formulário Público** | A tela de formulário com o *grid* de calendário e missas deve ser construída prioritariamente para dispositivos móveis (smartphones), com elementos de toque bem dimensionados, considerando que o acesso ocorrerá majoritariamente via WhatsApp. |
+| **RNF 3.2** | **Ergonomia do Painel Administrativo** | A listagem de membros no perfil de Coordenação/Pároco/Admin deve exibir, de forma clara, os membros separados por pastoral e expor de maneira acessível os botões de ação rápida (Visualizar, Editar Dados, Desativar Membro e Enviar Aviso). |
+
+### 5.4 Desempenho e Confiabilidade
+| Identificador | Nome do Requisito | Descrição |
+| :--- | :--- | :--- |
+| **RNF 4.1** | **Tempo de Carregamento da Interface Pública** | A tela pública de seleção de disponibilidades deve ser leve, carregando e renderizando o grid de calendário em até 3 segundos em redes móveis 3G/4G. |
+| **RNF 4.2** | **Integridade na Escalação Manual** | Durante a finalização da escala, o sistema deve garantir atomicidade nas operações de banco de dados para evitar inconsistências, como permitir que um membro seja adicionado duas vezes à mesma missa durante a "escalação à força" pelo coordenador. |
+
+---
+
+## 6. Matriz de Riscos e Mitigações
+
+| Risco Identificado | Probabilidade | Impacto | Severidade | Estratégia de Mitigação |
+| :--- | :---: | :---: | :---: | :--- |
+| **R01 — Instabilidade da API não oficial do WhatsApp** | Alta | Alto | **Crítico** | Utilização de filas assíncronas (Celery/Redis) com política de retentativas para garantir a entrega dos *Magic Links* e notificações. |
+| **R02 — Tratamento de dados de menores de idade (LGPD)** | Média | Alto | **Alto** | Cadastro estruturado contendo os dados dos pais/responsáveis e isolamento de permissões restrito apenas aos líderes da pastoral correspondente. |
+| **R03 — Prazo reduzido de vigência acadêmica (14 semanas)** | Alta | Alto | **Alto** | Delimitação estrita do escopo ao MVP simplificado: remoção temporária de algoritmos complexos de escalação (rodízio/FIFO) em prol da alocação manual assistida pelos coordenadores. |
+| **R04 — Baixa adesão ou dificuldade técnica dos voluntários** | Média | Médio | **Médio** | Substituição total de login tradicional por *Magic Link* sem burocracia, enviando o usuário do WhatsApp direto para o *grid* de preenchimento. |
+| **R05 — Inconsistência na escala por escalação à força** | Baixa | Alto | **Médio** | Regras e restrições rígidas de integridade no banco de dados (RNF 4.2) para impedir que o coordenador duplique um membro no mesmo horário. |
+
+---
+
+## 7. Integrações e Dependências Técnicas
+
+```mermaid
+graph LR
+    subgraph Frontend
+        Angular["Angular 17+ (SPA/PWA)<br/>TypeScript + TailwindCSS"]
+    end
+
+    subgraph Backend
+        Django["Django REST Framework<br/>Python 3.11+"]
+        Celery["Celery Worker & Beat<br/>(Rotinas Temporais)"]
+    end
+
+    subgraph Armazenamento
+        Postgres[(PostgreSQL 16+)]
+        Redis[(Redis 7+ - Cache & Broker)]
+    end
+
+    subgraph Servicos_Externos
+        WppAPI["Gateway WhatsApp<br/>(Ex: Evolution API)"]
+    end
+
+    Angular -->|HTTPS / REST API + JWT| Django
+    Django --> Postgres
+    Django -->|Tarefas em Background| Redis
+    Celery -->|Consome Filas| Redis
+    Celery -->|Disparos e Limites Temporais| WppAPI
+```
+
+### 7.1 Gateway de Mensageria (WhatsApp)
+* **Tecnologia:** Integração com serviço local ou cloud (como Evolution API ou Baileys) para realizar os disparos ativos de mensagens no privado.
+* **Uso:** Disparo automatizado dos *Magic Links* aos membros e notificação aos responsáveis de menores de idade.
+
+### 7.2 Fila de Tarefas e Temporalidade (Background Jobs)
+* **Celery + Redis:** Indispensáveis para controlar fluxos assíncronos que não podem travar as telas de carregamento do sistema.
+* **Uso no MVP:** Agendamento para o bloqueio/encerramento imperativo da edição do formulário do membro exatamente 5 dias após a emissão do link, além das políticas de *retry* do WhatsApp.
+
+---
+
+## 8. Critérios de Aceitação e Plano de Lançamento (DoD)
+
+Para que a versão MVP deste ciclo do projeto integrador seja considerada completa e homologada (Definition of Done), os critérios abaixo devem ser cumpridos:
+
+1. **Homologação Pastoral Obrigatória:** Nenhum voluntário pode receber o formulário de disponibilidade ou figurar em escalas sem que o Pároco tenha aprovado formalmente o seu cadastro no painel.
+2. **Ciclo Estrito de Aprovação:** A autonomia do Coordenador limita-se à criação da proposta; a publicação oficial da escala ou calendário litúrgico depende da aprovação final (duplo check) do Pároco.
+3. **Vigência do Magic Link (5 dias):** O sistema deve invalidar acessos a *Magic Links* fora do período estipulado de 5 dias corridos ou assim que o status da escala associada for atualizado para `'publicada'`.
+4. **Robustez na Escalação à Força:** Coordenadores têm permissão para ignorar ausência de disponibilidade e adicionar um membro ("à força") à escala de uma missa, desde que o sistema o impeça de alocá-lo mais de uma vez na mesma celebração.
+5. **Isolamento da Interface Pública:** O formulário público no celular não pode conceder, em hipótese alguma, acesso indevido à listagem de outros membros, edição do calendário ou acesso a relatórios.
+
+### 8.1 Plano de Lançamento Piloto
+* **Semana 1:** Setup inicial com cadastro de coordenadores; coordenadores inserem os membros e responsáveis; Padre homologa cadastros.
+* **Semana 2:** Coordenação elabora e submete a grade de celebrações ao Padre. Com o calendário aprovado, o sistema dispara os Links de WhatsApp e aguarda o prazo de 5 dias.
+* **Semana 3:** Coordenadores recebem a consolidação visual de disponibilidades, alocam os voluntários nas missas (com escalação à força nas lacunas) e submetem a escala prévia.
+* **Semana 4:** Padre publica a escala final. Membros consultam a aprovação pública pelo link. Coordenação monitora relatórios de déficit em missas.
+
+---
+
+## 9. Métricas de Sucesso (KPIs)
+
+O ganho real da paróquia ao abandonar a rotina de papéis/planilhas será mensurado por:
+
+| Indicador (KPI) | Cenário Anterior | Meta do Novo MVP |
+| :--- | :--- | :--- |
+| **Tempo gasto na montagem da escala** | ~12h mensais de esforço manual | **< 3 horas mensais** (Graças à consolidação online e visualização unificada) |
+| **Taxa de engajamento (Disponibilidade)** | Coleta imprecisa por forms genéricos | **$\ge 85\%$ de respostas** garantidas dentro do limite rígido de 5 dias |
+| **Erros de sobreposição / choques** | Frequentes por falha humana | **$0\%$** (O sistema bloqueia duplicidade técnica) |
+| **Auditoria e Visualização de Déficits** | Exigia recontagem braçal constante | **Imediata**, atualizada em tempo real nos Relatórios de coordenação |
+
+---
+
+## 10. Cronograma e Marcos de Entrega
+
+O cronograma acadêmico e técnico do projeto está organizado em 4 fases sequenciais (Segundo Semestre de 2026):
+
+* **Fase 1: Iniciação e Requisitos (03/08 a 06/09/2026)**
+  * Entrevistas e refinamento de escopo (Substituição de alocação automática por assistida).
+  * Elaboração do PRD (MVP) e mapeamento dos casos de uso.
+* **Fase 2: Modelagem e Arquitetura (07/09 a 27/09/2026)**
+  * Projeto de Banco de Dados Relacional adaptado para *Magic Links* e RBAC.
+  * Wireframes responsivos da visão móvel (membro) e desktop (padre/coordenador).
+* **Fase 3: Desenvolvimento do Protótipo Funcional MVP (28/09 a 25/10/2026)**
+  * Construção da API (Django) com regras de segurança e Frontend Mobile-First (Angular).
+  * Integração com mensageria para disparo WhatsApp e gerenciamento assíncrono (Celery/Redis).
+  * Desenvolvimento do *grid* de disponibilidade e consolidador para montagem manual da escala.
+* **Fase 4: Testes, Validação e Entrega Final (26/10 a 09/11/2026)**
+  * Homologação funcional assistida no Santuário Nossa Senhora de Fátima.
+  * Submissão do relatório técnico final, artigo acadêmico e apresentação de TCC / Projeto Integrador.
