@@ -1,0 +1,3 @@
+# Desabilita a abertura de issues em branco para forçar o uso dos templates definidos
+blank_issues_enabled: false
+contact_links: []
