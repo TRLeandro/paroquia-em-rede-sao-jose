@@ -20,7 +20,7 @@
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
 | **1** | O Admin ou Coordenador navega até o menu de Gestão de Membros e clica em Adicionar. | O sistema exibe o formulário de cadastro com os campos obrigatórios. |
-| **2** | O Admin ou Coordenador preenche os campos requeridos ([Nome], [Data Nascimento], [Telefone], [Telefone dos Responsáveis]) e clica em "Salvar". | O sistema valida os dados inseridos. |
+| **2** | O Admin ou Coordenador preenche os campos requeridos ([Nome], [Data Nascimento], [Data de Envio para a pastora], [Pastoral que Pertence (coroinhas ou cerimoniários)], [Telefone], [Telefone dos Responsáveis]) e clica em "Salvar". | O sistema valida os dados inseridos. |
 | **3** | — | O sistema persiste as informações no banco de dados. |
 | **4** | — | O sistema exibe mensagem de sucesso e redireciona para a tela de listagem. |
 
