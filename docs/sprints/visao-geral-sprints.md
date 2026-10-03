@@ -4,8 +4,10 @@
 **Instituição:** UNITINS — Universidade Estadual do Tocantins  
 **Fase:** Fase 3 — Desenvolvimento do Protótipo Funcional MVP (28/09/2026 a 25/10/2026)  
 **Metodologia:** Scrum Adaptado / Kanban com Sprints Semanais (Timeboxing de 1 semana)  
-**Equipe:** 5 Integrantes (Davi R. Suassuna, Guilherme B. de S. Maia, José Guilherme S. Lira, Leandro T. Rosendo, Rhuan Honorato)  
-**Organização:** Estrutura Monorepo (`/backend` e `/frontend`) dividida em dois squads operacionais: **Equipe Backend** e **Equipe Frontend**.
+**Equipe:** 5 Integrantes divididos em dois squads operacionais:  
+- 🛠️ **Equipe Backend:** Davi R. Suassuna ([@DaviRSuassuna](https://github.com/DaviRSuassuna)) e Rhuan Honorato ([@rhuan1234](https://github.com/rhuan1234))  
+- 🎨 **Equipe Frontend:** Leandro T. Rosendo ([@TRLeandro](https://github.com/TRLeandro)), José Guilherme S. Lira ([@oJoseguilherme](https://github.com/oJoseguilherme)) e Guilherme B. de S. Maia ([@Guilhermebarbosamaia](https://github.com/Guilhermebarbosamaia))  
+**Organização:** Estrutura Monorepo (`/backend` e `/frontend`).
 
 ---
 
@@ -120,6 +122,12 @@ Para manter a organização entre as 2 frentes:
   - `feat(frontend): adiciona grid de disponibilidade mobile-first com mock`
   - `test(backend): adiciona testes de alocacao FIFO e rodizio`
   - `fix(frontend): ajusta mascara de telefone do responsavel`
+
+### 4.1 Políticas de Proteção de Branch e Pull Request (Code Review)
+As branches `develop` (padrão) e `master` contam com proteção obrigatória configurada no GitHub:
+- **Revisão Obrigatória:** Todo Pull Request exige pelo menos uma aprovação (`required_approving_review_count = 1`) antes do merge.
+- **Bloqueio de Auto-Aprovação de Commits:** Nem o autor do Pull Request nem o autor do commit mais recente podem aprovar o próprio PR (`require_last_push_approval = true`). A aprovação deve vir obrigatoriamente de outro membro da equipe.
+- **Descarte de Aprovações Obsoletas:** Novos commits enviados para a branch do PR descartam automaticamente aprovações anteriores (`dismiss_stale_reviews = true`), exigindo nova revisão.
 
 ---
 
