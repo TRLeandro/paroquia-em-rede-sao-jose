@@ -32,8 +32,15 @@ Atualmente, a elaboração da escala mensal consome cerca de 24 horas de esforç
 - **Integração Externa:** Gateway WhatsApp (Evolution API / Baileys).
 - **Hospedagem:** Preparado para servidores Linux (Oracle Cloud Free Tier / VPS em Docker).
 
-## 📅 Status do Projeto (Acadêmico)
-O projeto está sendo desenvolvido como requisito prático da disciplina de **Projeto Integrador** no curso de Sistemas de Informação da **UNITINS — Universidade Estadual do Tocantins**. O ciclo de desenvolvimento ocorre ao longo do segundo semestre letivo de 2026.
+## 📅 Status do Projeto e Sprints
+O projeto está sendo desenvolvido como requisito prático da disciplina de **Projeto Integrador** no curso de Sistemas de Informação da **UNITINS — Universidade Estadual do Tocantins** (segundo semestre letivo de 2026).
+
+Consulte o planejamento de desenvolvimento dividido entre **Backend** e **Frontend**:
+- 📋 [**Visão Geral do Planejamento de Sprints**](docs/sprints/visao-geral-sprints.md)
+- 🏃 [**Sprint 1 — Fundação, Autenticação, Membros (LGPD) e Perfis RBAC**](docs/sprints/sprint-1.md)
+- 🏃 [**Sprint 2 — Calendário Litúrgico e Gestão de Missas**](docs/sprints/sprint-2.md)
+- 🏃 [**Sprint 3 — Disponibilidades (Magic Link) e Motor de Escalas**](docs/sprints/sprint-3.md)
+- 🏃 [**Sprint 4 — Notificações WhatsApp, Relatórios/Dashboard e Homologação**](docs/sprints/sprint-4.md)
 
 ---
 *Este documento é uma síntese baseada no PRD (Product Requirements Document).*
