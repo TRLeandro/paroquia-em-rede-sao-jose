@@ -1,8 +1,8 @@
 # PRD — Product Requirements Document
 ## Paróquia em Rede — Sistema de Gestão de Pastorais
 
-**Versão:** 1.0  
-**Data:** Agosto de 2026  
+**Versão:** 1.1  
+**Data:** Setembro de 2026  
 **Status:** Planejamento de Software / Aprovado para Desenvolvimento  
 **Autores:** Davi R. Suassuna, Guilherme B. de S. Maia, José Guilherme S. Lira, Leandro T. Rosendo, Rhuan Honorato  
 **Instituição:** UNITINS — Universidade Estadual do Tocantins  
@@ -27,7 +27,7 @@ Após a montagem, a escala é convertida em arquivo PDF e divulgada nos grupos d
 * **Dificuldade no controle de dados:** tratamento descentralizado de informações pessoais de menores de idade sem padronização de consentimento dos pais/responsáveis legais.
 
 ### 1.3 Proposta de Solução
-O projeto **Paróquia em Rede** propõe uma plataforma web moderna, segura e responsiva para informatizar de ponta a ponta o ciclo de escalas litúrgicas. O sistema abrange o cadastro estruturado de membros e celebrações, a geração automática do calendário litúrgico, a coleta simplificada de disponibilidade sem exigência de login, a alocação de vagas por ordem cronológica de resposta (*FIFO*), o fluxo formal de homologação em duas etapas (Coordenador $\rightarrow$ Pároco) e o disparo automatizado de convocações, lembretes de 24h e registro de confirmação de ciência via integração com WhatsApp.
+O projeto **Paróquia em Rede** propõe uma plataforma web moderna, segura e responsiva para informatizar de ponta a ponta o ciclo de escalas litúrgicas. O sistema abrange o cadastro estruturado de membros e celebrações, o fluxo de aprovação de novos membros pelo Pároco, a geração automática do calendário litúrgico, a coleta simplificada de disponibilidade sem exigência de login via links seguros, a alocação de vagas priorizando o equilíbrio de participação (rodízio por menor histórico de escalações) com desempate por ordem cronológica de resposta (*FIFO*), o fluxo formal de homologação em duas etapas (Coordenador $\rightarrow$ Pároco) e o disparo automatizado de convocações, lembretes de 24h e registro de confirmação de ciência via integração com WhatsApp.
 
 A solução é arquitetada de forma modular e extensível para atender futuramente a todas as pastorais do Santuário, tendo as pastorais de **Coroinhas** e **Acólitos** como grupos piloto da presente versão.
 
@@ -39,10 +39,10 @@ A solução é arquitetada de forma modular e extensível para atender futuramen
 
 | Stakeholder | Papel no Projeto | Interesse Principal |
 | :--- | :--- | :--- |
-| **Pároco (Padre)** | Autoridade Pastoral e Validador Final | Ter visão unificada de todas as celebrações, acompanhar a participação dos voluntários e homologar formalmente os calendários e escalas. |
+| **Pároco (Padre)** | Autoridade Pastoral e Validador Final | Ter visão unificada de todas as celebrações, homologar o ingresso de novos voluntários nas pastorais, acompanhar a assiduidade e homologar formalmente os calendários e escalas. |
 | **Coordenadores de Pastoral** | Gestores Operacionais | Reduzir o tempo gasto na montagem da escala, automatizar avisos e gerenciar membros de sua respectiva pastoral. |
 | **Membros Voluntários (Acólitos e Coroinhas)** | Usuários Finais (Servidores) | Informar disponibilidade de forma rápida pelo celular, receber convocações claras e lembretes automáticos com facilidade para confirmar ciência. |
-| **Pais e Responsáveis Legais** | Representantes Legais de Menores | Acompanhar a escala dos filhos (coroinhas), receber convocações diretamente e autorizar o tratamento de dados (LGPD). |
+| **Pais e Responsáveis Legais** | Representantes Legais de Menores | Acompanhar a escala dos filhos (coroinhas), receber convocações diretamente e autorizar formalmente o tratamento de dados (LGPD). |
 | **Equipe de Desenvolvimento UNITINS** | Autores e Desenvolvedores | Conceber, documentar, arquitetar, implementar e validar o sistema como requisito prático da disciplina de Projeto Integrador. |
 
 ---
@@ -54,7 +54,7 @@ graph TD
     Admin["Administrador do Sistema<br/>(Acesso Técnico Total)"]
     Padre["Pároco<br/>(Visão Global de Pastorais)"]
     Coord["Coordenador de Pastoral<br/>(Gestão da Própria Pastoral)"]
-    Membro["Membro / Responsável<br/>(Acesso Público via Link/Token)"]
+    Membro["Membro / Responsável<br/>(Acesso Público via Link Seguro)"]
 
     Admin --> Padre
     Padre --> Coord
@@ -63,24 +63,33 @@ graph TD
 
 1. **Pároco (Acesso Administrativo Global):**
    * Visualização integrada de todas as pastorais do Santuário.
-   * Aprovação e ajuste final do Calendário de Celebrações mensal.
+   * **Homologação Pastoral de Membros:** aprovação ou reprovação dos cadastros de novos voluntários submetidos pelos coordenadores, garantindo a validação pastoral antes da habilitação para escalas.
+   * Visualização de membros, calendário, missas e escalas.
+   * Aprovação e ajuste final do Calendário de Celebrações mensal (pode editar e cadastrar celebrações antes de aprovar).
+   * Edição de dados de celebrações, missas e escalas.
+   * **Missa de última hora:** criação de missa esporádica fora do calendário aprovado e convocação direta de membros para servir nela.
    * Aprovação, ajuste e homologação final das Escalas Mensais para publicação oficial.
    * Acesso ao Dashboard executivo e relatórios de equilíbrio de participação.
 
 2. **Coordenador de Pastoral (Acesso Administrativo Setorial):**
-   * CRUD de membros da sua própria pastoral (incluindo dados de pais/responsáveis).
-   * Manutenção da grade recorrente de celebrações e parametrização de servidores por tipo de missa.
-   * Revisão e ajuste do Calendário Litúrgico gerado automaticamente antes do envio ao Padre.
-   * Revisão, edição manual e validação da Escala Prévia gerada por ordem de resposta.
+   * Cadastro e manutenção de dados de membros da sua própria pastoral (incluindo dados de pais/responsáveis legais e consentimento LGPD), que ingressam como pendentes de validação pelo Pároco.
+   * **Lista de membros por pastoral:** visualização dos membros separados por pastoral (Coroinhas / Acólitos) com dados pessoais (nome, idade, telefone, telefone do responsável) e ações: visualizar membro, editar dados, desativar membro e enviar aviso.
+   * Criação do Calendário de Celebrações mensal e manutenção da grade recorrente de celebrações, com parametrização de servidores por tipo de missa.
+   * Revisão e ajuste do Calendário antes do envio ao Padre.
+   * Visualização das disponibilidades recebidas por missa; revisão, edição manual (adicionar ou remover membros à força) e validação da Escala Prévia gerada automaticamente por rodízio e desempate cronológico.
    * Consulta a relatórios de distribuição de escalas e controle de inativações.
 
 3. **Membro Voluntário / Responsável Legal (Acesso Público Simplificado):**
-   * Preenchimento do formulário de disponibilidade mensal via link seguro sem necessidade de senha/login.
+   * Preenchimento do formulário de disponibilidade mensal via link seguro (*Magic Link*) enviado no privado do WhatsApp, sem necessidade de senha/login.
+   * Edição da própria resposta enquanto durar o período de coleta (5 dias); o link permanece ativo e funcional durante todo o período.
+   * Visualização da escala publicada e dos dias em que está escalado.
    * Recebimento de convocações individuais e lembretes pré-celebração (24h) via WhatsApp.
    * Confirmação formal de ciência da convocação através de link/botão dedicado.
    * Consulta pública e visualização das escalas publicadas em PDF.
+   * Os **Responsáveis Legais** possuem exatamente as mesmas permissões dos membros voluntários.
 
-4. **Administrador do Sistema (Acesso Técnico e Infraestrutura):**
+4. **Administrador do Sistema (Acesso Técnico Total):**
+   * Acesso total ao CRUD de membros, celebrações e missas.
    * Gerenciamento de credenciais administrativas e perfis de acesso.
    * Monitoramento de logs de integração com a API do WhatsApp e filas de mensageria.
    * Configurações gerais de banco de dados e rotinas assíncronas do sistema.
@@ -97,21 +106,20 @@ sequenceDiagram
     participant Padre as Pároco
     participant Membro as Membro / Pais (WhatsApp)
 
-    Sis->>Sis: 1. Disparo temporal: Gera Calendário Mensal a partir da Grade
-    Sis->>Coord: 2. Notifica para revisão do Calendário
-    Coord->>Sis: 3. Ajusta celebrações/vagas e confirma
-    Sis->>Padre: 4. Envia Calendário para homologação
-    Padre->>Sis: 5. Aprova Calendário Litúrgico Oficial
-    Sis->>Membro: 6. Envia link do Formulário de Disponibilidade via WhatsApp
-    Membro->>Sis: 7. Submete disponibilidade (Ordem de Resposta - FIFO)
-    Sis->>Sis: 8. Encerra prazo e aloca vagas por ordem de resposta
-    Sis->>Coord: 9. Disponibiliza Escala Prévia (com alerta de vagas restantes)
-    Coord->>Sis: 10. Ajusta alocações manuais e valida escala
-    Sis->>Padre: 11. Submete escala para aprovação final
-    Padre->>Sis: 12. Aprova e homologa Escala Definitiva
-    Sis->>Membro: 13. Dispara Convocação Individual via WhatsApp
-    Membro->>Sis: 14. Registra Confirmação de Ciência no sistema
-    Sis->>Membro: 15. Dispara Aviso de 24h antes de cada celebração
+    Coord->>Sis: 1. Cria o Calendário de Celebrações do mês
+    Sis->>Padre: 2. Envia Calendário para homologação
+    Padre->>Sis: 3. Visualiza, edita/cadastra celebrações e aprova o Calendário
+    Sis->>Sis: 4. Cadastra automaticamente as missas do mês conforme o padrão de horários da paróquia
+    Sis->>Membro: 5. Envia Magic Link do Formulário de Disponibilidade no privado (WhatsApp)
+    Membro->>Sis: 6. Seleciona no grid do calendário as missas em que pode servir (editável por 5 dias)
+    Sis->>Sis: 7. Encerra prazo de 5 dias e aloca vagas por rodízio (desempate FIFO)
+    Sis->>Coord: 8. Disponibiliza Escala Prévia com disponíveis por missa (alerta de vagas restantes)
+    Coord->>Sis: 9. Adiciona/remove membros à força e valida escala
+    Sis->>Padre: 10. Submete escala para aprovação final
+    Padre->>Sis: 11. Aprova e homologa Escala Definitiva (status 'publicada'; formulário bloqueado)
+    Sis->>Membro: 12. Dispara Convocação Individual via WhatsApp
+    Membro->>Sis: 13. Registra Confirmação de Ciência no sistema
+    Sis->>Membro: 14. Dispara Aviso de 24h antes de cada celebração
 ```
 
 ---
@@ -120,19 +128,21 @@ sequenceDiagram
 
 ### 3.1 O que será desenvolvido nessa versão (Versão 1.0 — Piloto)
 * **Plataforma Web Responsiva:** interface acessível via navegador em desktops, tablets e smartphones (Mobile Web), construída em Angular (TypeScript) e backend em Python/Django com banco PostgreSQL.
-* **Módulo de Gestão de Membros e LGPD:** cadastro com suporte a membros menores de idade, registro do responsável legal e consentimento formal.
-* **Validação de Contato via WhatsApp:** disparo automático de boas-vindas no cadastro e sinalização de contatos inválidos.
-* **Módulo de Calendário Litúrgico:** manutenção de grade recorrente, geração automática mensal de missas e fluxo de aprovação Coordenador $\rightarrow$ Pároco.
-* **Módulo de Disponibilidade Descomplicado:** envio de link direto e preenchimento ágil sem login, com lembrete automático aos pendentes e encerramento programado.
-* **Alocação por Ordem de Resposta (FIFO):** preenchimento automático das vagas de cada missa respeitando a ordem cronológica de envio das disponibilidades e sinalização destacada de missas com equipe incompleta.
-* **Edição e Homologação em Duas Etapas:** flexibilidade total para Coordenador e Pároco realizarem ajustes manuais antes da publicação oficial.
+* **Módulo de Gestão de Membros e LGPD:** cadastro com suporte a membros menores de idade, registro obrigatório do responsável legal, termo de consentimento formal e fluxo de aprovação pastoral pelo Pároco antes da ativação.
+* **Validação de Contato via WhatsApp:** disparo automático de boas-vindas e validação de número após a aprovação do cadastro pelo Pároco, sinalizando contatos com falha de entrega.
+* **Módulo de Calendário Litúrgico:** criação do calendário de celebrações pelo coordenador, aprovação pelo Pároco (com possibilidade de editar e cadastrar celebrações) e geração automática das missas do mês a partir do calendário aprovado, conforme o padrão de horários de missas da paróquia.
+* **Módulo de Disponibilidade Descomplicado:** envio de link direto com token seguro assinado (*Magic Link* sem senha) no privado de cada membro; formulário em grid do calendário com as missas de cada dia, onde o membro marca em quais pode servir; período de coleta de 5 dias com link ativo e resposta editável durante todo o prazo; lembrete automático aos pendentes e encerramento programado.
+* **Alocação Equilibrada com Desempate por Ordem de Resposta (FIFO):** preenchimento automático das vagas de cada missa priorizando membros com menor contagem acumulada de escalações (rodízio) e utilizando a ordem cronológica de envio das disponibilidades (FIFO) como critério de desempate, com sinalização destacada de missas com equipe incompleta.
+* **Edição e Homologação em Duas Etapas:** o algoritmo gera a escala prévia (foco principal); o Coordenador visualiza os disponíveis por missa e pode adicionar ou remover membros à força; o Pároco homologa. Ao entrar no status *'publicada'*, os membros deixam de poder responder ao formulário de disponibilidade.
+* **Missa de Última Hora:** o Pároco pode cadastrar uma missa esporádica após a publicação da escala e convocar membros diretamente para ela.
 * **Comunicação Automatizada e Confirmação de Ciência:** disparos individuais de convocação, avisos de 24h e registro do status de ciência do membro/pais via WhatsApp.
-* **Exportação e Relatórios:** emissão de escala formatada em PDF para impressão e dashboard de acompanhamento gerencial para o Pároco.
+* **Exportação e Relatórios:** emissão de escala formatada em PDF para impressão e dashboard para Pároco e Coordenadores com: quantidade de membros por pastoral, membros que mais e menos serviram, e missas com menos voluntários do que o necessário.
 
 ### 3.2 Ideias futuras (O que NÃO será desenvolvido nessa versão — Próximo Período)
 * **Algoritmo de Sorteio e Otimização Ponderada:** motor de balanceamento estocástico com cálculo de pesos baseado em histórico acumulado de serviço e restrições complexas (adiado para o próximo período).
 * **Aplicativo Mobile Nativo/Híbrido em Angular + Ionic:** desenvolvimento de app para lojas (Google Play / App Store) com notificações push nativas (adiado para o próximo período).
 * **Extensão às Demais Pastorais:** inclusão das pastorais de Ministros Extraordinários da Eucaristia, Leitores e Pastoral da Música.
+* **Contabilização de Faltas e Substituições:** registro de ausências e fluxo de reposição de membros faltantes não fazem parte do MVP.
 * **Módulo de Substituição Automática entre Membros:** fluxo auto-gerenciável de trocas de escala diretamente entre os voluntários via bot interativo.
 * **Integração com Solução Oficial Meta WhatsApp Business API:** migração para API oficial paga caso haja aporte orçamentário futuro da paróquia.
 
@@ -144,143 +154,100 @@ A especificação funcional a seguir consolida o levantamento de contexto, as en
 
 ---
 
-### 4.1 Módulo de Autenticação e Perfis de Acesso
+### RF 1 - Gerenciar Usuários
+| Identificador | Nome do Caso de Uso | Descrição |
+| :--- | :--- | :--- |
+| **U.C 1.1** | Cadastrar Usuários | O sistema deve permitir que somente admins e coordenadores cadastrem novos membros |
+| **U.C 1.2** | Aprovar Cadastro de Usuários | O sistema deve permitir que o pároco aprove o cadastro de usuários realizado pelos coordenadores da pastoral |
+| **U.C 1.3** | Editar Usuários | O sistema deve permitir que admins e coordenadores editem os dados de usuários |
+| **U.C 1.4** | Visualizar Usuários | O sistema deve permitir que somente o pároco, coordenadores e admins visualizem todos os usuários, em lista separada por pastoral (Coroinhas / Acólitos), exibindo nome, idade, telefone e telefone do responsável, com ações de visualizar, editar, desativar e enviar aviso |
+| **U.C 1.5** | Desativar Usuários | O sistema deve permitir que admins e coordenadores desativem usuários e membros |
+| **U.C 1.6** | Enviar Aviso a Membro | O sistema deve permitir que coordenadores e admins enviem um aviso individual a um membro a partir da lista de membros |
 
-| Identificador | Nome do Requisito | Descrição | Prioridade |
-| :--- | :--- | :--- | :--- |
-| **RF01** | Autenticação de Usuários Administrativos | O sistema deve permitir o login seguro de Administradores do Sistema, Coordenadores de Pastoral e Pároco por meio de e-mail e senha. | **Alta** |
-| **RF02** | Controle de Acesso Baseado em Perfis (RBAC) | O sistema deve restringir o acesso conforme o perfil: <br>• **Coordenador:** visualiza e gerencia membros, calendários e escalas apenas da sua própria pastoral.<br>• **Pároco:** possui visão global de todas as pastorais, com acesso a todos os calendários, escalas e permissão de aprovação final.<br>• **Administrador:** acesso irrestrito às configurações técnicas, logs e gestão de usuários. | **Alta** |
-| **RF03** | Recuperação de Senha | O sistema deve permitir que usuários administrativos (Pároco e Coordenadores) solicitem a recuperação de senha via envio de link seguro por e-mail. | **Média** |
+### RF 2 - Gerenciar Perfis de Acesso
+| Identificador | Nome do Caso de Uso | Descrição |
+| :--- | :--- | :--- |
+| **U.C 2.1** | Promover Perfil | O sistema deve permitir que o pároco promova usuários comuns a coordenadores |
+| **U.C 2.2** | Rebaixar Perfil | O sistema deve permitir que o pároco rebaixe coordenadores a usuários comuns |
 
----
+### RF 3 - Gerenciar Calendário de Celebrações
+| Identificador | Nome do Caso de Uso | Descrição |
+| :--- | :--- | :--- |
+| **U.C 3.1** | Criar Calendário de Celebrações | O sistema deve permitir que o pároco e os coordenadores criem calendários de celebrações |
+| **U.C 3.2** | Editar Calendário de Celebrações | O sistema deve permitir que o pároco e coordenadores editem o calendário de celebrações
+| **U.C 3.3** | Visualizar Calendário de Celebrações | O sistema deve permitir que todos os usuários visualizem o calendário de celebrações, uma vez que esteja publicado |
+| **U.C 3.4** | Excluir Calendário de Celebrações | O sistema deve permitir que o pároco exclua calendário de celebrações
 
-### 4.2 Módulo de Ciclo de Vida e Gestão do Membro (RF-CVM)
+### RF 4 - Gerenciar Missas
+| Identificador | Nome do Caso de Uso | Descrição |
+| :--- | :--- | :--- |
+| **U.C 4.1** | Cadastrar Missas Automaticamente | O sistema deve cadastrar missas automaticamente após a aprovação do calendário de celebrações pelo pároco, seguindo o padrão de horários de missas da paróquia
+| **U.C 4.2** | Cadastrar Missas Manualmente | O sistema deve permitir que o pároco e admins cadastrem novas missas, conforme sentir necessidade, inclusive missas de última hora após a publicação da escala
+| **U.C 4.3** | Editar Missas | O sistema deve permitir que o pároco e admins editem as missas cadastradas pelo sistema
+| **U.C 4.4** | Visualizar Missas | O sistema deve permitir que todos os usuários visualizem as missas publicadas |
+| **U.C 4.5** | Excluir Missas | O sistema deve permitir que somente o pároco, coordenadores e admins excluam missas
+| **U.C 4.6** | Convocar para Missa de Última Hora | O sistema deve permitir que o pároco convoque membros diretamente para uma missa cadastrada manualmente, notificando-os via WhatsApp
 
-| Identificador | Nome do Requisito | Descrição | Prioridade |
-| :--- | :--- | :--- | :--- |
-| **RF04** | Cadastro de Novo Membro | O sistema deve permitir ao Coordenador cadastrar voluntários aceitos na pastoral, registrando: nome completo, data de nascimento, telefone (WhatsApp), pastoral vinculada e situação (inicialmente como Ativo). | **Alta** |
-| **RF05** | Aprovação de Cadastro de Novo Membro |O sistema deve permitir ao pároco aprovar ou reprovar um cadastro de membros realizado pelos coordenadores | **Alta** |
-| **RF06** | Registro de Responsável Legal para Menores | O sistema deve permitir o registro obrigatório do nome e telefone (WhatsApp) do responsável legal quando o membro for menor de idade (essencial para a pastoral dos Coroinhas), em conformidade com a LGPD. | **Alta** |
-| **RF07** | Boas-Vindas e Validação de Contato via WhatsApp | Ao registrar um novo membro, o sistema deve disparar automaticamente uma mensagem de boas-vindas via WhatsApp. Caso a mensagem não seja entregue com sucesso, o sistema deve sinalizar o cadastro como **"Pendente de correção de contato"**. Se entregue, o membro permanece apto para ser escalado. | **Média** |
-| **RF08** | Inativação / Desligamento de Membro | O sistema deve permitir que o Coordenador altere a situação de um membro para "Inativo" em caso de afastamento ou desligamento da pastoral. | **Alta** |
-| **RF09** | Remoção de Escalas Futuras e Alerta de Equipe Reduzida | Ao inativar um membro, o sistema deve verificar se ele possui escalações futuras já publicadas; em caso afirmativo, deve removê-lo dessas escalas e sinalizar à coordenação que a celebração ficou com **"Equipe reduzida"**. | **Alta** |
-| **RF10** | Histórico e Contagem de Participação | O sistema deve registrar e manter atualizada a contagem de vezes que cada membro foi escalado e atuou nas celebrações. | **Alta** |
-| **RF11** | Gestão de Pastorais Piloto | O sistema deve suportar inicialmente as pastorais de **Coroinhas** e **Acólitos**, com arquitetura modular preparada para expansão a outras pastorais do Santuário. | **Alta** |
+### RF 5 - Gerenciar Escalas
+| Identificador | Nome do Caso de Uso | Descrição |
+| :--- | :--- | :--- |
+| **U.C 5.1** | Cadastrar Escalas | O sistema deve permitir que coordenadores criem as escalas do mês para que membros possam servir nas missas cadastradas |
+| **U.C 5.2** | Gerar Escala Prévia | O sistema deve gerar automaticamente a escala prévia ao fim do período de coleta, alocando as vagas de cada missa por rodízio (menor histórico de escalações) com desempate por ordem cronológica de resposta (FIFO) |
+| **U.C 5.3** | Status de Escalas | O sistema deve permitir que escalas com o status *'rascunho'* recebam a disponibilidade dos membros. Ao passar para *'publicada'*, os membros não podem mais responder ao formulário de disponibilidade e as missas já cadastradas não sofrem alterações, apenas missas cadastradas esporadicamente |
+| **U.C 5.4** | Homologar Escala | O sistema deve permitir que o pároco aprove a escala validada pelo coordenador, mudando o status para *'publicada'* |
+| **U.C 5.5** | Visualizar Escalas | O sistema deve permitir que todos os usuários visualizem a escala; membros e responsáveis visualizam também os dias em que estão escalados |
+| **U.C 5.6** | Excluir Escalas | O sistema deve permitir que somente o pároco e coordenadores excluam escalas |
 
----
+### RF 6 - Gerenciar Disponibilidades
+| Identificador | Nome do Caso de Uso | Descrição |
+| :--- | :--- | :--- |
+| **U.C 6.1** | Enviar Disponibilidades | O sistema deve permitir que membros e responsáveis enviem a disponibilidade para servirem nas missas, via formulário acessado por *Magic Link* enviado no privado do WhatsApp. O formulário exibe um grid do calendário de celebrações com as missas de cada dia aprovadas pelo pároco, onde o membro seleciona em quais tem disponibilidade |
+| **U.C 6.2** | Receber Disponibilidades | O sistema deve receber as respostas dos membros e permitir que os coordenadores visualizem quais membros estão disponíveis para cada missa e os escalem nas missas em que se prontificaram |
+| **U.C 6.3** | Escalar à Força | O sistema deve permitir que o pároco e coordenadores vinculem um membro a uma missa à força (mesmo sem disponibilidade informada) ou removam um membro alocado |
+| **U.C 6.4** | Editar Disponibilidades | O sistema deve permitir que membros editem sua resposta do formulário por até 5 dias, representando o período de recolhimento de disponibilidades. O *Magic Link* deve permanecer ativo e funcional durante todo esse período |
 
-### 4.3 Módulo de Calendário de Celebrações (RF-CC)
+### RF 7 - Gerenciar Notificações
+| Identificador | Nome do Caso de Uso | Descrição |
+| :--- | :--- | :--- |
+| **U.C 7.1** | Enviar Notificações | O sistema deve enviar notificações aos membros para coletar a disponibilidade e relembrar de servir no dia anterior à missa que ocorrerá | 
+| **U.C 7.2** | Receber Notificações | O sistema deve permitir que usuários recebam as notificações via WhatsApp |
 
-| Identificador | Nome do Requisito | Descrição | Prioridade |
-| :--- | :--- | :--- | :--- |
-| **RF12** | Manutenção da Grade Recorrente de Missas | O sistema deve disponibilizar um cadastro (CRUD) para a grade semanal fixa de missas, registrando dia da semana, horário e quantidade padrão de servidores por celebração. | **Alta** |
-| **RF13** | Geração Automática do Calendário Mensal | O sistema deve iniciar automaticamente, em periodicidade configurável ($N$ dias antes do ciclo da escala), o processo de geração das ocorrências de celebrações do mês seguinte a partir da grade recorrente. | **Alta** |
-| **RF14** | Cadastro de Celebrações Esporádicas e Solenes | O sistema deve permitir a inclusão de celebrações extraordinárias, festividades ou solenes no calendário do mês (ex.: celebrações da padroeira, semana santa), indicando data, horário e tipo. | **Alta** |
-| **RF15** | Sobrescrita de Quantidade de Servidores por Celebração | O sistema deve permitir que a quantidade padrão de servidores seja configurada por tipo de celebração (~2 comum/semanal, ~4 dominical, ~6 solene) e sobrescrita individualmente em celebrações específicas. | **Alta** |
-| **RF16** | Notificação e Revisão do Calendário pelo Coordenador | O sistema deve notificar o Coordenador pastoral solicitando a revisão do calendário gerado, permitindo que ele ajuste celebrações e quantidades de membros antes de confirmar. | **Alta** |
-| **RF17** | Fluxo de Aprovação do Calendário pelo Pároco | Após a confirmação do Coordenador, o sistema deve submeter o calendário mensal ao Pároco para análise, permitindo que ele realize ajustes e faça a aprovação final. | **Alta** |
-| **RF18** | Consolidação e Publicação do Calendário Litúrgico | Após a aprovação do Pároco, o sistema deve consolidar e publicar o calendário definitivo do mês. Caso não haja celebrações cadastradas, o sistema encerra o ciclo; caso haja celebrações, habilita automaticamente o ciclo de escala mensal. | **Alta** |
-| **RF19** | Configuração de Meta Mínima de Escalações | O sistema deve permitir que a coordenação de cada pastoral defina e edite um valor mínimo de escalações mensais por membro. | **Média** |
-
----
-
-### 4.4 Módulo de Coleta de Disponibilidade (RF-EM)
-
-| Identificador | Nome do Requisito | Descrição | Prioridade |
-| :--- | :--- | :--- | :--- |
-| **RF20** | Início Automático do Ciclo de Escala Mensal | O sistema deve iniciar automaticamente o ciclo mensal de escala em dia configurável, condicionado à existência de um calendário de celebrações publicado e de membros ativos. | **Alta** |
-| **RF21** | Envio do Formulário de Disponibilidade via WhatsApp | O sistema deve enviar automaticamente aos membros ativos (e responsáveis de menores) um link exclusivo para a declaração de disponibilidade de dias e horários para o mês. | **Alta** |
-| **RF22** | Preenchimento de Disponibilidade sem Necessidade de Login | O membro/responsável deve declarar sua disponibilidade diretamente pelo navegador web (mobile ou desktop), contendo aviso explícito de que a declaração não equivale a uma convocação confirmada. | **Alta** |
-| **RF23** | Lembrete Automático de Prazo de Disponibilidade | O sistema deve disparar lembretes automáticos via WhatsApp, em prazo configurável antes do fechamento, aos membros que ainda não responderam ao formulário. | **Alta** |
-| **RF24** | Encerramento Automático do Prazo de Coleta | O sistema deve encerrar automaticamente o recebimento de respostas do formulário de disponibilidade na data e horário configurados. | **Alta** |
-| **RF25** | Consolidação Automática das Disponibilidades | Após o encerramento do prazo, o sistema deve consolidar as disponibilidades recebidas, vinculando os membros aptos a cada celebração do calendário com o respectivo timestamp de envio. | **Alta** |
-
----
-
-### 4.5 Módulo de Geração e Aprovação de Escalas (RF-EM)
-
-| Identificador | Nome do Requisito | Descrição | Prioridade |
-| :--- | :--- | :--- | :--- |
-| **RF26** | Geração de Escala Prévia por Quantidade de Disponibilidade| O sistema deve processar as disponibilidades recebidas e gerar a proposta de escala mensal preenchendo as vagas de cada celebração conforme a **quantidade de vezes que um membro foi escalado, priorizando aqueles que foram menos vezes escalados por mês**, até que a quantidade necessária de servidores para a missa seja atingida. | **Alta** |
-| **RF27** | Sinalização de Missas com Equipe Incompleta / Vagas Abertas | O sistema deve verificar se todas as celebrações atingiram o número mínimo de servidores exigido e sinalizar destacadamente na interface as missas que ficaram com **equipe incompleta**, permitindo ação rápida da coordenação. | **Alta** |
-| **RF28** | Edição Manual da Escala Prévia pelo Coordenador | O sistema deve permitir que o Coordenador analise e ajuste a escala prévia gerada (adicionando voluntários nas vagas remanescentes, removendo ou substituindo membros) antes de aprová-la. | **Alta** |
-| **RF29** | Prevenção de Conflito de Escalação Multipastoral | O algoritmo deve garantir que um mesmo membro não seja alocado simultaneamente em duas celebrações que ocorram no mesmo horário por pastorais distintas. | **Média** |
-| **RF30** | Fluxo de Validação da Escala pelo Coordenador | O sistema deve registrar a validação da escala pelo Coordenador e encaminhá-la automaticamente ao Pároco para análise e homologação definitiva. | **Alta** |
-| **RF31** | Aprovação e Publicação da Escala Definitiva pelo Pároco | O sistema deve permitir que o Pároco revise a escala, faça ajustes se necessário, aprove a versão definitiva e registre a publicação oficial da escala mensal. | **Alta** |
-| **RF32** | Atualização do Histórico de Participação | Após a publicação da escala definitiva, o sistema deve atualizar automaticamente a contagem de convocações no histórico de cada membro escalado. | **Alta** |
-| **RF33** | Exportação e Formatação da Escala em PDF | O sistema deve gerar a escala consolidada em formato PDF padronizado para impressão e divulgação comunitária, exibindo data, horário, tipo de celebração e nomes dos escalados. | **Alta** |
-
----
-
-### 4.6 Módulo de Convocação, Aviso e Confirmação de Ciência (RF-AV / WhatsApp)
-
-| Identificador | Nome do Requisito | Descrição | Prioridade |
-| :--- | :--- | :--- | :--- |
-| **RF34** | Envio de Convocação Individual pós-Publicação | O sistema deve notificar cada membro individualmente via WhatsApp (com cópia ao responsável legal no caso de coroinhas menores) detalhando todas as missas em que foi escalado no mês. | **Alta** |
-| **RF35** | Disparo de Aviso Automático Pré-Celebração (24h) | O sistema deve disparar automaticamente aos membros escalados um aviso de lembrete em prazo configurável (padrão 24h) antes do horário da celebração. | **Alta** |
-| **RF36** | Verificação de Validade da Escalação antes do Envio | Antes de disparar qualquer aviso, o sistema deve validar se a celebração e a escalação do membro permanecem ativas, cancelando o envio caso tenham sido alteradas ou canceladas. | **Alta** |
-| **RF37** | Consulta Individual de Escalas pelo Membro | O sistema deve permitir que o membro consulte a qualquer momento as celebrações em que está escalado a partir do link recebido nas mensagens de WhatsApp. | **Alta** |
-| **RF38** | Mensagens de Cortesia (Boas-Vindas e Aniversários) | O sistema deve permitir o envio automatizado de mensagens de felicitação na data de aniversário dos membros cadastrados via WhatsApp. | **Baixa** |
-
----
-
-### 4.7 Módulo de Relatórios e Informações de Gestão
-
-| Identificador | Nome do Requisito | Descrição | Prioridade |
-| :--- | :--- | :--- | :--- |
-| **RF39** | Relatório de Distribuição de Serviços e Participação | O sistema deve gerar relatórios e gráficos demonstrando o número de convocações de cada membro no período, permitindo avaliar a assiduidade e a frequência dos voluntários. | **Média** |
-| **RF40** | Painel de Controle (Dashboard) Geral do Pároco | O sistema deve disponibilizar ao Pároco um painel executivo com a visão consolidada de todas as pastorais: status dos calendários mensais, escalas em aprovação e índices de confirmação de ciência/presença. | **Média** |
+### RF 8 - Gerenciar Relatórios
+| Identificador | Nome do Caso De Uso | Descrição |
+| :--- | :--- | :--- |
+| **U.C 8.1** | Criar Relatórios | O sistema deve criar relatórios da quantidade de membros por pastoral, os que mais e menos serviram no mês, e as missas com menos membros voluntários do que o necessário | 
+| **U.C 8.2** | Visualizar Relatórios | O sistema deve permitir que o pároco e coordenadores visualizem os relatórios criados |
 
 ---
 
 ## 5. Requisitos Não Funcionais
 
-Os requisitos não funcionais estabelecem os critérios de qualidade técnica, segurança, desempenho e restrições arquiteturais:
+Abaixo estão os requisitos de atributos de qualidade do sistema, alinhados à nova arquitetura enxuta e fluxos do MVP, garantindo segurança e usabilidade.
 
-### 5.1 Usabilidade e Acessibilidade
-
+### 5.1 Segurança e Privacidade
 | Identificador | Nome do Requisito | Descrição |
 | :--- | :--- | :--- |
-| **RNF01** | Interface Responsiva (Mobile-First) | O sistema web deve ser totalmente responsivo e otimizado para dispositivos móveis (smartphones) e desktops, assegurando usabilidade fluida no preenchimento do formulário de disponibilidade e confirmação de ciência pelos membros e pais. |
-| **RNF02** | Simplicidade e Agilidade de Uso | Os formulários de preenchimento pelos voluntários devem ser simplificados (máximo de 3 etapas), com instruções claras e sem exigir download de aplicativos ou realização de cadastros prévios com senha. |
+| **RNF 1.1** | **Autenticação Baseada em Token (Magic Link)** | O acesso de membros voluntários e responsáveis deve ser realizado via URL única contendo um token criptográfico, sem exigir criação de conta, login ou senha convencional. |
+| **RNF 1.2** | **Expiração Automática de Formulário** | Para garantir a regra de negócio, os links com token para a coleta de disponibilidade devem ser invalidados automaticamente e impreterivelmente após o prazo de 5 dias corridos da sua geração. |
+| **RNF 1.3** | **Acesso Restrito a Dados Pessoais (LGPD)** | Os dados sensíveis (nome, idade, telefone dos membros e responsáveis) devem ser rigorosamente protegidos no banco de dados e visíveis estritamente pelos Administradores, pelo Pároco e pelo Coordenador da respectiva pastoral do membro. |
+| **RNF 1.4** | **Isolamento de Sessão Pública** | O acesso via Magic Link não deve permitir nenhum tipo de elevação de privilégio. Seu uso deve ser restrito e isolado apenas à visualização do grid de missas e envio/edição de disponibilidade, impedindo acesso à rotas administrativas. |
 
----
-
-### 5.2 Desempenho e Escalabilidade
-
+### 5.2 Integrações
 | Identificador | Nome do Requisito | Descrição |
 | :--- | :--- | :--- |
-| **RNF03** | Tempo de Resposta da Aplicação | As requisições convencionais da API e renderização de telas administrativas devem responder em tempo médio inferior a 2 segundos em condições normais de rede. |
-| **RNF04** | Desempenho da Geração de Calendários e Escalas | Os algoritmos de geração automática do calendário litúrgico e de alocação por ordem de resposta da escala mensal prévia devem processar o resultado em no máximo 3 segundos. |
+| **RNF 2.1** | **Integração de Mensageria (WhatsApp)** | O backend do sistema deve se comunicar com uma API (ex: WhatsApp Cloud API, Evolution API, Baileys, etc.) para disparar notificações, avisos e os Magic Links no privado de cada membro e responsável. |
 
----
-
-### 5.3 Segurança, Privacidade e LGPD
-
+### 5.3 Usabilidade e Acessibilidade
 | Identificador | Nome do Requisito | Descrição |
 | :--- | :--- | :--- |
-| **RNF05** | Conformidade com a LGPD e Proteção a Menores | O sistema deve coletar e armazenar estritamente os dados necessários para a organização pastoral, com registro de consentimento dos responsáveis legais para os membros menores de idade (Coroinhas). |
-| **RNF06** | Segurança na Comunicação e Autenticação | Toda a comunicação web deve trafegar sob protocolo criptografado HTTPS/TLS. As credenciais de acesso devem ser protegidas por hash criptográfico seguro (ex.: PBKDF2/bcrypt) e as requisições autenticadas via JSON Web Tokens (JWT). |
-| **RNF07** | Isolamento de Dados por Pastoral | A camada de regras de negócio deve garantir o isolamento estrito de dados entre coordenações, impedindo que um coordenador edite membros e escalas de pastorais alheias. |
+| **RNF 3.1** | **Interface Mobile-First para Formulário Público** | A tela de formulário com o *grid* de calendário e missas deve ser construída prioritariamente para dispositivos móveis (smartphones), com elementos de toque bem dimensionados, considerando que o acesso ocorrerá majoritariamente via WhatsApp. |
+| **RNF 3.2** | **Ergonomia do Painel Administrativo** | A listagem de membros no perfil de Coordenação/Pároco/Admin deve exibir, de forma clara, os membros separados por pastoral e expor de maneira acessível os botões de ação rápida (Visualizar, Editar Dados, Desativar Membro e Enviar Aviso). |
 
----
-
-### 5.4 Confiabilidade e Tolerância a Falhas
-
+### 5.4 Desempenho e Confiabilidade
 | Identificador | Nome do Requisito | Descrição |
 | :--- | :--- | :--- |
-| **RNF08** | Processamento Assíncrono de Mensagens e Rotinas | As rotinas temporais (geração de calendário, encerramento de formulários, disparos de 24h e envios via WhatsApp) devem ser gerenciadas por filas de execução assíncrona em background (ex.: Celery/Redis). |
-| **RNF09** | Resiliência e Fila de Retentativas no WhatsApp | O sistema deve implementar política de retentativas automáticas (retries) com backoff exponencial e log detalhado para falhas de entrega de mensagens no WhatsApp, prevendo tolerância a instabilidades da API. |
-
----
-
-### 5.5 Arquitetura, Tecnologias e Infraestrutura
-
-| Identificador | Nome do Requisito | Descrição |
-| :--- | :--- | :--- |
-| **RNF10** | Tecnologias do Ecossistema | O sistema deve ser desenvolvido com Backend em **Python / Django (Django REST Framework)**, Frontend em **Angular (TypeScript)** e Banco de Dados Relacional **PostgreSQL**. |
-| **RNF11** | Compatibilidade de Hospedagem em Baixo Custo | A arquitetura da aplicação deve ser projetada com foco em baixo consumo de recursos, permitindo execução estável em infraestrutura cloud gratuita ou de baixo custo (ex.: Oracle Cloud Free Tier ou VPS de baixo consumo). |
-| **RNF12** | Extensibilidade e Modularidade | O modelo de dados e a camada de serviços devem ser desacoplados e modulares, permitindo a adição de novas pastorais (Leitores, Ministros, Pastoral da Música) sem demandar refatoração do núcleo do sistema. |
+| **RNF 4.1** | **Tempo de Carregamento da Interface Pública** | A tela pública de seleção de disponibilidades deve ser leve, carregando e renderizando o grid de calendário em até 3 segundos em redes móveis 3G/4G. |
+| **RNF 4.2** | **Integridade na Escalação Manual** | Durante a finalização da escala, o sistema deve garantir atomicidade nas operações de banco de dados para evitar inconsistências, como permitir que um membro seja adicionado duas vezes à mesma missa durante a "escalação à força" pelo coordenador. |
 
 ---
 
@@ -288,12 +255,11 @@ Os requisitos não funcionais estabelecem os critérios de qualidade técnica, s
 
 | Risco Identificado | Probabilidade | Impacto | Severidade | Estratégia de Mitigação |
 | :--- | :---: | :---: | :---: | :--- |
-| **R01 — Instabilidade ou bloqueio da API não oficial do WhatsApp** | Alta | Alto | **Crítico** | Utilização de número exclusivo da paróquia, controle rigoroso de cadência de envio (*rate limit* com pausas entre mensagens), fila assíncrona com retentativas e disponibilização de link web como contingência. |
-| **R02 — Tratamento de dados de menores de idade (LGPD)** | Média | Alto | **Alto** | Coleta formal de termo de consentimento dos pais/responsáveis legais no ato do cadastro, comunicação direcionada também aos pais e armazenamento de dados estritamente necessários. |
-| **R03 — Prazo reduzido de vigência acadêmica (14 semanas)** | Média | Alto | **Alto** | Delimitação estrita do escopo ao piloto (Coroinhas e Acólitos), alocação de escalas por ordem de resposta (FIFO) e entregas em sprints quinzenais estruturadas. |
-| **R04 — Baixa adesão ou resistência inicial dos voluntários/pais** | Média | Médio | **Médio** | Formulário de disponibilidade ultra-simplificado e sem login; mensagens claras com botões diretos de confirmação no WhatsApp. |
-| **R05 — Indisponibilidade de infraestrutura cloud gratuita** | Baixa | Médio | **Médio** | Uso de contêineres Docker e configuração flexível para fácil migração entre provedores (Oracle Cloud, VPS econômica ou servidor local na paróquia). |
-| **R06 — Inconsistência de respostas no formulário** | Baixa | Alto | **Médio** | Bloqueio automático de concorrência e validação no backend que impede escalação de voluntários em horários colidentes. |
+| **R01 — Instabilidade da API não oficial do WhatsApp** | Alta | Alto | **Crítico** | Utilização de filas assíncronas (Celery/Redis) com política de retentativas para garantir a entrega dos *Magic Links* e notificações. |
+| **R02 — Tratamento de dados de menores de idade (LGPD)** | Média | Alto | **Alto** | Cadastro estruturado contendo os dados dos pais/responsáveis e isolamento de permissões restrito apenas aos líderes da pastoral correspondente. |
+| **R03 — Prazo reduzido de vigência acadêmica (14 semanas)** | Alta | Alto | **Alto** | Delimitação estrita do escopo ao MVP simplificado: remoção temporária de algoritmos complexos de escalação (rodízio/FIFO) em prol da alocação manual assistida pelos coordenadores. |
+| **R04 — Baixa adesão ou dificuldade técnica dos voluntários** | Média | Médio | **Médio** | Substituição total de login tradicional por *Magic Link* sem burocracia, enviando o usuário do WhatsApp direto para o *grid* de preenchimento. |
+| **R05 — Inconsistência na escala por escalação à força** | Baixa | Alto | **Médio** | Regras e restrições rígidas de integridade no banco de dados (RNF 4.2) para impedir que o coordenador duplique um membro no mesmo horário. |
 
 ---
 
@@ -307,7 +273,7 @@ graph LR
 
     subgraph Backend
         Django["Django REST Framework<br/>Python 3.11+"]
-        Celery["Celery Worker & Beat<br/>(Rotinas Temporais & Filas)"]
+        Celery["Celery Worker & Beat<br/>(Rotinas Temporais)"]
     end
 
     subgraph Armazenamento
@@ -316,124 +282,71 @@ graph LR
     end
 
     subgraph Servicos_Externos
-        WppAPI["Gateway WhatsApp<br/>(Evolution API / Baileys)"]
-        SMTP["Servidor SMTP<br/>(E-mail Transacional)"]
+        WppAPI["Gateway WhatsApp<br/>(Ex: Evolution API)"]
     end
 
     Angular -->|HTTPS / REST API + JWT| Django
     Django --> Postgres
     Django -->|Tarefas em Background| Redis
     Celery -->|Consome Filas| Redis
-    Celery -->|Disparos de Mensagens| WppAPI
-    Django -->|Recuperação de Senha| SMTP
+    Celery -->|Disparos e Limites Temporais| WppAPI
 ```
 
-### 7.1 Gateway de Integração com WhatsApp
-* **Tecnologia Adotada:** Gateway de mensageria via API HTTP REST / WebSockets (ex.: *Evolution API* ou biblioteca *Baileys*).
-* **Fluxo de Conexão:** Conexão via escaneamento de QR Code com número de telefone institucional da paróquia.
-* **Comunicação Ativa e Passiva:**
-  * *Disparos Ativos:* Envio de links de disponibilidade, convocações pós-publicação e lembretes de 24h via endpoints REST.
-  * *Webhooks Passivos:* Recepção de confirmações de entrega, leitura e respostas interativas dos usuários.
+### 7.1 Gateway de Mensageria (WhatsApp)
+* **Tecnologia:** Integração com serviço local ou cloud (como Evolution API ou Baileys) para realizar os disparos ativos de mensagens no privado.
+* **Uso:** Disparo automatizado dos *Magic Links* aos membros e notificação aos responsáveis de menores de idade.
 
-### 7.2 Fila de Tarefas Assíncronas e Agendador Temporal
-* **Broker & Cache:** Redis 7+ para armazenamento volátil de sessões e gerenciamento de filas de mensageria.
-* **Worker & Scheduler:** Celery + Celery Beat para execução periódica de rotinas de background:
-  * Geração mensal agendada do Calendário Litúrgico ($N$ dias antes do ciclo).
-  * Disparos agendados de lembretes aos pendentes e fechamento automático de formulários.
-  * Disparos diários de avisos de 24h pré-celebrações com verificação de integridade.
-
-### 7.3 Serviço de E-mail Transacional
-* **Finalidade:** Envio exclusivo de e-mails para recuperação de senha dos usuários com login (Pároco e Coordenadores).
-* **Protocolo:** Integração SMTP segura (TLS/SSL) através das bibliotecas nativas do Django.
-
-### 7.4 Infraestrutura e Ambiente de Hospedagem
-* **Hospedagem Piloto:** Máquina Virtual (VM) Linux Ubuntu Server 22.04 LTS em nuvem (Oracle Cloud Infrastructure Free Tier / VPS enxuta).
-* **Servidor Web e Proxy Reverso:** Nginx gerenciando certificados SSL gratuitos (Let's Encrypt / Certbot) e direcionando requisições ao Gunicorn (WSGI) e Angular.
+### 7.2 Fila de Tarefas e Temporalidade (Background Jobs)
+* **Celery + Redis:** Indispensáveis para controlar fluxos assíncronos que não podem travar as telas de carregamento do sistema.
+* **Uso no MVP:** Agendamento para o bloqueio/encerramento imperativo da edição do formulário do membro exatamente 5 dias após a emissão do link, além das políticas de *retry* do WhatsApp.
 
 ---
 
-## 8. Critérios de Aceitação e Plano de Lançamento
+## 8. Critérios de Aceitação e Plano de Lançamento (DoD)
 
-### 8.1 Critérios de Aceitação Globais (Definition of Done — DoD)
-Para que uma funcionalidade seja considerada pronta e homologada, ela deve atender aos seguintes critérios:
-1. **Conformidade de Alocação:** Toda vaga preenchida na escala prévia deve corresponder estritamente a um registro afirmativo de disponibilidade submetido pelo membro.
-2. **Respeito à Ordem Cronológica (FIFO):** A alocação deve obedecer à ordem temporal de envio das respostas para cada celebração.
-3. **Ausência de Conflito de Horário:** Nenhum membro pode ser escalado simultaneamente em duas celebrações que ocorram no mesmo horário.
-4. **Dupla Aprovação Mandatória:** Nenhuma escala pode ser divulgada ou disparada aos membros sem antes obter a validação formal do Coordenador e a aprovação definitiva do Pároco.
-5. **Privacidade e LGPD:** As mensagens destinadas a voluntários menores de idade devem ser obrigatoriamente replicadas/direcionadas ao número do responsável cadastrado.
-6. **Responsividade Garantida:** O formulário de disponibilidade e as telas de confirmação devem ser 100% utilizáveis em telas mobile de até 360px de largura sem distorção.
+Para que a versão MVP deste ciclo do projeto integrador seja considerada completa e homologada (Definition of Done), os critérios abaixo devem ser cumpridos:
 
-### 8.2 Estratégia de Testes e Homologação
-* **Testes Automatizados Unitários e de Integração:** Cobertura de testes no Django para as regras de validação de datas, alocação FIFO, remoção em cascata de membros inativos e isolamento de permissões (RBAC).
-* **Testes de Homologação com Usuários Reais:** Condução de sessões de teste assistidas com o Pároco e os Coordenadores de Coroinhas e Acólitos do Santuário Nossa Senhora de Fátima.
+1. **Homologação Pastoral Obrigatória:** Nenhum voluntário pode receber o formulário de disponibilidade ou figurar em escalas sem que o Pároco tenha aprovado formalmente o seu cadastro no painel.
+2. **Ciclo Estrito de Aprovação:** A autonomia do Coordenador limita-se à criação da proposta; a publicação oficial da escala ou calendário litúrgico depende da aprovação final (duplo check) do Pároco.
+3. **Vigência do Magic Link (5 dias):** O sistema deve invalidar acessos a *Magic Links* fora do período estipulado de 5 dias corridos ou assim que o status da escala associada for atualizado para `'publicada'`.
+4. **Robustez na Escalação à Força:** Coordenadores têm permissão para ignorar ausência de disponibilidade e adicionar um membro ("à força") à escala de uma missa, desde que o sistema o impeça de alocá-lo mais de uma vez na mesma celebração.
+5. **Isolamento da Interface Pública:** O formulário público no celular não pode conceder, em hipótese alguma, acesso indevido à listagem de outros membros, edição do calendário ou acesso a relatórios.
 
-### 8.3 Plano de Lançamento Piloto
-* **Semana 1:** Cadastro inicial de membros e parametrização das grades recorrentes junto aos coordenadores.
-* **Semana 2:** Disparo do primeiro ciclo de coleta de disponibilidade via WhatsApp com formulário web.
-* **Semana 3:** Geração da escala piloto por ordem de resposta, revisão pelos coordenadores e homologação pelo Pároco.
-* **Semana 4:** Disparo das convocações, acompanhamento das taxas de confirmação de ciência e disparos de 24h.
+### 8.1 Plano de Lançamento Piloto
+* **Semana 1:** Setup inicial com cadastro de coordenadores; coordenadores inserem os membros e responsáveis; Padre homologa cadastros.
+* **Semana 2:** Coordenação elabora e submete a grade de celebrações ao Padre. Com o calendário aprovado, o sistema dispara os Links de WhatsApp e aguarda o prazo de 5 dias.
+* **Semana 3:** Coordenadores recebem a consolidação visual de disponibilidades, alocam os voluntários nas missas (com escalação à força nas lacunas) e submetem a escala prévia.
+* **Semana 4:** Padre publica a escala final. Membros consultam a aprovação pública pelo link. Coordenação monitora relatórios de déficit em missas.
 
 ---
 
 ## 9. Métricas de Sucesso (KPIs)
 
-O sucesso do produto será medido através dos seguintes indicadores-chave de desempenho:
+O ganho real da paróquia ao abandonar a rotina de papéis/planilhas será mensurado por:
 
-```
-+-------------------------------------------------------------------------------+
-|                             METRICAS DE SUCESSO                               |
-+------------------------------------+-------------------+----------------------+
-| Indicador (KPI)                    | Situação Atual    | Meta com o Sistema   |
-+------------------------------------+-------------------+----------------------+
-| Tempo de montagem da escala        | ~12h / mês        | < 1 hora / mês   |
-| Tempo de coleta de disponibilidade | 5 a 7 dias        | < 5 dias |
-| Taxa de confirmação de ciência     | Não mensurada     | >= 85% em 76 horas horas   |
-| Erros de sobreposição / conflitos  | Ocorrem           | 0% (Eliminação total)|
-| Esquecimento de escalas            | Frequente         | Redução de >= 70%    |
-+------------------------------------+-------------------+----------------------+
-```
-
-1. **Redução Drástica do Esforço Manual:** Reduzir o tempo de elaboração da escala de 12 horas mensais para menos de 1 hora por pastoral.
-2. **Velocidade de Adesão:** Atingir $\ge 80\%$ das respostas de disponibilidade nas primeiras 5 dias após o envio do link.
-3. **Engajamento e Confirmação de Ciência:** Obter no mínimo $85\%$ de confirmações de ciência registradas no sistema antes das celebrações.
-4. **Precisão e Confiabilidade:** Eliminação completa ($0\%$) de convocações com horários conflitantes ou em dias que o membro não declarou disponibilidade.
+| Indicador (KPI) | Cenário Anterior | Meta do Novo MVP |
+| :--- | :--- | :--- |
+| **Tempo gasto na montagem da escala** | ~12h mensais de esforço manual | **< 3 horas mensais** (Graças à consolidação online e visualização unificada) |
+| **Taxa de engajamento (Disponibilidade)** | Coleta imprecisa por forms genéricos | **$\ge 85\%$ de respostas** garantidas dentro do limite rígido de 5 dias |
+| **Erros de sobreposição / choques** | Frequentes por falha humana | **$0\%$** (O sistema bloqueia duplicidade técnica) |
+| **Auditoria e Visualização de Déficits** | Exigia recontagem braçal constante | **Imediata**, atualizada em tempo real nos Relatórios de coordenação |
 
 ---
 
 ## 10. Cronograma e Marcos de Entrega
 
-O cronograma do projeto está organizado em 4 fases sequenciais durante o segundo semestre letivo de 2026:
+O cronograma acadêmico e técnico do projeto está organizado em 4 fases sequenciais (Segundo Semestre de 2026):
 
-```
-+-----------------------------------------------------------------------------------------+
-|                                  CRONOGRAMA DO PROJETO                                  |
-+--------+------------------------------------+-------------------+-----------------------+
-| Fase   | Descrição                          | Período           | Principais Entregas   |
-+--------+------------------------------------+-------------------+-----------------------+
-| Fase 1 | Iniciação e Requisitos             | 03/08 a 06/09/2026| PRD, BPMN, Casos Uso  |
-| Fase 2 | Modelagem e Arquitetura            | 07/09 a 27/09/2026| DER, Wireframes, REST |
-| Fase 3 | Desenvolvimento do Protótipo (MVP) | 28/09 a 25/10/2026| Django, Angular, Wpp  |
-| Fase 4 | Testes, Validação e Entrega        | 26/10 a 09/11/2026| Homologação e Artigo  |
-+--------+------------------------------------+-------------------+-----------------------+
-```
-
-* **Fase 1: Iniciação, Contextualização e Levantamento de Requisitos (03/08 a 06/09/2026)**
-  * Entrevistas com stakeholders do Santuário Nossa Senhora de Fátima.
-  * Elaboração do Documento de Requisitos de Produto (PRD) e especificação de regras de negócio.
-  * Mapeamento dos 4 processos em diagramas BPMN.
-
-* **Fase 2: Modelagem e Projeto do Sistema (07/09 a 27/09/2026)**
-  * Projeto de Banco de Dados Relacional (MER/DER) no PostgreSQL.
-  * Diagramas de Classes, Casos de Uso e Arquitetura de APIs RESTful.
-  * Construção de protótipos de baixa e alta fidelidade (Wireframes responsivos).
-
-* **Fase 3: Desenvolvimento do Protótipo Funcional (28/09 a 25/10/2026)**
-  * Implementação da API Backend em Python/Django com autenticação JWT e controle de acesso RBAC.
-  * Implementação do Frontend em Angular com design responsivo *mobile-first*.
-  * Integração com Gateway de WhatsApp e configuração de filas assíncronas com Celery/Redis.
-  * Implementação da rotina de alocação por ordem de resposta (FIFO) e exportação em PDF.
-
+* **Fase 1: Iniciação e Requisitos (03/08 a 06/09/2026)**
+  * Entrevistas e refinamento de escopo (Substituição de alocação automática por assistida).
+  * Elaboração do PRD (MVP) e mapeamento dos casos de uso.
+* **Fase 2: Modelagem e Arquitetura (07/09 a 27/09/2026)**
+  * Projeto de Banco de Dados Relacional adaptado para *Magic Links* e RBAC.
+  * Wireframes responsivos da visão móvel (membro) e desktop (padre/coordenador).
+* **Fase 3: Desenvolvimento do Protótipo Funcional MVP (28/09 a 25/10/2026)**
+  * Construção da API (Django) com regras de segurança e Frontend Mobile-First (Angular).
+  * Integração com mensageria para disparo WhatsApp e gerenciamento assíncrono (Celery/Redis).
+  * Desenvolvimento do *grid* de disponibilidade e consolidador para montagem manual da escala.
 * **Fase 4: Testes, Validação e Entrega Final (26/10 a 09/11/2026)**
-  * Execução dos testes com os coordenadores e pároco das pastorais de Coroinhas e Acólitos.
-  * Ajustes finais de usabilidade e performance.
-  * Elaboração do relatório técnico final, artigo acadêmico e apresentação do Projeto Integrador.
+  * Homologação funcional assistida no Santuário Nossa Senhora de Fátima.
+  * Submissão do relatório técnico final, artigo acadêmico e apresentação de TCC / Projeto Integrador.
