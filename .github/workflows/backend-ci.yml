@@ -1,0 +1,108 @@
+# CI do backend (Django) — roda a cada Pull Request e a cada push na develop/master.
+#
+# Etapas:
+#   1. lint   : ruff (estilo e erros comuns), com as regras de backend/ruff.toml.
+#   2. testes : sobe um PostgreSQL 16, aplica as migrations, confere se falta
+#               migration e roda os testes das issues já entregues
+#               (lista em backend/tests/issues-entregues.txt).
+#
+# Para BLOQUEAR o merge quando falhar: Settings → Branches → regra da develop →
+# "Require status checks to pass" → marcar "backend / testes".
+
+name: backend
+
+on:
+  pull_request:
+    branches: [develop, master]
+    paths: ["backend/**", ".github/workflows/backend-ci.yml"]
+  push:
+    branches: [develop, master]
+    paths: ["backend/**", ".github/workflows/backend-ci.yml"]
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.16.8
+      - run: ruff check .
+
+  testes:
+    name: testes
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: paroquia_test
+          POSTGRES_USER: paroquia
+          # Banco descartável, só acessível dentro desta máquina temporária: dispensa senha.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U paroquia"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Ajuste os nomes para os que o settings.py ler (issue #S1-BE-01).
+      DJANGO_SETTINGS_MODULE: config.settings
+      DJANGO_SECRET_KEY: ci-${{ github.run_id }}-${{ github.sha }}
+      DJANGO_DEBUG: "false"
+      DB_ENGINE: postgres
+      DB_NAME: paroquia
+      DB_USER: paroquia
+      DB_PASSWORD: ""
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      WHATSAPP_BACKEND: console
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Backend existe?
+        id: existe
+        run: |
+          if [ -f manage.py ]; then echo "sim=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::backend/manage.py ainda não existe (issue #S1-BE-01) — nada a testar."; fi
+
+      - uses: actions/setup-python@v5
+        if: steps.existe.outputs.sim == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Instalar dependências
+        if: steps.existe.outputs.sim == 'true'
+        run: pip install -r requirements-dev.txt
+
+      - name: Falta alguma migration?
+        if: steps.existe.outputs.sim == 'true'
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Testes das issues entregues
+        if: steps.existe.outputs.sim == 'true'
+        run: |
+          TAGS=$(grep -vE '^\s*(#|$)' tests/issues-entregues.txt | sed 's/^\s*/--tag=/' | tr '\n' ' ')
+          if [ -z "$TAGS" ]; then
+            echo "::notice::Nenhuma issue marcada como entregue em tests/issues-entregues.txt."
+            exit 0
+          fi
+          echo "Rodando: $TAGS"
+          python manage.py test tests $TAGS --parallel --verbosity 2
+
+      - name: Situação da suíte inteira (informativo, não bloqueia)
+        if: steps.existe.outputs.sim == 'true'
+        continue-on-error: true
+        run: python manage.py test tests --parallel 2>&1 | tail -n 5
