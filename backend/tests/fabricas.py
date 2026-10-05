@@ -1,0 +1,101 @@
+"""Fábricas de dados de teste.
+
+Os NOMES DE CAMPOS abaixo vêm dos checklists das issues (S1-BE-02, S1-BE-03,
+S2-BE-01, S2-BE-02, S3-BE-01, S3-BE-02, S3-BE-03). É o único lugar da suíte que
+conhece o formato dos modelos: se a implementação usar outro nome de campo,
+ajuste só aqui.
+"""
+
+from datetime import date, datetime, time, timedelta
+
+from django.utils import timezone
+
+from .interfaces import carregar
+
+# ------------------------------------------------------------------ valores das issues
+ADMIN, PADRE, COORDENADOR = "ADMIN", "PADRE", "COORDENADOR"            # S1-BE-02
+PENDENTE, ATIVO, INATIVO, REJEITADO = "PENDENTE", "ATIVO", "INATIVO", "REJEITADO"  # S1-BE-03
+CAL_RASCUNHO, CAL_PENDENTE, CAL_PUBLICADO, CAL_CANCELADO = (               # S2-BE-01
+    "RASCUNHO", "PENDENTE_APROVACAO", "PUBLICADO", "CANCELADO")
+ESC_RASCUNHO, ESC_PENDENTE, ESC_PUBLICADA, ESC_CANCELADA = (               # S3-BE-03
+    "RASCUNHO", "PENDENTE_HOMOLOGACAO", "PUBLICADA", "CANCELADA")
+AUTOMATICA, MANUAL, FORCADO = "AUTOMATICA", "MANUAL", "FORCADO"           # S3-BE-02
+MAGIC_LINK = "MAGIC_LINK"                                                   # S3-BE-01
+
+SENHA = "Senha-Forte-2026"
+
+
+def M(nome):
+    """Modelo/peça da aplicação pelo nome (ver interfaces.CAMINHOS)."""
+    return carregar(nome)
+
+
+def quando(ano, mes, dia, hora=19, minuto=0):
+    """datetime com fuso do projeto (settings.TIME_ZONE)."""
+    return timezone.make_aware(datetime(ano, mes, dia, hora, minuto))
+
+
+# ------------------------------------------------------------------ pessoas
+def pastoral(nome):
+    return M("Pastoral").objects.create(nome=nome)
+
+
+def usuario(email, perfil, pastoral=None, nome=None):
+    return M("Usuario").objects.create_user(
+        email=email, password=SENHA, nome=nome or email.split("@")[0].title(),
+        perfil=perfil, pastoral=pastoral,
+    )
+
+
+def responsavel(nome="Ana Souza", telefone="+5563999990002", grau_parentesco="MÃE"):
+    return M("ResponsavelLegal").objects.create(nome=nome, telefone=telefone, grau_parentesco=grau_parentesco)
+
+
+def membro(nome, pastoral, status=ATIVO, telefone="+5563999990001", nascimento=date(2000, 1, 1), resp=None, **extra):
+    return M("Membro").objects.create(
+        nome=nome, data_nascimento=nascimento, telefone=telefone, pastoral=pastoral,
+        status=status, consentimento_lgpd=True, responsavel=resp, **extra,
+    )
+
+
+def menor(nome, pastoral, status=ATIVO, telefone="+5563999990011", resp=None):
+    hoje = date.today()
+    nasc = date(hoje.year - 12, 1, 1)
+    return membro(nome, pastoral, status=status, telefone=telefone, nascimento=nasc, resp=resp or responsavel())
+
+
+# ------------------------------------------------------------------ calendário e missas
+def calendario(ano=2026, mes=11, status=CAL_RASCUNHO, descricao=""):
+    return M("CalendarioLiturgico").objects.create(ano=ano, mes=mes, status=status, descricao=descricao)
+
+
+def config_grade(dia_semana, horario, titulo="Missa", vagas_coroinhas=4, vagas_acolitos=2, is_solene=False):
+    return M("ConfiguracaoTipoMissa").objects.create(
+        dia_semana=dia_semana, horario=horario, titulo_padrao=titulo,
+        vagas_coroinhas=vagas_coroinhas, vagas_acolitos=vagas_acolitos, is_solene=is_solene,
+    )
+
+
+def missa(cal, data_hora, titulo="Missa", vagas_coroinhas=2, vagas_acolitos=2, esporadica=False, is_solene=False):
+    return M("Missa").objects.create(
+        calendario=cal, data_hora=data_hora, titulo=titulo, vagas_coroinhas=vagas_coroinhas,
+        vagas_acolitos=vagas_acolitos, esporadica=esporadica, is_solene=is_solene,
+    )
+
+
+# ------------------------------------------------------------------ escala, disponibilidade, escalação
+def escala(cal, pastoral, status=ESC_RASCUNHO):
+    return M("EscalaMes").objects.create(calendario=cal, pastoral=pastoral, status=status)
+
+
+def disponibilidade(membro_, missa_, data_resposta=None):
+    return M("Disponibilidade").objects.create(
+        membro=membro_, missa=missa_, data_resposta=data_resposta or timezone.now(), origem=MAGIC_LINK,
+    )
+
+
+def escalacao(missa_, membro_, tipo=AUTOMATICA, data_ciencia=None):
+    return M("Escalacao").objects.create(missa=missa_, membro=membro_, tipo_alocacao=tipo, data_ciencia=data_ciencia)
+
+
+__all__ = [n for n in dir() if not n.startswith("_")] + ["date", "datetime", "time", "timedelta"]
