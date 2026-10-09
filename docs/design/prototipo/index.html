@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#F4F5F7; --surface:#FFFFFF; --surface-2:#F8F9FB; --line:#E3E6EB; --line-2:#D0D5DD;
+    --ink:#0E1A2E; --ink-2:#344054; --muted:#5B6576; --placeholder:#6B7483;
+    --navy:#16305A; --navy-h:#0F2446; --navy-side:#12284C; --navy-50:#EEF2F8; --navy-100:#DCE3EF;
+    --gold:#C99A3F; --gold-ink:#855E12; --gold-50:#FBF5E8; --gold-200:#EDDDB6;
+    --green:#16794A; --green-50:#EBF6F0; --green-200:#C3E4D2;
+    --red:#B42318; --red-50:#FEF1EF; --red-200:#F6CEC8;
+    --r:8px; --r-lg:12px;
+    --sh-1:0 1px 2px rgba(16,24,40,.05);
+    --sh-2:0 4px 12px -2px rgba(16,24,40,.08), 0 2px 4px -2px rgba(16,24,40,.05);
+    --sh-3:0 20px 40px -8px rgba(14,26,46,.25), 0 8px 16px -8px rgba(14,26,46,.15);
+    --ease:cubic-bezier(.22,1,.36,1);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased; font-feature-settings:'cv11','ss01'; }
+  ::selection { background:var(--navy-100); color:var(--navy); }
+  a { color:var(--navy); text-decoration:none; }
+  a:hover { text-decoration:underline; text-underline-offset:3px; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  ::placeholder { color:var(--placeholder); opacity:1; }
+  .num { font-variant-numeric:tabular-nums; }
+  :focus-visible { outline:none; box-shadow:0 0 0 3px rgba(22,48,90,.28); }
+  .side :focus-visible, .btn-primary:focus-visible, .m-hd :focus-visible, .chip.on:focus-visible { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--gold); }
+  .nav-i:focus-visible { box-shadow:inset 0 0 0 2px var(--gold); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+
+  /* scrollbars */
+  .scroll { scrollbar-width:thin; scrollbar-color:var(--line-2) transparent; }
+  .scroll::-webkit-scrollbar { width:8px; } .scroll::-webkit-scrollbar-thumb { background:var(--line-2); border-radius:8px; border:2px solid var(--surface); }
+
+  /* icons */
+  .ic { display:inline-block; width:16px; height:16px; flex:0 0 auto; background-color:currentColor; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; -webkit-mask-size:contain; mask-size:contain; -webkit-mask-position:center; mask-position:center; }
+  .ic.sm { width:14px; height:14px; } .ic.lg { width:20px; height:20px; } .ic.xl { width:24px; height:24px; }
+  .i-users{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='9'%20cy='7'%20r='4'/%3E%3Cpath%20d='M22%2021v-2a4%204%200%200%200-3-3.87'/%3E%3Cpath%20d='M16%203.13a4%204%200%200%201%200%207.75'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='9'%20cy='7'%20r='4'/%3E%3Cpath%20d='M22%2021v-2a4%204%200%200%200-3-3.87'/%3E%3Cpath%20d='M16%203.13a4%204%200%200%201%200%207.75'/%3E%3C/svg%3E")}
+.i-user-plus{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='9'%20cy='7'%20r='4'/%3E%3Cpath%20d='M19%208v6'/%3E%3Cpath%20d='M22%2011h-6'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='9'%20cy='7'%20r='4'/%3E%3Cpath%20d='M19%208v6'/%3E%3Cpath%20d='M22%2011h-6'/%3E%3C/svg%3E")}
+.i-grid{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='3'%20width='7'%20height='9'%20rx='1'/%3E%3Crect%20x='14'%20y='3'%20width='7'%20height='5'%20rx='1'/%3E%3Crect%20x='14'%20y='12'%20width='7'%20height='9'%20rx='1'/%3E%3Crect%20x='3'%20y='16'%20width='7'%20height='5'%20rx='1'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='3'%20width='7'%20height='9'%20rx='1'/%3E%3Crect%20x='14'%20y='3'%20width='7'%20height='5'%20rx='1'/%3E%3Crect%20x='14'%20y='12'%20width='7'%20height='9'%20rx='1'/%3E%3Crect%20x='3'%20y='16'%20width='7'%20height='5'%20rx='1'/%3E%3C/svg%3E")}
+.i-list{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%206h11'/%3E%3Cpath%20d='M9%2012h11'/%3E%3Cpath%20d='M9%2018h11'/%3E%3Cpath%20d='M4%206h.01'/%3E%3Cpath%20d='M4%2012h.01'/%3E%3Cpath%20d='M4%2018h.01'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%206h11'/%3E%3Cpath%20d='M9%2012h11'/%3E%3Cpath%20d='M9%2018h11'/%3E%3Cpath%20d='M4%206h.01'/%3E%3Cpath%20d='M4%2012h.01'/%3E%3Cpath%20d='M4%2018h.01'/%3E%3C/svg%3E")}
+.i-calendar{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='4'%20width='18'%20height='18'%20rx='2'/%3E%3Cpath%20d='M16%202v4'/%3E%3Cpath%20d='M8%202v4'/%3E%3Cpath%20d='M3%2010h18'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='4'%20width='18'%20height='18'%20rx='2'/%3E%3Cpath%20d='M16%202v4'/%3E%3Cpath%20d='M8%202v4'/%3E%3Cpath%20d='M3%2010h18'/%3E%3C/svg%3E")}
+.i-zap{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M13%202%203%2014h9l-1%208%2010-12h-9l1-8z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M13%202%203%2014h9l-1%208%2010-12h-9l1-8z'/%3E%3C/svg%3E")}
+.i-chart{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%203v18h18'/%3E%3Cpath%20d='M8%2017v-5'/%3E%3Cpath%20d='M13%2017V8'/%3E%3Cpath%20d='M18%2017v-9'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%203v18h18'/%3E%3Cpath%20d='M8%2017v-5'/%3E%3Cpath%20d='M13%2017V8'/%3E%3Cpath%20d='M18%2017v-9'/%3E%3C/svg%3E")}
+.i-shield{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2022s8-4%208-10V5l-8-3-8%203v7c0%206%208%2010%208%2010z'/%3E%3Cpath%20d='m9%2012%202%202%204-4'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2022s8-4%208-10V5l-8-3-8%203v7c0%206%208%2010%208%2010z'/%3E%3Cpath%20d='m9%2012%202%202%204-4'/%3E%3C/svg%3E")}
+.i-bell{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M6%208a6%206%200%200%201%2012%200c0%207%203%209%203%209H3s3-2%203-9'/%3E%3Cpath%20d='M10.3%2021a1.94%201.94%200%200%200%203.4%200'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M6%208a6%206%200%200%201%2012%200c0%207%203%209%203%209H3s3-2%203-9'/%3E%3Cpath%20d='M10.3%2021a1.94%201.94%200%200%200%203.4%200'/%3E%3C/svg%3E")}
+.i-search{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='11'%20cy='11'%20r='7'/%3E%3Cpath%20d='m21%2021-4.3-4.3'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='11'%20cy='11'%20r='7'/%3E%3Cpath%20d='m21%2021-4.3-4.3'/%3E%3C/svg%3E")}
+.i-eye{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M2%2012s3.6-7%2010-7%2010%207%2010%207-3.6%207-10%207S2%2012%202%2012z'/%3E%3Ccircle%20cx='12'%20cy='12'%20r='3'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M2%2012s3.6-7%2010-7%2010%207%2010%207-3.6%207-10%207S2%2012%202%2012z'/%3E%3Ccircle%20cx='12'%20cy='12'%20r='3'/%3E%3C/svg%3E")}
+.i-pencil{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M17%203a2.85%202.85%200%201%201%204%204L7.5%2020.5%202%2022l1.5-5.5z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M17%203a2.85%202.85%200%201%201%204%204L7.5%2020.5%202%2022l1.5-5.5z'/%3E%3C/svg%3E")}
+.i-message{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2011.5a8.38%208.38%200%200%201-.9%203.8%208.5%208.5%200%200%201-7.6%204.7%208.38%208.38%200%200%201-3.8-.9L3%2021l1.9-5.7a8.38%208.38%200%200%201-.9-3.8%208.5%208.5%200%200%201%204.7-7.6%208.38%208.38%200%200%201%203.8-.9h.5a8.48%208.48%200%200%201%208%208v.5z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2011.5a8.38%208.38%200%200%201-.9%203.8%208.5%208.5%200%200%201-7.6%204.7%208.38%208.38%200%200%201-3.8-.9L3%2021l1.9-5.7a8.38%208.38%200%200%201-.9-3.8%208.5%208.5%200%200%201%204.7-7.6%208.38%208.38%200%200%201%203.8-.9h.5a8.48%208.48%200%200%201%208%208v.5z'/%3E%3C/svg%3E")}
+.i-check{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M20%206%209%2017l-5-5'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M20%206%209%2017l-5-5'/%3E%3C/svg%3E")}
+.i-x{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M18%206%206%2018'/%3E%3Cpath%20d='m6%206%2012%2012'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M18%206%206%2018'/%3E%3Cpath%20d='m6%206%2012%2012'/%3E%3C/svg%3E")}
+.i-file{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M14.5%202H6a2%202%200%200%200-2%202v16a2%202%200%200%200%202%202h12a2%202%200%200%200%202-2V7.5z'/%3E%3Cpath%20d='M14%202v6h6'/%3E%3Cpath%20d='M16%2013H8'/%3E%3Cpath%20d='M16%2017H8'/%3E%3Cpath%20d='M10%209H8'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M14.5%202H6a2%202%200%200%200-2%202v16a2%202%200%200%200%202%202h12a2%202%200%200%200%202-2V7.5z'/%3E%3Cpath%20d='M14%202v6h6'/%3E%3Cpath%20d='M16%2013H8'/%3E%3Cpath%20d='M16%2017H8'/%3E%3Cpath%20d='M10%209H8'/%3E%3C/svg%3E")}
+.i-chevron-right{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m9%2018%206-6-6-6'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m9%2018%206-6-6-6'/%3E%3C/svg%3E")}
+.i-chevron-down{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m6%209%206%206%206-6'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m6%209%206%206%206-6'/%3E%3C/svg%3E")}
+.i-arrow-left{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M19%2012H5'/%3E%3Cpath%20d='m12%2019-7-7%207-7'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M19%2012H5'/%3E%3Cpath%20d='m12%2019-7-7%207-7'/%3E%3C/svg%3E")}
+.i-log-out{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%2021H5a2%202%200%200%201-2-2V5a2%202%200%200%201%202-2h4'/%3E%3Cpath%20d='m16%2017%205-5-5-5'/%3E%3Cpath%20d='M21%2012H9'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%2021H5a2%202%200%200%201-2-2V5a2%202%200%200%201%202-2h4'/%3E%3Cpath%20d='m16%2017%205-5-5-5'/%3E%3Cpath%20d='M21%2012H9'/%3E%3C/svg%3E")}
+.i-lock{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='11'%20width='18'%20height='11'%20rx='2'/%3E%3Cpath%20d='M7%2011V7a5%205%200%200%201%2010%200v4'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='11'%20width='18'%20height='11'%20rx='2'/%3E%3Cpath%20d='M7%2011V7a5%205%200%200%201%2010%200v4'/%3E%3C/svg%3E")}
+.i-download{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'/%3E%3Cpath%20d='m7%2010%205%205%205-5'/%3E%3Cpath%20d='M12%2015V3'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'/%3E%3Cpath%20d='m7%2010%205%205%205-5'/%3E%3Cpath%20d='M12%2015V3'/%3E%3C/svg%3E")}
+.i-send{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m22%202-7%2020-4-9-9-4z'/%3E%3Cpath%20d='M22%202%2011%2013'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m22%202-7%2020-4-9-9-4z'/%3E%3Cpath%20d='M22%202%2011%2013'/%3E%3C/svg%3E")}
+.i-info{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='10'/%3E%3Cpath%20d='M12%2016v-4'/%3E%3Cpath%20d='M12%208h.01'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='10'/%3E%3Cpath%20d='M12%2016v-4'/%3E%3Cpath%20d='M12%208h.01'/%3E%3C/svg%3E")}
+.i-alert{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m21.73%2018-8-14a2%202%200%200%200-3.48%200l-8%2014A2%202%200%200%200%204%2021h16a2%202%200%200%200%201.73-3z'/%3E%3Cpath%20d='M12%209v4'/%3E%3Cpath%20d='M12%2017h.01'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m21.73%2018-8-14a2%202%200%200%200-3.48%200l-8%2014A2%202%200%200%200%204%2021h16a2%202%200%200%200%201.73-3z'/%3E%3Cpath%20d='M12%209v4'/%3E%3Cpath%20d='M12%2017h.01'/%3E%3C/svg%3E")}
+.i-clock{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='10'/%3E%3Cpath%20d='M12%206v6l4%202'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='10'/%3E%3Cpath%20d='M12%206v6l4%202'/%3E%3C/svg%3E")}
+.i-cross{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%203v18'/%3E%3Cpath%20d='M7%208h10'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%203v18'/%3E%3Cpath%20d='M7%208h10'/%3E%3C/svg%3E")}
+.i-upload{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'/%3E%3Cpath%20d='m17%208-5-5-5%205'/%3E%3Cpath%20d='M12%203v12'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'/%3E%3Cpath%20d='m17%208-5-5-5%205'/%3E%3Cpath%20d='M12%203v12'/%3E%3C/svg%3E")}
+.i-user-minus{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='9'%20cy='7'%20r='4'/%3E%3Cpath%20d='M22%2011h-6'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='9'%20cy='7'%20r='4'/%3E%3Cpath%20d='M22%2011h-6'/%3E%3C/svg%3E")}
+.i-phone{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='5'%20y='2'%20width='14'%20height='20'%20rx='2'/%3E%3Cpath%20d='M12%2018h.01'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='5'%20y='2'%20width='14'%20height='20'%20rx='2'/%3E%3Cpath%20d='M12%2018h.01'/%3E%3C/svg%3E")}
+.i-monitor{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='2'%20y='3'%20width='20'%20height='14'%20rx='2'/%3E%3Cpath%20d='M8%2021h8'/%3E%3Cpath%20d='M12%2017v4'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='2'%20y='3'%20width='20'%20height='14'%20rx='2'/%3E%3Cpath%20d='M8%2021h8'/%3E%3Cpath%20d='M12%2017v4'/%3E%3C/svg%3E")}
+.i-map-pin{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M20%2010c0%206-8%2012-8%2012s-8-6-8-12a8%208%200%200%201%2016%200z'/%3E%3Ccircle%20cx='12'%20cy='10'%20r='3'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M20%2010c0%206-8%2012-8%2012s-8-6-8-12a8%208%200%200%201%2016%200z'/%3E%3Ccircle%20cx='12'%20cy='10'%20r='3'/%3E%3C/svg%3E")}
+.i-plus{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%205v14'/%3E%3Cpath%20d='M5%2012h14'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%205v14'/%3E%3Cpath%20d='M5%2012h14'/%3E%3C/svg%3E")}
+.i-star{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m12%202%203.09%206.26L22%209.27l-5%204.87%201.18%206.88L12%2017.77l-6.18%203.25L7%2014.14%202%209.27l6.91-1.01z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m12%202%203.09%206.26L22%209.27l-5%204.87%201.18%206.88L12%2017.77l-6.18%203.25L7%2014.14%202%209.27l6.91-1.01z'/%3E%3C/svg%3E")}
+.i-sun{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='4'/%3E%3Cpath%20d='M12%202v2'/%3E%3Cpath%20d='M12%2020v2'/%3E%3Cpath%20d='m4.93%204.93%201.41%201.41'/%3E%3Cpath%20d='m17.66%2017.66%201.41%201.41'/%3E%3Cpath%20d='M2%2012h2'/%3E%3Cpath%20d='M20%2012h2'/%3E%3Cpath%20d='m6.34%2017.66-1.41%201.41'/%3E%3Cpath%20d='m19.07%204.93-1.41%201.41'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='4'/%3E%3Cpath%20d='M12%202v2'/%3E%3Cpath%20d='M12%2020v2'/%3E%3Cpath%20d='m4.93%204.93%201.41%201.41'/%3E%3Cpath%20d='m17.66%2017.66%201.41%201.41'/%3E%3Cpath%20d='M2%2012h2'/%3E%3Cpath%20d='M20%2012h2'/%3E%3Cpath%20d='m6.34%2017.66-1.41%201.41'/%3E%3Cpath%20d='m19.07%204.93-1.41%201.41'/%3E%3C/svg%3E")}
+
+
+  /* type */
+  .h1 { font-size:24px; line-height:32px; font-weight:600; letter-spacing:-.018em; margin:0; color:var(--ink); }
+  .h2 { font-size:16px; line-height:24px; font-weight:600; letter-spacing:-.006em; margin:0; color:var(--ink); }
+  .h3 { font-size:14px; line-height:20px; font-weight:600; margin:0; color:var(--ink); }
+  .sub { color:var(--muted); font-size:14px; margin:4px 0 0; }
+  .small { font-size:13px; color:var(--muted); }
+  .xs { font-size:12px; color:var(--muted); }
+  .label { font-size:13px; font-weight:500; color:var(--ink-2); margin-bottom:6px; display:block; }
+  .req { color:var(--red); margin-left:2px; }
+  .mono { font-family:ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size:12.5px; }
+
+  /* buttons */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:36px; padding:0 14px; border-radius:var(--r); border:1px solid transparent; font-size:14px; font-weight:500; white-space:nowrap; transition:background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), box-shadow .15s var(--ease); }
+  .btn-primary { background:var(--navy); color:#fff; box-shadow:var(--sh-1); }
+  .btn-primary:hover { background:var(--navy-h); }
+  .btn-secondary { background:var(--surface); color:var(--ink-2); border-color:var(--line-2); box-shadow:var(--sh-1); }
+  .btn-secondary:hover { background:var(--surface-2); color:var(--ink); }
+  .btn-ghost { background:transparent; color:var(--ink-2); }
+  .btn-ghost:hover { background:rgba(16,24,40,.05); }
+  .btn-danger { background:var(--red); color:#fff; }
+  .btn-danger:hover { background:#9A1D14; }
+  .btn-danger-soft { background:var(--surface); color:var(--red); border-color:var(--red-200); }
+  .btn-danger-soft:hover { background:var(--red-50); }
+  .btn-gold { background:var(--gold-50); color:var(--gold-ink); border-color:var(--gold-200); }
+  .btn-gold:hover { background:#F6EBD3; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; box-shadow:none; }
+  .btn-primary:disabled:hover { background:var(--navy); }
+  .btn-sm { height:30px; padding:0 10px; font-size:13px; gap:6px; }
+  .btn-lg { height:44px; padding:0 18px; font-size:15px; }
+  .btn-block { width:100%; }
+  .icon-btn { width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--r); border:1px solid transparent; background:transparent; color:var(--muted); transition:background-color .15s, color .15s; }
+  .icon-btn:hover { background:rgba(16,24,40,.06); color:var(--ink); }
+
+  /* inputs */
+  .input { width:100%; height:40px; padding:0 12px; border:1px solid var(--line-2); border-radius:var(--r); background:var(--surface); color:var(--ink); font-size:14px; box-shadow:var(--sh-1); transition:border-color .15s, box-shadow .15s; }
+  .input:hover { border-color:#AEB5C1; }
+  .input:focus { outline:none; border-color:var(--navy); box-shadow:0 0 0 3px rgba(22,48,90,.14); }
+  .input.err { border-color:var(--red); }
+  .input.err:focus { box-shadow:0 0 0 3px rgba(180,35,24,.14); }
+  textarea.input { height:auto; min-height:112px; padding:10px 12px; resize:vertical; line-height:1.5; }
+  select.input { appearance:none; -webkit-appearance:none; padding-right:36px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6576' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; background-size:16px; }
+  .hint { font-size:12.5px; color:var(--muted); margin-top:6px; }
+  .field-err { font-size:12.5px; color:var(--red); margin-top:6px; display:flex; gap:6px; align-items:center; }
+  .search { position:relative; }
+  .search .ic { position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--placeholder); }
+  .search .input { padding-left:34px; height:36px; }
+  .checkbox { width:18px; height:18px; accent-color:var(--navy); margin:1px 0 0; flex:0 0 18px; }
+
+  /* badges */
+  .badge { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:999px; font-size:12px; font-weight:500; white-space:nowrap; border:1px solid transparent; }
+  .badge .dot { width:6px; height:6px; border-radius:50%; background:currentColor; }
+  .b-neutral { background:#F2F4F7; color:#344054; border-color:#E4E7EC; }
+  .b-navy { background:var(--navy-50); color:var(--navy); border-color:var(--navy-100); }
+  .b-gold { background:var(--gold-50); color:var(--gold-ink); border-color:var(--gold-200); }
+  .b-green { background:var(--green-50); color:var(--green); border-color:var(--green-200); }
+  .b-red { background:var(--red-50); color:var(--red); border-color:var(--red-200); }
+  .b-muted { background:#F2F4F7; color:#667085; border-color:#E4E7EC; }
+
+  /* surfaces */
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--sh-1); }
+  .panel-hd { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line); }
+  .panel-bd { padding:20px; }
+  .panel-ft { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 20px; border-top:1px solid var(--line); background:var(--surface-2); border-radius:0 0 var(--r-lg) var(--r-lg); }
+  .section + .section { border-top:1px solid var(--line); }
+  .section { padding:24px; display:grid; grid-template-columns:220px minmax(0,1fr); gap:24px; }
+  .section-aside .h3 { margin-bottom:4px; }
+  .grid-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; }
+  .note { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border-radius:var(--r); font-size:13.5px; line-height:1.5; border:1px solid; }
+  .note .ic { margin-top:2px; }
+  .n-gold { background:var(--gold-50); border-color:var(--gold-200); color:#5E430E; } .n-gold .ic { color:var(--gold-ink); }
+  .n-navy { background:var(--navy-50); border-color:var(--navy-100); color:#233B63; } .n-navy .ic { color:var(--navy); }
+  .n-green { background:var(--green-50); border-color:var(--green-200); color:#12512F; } .n-green .ic { color:var(--green); }
+  .n-red { background:var(--red-50); border-color:var(--red-200); color:#7A1A12; } .n-red .ic { color:var(--red); }
+  .avatar { width:32px; height:32px; border-radius:50%; background:var(--navy-50); color:var(--navy); display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; flex:0 0 auto; }
+  .avatar.lg { width:56px; height:56px; font-size:18px; }
+  .avatar.gold { background:var(--gold-50); color:var(--gold-ink); }
+  .kv { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 24px; margin:0; }
+  .kv dt { font-size:12.5px; color:var(--muted); margin-bottom:2px; }
+  .kv dd { margin:0; font-size:14px; font-weight:500; color:var(--ink); }
+  .divider { height:1px; background:var(--line); margin:20px 0; }
+  .crumb { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); margin-bottom:12px; }
+  .crumb a { color:var(--muted); } .crumb a:hover { color:var(--ink); }
+  .page-hd { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap; margin-bottom:24px; }
+
+  /* launcher */
+  .launch-row { display:grid; grid-template-columns:minmax(0,1fr) auto 20px; gap:20px; align-items:center; padding:14px 20px; cursor:pointer; transition:background-color .15s; }
+  .launch-row + .launch-row { border-top:1px solid var(--line); }
+  .launch-row:hover { background:var(--surface-2); }
+  .launch-row:hover .chev { color:var(--navy); transform:translateX(2px); }
+  .chev { color:#98A2B3; transition:transform .2s var(--ease), color .15s; }
+  .seg { display:inline-flex; padding:3px; background:#E9ECF1; border-radius:10px; gap:2px; }
+  .seg button { height:30px; padding:0 12px; border:0; border-radius:7px; background:transparent; font-size:13px; font-weight:500; color:var(--muted); }
+  .seg button:hover { color:var(--ink); }
+  .seg button.on { background:var(--surface); color:var(--ink); box-shadow:var(--sh-1); }
+
+  /* admin shell */
+  .shell { display:flex; min-height:100vh; background:linear-gradient(to right, var(--navy-side) 240px, var(--bg) 240px); }
+  .side { width:240px; flex:0 0 240px; background:var(--navy-side); color:#C9D3E4; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; }
+  .brand { display:flex; gap:10px; align-items:center; padding:18px 16px 16px; }
+  .brand-name { color:#fff; font-weight:600; font-size:14px; line-height:18px; letter-spacing:-.005em; }
+  .brand-sub { font-size:12px; color:#93A3BF; line-height:16px; }
+  .nav-sec { padding:14px 10px 0; }
+  .nav-t { font-size:12px; font-weight:500; color:#8093B3; padding:0 10px 6px; }
+  .nav-i { width:100%; border:0; background:transparent; text-align:left; font:inherit; display:flex; align-items:center; gap:10px; height:34px; padding:0 10px; border-radius:7px; font-size:14px; color:#C9D3E4; cursor:pointer; position:relative; transition:background-color .15s, color .15s; }
+  .nav-i:hover { background:rgba(255,255,255,.06); color:#fff; }
+  .nav-i.on { background:rgba(255,255,255,.1); color:#fff; font-weight:500; }
+  .nav-i.on .ic { color:var(--gold); }
+  .nav-i.off { color:#7F90AE; cursor:default; }
+  .nav-i.off:hover { background:transparent; color:#7F90AE; }
+  .side-ft { margin-top:auto; padding:12px 10px 14px; border-top:1px solid rgba(255,255,255,.08); }
+  .season { display:flex; align-items:center; gap:10px; padding:8px 10px; font-size:13px; color:#C9D3E4; }
+  .season .sw { width:10px; height:10px; border-radius:50%; background:#3E8E5A; box-shadow:0 0 0 3px rgba(62,142,90,.25); flex:0 0 10px; }
+  .main { flex:1; min-width:0; display:flex; flex-direction:column; background:var(--bg); }
+  .top { height:56px; background:var(--surface); border-bottom:1px solid var(--line); padding:0 28px; display:flex; align-items:center; gap:16px; position:sticky; top:0; z-index:5; }
+  .top select.input { width:auto; min-width:220px; height:34px; font-weight:500; box-shadow:none; }
+  .user { display:flex; align-items:center; gap:10px; padding:4px 8px 4px 4px; border-radius:10px; cursor:pointer; }
+  .user:hover { background:var(--surface-2); }
+  .menu { position:absolute; top:46px; right:0; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:var(--sh-2); min-width:200px; padding:4px; z-index:20; }
+  .menu-i { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:6px; font-size:14px; cursor:pointer; color:var(--ink-2); }
+  .menu-i:hover { background:var(--surface-2); color:var(--ink); }
+  .menu-i.danger { color:var(--red); } .menu-i.danger:hover { background:var(--red-50); }
+  .content { padding:28px 32px 48px; max-width:1240px; width:100%; }
+
+  /* members table */
+  .stats { display:flex; gap:0; margin-bottom:20px; }
+  .stat { padding:0 28px; border-left:1px solid var(--line); }
+  .stat:first-child { padding-left:0; border-left:0; }
+  .stat-v { font-size:24px; line-height:32px; font-weight:600; letter-spacing:-.02em; color:var(--ink); }
+  .stat-l { font-size:13px; color:var(--muted); }
+  .tabs { display:flex; gap:20px; align-items:center; }
+  .tab { height:52px; display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; cursor:pointer; }
+  .tab:hover { color:var(--ink); }
+  .tab.on { color:var(--ink); border-color:var(--navy); }
+  .tab .count { font-size:12px; font-weight:500; background:#F2F4F7; color:var(--muted); border-radius:999px; padding:1px 7px; }
+  .tab.on .count { background:var(--navy-50); color:var(--navy); }
+  .tbl { --cols-m: minmax(0,2.2fr) .7fr .9fr 1.2fr 1.1fr 112px; }
+  .tr { display:grid; gap:16px; align-items:center; padding:10px 20px; min-height:64px; border-bottom:1px solid var(--line); font-size:14px; color:var(--ink-2); transition:background-color .12s; }
+  .tr:last-child { border-bottom:0; }
+  .tr:not(.th):hover { background:#FAFBFC; }
+  .tr.th { min-height:40px; font-size:12.5px; font-weight:500; color:var(--muted); background:var(--surface-2); white-space:nowrap; }
+  .tr.muted { color:#667085; } .tr.muted .who-n { color:#667085; }
+  .tbl .actions { display:flex; justify-content:flex-end; gap:2px; }
+  .who { display:flex; gap:12px; align-items:center; }
+  .who-n { font-weight:500; color:var(--ink); }
+  .who-s { font-size:12.5px; color:var(--muted); }
+
+  /* stepper */
+  .steps { list-style:none; margin:0; padding:0; }
+  .step { display:flex; gap:12px; padding-bottom:18px; position:relative; }
+  .step:not(:last-child)::after { content:''; position:absolute; left:11px; top:26px; bottom:4px; width:2px; background:var(--line); }
+  .step-dot { width:24px; height:24px; border-radius:50%; border:2px solid var(--line-2); background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; color:var(--muted); flex:0 0 24px; }
+  .step.done .step-dot { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .step.now .step-dot { border-color:var(--gold); color:var(--gold-ink); background:var(--gold-50); }
+  .step-t { font-size:14px; font-weight:500; color:var(--ink); line-height:24px; }
+  .step-s { font-size:12.5px; color:var(--muted); }
+
+  /* selectable list (convocar) */
+  .pick { display:flex; gap:12px; align-items:center; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r); cursor:pointer; background:var(--surface); transition:border-color .15s, background-color .15s; }
+  .pick:hover { border-color:#AEB5C1; }
+  .pick.on { border-color:var(--navy); background:var(--navy-50); box-shadow:inset 0 0 0 1px var(--navy); }
+  .box { width:18px; height:18px; border-radius:5px; border:1.5px solid var(--line-2); background:var(--surface); flex:0 0 18px; display:flex; align-items:center; justify-content:center; color:#fff; transition:background-color .15s, border-color .15s; }
+  .pick.on .box, .m-row.on .box { background:var(--navy); border-color:var(--navy); }
+  .load { display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); white-space:nowrap; }
+  .bars { display:flex; gap:2px; }
+  .bars i { width:4px; height:12px; border-radius:1px; background:var(--line); }
+  .bars i.f { background:var(--navy); }
+
+
+  /* dashboard cycle */
+  .cycle { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+  .cycle-bar { height:4px; border-radius:999px; background:var(--line); margin-bottom:10px; }
+  .cycle-t { font-size:14px; font-weight:500; color:var(--muted); }
+  .cycle-i.done .cycle-bar { background:var(--navy); } .cycle-i.done .cycle-t { color:var(--ink); }
+  .cycle-i.now .cycle-bar { background:linear-gradient(90deg,var(--gold) 67%,var(--gold-200) 67%); } .cycle-i.now .cycle-t { color:var(--ink); font-weight:600; }
+  .hbar { height:8px; border-radius:999px; background:#EDEFF3; overflow:hidden; }
+  .hbar > div { height:100%; border-radius:999px; background:var(--navy); }
+  .hbar.gold > div { background:var(--gold); } .hbar.soft > div { background:#8FA3C4; }
+
+  /* month grid */
+  .mgrid-h { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); border-bottom:1px solid var(--line); background:var(--surface-2); }
+  .mgrid-h div { padding:8px 10px; font-size:12.5px; font-weight:500; color:var(--muted); }
+  .mgrid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+  .mcell { min-height:108px; padding:8px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .mcell:nth-child(7n) { border-right:0; }
+  .mcell.blank { background:var(--surface-2); }
+  .mcell.today .mcell-d { background:var(--navy); color:#fff; }
+  .mcell-d { font-size:12.5px; font-weight:600; color:var(--ink-2); width:24px; height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center; margin:-2px 0 2px -2px; }
+  .mcell.quiet .mcell-d { color:#98A2B3; font-weight:500; }
+  .mslot { display:flex; justify-content:space-between; align-items:center; gap:4px; width:100%; height:24px; padding:0 6px; border-radius:6px; border:1px solid var(--line); background:var(--surface); font-size:12px; font-weight:500; color:var(--ink-2); text-align:left; transition:border-color .15s, background-color .15s, opacity .15s; }
+  .mslot:hover { border-color:#AEB5C1; }
+  .mslot-f { color:var(--muted); font-weight:500; }
+  .mslot.vaga { background:var(--gold-50); border-color:var(--gold-200); color:#5E430E; }
+  .mslot.vaga .mslot-f { color:var(--gold-ink); font-weight:600; }
+  .mslot.solene { box-shadow:inset 3px 0 0 var(--gold); }
+  .mslot.sel { border-color:var(--navy); background:var(--navy); color:#fff; }
+  .mslot.sel .mslot-f { color:#C7D2E5; }
+  .mslot.dim { opacity:.3; }
+  .lg-dot { width:10px; height:10px; border-radius:3px; border:1px solid var(--line-2); background:var(--surface); display:inline-block; }
+  .lg-dot.vaga { background:var(--gold-50); border-color:var(--gold-200); }
+
+  /* kpis */
+  .kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .kpi { padding:18px 20px; border-left:1px solid var(--line); }
+  .kpi:first-child { border-left:0; }
+  .kpi-l { font-size:13px; color:var(--muted); }
+  .kpi-v { font-size:28px; line-height:36px; font-weight:600; letter-spacing:-.02em; color:var(--ink); margin:2px 0; }
+  .kpi-v.gold { color:var(--gold-ink); } .kpi-v.green { color:var(--green); }
+
+  /* modal */
+  .scrim { position:fixed; inset:0; background:rgba(14,26,46,.48); display:flex; align-items:center; justify-content:center; padding:24px; z-index:40; animation:fade .18s var(--ease); }
+  .dialog { background:var(--surface); border-radius:14px; width:100%; max-width:520px; box-shadow:var(--sh-3); overflow:hidden; animation:rise .22s var(--ease); }
+  @keyframes fade { from { opacity:0; } }
+  @keyframes rise { from { opacity:0; transform:translateY(8px) scale(.98); } }
+  .chip { height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--line-2); background:var(--surface); font-size:13px; font-weight:500; color:var(--ink-2); transition:border-color .15s, color .15s, background-color .15s; }
+  .chip.on { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .chip:hover { border-color:var(--navy); color:var(--navy); background:var(--navy-50); }
+
+  /* restricted */
+  .empty { max-width:460px; margin:72px auto; text-align:center; }
+  .empty-ic { width:48px; height:48px; border-radius:12px; background:var(--surface); border:1px solid var(--line); box-shadow:var(--sh-1); display:flex; align-items:center; justify-content:center; margin:0 auto 16px; color:var(--muted); }
+
+  /* mobile */
+  .stage { min-height:100vh; background:#E8EAEE; padding:28px 16px 40px; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .phone { width:100%; max-width:390px; background:var(--surface); border-radius:28px; box-shadow:0 24px 60px -12px rgba(14,26,46,.28), 0 0 0 1px rgba(14,26,46,.06); overflow:clip; }
+  .m-bar { background:var(--navy); color:rgba(255,255,255,.8); padding:10px 20px 0; display:flex; justify-content:space-between; font-size:12px; font-weight:500; }
+  .m-hd { background:var(--navy); color:#fff; padding:14px 20px 22px; }
+  .m-brand { display:flex; gap:10px; align-items:center; margin-bottom:18px; }
+  .m-brand-n { font-size:14px; font-weight:600; line-height:18px; }
+  .m-brand-s { font-size:12px; color:#A9B8D2; line-height:16px; }
+  .m-title { font-size:22px; line-height:28px; font-weight:600; letter-spacing:-.018em; margin:0; }
+  .m-lead { font-size:14px; color:#C7D2E5; margin:6px 0 0; line-height:1.5; }
+  .m-lead strong { color:#fff; font-weight:600; }
+  .deadline { background:var(--gold-50); border-bottom:1px solid var(--gold-200); padding:14px 20px; }
+  .meter { height:6px; border-radius:999px; background:var(--gold-200); overflow:hidden; margin:10px 0 8px; }
+  .meter div { height:100%; background:var(--gold); border-radius:999px; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cal-h { text-align:center; font-size:11.5px; font-weight:500; color:var(--muted); padding-bottom:2px; }
+  .cal-d { height:38px; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:13px; font-weight:500; position:relative; }
+  .cal-d.none { color:#B3BAC5; }
+  .cal-d.free { color:var(--ink); background:var(--surface-2); box-shadow:inset 0 0 0 1px var(--line); }
+  .cal-d.picked { color:#fff; background:var(--navy); }
+  .cal-d.picked::after { content:''; position:absolute; bottom:5px; width:4px; height:4px; border-radius:50%; background:var(--gold); }
+  .wk { display:flex; justify-content:space-between; align-items:baseline; padding:18px 0 8px; }
+  .wk-t { font-size:13px; font-weight:600; color:var(--ink); }
+  .m-list { border:1px solid var(--line); border-radius:12px; overflow:clip; background:var(--surface); }
+  .m-row { display:flex; gap:14px; align-items:center; min-height:60px; padding:10px 14px; cursor:pointer; background:var(--surface); transition:background-color .15s; }
+  .m-row + .m-row { border-top:1px solid var(--line); }
+  .m-row[role=checkbox]:hover { background:var(--surface-2); }
+  .m-row[role=checkbox].on:hover { background:var(--navy-50); }
+  .m-row.on { background:var(--navy-50); }
+  .m-row.on + .m-row.on { border-top-color:var(--navy-100); }
+  .m-row .box { width:24px; height:24px; flex-basis:24px; border-radius:7px; }
+  .m-date { width:40px; flex:0 0 40px; text-align:center; }
+  .m-date b { display:block; font-size:18px; line-height:22px; font-weight:600; color:var(--ink); }
+  .m-date span { font-size:12px; color:var(--muted); }
+  .m-row.on .m-date b { color:var(--navy); }
+  .m-what { flex:1; min-width:0; }
+  .m-what b { display:block; font-size:15px; font-weight:600; color:var(--ink); line-height:20px; }
+  .m-what span { font-size:13px; color:var(--muted); }
+  .m-foot { position:sticky; bottom:0; background:rgba(255,255,255,.96); backdrop-filter:blur(8px); border-top:1px solid var(--line); padding:14px 20px 18px; }
+  .fine { text-align:center; font-size:12px; color:var(--muted); margin-top:12px; line-height:1.5; }
+  .states { width:100%; max-width:390px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .states-t { font-size:12px; font-weight:500; color:var(--muted); margin-right:4px; }
+  .ticket { border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .ticket-hd { padding:16px; background:var(--navy-50); border-bottom:1px dashed var(--navy-100); }
+  .ticket-big { font-size:26px; line-height:32px; font-weight:600; letter-spacing:-.02em; color:var(--navy); }
+  .ticket-bd { padding:4px 16px; }
+  .ticket-r { display:flex; gap:12px; align-items:flex-start; padding:12px 0; }
+  .ticket-r + .ticket-r { border-top:1px solid var(--line); }
+  .ticket-r .ic { color:var(--muted); margin-top:2px; }
+
+  @media (max-width: 640px) {
+    .launch-row { grid-template-columns:minmax(0,1fr) 16px; gap:12px; padding:14px 16px; }
+    .launch-row > div:nth-child(2) { grid-row:2; grid-column:1; flex-direction:row !important; align-items:center !important; gap:8px !important; text-align:left !important; }
+    .launch-row .chev { grid-row:1 / span 2; grid-column:2; }
+  }
+  @media (max-width: 1100px) {
+    .section { grid-template-columns:1fr; gap:14px; }
+  }
+</style>
+</helmet>
+
+<sc-if value="{{ isLauncher }}" hint-placeholder-val="{{ true }}">
+<div data-screen-label="Índice do protótipo" style="min-height:100vh;background:var(--bg);padding:48px 24px 72px">
+  <div style="max-width:880px;margin:0 auto">
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:28px">
+      <div>
+        <div style="font-weight:600;font-size:15px;line-height:20px">Paróquia em Rede</div>
+        <div class="xs">Santuário N. Sra. de Fátima · UNITINS</div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:28px">
+      <div style="max-width:560px">
+        <h1 class="h1" style="font-size:28px;line-height:36px">Telas novas do MVP</h1>
+        <p class="sub" style="font-size:15px">Protótipo navegável. Abra uma tela para testar; nas telas administrativas a barra lateral também navega.</p>
+      </div>
+      <div>
+        <div class="xs" style="margin-bottom:6px">Simular perfil</div>
+        <div class="seg">
+          <button class="{{ segParoco }}" onClick="{{ setRoleParoco }}">Pároco</button>
+          <button class="{{ segCoord }}" onClick="{{ setRoleCoord }}">Coordenador</button>
+          <button class="{{ segAdmin }}" onClick="{{ setRoleAdmin }}">Admin</button>
+        </div>
+      </div>
+    </div>
+
+    <sc-for list="{{ launcherGroups }}" as="g" hint-placeholder-count="3">
+      <div style="margin-bottom:28px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <h2 class="h3" style="font-size:13px;color:var(--ink-2)">{{ g.kicker }}</h2>
+          <span class="xs">· {{ g.count }}</span>
+        </div>
+        <div class="panel" style="overflow:hidden">
+          <sc-for list="{{ g.items }}" as="it" hint-placeholder-count="4">
+            <div class="launch-row" onClick="{{ it.open }}">
+              <div style="min-width:0">
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                  <div class="h3" style="font-size:15px">{{ it.title }}</div>
+                  <span class="xs mono">{{ it.rf }}</span>
+                </div>
+                <div class="small" style="margin-top:2px">{{ it.desc }}</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right">
+                <span class="badge b-neutral"><span class="ic sm {{ it.deviceIcon }}"></span>{{ it.device }}</span>
+                <span class="xs">{{ it.who }}</span>
+              </div>
+              <span class="ic chev i-chevron-right"></span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLogin }}">
+<div data-screen-label="Login administrativo" style="min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--surface)">
+  <div style="background:var(--navy-side);color:#fff;padding:40px 48px;display:flex;flex-direction:column;justify-content:space-between">
+    <div style="display:flex;gap:10px;align-items:center">
+      <div><div class="brand-name">Paróquia em Rede</div><div class="brand-sub">Santuário N. Sra. de Fátima</div></div>
+    </div>
+    <div style="max-width:420px">
+      <div style="font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.02em">As escalas do altar, do formulário à convocação.</div>
+      <p style="color:#B4C1D8;font-size:15px;margin:12px 0 0">Coordenadores montam, o pároco aprova e cada coroinha e acólito recebe a convocação no WhatsApp.</p>
+    </div>
+    <div style="font-size:13px;color:#8093B3">Membros acessam por link pessoal enviado no WhatsApp, sem senha.</div>
+  </div>
+  <div style="display:flex;align-items:center;justify-content:center;padding:40px 24px">
+    <div style="width:100%;max-width:380px">
+      <h1 class="h1">Acesso administrativo</h1>
+      <p class="sub" style="margin-bottom:24px">Para pároco, coordenadores e administradores.</p>
+      <sc-if value="{{ loginError }}">
+        <div class="note n-red" style="margin-bottom:18px"><span class="ic i-alert"></span><div><b>E-mail ou senha incorretos.</b> Confira os dados e tente de novo.</div></div>
+      </sc-if>
+      <label class="label">E-mail</label>
+      <input class="input" value="{{ loginEmail }}" onChange="{{ setLoginEmail }}" placeholder="coordenacao@santuariofatima.org" style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <label class="label">Senha</label>
+        <a href="#" style="font-size:13px;font-weight:500">Esqueci a senha</a>
+      </div>
+      <input class="input {{ loginErrCls }}" type="password" value="{{ loginPass }}" onChange="{{ setLoginPass }}" placeholder="Sua senha" style="margin-bottom:20px">
+      <button class="btn btn-primary btn-lg btn-block" onClick="{{ doLogin }}">Entrar</button>
+      <div class="note n-navy" style="margin-top:24px;font-size:13px"><span class="ic i-info"></span><div>Protótipo: senha em branco mostra o erro; qualquer senha entra como <b>{{ role }}</b>.</div></div>
+      <button class="btn btn-ghost btn-sm" onClick="{{ goLauncher }}" style="margin-top:16px;padding-left:6px"><span class="ic sm i-arrow-left"></span>Índice do protótipo</button>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAdmin }}">
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <div style="min-width:0"><div class="brand-name">Paróquia em Rede</div><div class="brand-sub">Santuário N. Sra. de Fátima</div></div>
+    </div>
+    <nav class="nav-sec">
+      <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="3">
+        <button type="button" class="nav-i {{ n.cls }}" onClick="{{ n.open }}"><span class="ic {{ n.icon }}"></span>{{ n.label }}</button>
+      </sc-for>
+    </nav>
+    <div class="side-ft">
+      <div class="season"><span class="sw"></span><div><div style="color:#fff;font-weight:500;line-height:18px">Tempo Comum</div><div style="font-size:12px;color:#8093B3">Cor litúrgica: verde</div></div></div>
+      <button type="button" class="nav-i" onClick="{{ goLauncher }}" style="margin-top:4px"><span class="ic i-arrow-left"></span>Índice do protótipo</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <select class="input" value="{{ pastoral }}" onChange="{{ setPastoral }}" aria-label="Pastoral">
+        <option>Todas as Pastorais</option>
+        <option>Pastoral dos Coroinhas</option>
+        <option>Acólitos &amp; Cerimoniários</option>
+      </select>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+        <button class="icon-btn" aria-label="Notificações" style="position:relative"><span class="ic lg i-bell"></span><span style="position:absolute;top:6px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px #fff"></span></button>
+        <div style="width:1px;height:24px;background:var(--line);margin:0 6px"></div>
+        <div style="position:relative">
+          <div class="user" onClick="{{ toggleUserMenu }}">
+            <div class="avatar">{{ userInitials }}</div>
+            <div style="line-height:18px">
+              <div style="font-size:14px;font-weight:500">{{ userName }}</div>
+              <div class="xs">{{ userRoleLabel }}</div>
+            </div>
+            <span class="ic sm i-chevron-down" style="color:var(--muted);margin-left:2px"></span>
+          </div>
+          <sc-if value="{{ userMenuOpen }}">
+            <div class="menu">
+              <div class="menu-i" onClick="{{ switchProfile }}"><span class="ic i-users"></span>Trocar perfil</div>
+              <div class="menu-i danger" onClick="{{ doLogout }}"><span class="ic i-log-out"></span>Sair</div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <sc-if value="{{ scMembers }}">
+      <div data-screen-label="Gestão de Membros">
+        <div class="page-hd">
+          <div>
+            <h1 class="h1">Membros</h1>
+            <p class="sub">{{ pastoral }} · dados pessoais só aparecem no perfil individual</p>
+          </div>
+          <button class="btn btn-primary" onClick="{{ goMemberFormNew }}"><span class="ic i-user-plus"></span>Cadastrar membro</button>
+        </div>
+
+        <div class="note n-gold" style="margin-bottom:16px;align-items:center"><span class="ic i-clock"></span><div style="flex:1"><b class="num">3 cadastros</b> aguardando homologação do pároco.</div><a href="#" style="font-weight:500;color:var(--gold-ink)">Ver pendentes</a></div>
+
+        <div class="panel">
+          <div style="display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);flex-wrap:wrap">
+            <div class="tabs">
+              <div class="tab on">Todos <span class="count num">28</span></div>
+              <div class="tab">Ativos <span class="count num">24</span></div>
+              <div class="tab">Pendentes <span class="count num" style="background:var(--gold-50);color:var(--gold-ink)">3</span></div>
+              <div class="tab">Inativos <span class="count num">1</span></div>
+            </div>
+            <div class="search" style="margin-left:auto;width:260px"><span class="ic i-search"></span><input class="input" placeholder="Buscar por nome"></div>
+          </div>
+          <div class="tbl" role="table">
+            <div class="tr th" role="row" style="grid-template-columns:var(--cols-m)"><div>Membro</div><div>Idade</div><div>Função</div><div>Tempo de serviço</div><div>Situação</div><div style="text-align:right">Ações</div></div>
+            <sc-for list="{{ members }}" as="m" hint-placeholder-count="5">
+              <div class="tr {{ m.rowCls }}" role="row" style="grid-template-columns:var(--cols-m)">
+                <div class="who">
+                  <div class="avatar {{ m.avatarCls }}">{{ m.initials }}</div>
+                  <div style="min-width:0"><div class="who-n">{{ m.name }}</div><div class="who-s mono">{{ m.code }}</div></div>
+                </div>
+                <div class="num">{{ m.age }}</div>
+                <div>{{ m.funcao }}</div>
+                <div>{{ m.tempo }}</div>
+                <div>
+                  <sc-if value="{{ m.active }}"><span class="badge b-green"><span class="dot"></span>Ativo</span></sc-if>
+                  <sc-if value="{{ m.pending }}"><button class="btn btn-gold btn-sm" onClick="{{ m.openApprove }}"><span class="ic sm i-clock"></span>Homologar</button></sc-if>
+                  <sc-if value="{{ m.inactive }}"><span class="badge b-muted"><span class="dot"></span>Inativo</span></sc-if>
+                </div>
+                <div class="actions">
+                  <button class="icon-btn" title="Ver perfil" aria-label="Ver perfil" onClick="{{ m.openDetail }}"><span class="ic i-eye"></span></button>
+                  <button class="icon-btn" title="Editar" aria-label="Editar" onClick="{{ m.openEdit }}"><span class="ic i-pencil"></span></button>
+                  <button class="icon-btn" title="Enviar aviso" aria-label="Enviar aviso" onClick="{{ m.openAviso }}"><span class="ic i-message"></span></button>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+          <div class="panel-ft">
+            <div class="small">Mostrando <b class="num" style="color:var(--ink)">5</b> de <span class="num">28</span></div>
+            <div style="display:flex;gap:8px"><button class="btn btn-secondary btn-sm">Anterior</button><button class="btn btn-secondary btn-sm">Próxima</button></div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ scForm }}">
+      <div data-screen-label="Cadastro de Membro">
+        <div class="crumb"><a href="#" onClick="{{ goMembers }}">Membros</a><span class="ic sm i-chevron-right"></span><span>{{ formBreadcrumb }}</span></div>
+        <div class="page-hd">
+          <div>
+            <h1 class="h1">{{ formTitle }}</h1>
+            <p class="sub">Depois de salvo, o cadastro vai para homologação do pároco.</p>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;max-width:1160px;align-items:start">
+          <div>
+          <sc-if value="{{ hasErrors }}">
+            <div class="note n-red" style="margin-bottom:16px">
+              <span class="ic i-alert"></span>
+              <div><b>Não foi possível salvar: {{ errorCount }} campo(s) precisam de atenção.</b>
+                <sc-for list="{{ errorList }}" as="e" hint-placeholder-count="2"><div>{{ e.text }}</div></sc-for>
+              </div>
+            </div>
+          </sc-if>
+          <div class="panel">
+            <div class="section">
+              <div class="section-aside"><h2 class="h3">Identificação</h2><p class="small" style="margin:0">Dados básicos do coroinha ou acólito.</p></div>
+              <div class="grid-2">
+                <div style="grid-column:1 / -1">
+                  <label class="label">Nome completo<span class="req">*</span></label>
+                  <input class="input {{ errNomeCls }}" value="{{ fNome }}" onChange="{{ setNome }}" placeholder="Ex.: Lucas Oliveira Prado">
+                  <sc-if value="{{ errNome }}"><div class="field-err"><span class="ic sm i-alert"></span>Informe o nome completo do membro.</div></sc-if>
+                </div>
+                <div>
+                  <label class="label">Data de nascimento<span class="req">*</span></label>
+                  <input class="input num" value="{{ fNasc }}" onChange="{{ setNasc }}" placeholder="dd/mm/aaaa">
+                  <div class="hint">{{ idadeHint }}</div>
+                </div>
+                <div>
+                  <label class="label">Pastoral<span class="req">*</span></label>
+                  <select class="input" value="{{ fPastoral }}" onChange="{{ setFPastoral }}">
+                    <option>Pastoral dos Coroinhas</option>
+                    <option>Acólitos &amp; Cerimoniários</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Telefone / WhatsApp</label>
+                  <input class="input num" value="{{ fTel }}" onChange="{{ setTel }}" placeholder="(63) 9____-____">
+                  <div class="hint">Recebe o link de disponibilidade e as convocações.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="section-aside">
+                <h2 class="h3">Responsável legal</h2>
+                <p class="small" style="margin:0 0 10px">{{ respHint }}</p>
+                <sc-if value="{{ isMenor }}"><span class="badge b-gold">Obrigatório</span></sc-if>
+                <sc-if value="{{ isMaior }}"><span class="badge b-neutral">Opcional</span></sc-if>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="label">Nome do responsável</label>
+                  <input class="input" value="{{ fResp }}" onChange="{{ setResp }}" placeholder="Ex.: Carlos Oliveira">
+                </div>
+                <div>
+                  <label class="label">Vínculo</label>
+                  <select class="input" value="{{ fVinculo }}" onChange="{{ setVinculo }}">
+                    <option>Mãe</option><option>Pai</option><option>Avô / Avó</option><option>Tutor legal</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Telefone do responsável<span class="req">{{ respReq }}</span></label>
+                  <input class="input num {{ errRespTelCls }}" value="{{ fRespTel }}" onChange="{{ setRespTel }}" placeholder="(63) 9____-____">
+                  <sc-if value="{{ errRespTel }}"><div class="field-err"><span class="ic sm i-alert"></span>Obrigatório para menores de idade.</div></sc-if>
+                </div>
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="section-aside"><h2 class="h3">Consentimento LGPD</h2><p class="small" style="margin:0">Sem o termo assinado o cadastro não é registrado.</p></div>
+              <div>
+                <div style="background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;font-size:13.5px;color:var(--ink-2);line-height:1.6;margin-bottom:14px;max-width:70ch">
+                  Autorizo o Santuário N. Sra. de Fátima a tratar os dados pessoais informados (nome, data de nascimento e telefones) exclusivamente para a organização das escalas litúrgicas e o envio de avisos por WhatsApp, com acesso restrito ao pároco, coordenação da pastoral e administração do sistema.
+                </div>
+                <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+                  <input class="checkbox" type="checkbox" checked="{{ fConsent }}" onChange="{{ setConsent }}">
+                  <span style="font-size:14px;font-weight:500;color:var(--ink)">O termo foi lido e assinado pelo membro e/ou responsável legal<span class="req">*</span></span>
+                </label>
+                <sc-if value="{{ errConsent }}"><div class="field-err"><span class="ic sm i-alert"></span>Confirme o termo de consentimento para continuar.</div></sc-if>
+                <div style="margin-top:14px;border:1px dashed var(--line-2);border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;gap:12px">
+                  <span class="ic lg i-file" style="color:var(--muted)"></span>
+                  <div style="min-width:0;flex:1"><div class="mono" style="color:var(--ink-2)">termo-consentimento-{{ fSlug }}.pdf</div><div class="xs">PDF ou foto do termo assinado, até 5 MB</div></div>
+                  <button class="btn btn-secondary btn-sm"><span class="ic sm i-upload"></span>Anexar</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-ft" style="justify-content:flex-end">
+              <sc-if value="{{ formSaved }}"><div class="badge b-green" style="margin-right:auto;height:28px"><span class="ic sm i-check"></span>Enviado ao pároco para homologação</div></sc-if>
+              <button class="btn btn-secondary" onClick="{{ goMembers }}">Cancelar</button>
+              <button class="btn btn-primary" onClick="{{ submitForm }}">Salvar e enviar ao pároco</button>
+            </div>
+          </div>
+          </div>
+
+          <div style="position:sticky;top:80px;display:flex;flex-direction:column;gap:16px">
+            <div class="panel panel-bd">
+              <h2 class="h3" style="margin-bottom:16px">Depois de salvar</h2>
+              <ol class="steps">
+                <li class="step done"><div class="step-dot"><span class="ic sm i-check"></span></div><div><div class="step-t">Coordenador cadastra</div><div class="step-s">Você, agora</div></div></li>
+                <li class="step now"><div class="step-dot">2</div><div><div class="step-t">Pároco homologa</div><div class="step-s">Até lá, não recebe formulários nem entra em escalas</div></div></li>
+                <li class="step"><div class="step-dot">3</div><div><div class="step-t">Boas-vindas no WhatsApp</div></div></li>
+                <li class="step"><div class="step-dot">4</div><div><div class="step-t">Entra no banco de voluntários</div></div></li>
+              </ol>
+            </div>
+            <div class="note n-navy"><span class="ic i-lock"></span><div>Só coordenadores da própria pastoral e administradores cadastram membros. Seu perfil: <b>{{ role }}</b>.</div></div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ scDetail }}">
+      <div data-screen-label="Perfil do Membro">
+        <div class="crumb"><a href="#" onClick="{{ goMembers }}">Membros</a><span class="ic sm i-chevron-right"></span><span>Lucas Oliveira Prado</span></div>
+        <div class="page-hd" style="align-items:center">
+          <div style="display:flex;gap:16px;align-items:center">
+            <div class="avatar lg">LO</div>
+            <div>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h1 class="h1">Lucas Oliveira Prado</h1><span class="badge b-green"><span class="dot"></span>Ativo</span></div>
+              <p class="sub" style="margin-top:2px">Coroinha · Pastoral dos Coroinhas · <span class="mono">#CR-008</span> · desde 2024</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-danger-soft">Desativar</button>
+            <button class="btn btn-secondary" onClick="{{ goMemberFormEdit }}"><span class="ic i-pencil"></span>Editar</button>
+            <button class="btn btn-primary" onClick="{{ openAvisoLucas }}"><span class="ic i-message"></span>Enviar aviso</button>
+          </div>
+        </div>
+
+        <div class="note n-navy" style="margin-bottom:20px"><span class="ic i-eye"></span><div><b>Este acesso foi registrado.</b> {{ userName }} ({{ role }}) · 21/09/2026, 14:32 · IP 177.xx.xx.41</div></div>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:20px">
+            <div class="panel">
+              <div class="panel-hd"><h2 class="h2">Dados cadastrais</h2><span class="xs" style="display:flex;gap:6px;align-items:center"><span class="ic sm i-lock"></span>Visível só para pároco, coordenação e admin</span></div>
+              <div class="panel-bd">
+                <dl class="kv">
+                  <sc-for list="{{ detailFields }}" as="f" hint-placeholder-count="6">
+                    <div><dt>{{ f.label }}</dt><dd class="num">{{ f.value }}</dd></div>
+                  </sc-for>
+                </dl>
+                <div class="divider"></div>
+                <div style="display:flex;align-items:center;gap:12px">
+                  <span class="ic lg i-file" style="color:var(--muted)"></span>
+                  <div style="flex:1;min-width:0"><div style="font-weight:500">Termo de consentimento</div><div class="xs">Assinado em 12/03/2024 · <span class="mono">termo-consentimento-lucas-oliveira.pdf</span></div></div>
+                  <button class="btn btn-secondary btn-sm">Abrir</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-hd"><h2 class="h2">Acessos aos dados</h2><span class="xs">Últimos 30 dias</span></div>
+              <div class="tbl" role="table">
+                <div class="tr th" style="grid-template-columns:1.5fr 1fr 1fr"><div>Quem</div><div>Quando</div><div>Ação</div></div>
+                <sc-for list="{{ accessLog }}" as="l" hint-placeholder-count="4">
+                  <div class="tr" style="grid-template-columns:1.5fr 1fr 1fr;min-height:56px"><div><div class="who-n">{{ l.who }}</div><div class="who-s">{{ l.papel }}</div></div><div class="num">{{ l.when }}</div><div><span class="badge b-neutral">{{ l.acao }}</span></div></div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-hd"><h2 class="h2">Histórico de serviço</h2></div>
+            <div class="panel-bd">
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">
+                <div><div class="stat-v num">38</div><div class="stat-l">convocações</div></div>
+                <div><div class="stat-v num">3</div><div class="stat-l">em setembro</div></div>
+                <div><div class="stat-v num" style="color:var(--green)">100%</div><div class="stat-l">ciência confirmada</div></div>
+              </div>
+              <div class="xs" style="font-weight:500;margin-bottom:4px">Últimas escalações</div>
+              <sc-for list="{{ historico }}" as="h" hint-placeholder-count="3">
+                <div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)">
+                  <div style="font-weight:500">{{ h.missa }}</div>
+                  <div class="small num">{{ h.data }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ scDashboard }}">
+      <div data-screen-label="Painel Geral">
+        <div class="page-hd">
+          <div>
+            <h1 class="h1">Olá, {{ userName }}</h1>
+            <p class="sub">Resumo das pastorais do Santuário · terça, 22 de setembro</p>
+          </div>
+          <button class="btn btn-primary" onClick="{{ goMemberFormNew }}"><span class="ic i-user-plus"></span>Cadastrar membro</button>
+        </div>
+
+        <div class="note n-gold" style="margin-bottom:20px;align-items:center">
+          <span class="ic i-clock"></span>
+          <div style="flex:1"><b>3 cadastros aguardando homologação.</b> Novos coroinhas e acólitos só entram nas escalas depois da aprovação do pároco.</div>
+          <button class="btn btn-gold btn-sm" onClick="{{ goApproveParoco }}">Homologar agora</button>
+        </div>
+
+        <div class="panel" style="margin-bottom:20px">
+          <div class="panel-hd">
+            <div><h2 class="h2">Ciclo da escala de outubro</h2><div class="xs">Da coleta de disponibilidade à publicação</div></div>
+            <span class="badge b-navy"><span class="dot"></span>Etapa 1 de 5</span>
+          </div>
+          <div class="panel-bd">
+            <div class="cycle">
+              <sc-for list="{{ cycle }}" as="c" hint-placeholder-count="5">
+                <div class="cycle-i {{ c.cls }}">
+                  <div class="cycle-bar"></div>
+                  <div class="cycle-t">{{ c.t }}</div>
+                  <div class="xs">{{ c.s }}</div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;align-items:center;gap:16px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)">
+              <div style="flex:1">
+                <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span style="font-weight:500">Respostas de disponibilidade</span><span class="num"><b>31</b> de 46 · prazo 26/09</span></div>
+                <div class="hbar"><div style="width:67%"></div></div>
+              </div>
+              <button class="btn btn-secondary btn-sm" onClick="{{ goMembers }}"><span class="ic sm i-message"></span>Lembrar quem falta (15)</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start">
+          <div class="panel">
+            <div class="panel-hd"><h2 class="h2">Próximas celebrações</h2><button class="btn btn-ghost btn-sm" onClick="{{ goEscalas }}">Ver escala<span class="ic sm i-chevron-right"></span></button></div>
+            <sc-for list="{{ proximas }}" as="p" hint-placeholder-count="5">
+              <div class="tr" style="grid-template-columns:56px minmax(0,1fr) auto">
+                <div class="m-date" style="width:auto"><b class="num">{{ p.dia }}</b><span>{{ p.dow }}</span></div>
+                <div style="min-width:0"><div class="who-n">{{ p.hora }} · {{ p.titulo }}</div><div class="who-s">{{ p.equipe }}</div></div>
+                <span class="badge {{ p.badge }}">{{ p.status }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:20px">
+            <div class="panel">
+              <div class="panel-hd"><h2 class="h2">Pastorais</h2></div>
+              <div class="tr" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="who-n">Coroinhas</div><div class="who-s">26 ativos · 2 aguardando o pároco</div></div><div class="stat-v num" style="font-size:20px">28</div></div>
+              <div class="tr" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="who-n">Acólitos &amp; Cerimoniários</div><div class="who-s">17 ativos · 1 aguardando o pároco</div></div><div class="stat-v num" style="font-size:20px">18</div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-hd"><h2 class="h2">Pede atenção</h2></div>
+              <div class="tr" style="grid-template-columns:20px minmax(0,1fr) auto;cursor:pointer" onClick="{{ goEscalas }}"><span class="ic i-alert" style="color:var(--gold-ink)"></span><div>Natividade de N. Sra. (08/09) ficou com <b>2 vagas</b></div><span class="ic sm i-chevron-right chev"></span></div>
+              <div class="tr" style="grid-template-columns:20px minmax(0,1fr) auto;cursor:pointer" onClick="{{ goRelatorios }}"><span class="ic i-clock" style="color:var(--gold-ink)"></span><div><b>5 ciências</b> pendentes para domingo, 27/09</div><span class="ic sm i-chevron-right chev"></span></div>
+              <div class="tr" style="grid-template-columns:20px minmax(0,1fr) auto;cursor:pointer" onClick="{{ goCalendario }}"><span class="ic i-calendar" style="color:var(--navy)"></span><div>Calendário de outubro com <b>3 solenidades</b> para revisar</div><span class="ic sm i-chevron-right chev"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ scEscalas }}">
+      <div data-screen-label="Escalas Litúrgicas">
+        <div class="page-hd">
+          <div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h1 class="h1">Escala de setembro</h1><span class="badge {{ escStatusCls }}"><span class="dot"></span>{{ escStatusLabel }}</span></div>
+            <p class="sub">Coroinhas e Acólitos · {{ escTotal }} celebrações · {{ escVagas }} vaga(s) em aberto</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn btn-secondary"><span class="ic i-download"></span>Baixar PDF</button>
+            <button class="btn btn-primary" onClick="{{ escAdvance }}" disabled="{{ escAdvanceDisabled }}"><span class="ic i-send"></span>{{ escAdvanceLabel }}</button>
+          </div>
+        </div>
+        <sc-if value="{{ escNote }}"><div class="note {{ escNoteCls }}" style="margin-bottom:16px"><span class="ic i-info"></span><div>{{ escNote }}</div></div></sc-if>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start">
+          <div class="panel">
+            <div class="panel-hd" style="padding:12px 16px">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <sc-for list="{{ escFilters }}" as="f" hint-placeholder-count="3"><button class="chip {{ f.cls }}" onClick="{{ f.pick }}">{{ f.label }} <span class="num" style="opacity:.7">{{ f.n }}</span></button></sc-for>
+              </div>
+              <div class="xs" style="display:flex;gap:12px;align-items:center"><span style="display:flex;gap:6px;align-items:center"><i class="lg-dot full"></i>Completa</span><span style="display:flex;gap:6px;align-items:center"><i class="lg-dot vaga"></i>Com vaga</span><span style="display:flex;gap:6px;align-items:center"><span class="ic sm i-star" style="color:var(--gold)"></span>Solene</span></div>
+            </div>
+            <div class="mgrid-h"><sc-for list="{{ weekLabels }}" as="w" hint-placeholder-count="7"><div>{{ w.l }}</div></sc-for></div>
+            <div class="mgrid">
+              <sc-for list="{{ escCells }}" as="c" hint-placeholder-count="35">
+                <div class="mcell {{ c.cls }}">
+                  <div class="mcell-d num">{{ c.d }}</div>
+                  <sc-for list="{{ c.slots }}" as="s" hint-placeholder-count="2">
+                    <button type="button" class="mslot {{ s.cls }}" onClick="{{ s.pick }}" title="{{ s.titulo }}">
+                      <span class="num">{{ s.hora }}</span><span class="mslot-f num">{{ s.fill }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div class="panel" style="position:sticky;top:80px">
+            <div class="panel-hd" style="align-items:flex-start">
+              <div>
+                <div class="xs num">{{ escSelDate }}</div>
+                <h2 class="h2">{{ escSelTitle }}</h2>
+              </div>
+              <span class="badge {{ escSelBadge }} num">{{ escSelFill }}</span>
+            </div>
+            <div class="panel-bd" style="padding-top:14px">
+              <div class="hbar" style="margin-bottom:16px"><div style="width:{{ escSelPct }}"></div></div>
+              <div class="xs" style="font-weight:500;margin-bottom:6px">Escalados</div>
+              <sc-for list="{{ escSelNames }}" as="n" hint-placeholder-count="4">
+                <div class="who" style="padding:6px 0"><div class="avatar" style="width:26px;height:26px;font-size:11px">{{ n.ini }}</div><div class="who-n" style="font-size:13.5px">{{ n.name }}</div></div>
+              </sc-for>
+              <sc-if value="{{ escSelHasVaga }}">
+                <div>
+                  <div class="divider" style="margin:14px 0"></div>
+                  <div class="xs" style="font-weight:500;margin-bottom:6px">Marcaram disponibilidade</div>
+                  <sc-for list="{{ escDeclared }}" as="v" hint-placeholder-count="2">
+                    <div style="display:flex;gap:10px;align-items:center;padding:6px 0">
+                      <div class="avatar gold" style="width:26px;height:26px;font-size:11px">{{ v.ini }}</div>
+                      <div style="flex:1;min-width:0"><div class="who-n" style="font-size:13.5px">{{ v.name }}</div><div class="who-s">{{ v.info }}</div></div>
+                      <button class="btn btn-primary btn-sm" onClick="{{ v.add }}">Escalar</button>
+                    </div>
+                  </sc-for>
+                  <div class="xs" style="font-weight:500;margin:12px 0 6px">Outros membros</div>
+                  <sc-for list="{{ escOthers }}" as="v" hint-placeholder-count="3">
+                    <div style="display:flex;gap:10px;align-items:center;padding:6px 0">
+                      <div class="avatar" style="width:26px;height:26px;font-size:11px">{{ v.ini }}</div>
+                      <div style="flex:1;min-width:0"><div class="who-n" style="font-size:13.5px">{{ v.name }}</div><div class="who-s">{{ v.info }}</div></div>
+                      <button class="btn btn-secondary btn-sm" onClick="{{ v.add }}">Escalar</button>
+                    </div>
+                  </sc-for>
+                  <div class="hint">Quem não marcou disponibilidade recebe convocação manual no WhatsApp.</div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ escSelFull }}">
+                <div class="note n-green" style="margin-top:14px;font-size:13px"><span class="ic i-check"></span><div>Celebração completa.</div></div>
+              </sc-if>
+            </div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ scCalendario }}">
+      <div data-screen-label="Calendário Litúrgico">
+        <div class="page-hd">
+          <div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h1 class="h1">Calendário de outubro</h1><span class="badge {{ calStatusCls }}"><span class="dot"></span>{{ calStatusLabel }}</span></div>
+            <p class="sub">{{ calTotal }} celebrações · {{ calPostos }} postos para Coroinhas e Acólitos · base para o formulário de disponibilidade</p>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-secondary" onClick="{{ calNew }}"><span class="ic i-plus"></span>Nova celebração</button>
+            <button class="btn btn-primary" onClick="{{ calPublish }}" disabled="{{ calPublishDisabled }}" title="{{ calPublishHint }}"><span class="ic i-check"></span>Homologar calendário</button>
+          </div>
+        </div>
+        <sc-if value="{{ calPublishNote }}"><div class="note {{ calPublishNoteCls }}" style="margin-bottom:16px"><span class="ic i-info"></span><div>{{ calPublishNote }}</div></div></sc-if>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start">
+          <div class="panel">
+            <div class="panel-hd" style="padding:12px 16px">
+              <div style="display:flex;gap:8px;align-items:center">
+                <button class="icon-btn" aria-label="Mês anterior"><span class="ic i-chevron-right" style="transform:rotate(180deg)"></span></button>
+                <div class="h3 num">Outubro 2026</div>
+                <button class="icon-btn" aria-label="Próximo mês"><span class="ic i-chevron-right"></span></button>
+              </div>
+              <div class="xs" style="display:flex;gap:12px;align-items:center"><span style="display:flex;gap:6px;align-items:center"><span class="ic sm i-star" style="color:var(--gold)"></span>Solenidade</span><span>Números = postos</span></div>
+            </div>
+            <div class="mgrid-h"><sc-for list="{{ weekLabels }}" as="w" hint-placeholder-count="7"><div>{{ w.l }}</div></sc-for></div>
+            <div class="mgrid">
+              <sc-for list="{{ calCells }}" as="c" hint-placeholder-count="35">
+                <div class="mcell {{ c.cls }}">
+                  <div class="mcell-d num">{{ c.d }}</div>
+                  <sc-for list="{{ c.slots }}" as="s" hint-placeholder-count="2">
+                    <button type="button" class="mslot {{ s.cls }}" onClick="{{ s.pick }}" title="{{ s.titulo }}">
+                      <span class="num">{{ s.hora }}</span><span class="mslot-f num">{{ s.fill }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div class="panel" style="position:sticky;top:80px">
+            <div class="panel-hd"><h2 class="h2">{{ calFormTitle }}</h2></div>
+            <div class="panel-bd">
+              <div class="grid-2" style="gap:14px 12px">
+                <div><label class="label">Data</label><input class="input num" value="{{ cfData }}" onChange="{{ setCfData }}"></div>
+                <div><label class="label">Horário</label><input class="input num" value="{{ cfHora }}" onChange="{{ setCfHora }}"></div>
+                <div style="grid-column:1 / -1"><label class="label">Título litúrgico<span class="req">*</span></label><input class="input {{ cfErrCls }}" value="{{ cfTitulo }}" onChange="{{ setCfTitulo }}" placeholder="Ex.: Missa Dominical"><sc-if value="{{ cfErr }}"><div class="field-err"><span class="ic sm i-alert"></span>Dê um título à celebração.</div></sc-if></div>
+                <div><label class="label">Cor litúrgica</label><select class="input" value="{{ cfCor }}" onChange="{{ setCfCor }}"><option>Verde</option><option>Branco</option><option>Vermelho</option><option>Roxo</option><option>Rosa</option></select></div>
+                <div><label class="label">Servidores</label><input class="input num" value="{{ cfPostos }}" onChange="{{ setCfPostos }}"></div>
+                <div style="grid-column:1 / -1">
+                  <label class="label">Categoria</label>
+                  <select class="input" value="{{ cfCat }}" onChange="{{ setCfCat }}"><option>Missa Dominical</option><option>Missa Semanal</option><option>Vigília Dominical</option><option>Solenidade</option></select>
+                </div>
+                <div style="grid-column:1 / -1;display:flex;gap:18px">
+                  <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input class="checkbox" type="checkbox" checked="{{ cfCor1 }}" onChange="{{ toggleCfCor1 }}">Coroinhas</label>
+                  <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input class="checkbox" type="checkbox" checked="{{ cfCor2 }}" onChange="{{ toggleCfCor2 }}">Acólitos</label>
+                </div>
+              </div>
+              <sc-if value="{{ cfSaved }}"><div class="note n-green" style="margin-top:14px;font-size:13px"><span class="ic i-check"></span><div>{{ cfSavedMsg }}</div></div></sc-if>
+            </div>
+            <div class="panel-ft">
+              <button class="btn btn-danger-soft btn-sm" onClick="{{ calDelete }}">Excluir</button>
+              <button class="btn btn-primary btn-sm" onClick="{{ calSave }}">Salvar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ scRelatorios }}">
+      <div data-screen-label="Relatórios e Assiduidade">
+        <div class="page-hd">
+          <div>
+            <h1 class="h1">Relatórios</h1>
+            <p class="sub">Equilíbrio do rodízio, assiduidade e cobertura das celebrações</p>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-secondary"><span class="ic i-download"></span>Exportar planilha</button>
+            <button class="btn btn-secondary"><span class="ic i-download"></span>Baixar PDF</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:20px">
+          <div class="panel-hd" style="padding:12px 20px">
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="icon-btn" aria-label="Mês anterior"><span class="ic i-chevron-right" style="transform:rotate(180deg)"></span></button>
+              <div class="h3">Setembro 2026</div>
+              <button class="icon-btn" aria-label="Próximo mês"><span class="ic i-chevron-right"></span></button>
+            </div>
+            <div class="seg">
+              <sc-for list="{{ relTabs }}" as="t" hint-placeholder-count="3"><button class="{{ t.cls }}" onClick="{{ t.pick }}">{{ t.label }}</button></sc-for>
+            </div>
+          </div>
+          <div class="kpis">
+            <sc-for list="{{ relKpis }}" as="k" hint-placeholder-count="4">
+              <div class="kpi"><div class="kpi-l">{{ k.l }}</div><div class="kpi-v num {{ k.cls }}">{{ k.v }}</div><div class="xs num">{{ k.s }}</div></div>
+            </sc-for>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;margin-bottom:20px">
+          <div class="panel">
+            <div class="panel-hd"><div><h2 class="h2">Escalações por membro</h2><div class="xs">Quantas vezes cada um serviu no mês</div></div></div>
+            <div class="panel-bd">
+              <sc-for list="{{ relFaixas }}" as="f" hint-placeholder-count="3">
+                <div style="margin-bottom:16px">
+                  <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px"><span style="font-weight:500">{{ f.l }}</span><span class="num small"><b style="color:var(--ink)">{{ f.n }}</b> membros · {{ f.p }}</span></div>
+                  <div class="hbar {{ f.cls }}"><div style="width:{{ f.p }}"></div></div>
+                  <div class="xs" style="margin-top:4px">{{ f.s }}</div>
+                </div>
+              </sc-for>
+              <div class="note n-navy" style="font-size:13px"><span class="ic i-info"></span><div>O rodízio ficou equilibrado: {{ relFaixaMain }} dos membros serviram 2 ou 3 vezes.</div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-hd"><div><h2 class="h2">Cobertura por celebração</h2><div class="xs">Postos preenchidos sobre postos necessários</div></div></div>
+            <div class="panel-bd">
+              <sc-for list="{{ relCobertura }}" as="c" hint-placeholder-count="4">
+                <div style="margin-bottom:16px">
+                  <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px"><span style="font-weight:500">{{ c.l }}</span><span class="num small"><b style="color:var(--ink)">{{ c.p }}</b> · {{ c.s }}</span></div>
+                  <div class="hbar {{ c.cls }}"><div style="width:{{ c.p }}"></div></div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+          <div class="panel">
+            <div class="panel-hd"><div><h2 class="h2">Mais escalados</h2><div class="xs">Evite sobrecarregar na próxima escala</div></div></div>
+            <sc-for list="{{ relTop }}" as="m" hint-placeholder-count="4">
+              <div class="tr" style="grid-template-columns:minmax(0,1fr) auto"><div class="who"><div class="avatar">{{ m.ini }}</div><div><div class="who-n">{{ m.name }}</div><div class="who-s">{{ m.info }}</div></div></div><span class="badge {{ m.badge }} num">{{ m.n }}</span></div>
+            </sc-for>
+          </div>
+          <div class="panel">
+            <div class="panel-hd"><div><h2 class="h2">Prioridade no próximo rodízio</h2><div class="xs">Serviram só 1 vez em setembro</div></div></div>
+            <sc-for list="{{ relLow }}" as="m" hint-placeholder-count="4">
+              <div class="tr" style="grid-template-columns:minmax(0,1fr) auto"><div class="who"><div class="avatar gold">{{ m.ini }}</div><div><div class="who-n">{{ m.name }}</div><div class="who-s">{{ m.info }}</div></div></div><span class="badge b-neutral num">1 escala</span></div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ scApprove }}">
+      <div data-screen-label="Homologar Cadastro">
+        <sc-if value="{{ isParoco }}">
+        <div>
+          <div class="crumb"><a href="#" onClick="{{ goMembers }}">Membros</a><span class="ic sm i-chevron-right"></span><span>Homologação</span></div>
+          <div class="page-hd">
+            <div>
+              <h1 class="h1">Homologar cadastro</h1>
+              <p class="sub">Novos voluntários só entram nas escalas depois da sua aprovação.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="small">Pendência <b class="num" style="color:var(--ink)">{{ apIdx1 }}</b> de <span class="num">{{ apTotal }}</span></span>
+              <div class="bars" style="gap:3px"><sc-for list="{{ apDots }}" as="d" hint-placeholder-count="3"><i class="{{ d.cls }}" style="width:16px;height:4px;border-radius:2px"></i></sc-for></div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:20px;align-items:start">
+            <div class="panel">
+              <div class="panel-hd" style="padding:20px">
+                <div style="display:flex;gap:14px;align-items:center">
+                  <div class="avatar lg gold" style="width:48px;height:48px;font-size:16px">{{ apInitials }}</div>
+                  <div>
+                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 class="h2" style="font-size:18px">{{ apName }}</h2><span class="badge b-gold"><span class="dot"></span>Aguardando homologação</span></div>
+                    <div class="small">{{ apCadastro }}</div>
+                  </div>
+                </div>
+              </div>
+              <div class="panel-bd">
+                <dl class="kv">
+                  <sc-for list="{{ approveFields }}" as="f" hint-placeholder-count="6">
+                    <div><dt>{{ f.label }}</dt><dd class="num">{{ f.value }}</dd></div>
+                  </sc-for>
+                </dl>
+                <div class="divider"></div>
+                <div class="h3" style="margin-bottom:10px">Termo de consentimento</div>
+                <div style="display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--surface-2)">
+                  <div style="width:36px;height:46px;border-radius:4px;background:var(--surface);border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;color:var(--red);font-size:11px;font-weight:700;flex:0 0 36px">PDF</div>
+                  <div style="min-width:0;flex:1"><div class="mono" style="color:var(--ink)">{{ apDocName }}</div><div class="xs" style="margin-top:2px">{{ apDocInfo }}</div></div>
+                  <button class="btn btn-secondary btn-sm"><span class="ic sm i-eye"></span>Abrir</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="position:sticky;top:80px;display:flex;flex-direction:column;gap:16px">
+              <div class="panel panel-bd">
+                <h2 class="h2" style="margin-bottom:6px">Sua decisão</h2>
+                <sc-if value="{{ approveIdle }}">
+                  <div>
+                    <p class="small" style="margin:0 0 18px;line-height:1.55">Ao aprovar, o responsável recebe as boas-vindas no WhatsApp e o membro entra no banco de voluntários. Recusar exige uma justificativa.</p>
+                    <button class="btn btn-primary btn-lg btn-block" onClick="{{ doApprove }}"><span class="ic i-check"></span>Aprovar cadastro</button>
+                    <button class="btn btn-danger-soft btn-block" onClick="{{ startReject }}" style="margin-top:8px;height:40px">Recusar</button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ approveRejecting }}">
+                  <div style="margin-top:12px">
+                    <label class="label">Justificativa da recusa<span class="req">*</span></label>
+                    <textarea class="input {{ errRejectCls }}" value="{{ rejectReason }}" onChange="{{ setRejectReason }}" placeholder="Ex.: formação ainda não concluída; retomar em novembro."></textarea>
+                    <sc-if value="{{ errReject }}"><div class="field-err"><span class="ic sm i-alert"></span>Escreva a justificativa. Ela vai para o histórico e para o coordenador.</div></sc-if>
+                    <div style="display:flex;gap:8px;margin-top:14px">
+                      <button class="btn btn-secondary" onClick="{{ cancelReject }}" style="flex:1">Voltar</button>
+                      <button class="btn btn-danger" onClick="{{ doReject }}" style="flex:1.4">Confirmar recusa</button>
+                    </div>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ approveDone }}">
+                  <div style="margin-top:12px">
+                    <div class="note n-green"><span class="ic i-check"></span><div><b>Cadastro homologado.</b> {{ apFirst }} já está no banco de voluntários e as boas-vindas foram enviadas ao responsável.</div></div>
+                    <button class="btn btn-primary btn-block" onClick="{{ nextPending }}" style="margin-top:12px">Próxima pendência<span class="ic sm i-chevron-right"></span></button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ approveRejected }}">
+                  <div style="margin-top:12px">
+                    <div class="note n-red"><span class="ic i-x"></span><div><b>Cadastro recusado.</b> A justificativa foi registrada e o coordenador foi avisado.</div></div>
+                    <button class="btn btn-primary btn-block" onClick="{{ nextPending }}" style="margin-top:12px">Próxima pendência<span class="ic sm i-chevron-right"></span></button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ approveQueueDone }}">
+                  <div style="margin-top:12px">
+                    <div class="note n-navy"><span class="ic i-check"></span><div><b>Fila concluída.</b> Não há mais cadastros esperando homologação.</div></div>
+                    <button class="btn btn-secondary btn-block" onClick="{{ goMembers }}" style="margin-top:12px">Voltar para membros</button>
+                  </div>
+                </sc-if>
+              </div>
+              <div class="xs" style="display:flex;gap:8px;align-items:flex-start;padding:0 4px"><span class="ic sm i-lock" style="margin-top:2px"></span>Homologar é exclusivo do pároco. Coordenadores só enviam a proposta.</div>
+            </div>
+          </div>
+        </div>
+        </sc-if>
+        <sc-if value="{{ notParoco }}">
+          <div class="empty">
+            <div class="empty-ic"><span class="ic lg i-lock"></span></div>
+            <h1 class="h2" style="font-size:18px">Só o pároco homologa cadastros</h1>
+            <p class="small" style="margin:8px 0 20px;line-height:1.6">Com o perfil <b>{{ role }}</b> você envia cadastros para análise, mas a aprovação final é do pároco.</p>
+            <button class="btn btn-primary" onClick="{{ setRoleParoco }}">Simular perfil Pároco</button>
+          </div>
+        </sc-if>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ scLastMinute }}">
+      <div data-screen-label="Missa de Última Hora">
+        <div class="page-hd">
+          <div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h1 class="h1">Missa de última hora</h1><span class="badge b-gold"><span class="dot"></span>Fora do calendário</span></div>
+            <p class="sub">A escala de setembro já foi publicada. Esta celebração entra à parte e convoca direto pelo WhatsApp.</p>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start">
+          <div class="panel">
+            <div class="panel-hd"><h2 class="h2">Celebração</h2></div>
+            <div class="panel-bd">
+              <div class="grid-2" style="margin-bottom:16px">
+                <div><label class="label">Data<span class="req">*</span></label><input class="input num" value="{{ lmData }}" onChange="{{ setLmData }}"></div>
+                <div><label class="label">Horário<span class="req">*</span></label><input class="input num" value="{{ lmHora }}" onChange="{{ setLmHora }}"></div>
+                <div style="grid-column:1 / -1"><label class="label">Título litúrgico<span class="req">*</span></label><input class="input" value="{{ lmTitulo }}" onChange="{{ setLmTitulo }}"></div>
+                <div><label class="label">Categoria</label><select class="input"><option>Missa Exequial</option><option>Missa Votiva</option><option>Solenidade</option><option>Missa Semanal</option></select></div>
+                <div><label class="label">Servidores</label><input class="input num" value="{{ lmPostos }}" onChange="{{ setLmPostos }}"><div class="hint">postos a preencher</div></div>
+              </div>
+              <div class="note n-gold"><span class="ic i-info"></span><div>Não altera as celebrações já publicadas. Quem for convocado recebe aviso imediato, mesmo sem ter marcado disponibilidade.</div></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-hd">
+              <div><h2 class="h2">Convocar servidores</h2><div class="xs">Quem serviu menos no mês aparece primeiro</div></div>
+              <span class="badge {{ lmCountCls }} num">{{ lmCount }} de {{ lmPostos }}</span>
+            </div>
+            <div class="panel-bd" style="padding-bottom:0">
+              <div class="search" style="margin-bottom:12px"><span class="ic i-search"></span><input class="input" placeholder="Buscar membro"></div>
+              <div class="scroll" style="display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;padding:2px 2px 16px">
+                <sc-for list="{{ lmMembers }}" as="p" hint-placeholder-count="6">
+                  <div class="pick {{ p.cls }}" onClick="{{ p.toggle }}">
+                    <div class="box"><span class="ic sm i-check"></span></div>
+                    <div style="min-width:0;flex:1"><div style="font-weight:500;color:var(--ink)">{{ p.name }}</div><div class="xs">{{ p.info }}</div></div>
+                    <div class="load"><span class="num">{{ p.escalas }}</span><div class="bars"><i class="{{ p.b1 }}"></i><i class="{{ p.b2 }}"></i><i class="{{ p.b3 }}"></i><i class="{{ p.b4 }}"></i></div></div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <div class="panel-ft" style="display:block">
+              <sc-if value="{{ lmSent }}">
+                <div>
+                  <div class="note n-green"><span class="ic i-send"></span><div><b>Convocações enviadas.</b> {{ lmCount }} membros receberam a missa no WhatsApp e ainda precisam confirmar ciência.</div></div>
+                  <button class="btn btn-secondary btn-block" onClick="{{ viewLmCiencia }}" style="margin-top:10px">Ver como o membro recebe<span class="ic sm i-chevron-right"></span></button>
+                </div>
+              </sc-if>
+              <sc-if value="{{ lmNotSent }}">
+                <button class="btn btn-primary btn-lg btn-block" onClick="{{ lmSend }}" disabled="{{ lmNone }}"><span class="ic i-send"></span>{{ lmBtn }}</button>
+              </sc-if>
+            </div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ scRoles }}">
+      <div data-screen-label="Perfis de Acesso">
+        <div class="page-hd">
+          <div>
+            <h1 class="h1">Perfis de acesso</h1>
+            <p class="sub">Quem coordena cada pastoral. Promover e rebaixar é exclusivo do pároco.</p>
+          </div>
+        </div>
+        <sc-if value="{{ isParoco }}">
+        <div>
+          <sc-if value="{{ roleMsg }}">
+            <div class="note n-green" style="margin-bottom:20px"><span class="ic i-check"></span><div>{{ roleMsg }}</div></div>
+          </sc-if>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:20px;align-items:start">
+            <div class="panel">
+              <div class="panel-hd"><div><h2 class="h2">Coordenadores</h2><div class="xs">Têm acesso administrativo à própria pastoral</div></div><span class="badge b-navy num">{{ coordCount }}</span></div>
+              <sc-for list="{{ coordenadores }}" as="c" hint-placeholder-count="2">
+                <div class="tr" style="grid-template-columns:minmax(0,1fr) auto">
+                  <div class="who"><div class="avatar">{{ c.initials }}</div><div style="min-width:0"><div class="who-n">{{ c.name }}</div><div class="who-s">{{ c.info }}</div></div></div>
+                  <button class="btn btn-danger-soft btn-sm" onClick="{{ c.act }}">Rebaixar</button>
+                </div>
+              </sc-for>
+              <div class="panel-ft"><div class="xs">Rebaixar revoga o acesso na hora. O histórico de escalações é mantido.</div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-hd"><div><h2 class="h2">Podem ser promovidos</h2><div class="xs">Maiores de idade e já homologados</div></div><span class="badge b-neutral num">{{ elegCount }}</span></div>
+              <sc-for list="{{ elegiveis }}" as="c" hint-placeholder-count="3">
+                <div class="tr" style="grid-template-columns:minmax(0,1fr) auto">
+                  <div class="who"><div class="avatar gold">{{ c.initials }}</div><div style="min-width:0"><div class="who-n">{{ c.name }}</div><div class="who-s">{{ c.info }}</div></div></div>
+                  <button class="btn btn-secondary btn-sm" onClick="{{ c.act }}">Promover</button>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+        </sc-if>
+        <sc-if value="{{ notParoco }}">
+          <div class="empty">
+            <div class="empty-ic"><span class="ic lg i-lock"></span></div>
+            <h1 class="h2" style="font-size:18px">Só o pároco gerencia perfis</h1>
+            <p class="small" style="margin:8px 0 20px;line-height:1.6">Seu perfil atual é <b>{{ role }}</b>. Peça ao pároco para promover ou rebaixar coordenadores.</p>
+            <button class="btn btn-primary" onClick="{{ setRoleParoco }}">Simular perfil Pároco</button>
+          </div>
+        </sc-if>
+      </div>
+      </sc-if>
+
+    </main>
+  </div>
+
+  <sc-if value="{{ avisoOpen }}">
+    <div class="scrim">
+      <div class="dialog" role="dialog" aria-modal="true">
+        <div style="padding:20px 20px 16px 24px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+          <div>
+            <h2 class="h2" style="font-size:18px">Aviso para {{ avisoTo }}</h2>
+            <div class="small" style="margin-top:2px">WhatsApp <span class="num">{{ avisoPhone }}</span></div>
+          </div>
+          <button class="icon-btn" onClick="{{ closeAviso }}" aria-label="Fechar"><span class="ic lg i-x"></span></button>
+        </div>
+        <div style="padding:0 24px 20px">
+          <sc-if value="{{ avisoSent }}">
+            <div class="note n-green"><span class="ic i-check"></span><div><b>Aviso na fila de envio.</b> O envio fica registrado no histórico do membro.</div></div>
+          </sc-if>
+          <sc-if value="{{ avisoNotSent }}">
+            <div>
+              <div class="xs" style="font-weight:500;margin-bottom:8px">Modelos</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+                <sc-for list="{{ avisoTemplates }}" as="t" hint-placeholder-count="3">
+                  <button class="chip" onClick="{{ t.pick }}">{{ t.label }}</button>
+                </sc-for>
+              </div>
+              <label class="label">Mensagem</label>
+              <textarea class="input {{ errAvisoCls }}" value="{{ avisoText }}" onChange="{{ setAvisoText }}" placeholder="Escreva o aviso que vai no privado do membro"></textarea>
+              <sc-if value="{{ errAviso }}"><div class="field-err"><span class="ic sm i-alert"></span>Escreva a mensagem antes de enviar.</div></sc-if>
+              <div class="hint">Para menores de idade, uma cópia vai também para o responsável legal.</div>
+            </div>
+          </sc-if>
+        </div>
+        <div class="panel-ft" style="justify-content:flex-end;border-radius:0">
+          <button class="btn btn-secondary" onClick="{{ closeAviso }}">{{ avisoCloseLabel }}</button>
+          <sc-if value="{{ avisoNotSent }}">
+            <button class="btn btn-primary" onClick="{{ sendAviso }}"><span class="ic i-send"></span>Enviar pelo WhatsApp</button>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isMobileScreen }}">
+<div class="stage">
+  <div style="width:100%;max-width:390px;display:flex;justify-content:space-between;align-items:center">
+    <button class="btn btn-ghost btn-sm" onClick="{{ goLauncher }}" style="padding-left:6px"><span class="ic sm i-arrow-left"></span>Índice</button>
+    <span class="badge b-neutral"><span class="ic sm i-phone"></span>Acesso público, sem login</span>
+  </div>
+
+  <div class="phone">
+    <div class="m-bar"><span class="num">19:42</span><span>link seguro · WhatsApp</span></div>
+
+    <sc-if value="{{ scDispo }}">
+    <div data-screen-label="Formulário de Disponibilidade">
+      <div class="m-hd">
+        <div class="m-brand"><div><div class="m-brand-n">Paróquia em Rede</div><div class="m-brand-s">Santuário N. Sra. de Fátima</div></div></div>
+        <h1 class="m-title">Quando você pode servir em outubro?</h1>
+        <p class="m-lead">Olá, <strong>Lucas</strong>. Toque nas missas em que pode estar. Dá para mudar até o fim do prazo.</p>
+      </div>
+
+      <div class="deadline">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
+          <div style="font-size:16px;font-weight:600;color:#5E430E">Faltam 3 dias e 4 horas</div>
+          <div class="num" style="font-size:13px;color:#6E5214">até 26/09, 23h59</div>
+        </div>
+        <div class="meter"><div style="width:40%"></div></div>
+        <div style="font-size:12.5px;color:#6E5214">Dia 2 de 5. Depois disso o link expira e a escala é montada.</div>
+      </div>
+
+      <div style="padding:18px 20px 4px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div class="h3">Outubro 2026</div>
+          <span class="badge {{ dispoCountCls }} num">{{ dispoCount }} marcadas</span>
+        </div>
+        <div class="cal" style="margin-bottom:6px">
+          <sc-for list="{{ weekLabels }}" as="w" hint-placeholder-count="7"><div class="cal-h">{{ w.l }}</div></sc-for>
+        </div>
+        <div class="cal">
+          <sc-for list="{{ monthCells }}" as="c" hint-placeholder-count="35"><div class="cal-d num {{ c.cls }}">{{ c.d }}</div></sc-for>
+        </div>
+      </div>
+
+      <div style="padding:0 20px 20px">
+        <sc-for list="{{ dispoWeeks }}" as="wk" hint-placeholder-count="5">
+          <div>
+            <div class="wk"><div class="wk-t">{{ wk.title }}</div><div class="xs num">{{ wk.range }}</div></div>
+            <div class="m-list">
+            <sc-for list="{{ wk.masses }}" as="m" hint-placeholder-count="5">
+              <div class="m-row {{ m.cls }}" onClick="{{ m.toggle }}" role="checkbox" aria-checked="{{ m.on }}">
+                <div class="m-date"><b class="num">{{ m.dia }}</b><span>{{ m.dow }}</span></div>
+                <div class="m-what"><b class="num">{{ m.hora }}</b><span>{{ m.titulo }} · {{ m.postos }}</span></div>
+                <div class="box"><span class="ic i-check"></span></div>
+              </div>
+            </sc-for>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+
+      <div class="m-foot">
+        <sc-if value="{{ dispoZero }}">
+          <div class="note n-red" style="margin-bottom:10px;font-size:13px"><span class="ic i-alert"></span><div>Marque pelo menos uma missa para enviar.</div></div>
+        </sc-if>
+        <sc-if value="{{ dispoSaved }}">
+          <div class="note n-green" style="margin-bottom:10px;font-size:13px"><span class="ic i-check"></span><div><b>Resposta salva.</b> Você pode mudar até 26/09.</div></div>
+        </sc-if>
+        <button class="btn btn-primary btn-block" onClick="{{ dispoSave }}" style="height:52px;font-size:16px;border-radius:12px">{{ dispoBtn }}</button>
+        <sc-if value="{{ dispoSaved }}">
+          <button class="btn btn-secondary btn-block" onClick="{{ goEscala }}" style="height:46px;margin-top:8px;border-radius:12px">Simular fim do prazo: ver escala</button>
+        </sc-if>
+        <div class="fine">Link pessoal e sem senha. Serve só para informar disponibilidade.</div>
+      </div>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ scCiencia }}">
+    <div data-screen-label="Confirmação de Ciência">
+      <div class="m-hd">
+        <div class="m-brand"><div><div class="m-brand-n">Paróquia em Rede</div><div class="m-brand-s">Convocação oficial</div></div></div>
+        <h1 class="m-title">Você foi escalado para servir no altar</h1>
+      </div>
+      <div style="padding:20px">
+        <div class="ticket" style="margin-bottom:18px">
+          <div class="ticket-hd">
+            <div style="font-size:13px;font-weight:500;color:#233B63">Domingo</div>
+            <div class="ticket-big num">4 de outubro · 19:00</div>
+          </div>
+          <div class="ticket-bd">
+            <div class="ticket-r"><span class="ic i-cross"></span><div><div class="xs">Celebração</div><div style="font-weight:600">Missa Dominical Solene</div></div></div>
+            <div class="ticket-r"><span class="ic i-users"></span><div><div class="xs">Equipe</div><div style="font-weight:600">Coroinhas · 6 servidores</div></div></div>
+            <div class="ticket-r"><span class="ic i-map-pin"></span><div><div class="xs">Chegada</div><div style="font-weight:600" class="num">18:30 na sacristia</div></div></div>
+          </div>
+        </div>
+        <sc-if value="{{ cienciaPending }}">
+          <div>
+            <p style="font-size:14px;color:var(--ink-2);line-height:1.55;margin:0 0 16px">Confirme que recebeu. Se não puder servir, o coordenador vê a tempo de chamar outra pessoa.</p>
+            <button class="btn btn-primary btn-block" onClick="{{ confirmCiencia }}" style="height:56px;font-size:16px;border-radius:12px"><span class="ic lg i-check"></span>Confirmar ciência</button>
+            <button class="btn btn-secondary btn-block" onClick="{{ goEscala }}" style="height:46px;margin-top:8px;border-radius:12px">Ver todas as minhas escalas</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ cienciaDone }}">
+          <div>
+            <div style="text-align:center;padding:8px 0 18px">
+              <div style="width:48px;height:48px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;animation:rise .3s var(--ease)"><span class="ic xl i-check"></span></div>
+              <div style="font-size:18px;font-weight:600">Ciência confirmada</div>
+              <div class="small" style="margin-top:4px;line-height:1.5">Registrada em 21/09 às 19:44. Você recebe um lembrete 24h antes.</div>
+            </div>
+            <button class="btn btn-primary btn-block" onClick="{{ goEscala }}" style="height:52px;font-size:16px;border-radius:12px">Ver minhas escalas</button>
+          </div>
+        </sc-if>
+        <div class="fine">Link pessoal, não compartilhe. Para menores, o responsável pode confirmar.</div>
+      </div>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ scEscala }}">
+    <div data-screen-label="Escala Pública do Membro">
+      <div class="m-hd">
+        <div class="m-brand"><div><div class="m-brand-n">Paróquia em Rede</div><div class="m-brand-s">Escala publicada · outubro 2026</div></div></div>
+        <h1 class="m-title">Minhas escalas</h1>
+        <p class="m-lead">Lucas Oliveira · Pastoral dos Coroinhas</p>
+      </div>
+      <sc-if value="{{ escalaHas }}">
+      <div style="padding:18px 20px 20px">
+        <div class="note n-gold" style="margin-bottom:14px;font-size:13.5px"><span class="ic i-clock"></span><div><b>1 convocação sem confirmação.</b> <span class="num">3</span> celebrações no mês, <span class="num">2</span> já confirmadas.</div></div>
+        <div class="m-list">
+        <sc-for list="{{ minhasEscalas }}" as="e" hint-placeholder-count="3">
+          <div class="m-row" style="cursor:default">
+            <div class="m-date"><b class="num">{{ e.dia }}</b><span>{{ e.dow }}</span></div>
+            <div class="m-what">
+              <b>{{ e.titulo }}</b><span class="num">{{ e.hora }} · {{ e.equipe }}</span>
+            </div>
+            <sc-if value="{{ e.confirmado }}"><span class="badge b-green" title="Ciência confirmada"><span class="ic sm i-check"></span>Ok</span></sc-if>
+            <sc-if value="{{ e.pendente }}"><span class="badge b-gold">Confirmar</span></sc-if>
+          </div>
+        </sc-for>
+        </div>
+        <button class="btn btn-primary btn-block" onClick="{{ goCiencia }}" style="height:52px;font-size:16px;border-radius:12px;margin-top:16px">Confirmar ciência pendente</button>
+        <div class="divider" style="margin:20px 0 16px"></div>
+        <div class="h3">Escala da pastoral</div>
+        <p class="small" style="margin:4px 0 12px;line-height:1.5">A escala completa é pública para a comunidade.</p>
+        <button class="btn btn-secondary btn-block" style="height:46px;border-radius:12px"><span class="ic i-download"></span>Baixar escala de outubro (PDF)</button>
+      </div>
+      </sc-if>
+      <sc-if value="{{ escalaEmpty }}">
+      <div style="padding:36px 24px 28px;text-align:center">
+        <div class="empty-ic"><span class="ic lg i-calendar"></span></div>
+        <div style="font-size:18px;font-weight:600;margin-bottom:6px">Nenhuma escala em outubro</div>
+        <p class="small" style="margin:0 0 20px;line-height:1.6">O rodízio dá prioridade a quem serviu menos vezes. Sua disponibilidade já conta para novembro.</p>
+        <button class="btn btn-primary btn-block" onClick="{{ goDispo }}" style="height:52px;font-size:16px;border-radius:12px">Informar disponibilidade</button>
+        <button class="btn btn-secondary btn-block" style="height:46px;margin-top:8px;border-radius:12px">Ver escala da pastoral</button>
+      </div>
+      </sc-if>
+    </div>
+    </sc-if>
+  </div>
+
+  <div class="states">
+    <span class="states-t">Estados:</span>
+    <sc-for list="{{ mobileStates }}" as="s" hint-placeholder-count="3">
+      <button class="chip {{ s.cls }}" onClick="{{ s.pick }}">{{ s.label }}</button>
+    </sc-for>
+  </div>
+</div>
+</sc-if>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:900}}">
+class Component extends DCLogic {
+  state = {
+    screen: 'launcher', role: 'Coordenador', pastoral: 'Pastoral dos Coroinhas',
+    userMenuOpen: false,
+    loginEmail: 'coordenacao@santuariofatima.org', loginPass: '', loginError: false,
+    fNome: '', fNasc: '', fTel: '', fPastoral: 'Pastoral dos Coroinhas',
+    fResp: '', fVinculo: 'Mãe', fRespTel: '', fConsent: false,
+    submitted: false, formSaved: false, formMode: 'new',
+    approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false,
+    approveQueue: [
+      { name: 'Beatrice Fontana Neto', initials: 'BF', cadastro: 'Cadastrada por Mateus Viana (Coordenador) em 18/09/2026',
+        fields: [
+          { label: 'Nome completo', value: 'Beatrice Fontana Neto' },
+          { label: 'Data de nascimento', value: '03/05/2015 (11 anos)' },
+          { label: 'Pastoral pretendida', value: 'Pastoral dos Coroinhas' },
+          { label: 'Responsável legal', value: 'Roberto Fontana (pai)' },
+          { label: 'Telefone do responsável', value: '(63) 99877-1234' },
+          { label: 'Formação concluída', value: 'Sim — turma de agosto/2026' }
+        ], docName: 'termo-consentimento-beatrice-fontana.pdf', docInfo: 'Assinado pelo responsável legal (Roberto Fontana) · 17/09/2026 · 240 KB' },
+      { name: 'Pedro Henrique Prado', initials: 'PP', cadastro: 'Cadastrado por Mateus Viana (Coordenador) em 15/09/2026',
+        fields: [
+          { label: 'Nome completo', value: 'Pedro Henrique Prado' },
+          { label: 'Data de nascimento', value: '22/08/2016 (10 anos)' },
+          { label: 'Pastoral pretendida', value: 'Pastoral dos Coroinhas' },
+          { label: 'Responsável legal', value: 'Juliana Prado (mãe)' },
+          { label: 'Telefone do responsável', value: '(63) 99123-4477' },
+          { label: 'Formação concluída', value: 'Sim — turma de agosto/2026' }
+        ], docName: 'termo-consentimento-pedro-henrique.pdf', docInfo: 'Assinada pela responsável legal (Juliana Prado) · 14/09/2026 · 198 KB' },
+      { name: 'Mateus Vieira Campos', initials: 'MC', cadastro: 'Cadastrado por Tiago Rocha (Coordenador) em 10/09/2026',
+        fields: [
+          { label: 'Nome completo', value: 'Mateus Vieira Campos' },
+          { label: 'Data de nascimento', value: '03/02/2008 (18 anos)' },
+          { label: 'Pastoral pretendida', value: 'Acólitos & Cerimoniários' },
+          { label: 'Responsável legal', value: 'Maior de idade — contato próprio' },
+          { label: 'Telefone', value: '(63) 99100-4455' },
+          { label: 'Formação concluída', value: 'Sim — concluiu formação de acólito' }
+        ], docName: 'termo-consentimento-mateus-vieira.pdf', docInfo: 'Assinado pelo próprio (maior de idade) · 09/09/2026 · 212 KB' }
+    ],
+    avisoOpen: false, avisoTo: '', avisoPhone: '', avisoVia: 'A partir da lista de membros', avisoText: '', avisoSent: false, avisoTried: false,
+    lmData: '27/09/2026', lmHora: '16:00', lmTitulo: 'Missa Exequial — Sra. Therezinha Lopes', lmPostos: 4,
+    lmSel: {}, lmSent: false,
+    dispoSel: { m1: true, m4: true, m10: true, m24: true }, dispoSaved: false, dispoTried: false,
+    cienciaDone: false, escalaEmpty: false,
+    coords: [
+      { id: 'c1', name: 'Mateus Viana', info: 'Coordenador · Pastoral dos Coroinhas · desde 2024' },
+      { id: 'c2', name: 'Tiago Rocha', info: 'Coordenador · Acólitos & Cerimoniários · desde 2023' }
+    ],
+    eleg: [
+      { id: 'e1', name: 'Manuela Santana', info: '22 anos · Acólita · 5 anos de serviço' },
+      { id: 'e2', name: 'Rodrigo Valente', info: '26 anos · Cerimoniário · 8 anos de serviço' },
+      { id: 'e3', name: 'Laura Ferreira Mendes', info: '19 anos · Acólita · 4 anos de serviço' }
+    ],
+    roleMsg: '',
+    escSel: 's8-0', escAdded: {}, escFilter: 'all', escStatus: 'montagem',
+    calSel: 'o12-0', cf: null, cfSaved: false, cfSavedMsg: '', cfTried: false, calStatus: 'elab', calExtra: [], calDeleted: {},
+    relTab: 'all'
+  };
+
+  // Link direto por tela: index.html#membros, #escalas etc. A URL acompanha a navegação.
+  static TELAS = {
+    inicio: 'launcher', login: 'login', painel: 'dashboard', membros: 'members',
+    cadastro: 'form', perfil: 'detail', homologar: 'approve', escalas: 'escalas',
+    calendario: 'calendario', relatorios: 'relatorios', 'missa-ultima-hora': 'lastminute',
+    perfis: 'roles', disponibilidade: 'dispo', ciencia: 'ciencia', 'minha-escala': 'escala'
+  };
+  telaDaUrl() { return Component.TELAS[decodeURIComponent(location.hash.slice(1))]; }
+  componentDidMount() {
+    const t = this.telaDaUrl();
+    if (t && t !== this.state.screen) this.setState({ screen: t });
+    this._onHash = () => { const t = this.telaDaUrl() || 'launcher'; if (t !== this.state.screen) this.setState({ screen: t }); };
+    window.addEventListener('hashchange', this._onHash);
+  }
+  componentWillUnmount() { window.removeEventListener('hashchange', this._onHash); }
+  componentDidUpdate() {
+    const slug = Object.keys(Component.TELAS).find(k => Component.TELAS[k] === this.state.screen);
+    const atual = decodeURIComponent(location.hash.slice(1)) || 'inicio';
+    if (slug && slug !== atual) history.pushState(null, '', slug === 'inicio' ? location.pathname + location.search : '#' + slug);
+  }
+
+  go = (s) => () => this.setState({ screen: s });
+  init(n) { return (n || '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase(); }
+
+  masses() {
+    if (this._masses) return this._masses;
+    const pattern = { 0: [['08:00', 'Missa Dominical', '4 postos'], ['19:00', 'Missa Dominical', '4 postos']], 2: [['19:30', 'Missa Semanal', '2 postos']], 3: [['19:30', 'Missa Semanal', '2 postos']], 4: [['19:30', 'Missa Semanal', '2 postos']], 6: [['18:00', 'Vigília Dominical', '4 postos']] };
+    const dows = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    const out = []; let id = 0;
+    for (let d = 1; d <= 31; d++) {
+      const dow = (4 + (d - 1)) % 7; // 01/10/2026 = quinta
+      const list = pattern[dow] || [];
+      list.forEach(m => { out.push({ id: 'm' + (id++), day: d, dia: String(d).padStart(2, '0'), dow: dows[dow], hora: m[0], titulo: m[1], postos: m[2] }); });
+    }
+    this._masses = out;
+    return out;
+  }
+
+  monthData(prefix, firstDow, days, specials) {
+    const pattern = { 0: [['08:00', 'Missa Dominical', 4, false], ['19:00', 'Missa Dominical', 4, false]], 2: [['19:30', 'Missa Semanal', 2, false]], 3: [['19:30', 'Missa Semanal', 2, false]], 4: [['19:30', 'Missa Semanal', 2, false]], 6: [['18:00', 'Vigília Dominical', 4, false]] };
+    const dows = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    const out = [];
+    for (let d = 1; d <= days; d++) {
+      const dow = (firstDow + d - 1) % 7;
+      const list = specials[d] || pattern[dow] || [];
+      list.forEach((m, i) => out.push({ id: prefix + d + '-' + i, day: d, dow: dows[dow], hora: m[0], titulo: m[1], postos: m[2], solene: !!m[3] }));
+    }
+    return out;
+  }
+
+  renderVals() {
+    const s = this.state, sc = s.screen;
+    const isMobileScreen = sc === 'dispo' || sc === 'ciencia' || sc === 'escala';
+    const isAdmin = ['dashboard', 'members', 'form', 'detail', 'approve', 'escalas', 'calendario', 'lastminute', 'relatorios', 'roles'].indexOf(sc) >= 0;
+    const apCurrent = s.approveQueue[Math.min(s.approveIdx, s.approveQueue.length - 1)];
+    const idade = s.fNasc.match(/(\d{4})/) ? 2026 - parseInt(s.fNasc.match(/(\d{4})/)[1], 10) : null;
+    const isMenor = idade === null ? true : idade < 18;
+    const errNome = s.submitted && s.fNome.trim().length < 3;
+    const errRespTel = s.submitted && isMenor && s.fRespTel.trim().length < 8;
+    const errConsent = s.submitted && !s.fConsent;
+    const errorList = [];
+    if (errNome) errorList.push({ text: 'Nome completo é obrigatório.' });
+    if (errRespTel) errorList.push({ text: 'Telefone do responsável legal é obrigatório para membros menores de idade.' });
+    if (errConsent) errorList.push({ text: 'Confirme o termo de consentimento LGPD assinado.' });
+
+    const members = [
+      { name: 'Gabriel Santos', code: '#CR-014', age: '11 anos', funcao: 'Coroinha', tempo: '1 ano e 4 meses', tel: '(63) 99233-8877' },
+      { name: 'Lucas Oliveira', code: '#CR-008', age: '9 anos', funcao: 'Coroinha', tempo: '2 anos', tel: '(63) 98411-2233' },
+      { name: 'Maria Clara Nogueira', code: '#CR-002', age: '13 anos', funcao: 'Coroinha', tempo: '3 anos e 1 mês', tel: '(63) 99100-4455' },
+      { name: 'Beatrice Fontana Neto', code: '#CR-031', age: '11 anos', funcao: 'Coroinha', tempo: 'Recém-admitida', tel: '(63) 99877-1234', pending: true },
+      { name: 'Matheus Rezende', code: '#CR-005', age: '12 anos', funcao: 'Coroinha', tempo: '6 meses', tel: '(63) 98700-5512', inactive: true }
+    ].map(m => Object.assign({}, m, {
+      initials: this.init(m.name), pending: !!m.pending, inactive: !!m.inactive, active: !m.pending && !m.inactive,
+      rowCls: m.inactive ? 'muted' : '', avatarCls: m.pending ? 'gold' : '',
+      openDetail: () => this.setState({ screen: 'detail' }),
+      openEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: m.name, fNasc: '14/06/2017', fTel: m.tel, fResp: 'Carlos Oliveira', fRespTel: '(63) 98455-0091', fConsent: true }),
+      openAviso: () => this.setState({ avisoOpen: true, avisoTo: m.name, avisoPhone: m.tel, avisoVia: 'A partir da lista de membros', avisoText: '', avisoSent: false, avisoTried: false }),
+      openApprove: () => this.setState({ screen: 'approve', role: 'Pároco', approveState: 'idle', approveIdx: 0 })
+    }));
+
+    const navDef = [
+      { label: 'Painel geral', icon: 'i-grid', target: 'dashboard', group: ['dashboard'] },
+      { label: 'Membros', icon: 'i-users', target: 'members', group: ['members', 'form', 'detail', 'approve'] },
+      { label: 'Escalas', icon: 'i-list', target: 'escalas', group: ['escalas'] },
+      { label: 'Calendário litúrgico', icon: 'i-calendar', target: 'calendario', group: ['calendario'] },
+      { label: 'Missa de última hora', icon: 'i-zap', target: 'lastminute', group: ['lastminute'] },
+      { label: 'Relatórios', icon: 'i-chart', target: 'relatorios', group: ['relatorios'] },
+      { label: 'Perfis de acesso', icon: 'i-shield', target: 'roles', group: ['roles'] }
+    ];
+    const nav = navDef.map(n => {
+      const isActive = n.group.indexOf(sc) >= 0;
+      return { label: n.label, icon: n.icon, cls: isActive ? 'on' : '', open: () => this.setState({ screen: n.target }) };
+    });
+    const navDelivered = [
+      { label: 'Painel geral', icon: 'i-grid' },
+      { label: 'Escalas litúrgicas', icon: 'i-list' },
+      { label: 'Calendário litúrgico', icon: 'i-calendar' },
+      { label: 'Relatórios', icon: 'i-chart' }
+    ];
+
+    const lmPool = [
+      { id: 'p1', name: 'Davi Lucca Fontes', info: 'Coroinha · 10 anos · resp. Ana Fontes', escalas: '1 escala no mês' },
+      { id: 'p2', name: 'Laura Ferreira Mendes', info: 'Acólita · 19 anos', escalas: '1 escala no mês' },
+      { id: 'p3', name: 'Enzo Gabriel', info: 'Coroinha · 12 anos · resp. Sônia Gabriel', escalas: '1 escala no mês' },
+      { id: 'p4', name: 'Manuela Santana', info: 'Acólita · 22 anos', escalas: '2 escalas no mês' },
+      { id: 'p5', name: 'Gabriel Santos', info: 'Coroinha · 11 anos · resp. Ana Silva', escalas: '3 escalas no mês' },
+      { id: 'p6', name: 'Tiago Rocha', info: 'Cerimoniário · 19 anos', escalas: '4 escalas no mês' }
+    ].map(p => { const n = parseInt(p.escalas, 10) || 0; return Object.assign({}, p, {
+      cls: s.lmSel[p.id] ? 'on' : '', escalas: n + (n === 1 ? ' escala' : ' escalas'),
+      b1: n >= 1 ? 'f' : '', b2: n >= 2 ? 'f' : '', b3: n >= 3 ? 'f' : '', b4: n >= 4 ? 'f' : '',
+      on: !!s.lmSel[p.id], off: !s.lmSel[p.id],
+      toggle: () => this.setState(st => { const n = Object.assign({}, st.lmSel); if (n[p.id]) delete n[p.id]; else n[p.id] = true; return { lmSel: n, lmSent: false }; })
+    }); });
+
+    const masses = this.masses();
+    const dispoMasses = masses.map(m => Object.assign({}, m, {
+      on: !!s.dispoSel[m.id],
+      off: !s.dispoSel[m.id], cls: s.dispoSel[m.id] ? 'on' : '',
+      toggle: () => this.setState(st => { const n = Object.assign({}, st.dispoSel); if (n[m.id]) delete n[m.id]; else n[m.id] = true; return { dispoSel: n, dispoSaved: false, dispoTried: false }; })
+    }));
+    const daysWithMass = {};
+    const pickedDays = {};
+    masses.forEach(m => { daysWithMass[m.day] = true; if (s.dispoSel[m.id]) pickedDays[m.day] = true; });
+    const cells = [];
+    for (let i = 0; i < 4; i++) cells.push({ d: '', cls: 'none' });
+    for (let d = 1; d <= 31; d++) {
+      const picked = !!pickedDays[d];
+      cells.push({ d: String(d), cls: picked ? 'picked' : daysWithMass[d] ? 'free' : 'none' });
+    }
+    const dispoWeeks = [];
+    dispoMasses.forEach(m => {
+      const wi = Math.floor((m.day + 3) / 7);
+      if (!dispoWeeks[wi]) dispoWeeks[wi] = { title: 'Semana ' + (wi + 1), masses: [], first: m.day, last: m.day };
+      dispoWeeks[wi].masses.push(m); dispoWeeks[wi].last = m.day;
+    });
+    dispoWeeks.forEach(w => { w.range = w.first === w.last ? w.first + ' out' : w.first + '–' + w.last + ' out'; });
+    const dispoCount = Object.keys(s.dispoSel).length;
+
+    const groups = [
+      { kicker: 'Prioridade alta', tone: 'b-red', items: [
+        { rf: 'RF 6.1 · 6.4', device: 'Mobile', title: 'Formulário público de disponibilidade', desc: 'Magic Link do WhatsApp, grid do mês, prazo de 5 dias e resposta editável.', who: 'Membro / Responsável legal', open: this.go('dispo') },
+        { rf: 'RF 1.1 · 1.3', device: 'Desktop', title: 'Cadastro / edição de membro', desc: 'Dados, responsável legal condicional, consentimento LGPD e validação.', who: 'Coordenador / Admin', open: () => this.setState({ screen: 'form', formMode: 'new', submitted: false, formSaved: false, fNome: '', fNasc: '', fTel: '', fResp: '', fRespTel: '', fConsent: false }) },
+        { rf: 'RF 7.2', device: 'Mobile', title: 'Confirmação de ciência', desc: 'Convocação individual com botão único de confirmação.', who: 'Membro / Responsável legal', open: this.go('ciencia') },
+        { rf: 'RNF 1.3', device: 'Desktop', title: 'Perfil individual do membro', desc: 'Dados completos, histórico de serviço e log de acessos auditável.', who: 'Pároco / Coordenador / Admin', open: this.go('detail') }
+      ] },
+      { kicker: 'Prioridade média', tone: 'b-gold', items: [
+        { rf: 'RF 1.2', device: 'Desktop', title: 'Homologar cadastro pendente', desc: 'Dados do candidato, termo anexado e recusa com justificativa.', who: 'Pároco', open: () => this.setState({ screen: 'approve', approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false }) },
+        { rf: 'RF 4.2 · 4.6', device: 'Desktop', title: 'Missa de última hora', desc: 'Celebração esporádica e convocação direta por WhatsApp.', who: 'Pároco / Admin', open: this.go('lastminute') },
+        { rf: 'RF 5.5', device: 'Mobile', title: 'Escala pública do membro', desc: 'Dias em que está escalado, sem login — inclui estado vazio.', who: 'Membro / Responsável legal', open: this.go('escala') },
+        { rf: 'RF 2.1 · 2.2', device: 'Desktop', title: 'Gerenciar perfis de acesso', desc: 'Promover membro a coordenador e rebaixar coordenador.', who: 'Pároco', open: this.go('roles') }
+      ] },
+      { kicker: 'Prioridade baixa', tone: 'b-neutral', items: [
+        { rf: 'RF 1.6', device: 'Desktop', title: 'Aviso individual a membro', desc: 'Modal com modelos rápidos aberto na lista de membros.', who: 'Coordenador / Admin', open: () => this.setState({ screen: 'members', avisoOpen: true, avisoTo: 'Lucas Oliveira', avisoPhone: '(63) 98411-2233', avisoVia: 'A partir da lista de membros', avisoText: '', avisoSent: false, avisoTried: false }) },
+        { rf: 'RNF 1.1', device: 'Desktop', title: 'Login administrativo', desc: 'Acesso de pároco, coordenador e admin com estado de erro.', who: 'Perfis administrativos', open: this.go('login') },
+        { rf: 'RNF 3.2', device: 'Desktop', title: 'Gestão de membros (referência)', desc: 'Lista da pastoral usada como ponto de partida das telas novas.', who: 'Coordenador', open: this.go('members') }
+      ] }
+    ];
+
+    groups.push({ kicker: 'Telas já entregues, redesenhadas', items: [
+        { rf: 'Visão geral', device: 'Desktop', title: 'Painel geral', desc: 'Resumo das pastorais, ciclo da escala do mês e pendências.', who: 'Pároco / Coordenador', open: this.go('dashboard') },
+        { rf: 'RF 5.1 · 5.4', device: 'Desktop', title: 'Escalas litúrgicas', desc: 'Grade do mês com vagas, banco de voluntários e envio ao pároco.', who: 'Coordenador / Pároco', open: this.go('escalas') },
+        { rf: 'RF 3 · 4.1–4.5', device: 'Desktop', title: 'Calendário litúrgico', desc: 'Celebrações do mês, solenidades e postos necessários.', who: 'Coordenador / Pároco', open: this.go('calendario') },
+        { rf: 'RF 8.1 · 8.2', device: 'Desktop', title: 'Relatórios e assiduidade', desc: 'Equilíbrio do rodízio, cobertura e ciências confirmadas.', who: 'Pároco / Coordenador', open: this.go('relatorios') }
+      ] });
+    groups.forEach(g => { g.count = g.items.length + ' telas'; g.items.forEach(it => { it.deviceIcon = it.device === 'Mobile' ? 'i-phone' : 'i-monitor'; }); });
+    const mobileStates = sc === 'dispo'
+      ? [{ label: 'Resposta em branco', pick: () => this.setState({ dispoSel: {}, dispoSaved: false, dispoTried: false }) },
+         { label: 'Resposta preenchida', pick: () => this.setState({ dispoSel: { m1: true, m4: true, m10: true, m24: true }, dispoSaved: false }) },
+         { label: 'Erro de validação', pick: () => this.setState({ dispoSel: {}, dispoTried: true, dispoSaved: false }) }]
+      : sc === 'ciencia'
+      ? [{ label: 'Aguardando confirmação', pick: () => this.setState({ cienciaDone: false }) },
+         { label: 'Ciência confirmada', pick: () => this.setState({ cienciaDone: true }) }]
+      : [{ label: 'Com escalas', pick: () => this.setState({ escalaEmpty: false }) },
+         { label: 'Estado vazio', pick: () => this.setState({ escalaEmpty: true }) }];
+    const stOn = sc === 'dispo' ? (s.dispoTried && dispoCount === 0 ? 2 : dispoCount === 0 ? 0 : 1) : sc === 'ciencia' ? (s.cienciaDone ? 1 : 0) : (s.escalaEmpty ? 1 : 0);
+    mobileStates.forEach((m, i) => { m.cls = i === stOn ? 'on' : ''; });
+
+    const initials = n => this.init(n);
+    // ---------- Escalas (setembro: 1/9 = terça) ----------
+    const sept = this.monthData('s', 2, 30, { 8: [['19:30', 'Natividade de N. Sra.', 6, true]], 14: [['19:30', 'Exaltação da Santa Cruz', 4, true]], 29: [['19:30', 'São Miguel Arcanjo', 4, true]] });
+    const roster = ['Gabriel Santos', 'Maria Clara Nogueira', 'Tiago Rocha', 'Matheus Lima', 'Beatriz Santos', 'Enzo Gabriel', 'Laura Ferreira', 'Davi Lucca Fontes', 'Manuela Santana', 'Pedro Prado'];
+    const baseFill = m => m.id === 's8-0' ? m.postos - 2 : m.postos;
+    const escNamesOf = m => { const k = roster.length; const arr = []; for (let i = 0; i < baseFill(m); i++) arr.push(roster[(m.day * 3 + i * 7) % k]); return Array.from(new Set(arr)).concat(s.escAdded[m.id] || []); };
+    const escFill = m => Math.min(m.postos, baseFill(m) + (s.escAdded[m.id] || []).length);
+    const escVagas = sept.reduce((a, m) => a + (m.postos - escFill(m)), 0);
+    const escMatch = m => s.escFilter === 'all' || (s.escFilter === 'vaga' && escFill(m) < m.postos) || (s.escFilter === 'solene' && m.solene) || (s.escFilter === 'fds' && (m.dow === 'Sáb' || m.dow === 'Dom'));
+    const mkCells = (list, firstDow, days, sel, pickFn, fillFn, clsFn, today) => {
+      const cells = [];
+      for (let i = 0; i < firstDow; i++) cells.push({ d: '', cls: 'blank', slots: [] });
+      for (let d = 1; d <= days; d++) {
+        const slots = list.filter(m => m.day === d).map(m => ({ hora: m.hora, titulo: m.titulo, fill: fillFn(m), cls: clsFn(m) + (m.solene ? ' solene' : '') + (m.id === sel ? ' sel' : ''), pick: () => pickFn(m) }));
+        cells.push({ d: String(d), slots, cls: (slots.length ? '' : 'quiet') + (d === today ? ' today' : '') });
+      }
+      while (cells.length % 7) cells.push({ d: '', cls: 'blank', slots: [] });
+      return cells;
+    };
+    const escCells = mkCells(sept, 2, 30, s.escSel, m => this.setState({ escSel: m.id }), m => escFill(m) + '/' + m.postos, m => (escFill(m) < m.postos ? 'vaga' : '') + (escMatch(m) ? '' : ' dim'), 22);
+    const selM = sept.find(m => m.id === s.escSel) || sept[0];
+    const selFill = escFill(selM);
+    const addTo = name => () => this.setState(st => { const a = Object.assign({}, st.escAdded); a[selM.id] = (a[selM.id] || []).concat([name]); return { escAdded: a }; });
+    const used = escNamesOf(selM);
+    const escDeclared = [{ name: 'Lucas Oliveira', info: 'Coroinha · 2 escalas no mês' }, { name: 'Joana Martins', info: 'Coroinha · 1 escala no mês' }].filter(v => used.indexOf(v.name) < 0).map(v => Object.assign({}, v, { ini: initials(v.name), add: addTo(v.name) }));
+    const escOthers = [{ name: 'Rodrigo Valente', info: 'Cerimoniário · 3 escalas' }, { name: 'Ana Beatriz Costa', info: 'Acólita · 2 escalas' }, { name: 'Gabriel Souza', info: 'Coroinha · 3 escalas' }].filter(v => used.indexOf(v.name) < 0).map(v => Object.assign({}, v, { ini: initials(v.name), add: addTo(v.name) }));
+    const dowFull = { Dom: 'Domingo', Seg: 'Segunda', Ter: 'Terça', Qua: 'Quarta', Qui: 'Quinta', Sex: 'Sexta', Sáb: 'Sábado' };
+    const escStatusMap = { montagem: ['Em montagem', 'b-navy'], parocho: ['Aguardando o pároco', 'b-gold'], publicada: ['Publicada', 'b-green'] };
+    const isPar = s.role === 'Pároco';
+    let escAdvanceLabel = 'Enviar ao pároco', escAdvanceDisabled = escVagas > 0, escNote = '', escNoteCls = 'n-navy';
+    if (s.escStatus === 'montagem' && escVagas > 0) escNote = 'Preencha as ' + escVagas + ' vaga(s) em aberto antes de enviar a escala ao pároco.';
+    if (s.escStatus === 'parocho') { escAdvanceLabel = 'Aprovar e publicar'; escAdvanceDisabled = !isPar; escNote = isPar ? 'A coordenação enviou a escala. Ao aprovar, cada servidor recebe a convocação no WhatsApp.' : 'Escala enviada. Aguardando a aprovação do pároco.'; escNoteCls = 'n-gold'; }
+    if (s.escStatus === 'publicada') { escAdvanceLabel = 'Publicada'; escAdvanceDisabled = true; escNote = 'Escala publicada. Convocações enviadas e ciências sendo acompanhadas.'; escNoteCls = 'n-green'; }
+    const nFilter = f => sept.filter(m => f === 'all' || (f === 'vaga' && escFill(m) < m.postos) || (f === 'solene' && m.solene) || (f === 'fds' && (m.dow === 'Sáb' || m.dow === 'Dom'))).length;
+    const escFilters = [['all', 'Todas'], ['vaga', 'Com vaga'], ['fds', 'Fim de semana'], ['solene', 'Solenes']].map(f => ({ label: f[1], n: nFilter(f[0]), cls: s.escFilter === f[0] ? 'on' : '', pick: () => this.setState({ escFilter: f[0] }) }));
+
+    // ---------- Calendário (outubro: 1/10 = quinta) ----------
+    const octAll = this.monthData('o', 4, 31, { 12: [['10:00', 'N. Sra. Aparecida', 6, true], ['19:00', 'N. Sra. Aparecida', 6, true]], 13: [['19:30', 'N. Sra. de Fátima · 13 de outubro', 8, true]] }).concat(s.calExtra);
+    const oct = octAll.filter(m => !s.calDeleted[m.id]);
+    const catOf = m => m.solene ? 'Solenidade' : m.titulo;
+    const formOf = m => ({ data: String(m.day).padStart(2, '0') + '/10/2026', hora: m.hora, titulo: m.titulo, cor: m.solene ? 'Branco' : 'Verde', postos: String(m.postos), cat: catOf(m), c1: true, c2: true });
+    const calM = oct.find(m => m.id === s.calSel);
+    const cf = s.cf || (calM ? formOf(calM) : { data: '', hora: '', titulo: '', cor: 'Verde', postos: '4', cat: 'Missa Dominical', c1: true, c2: true });
+    const setCf = k => e => { const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value; this.setState(st => ({ cf: Object.assign({}, st.cf || cf, { [k]: v }), cfSaved: false })); };
+    const calCells = mkCells(oct, 4, 31, s.calSel, m => this.setState({ calSel: m.id, cf: null, cfSaved: false, cfTried: false }), m => String(m.postos), () => '', 0);
+    const calStatusMap = { elab: ['Em elaboração', 'b-navy'], ok: ['Homologado', 'b-green'] };
+
+    // ---------- Relatórios ----------
+    const relK = { all: ['46', '126 de 128', '2', '88%'], cor: ['28', '74 de 76', '1', '85%'], aco: ['18', '52 de 52', '1', '92%'] }[s.relTab];
+
+    return {
+      scDashboard: sc === 'dashboard', scEscalas: sc === 'escalas', scCalendario: sc === 'calendario', scRelatorios: sc === 'relatorios',
+      goEscalas: this.go('escalas'), goCalendario: this.go('calendario'), goRelatorios: this.go('relatorios'),
+      goApproveParoco: () => this.setState({ screen: 'approve', role: 'Pároco', approveState: 'idle', approveIdx: 0 }),
+      cycle: [
+        { t: 'Coleta de disponibilidade', s: 'Em andamento · até 26/09', cls: 'now' },
+        { t: 'Montagem da escala', s: 'Coordenadores · a partir de 27/09', cls: '' },
+        { t: 'Validação', s: 'Coordenação de cada pastoral', cls: '' },
+        { t: 'Aprovação do pároco', s: 'Pe. Antônio', cls: '' },
+        { t: 'Publicação', s: 'Convocações no WhatsApp', cls: '' }
+      ],
+      proximas: [
+        { dia: '23', dow: 'Qua', hora: '19:30', titulo: 'Missa Semanal', equipe: 'Coroinhas · 2 servidores', status: '2 de 2 ciências', badge: 'b-green' },
+        { dia: '24', dow: 'Qui', hora: '19:30', titulo: 'Missa Semanal', equipe: 'Coroinhas · 2 servidores', status: '2 de 2 ciências', badge: 'b-green' },
+        { dia: '26', dow: 'Sáb', hora: '18:00', titulo: 'Vigília Dominical', equipe: 'Coroinhas e Acólitos · 4 servidores', status: '3 de 4 ciências', badge: 'b-gold' },
+        { dia: '27', dow: 'Dom', hora: '08:00', titulo: 'Missa Dominical', equipe: 'Coroinhas e Acólitos · 4 servidores', status: '2 de 4 ciências', badge: 'b-gold' },
+        { dia: '27', dow: 'Dom', hora: '19:00', titulo: 'Missa Dominical', equipe: 'Coroinhas e Acólitos · 4 servidores', status: '1 de 4 ciências', badge: 'b-gold' }
+      ],
+      escCells, escFilters, escTotal: sept.length, escVagas,
+      escStatusLabel: escStatusMap[s.escStatus][0], escStatusCls: escStatusMap[s.escStatus][1],
+      escAdvanceLabel, escAdvanceDisabled, escNote, escNoteCls,
+      escAdvance: () => this.setState(st => ({ escStatus: st.escStatus === 'montagem' ? 'parocho' : 'publicada' })),
+      escSelDate: dowFull[selM.dow] + ', ' + String(selM.day).padStart(2, '0') + '/09 · ' + selM.hora,
+      escSelTitle: selM.titulo, escSelFill: selFill + ' de ' + selM.postos, escSelBadge: selFill < selM.postos ? 'b-gold' : 'b-green',
+      escSelPct: Math.round(selFill / selM.postos * 100) + '%',
+      escSelNames: used.map(n => ({ name: n, ini: initials(n) })),
+      escSelHasVaga: selFill < selM.postos, escSelFull: selFill >= selM.postos,
+      escDeclared, escOthers,
+      calCells, calTotal: oct.length, calPostos: oct.reduce((a, m) => a + m.postos, 0),
+      calStatusLabel: calStatusMap[s.calStatus][0], calStatusCls: calStatusMap[s.calStatus][1],
+      calPublishDisabled: !isPar || s.calStatus === 'ok', calPublishHint: isPar ? '' : 'Só o pároco homologa o calendário',
+      calPublishNote: s.calStatus === 'ok' ? 'Calendário homologado. O formulário de disponibilidade de outubro usa estas celebrações.' : (!isPar ? 'Coordenadores editam o calendário; a homologação é do pároco.' : ''),
+      calPublishNoteCls: s.calStatus === 'ok' ? 'n-green' : 'n-navy',
+      calPublish: () => this.setState({ calStatus: 'ok' }),
+      calFormTitle: s.calSel ? 'Editar celebração' : 'Nova celebração',
+      cfData: cf.data, cfHora: cf.hora, cfTitulo: cf.titulo, cfCor: cf.cor, cfPostos: cf.postos, cfCat: cf.cat, cfCor1: cf.c1, cfCor2: cf.c2,
+      setCfData: setCf('data'), setCfHora: setCf('hora'), setCfTitulo: setCf('titulo'), setCfCor: setCf('cor'), setCfPostos: setCf('postos'), setCfCat: setCf('cat'),
+      toggleCfCor1: setCf('c1'), toggleCfCor2: setCf('c2'),
+      cfErr: s.cfTried && !cf.titulo.trim(), cfErrCls: s.cfTried && !cf.titulo.trim() ? 'err' : '',
+      cfSaved: s.cfSaved, cfSavedMsg: s.cfSavedMsg,
+      calNew: () => this.setState({ calSel: null, cf: { data: '', hora: '', titulo: '', cor: 'Verde', postos: '4', cat: 'Missa Semanal', c1: true, c2: true }, cfSaved: false, cfTried: false }),
+      calSave: () => {
+        if (!cf.titulo.trim()) { this.setState({ cfTried: true }); return; }
+        const day = parseInt(cf.data, 10);
+        if (!s.calSel && day >= 1 && day <= 31) {
+          const id = 'x' + Date.now();
+          const dows = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+          this.setState(st => ({ calExtra: st.calExtra.concat([{ id, day, dow: dows[(4 + day - 1) % 7], hora: cf.hora || '19:30', titulo: cf.titulo, postos: parseInt(cf.postos, 10) || 2, solene: cf.cat === 'Solenidade' }]), calSel: id, cf: null, cfSaved: true, cfTried: false, cfSavedMsg: 'Celebração criada em ' + cf.data + '.' }));
+        } else this.setState({ cfSaved: true, cfTried: false, cfSavedMsg: 'Alterações salvas. Entram no formulário de disponibilidade.' });
+      },
+      calDelete: () => { if (!s.calSel) return; this.setState(st => ({ calDeleted: Object.assign({}, st.calDeleted, { [st.calSel]: true }), calSel: null, cf: { data: '', hora: '', titulo: '', cor: 'Verde', postos: '4', cat: 'Missa Semanal', c1: true, c2: true }, cfSaved: true, cfSavedMsg: 'Celebração excluída do calendário.' })); },
+      relTabs: [['all', 'Todas'], ['cor', 'Coroinhas'], ['aco', 'Acólitos']].map(t => ({ label: t[1], cls: s.relTab === t[0] ? 'on' : '', pick: () => this.setState({ relTab: t[0] }) })),
+      relKpis: [
+        { l: 'Voluntários ativos', v: relK[0], s: 'homologados e escaláveis', cls: '' },
+        { l: 'Postos preenchidos', v: relK[1], s: 'no mês', cls: '' },
+        { l: 'Celebrações com vaga', v: relK[2], s: 'precisam de ajuste', cls: 'gold' },
+        { l: 'Ciências confirmadas', v: relK[3], s: 'das convocações', cls: 'green' }
+      ],
+      relFaixas: [
+        { l: '1 vez no mês', n: '6', p: '13%', s: 'Novatos ou pouca disponibilidade', cls: 'soft' },
+        { l: '2 ou 3 vezes', n: '36', p: '78%', s: 'Faixa ideal do rodízio', cls: '' },
+        { l: '4 vezes ou mais', n: '4', p: '9%', s: 'Atenção à sobrecarga', cls: 'gold' }
+      ],
+      relFaixaMain: '78%',
+      relCobertura: [
+        { l: 'Missa Dominical 08:00', p: '100%', s: '32 de 32', cls: '' },
+        { l: 'Missa Dominical 19:00', p: '100%', s: '32 de 32', cls: '' },
+        { l: 'Missa Semanal 19:30', p: '96%', s: '24 de 25', cls: '' },
+        { l: 'Solenidades e vigílias', p: '92%', s: '36 de 39', cls: 'gold' }
+      ],
+      relTop: [
+        { name: 'Tiago Rocha', info: 'Cerimoniário · 19 anos', n: '4 escalas', badge: 'b-gold', ini: 'TR' },
+        { name: 'Matheus Lima', info: 'Acólito · 17 anos', n: '4 escalas', badge: 'b-gold', ini: 'ML' },
+        { name: 'Beatriz Santos', info: 'Coroinha · 13 anos', n: '3 escalas', badge: 'b-neutral', ini: 'BS' },
+        { name: 'Lucas Oliveira', info: 'Coroinha · 9 anos', n: '3 escalas', badge: 'b-neutral', ini: 'LO' }
+      ],
+      relLow: [
+        { name: 'Davi Lucca Fontes', info: 'Coroinha · 10 anos', ini: 'DF' },
+        { name: 'Laura Ferreira Mendes', info: 'Acólita · 19 anos', ini: 'LF' },
+        { name: 'Manuela Santana', info: 'Acólita · 22 anos', ini: 'MS' },
+        { name: 'Enzo Gabriel', info: 'Coroinha · 12 anos', ini: 'EG' }
+      ],
+      role: s.role, pastoral: s.pastoral,
+      userMenuOpen: s.userMenuOpen,
+      toggleUserMenu: () => this.setState(st => ({ userMenuOpen: !st.userMenuOpen })),
+      switchProfile: () => this.setState({ userMenuOpen: false, screen: 'launcher' }),
+      doLogout: () => this.setState({ userMenuOpen: false, screen: 'login', loginPass: '', loginError: false }),
+      isLauncher: sc === 'launcher', isLogin: sc === 'login', isAdmin, isMobileScreen,
+      scMembers: sc === 'members', scForm: sc === 'form', scDetail: sc === 'detail', scApprove: sc === 'approve',
+      scLastMinute: sc === 'lastminute', scRoles: sc === 'roles',
+      scDispo: sc === 'dispo', scCiencia: sc === 'ciencia', scEscala: sc === 'escala',
+      launcherGroups: groups, navItems: nav, navDelivered, members,
+      segParoco: s.role === 'Pároco' ? 'on' : '', segCoord: s.role === 'Coordenador' ? 'on' : '', segAdmin: s.role === 'Admin' ? 'on' : '',
+      loginErrCls: s.loginError ? 'err' : '',
+      errNomeCls: errNome ? 'err' : '', errRespTelCls: errRespTel ? 'err' : '',
+      respHint: isMenor ? 'Membro menor de idade: nome e telefone do responsável são exigidos.' : 'Maior de idade: preencha só se houver um contato de referência.',
+      apDots: s.approveQueue.map((q, i) => ({ cls: i <= Math.min(s.approveIdx, s.approveQueue.length - 1) ? 'f' : '' })),
+      apFirst: apCurrent.name.split(' ')[0],
+      errRejectCls: (s.rejectTried && !s.rejectReason.trim()) ? 'err' : '',
+      lmCountCls: Object.keys(s.lmSel).length >= s.lmPostos ? 'b-green' : 'b-neutral',
+      lmBtn: Object.keys(s.lmSel).length === 0 ? 'Selecione quem convocar' : 'Cadastrar missa e convocar ' + Object.keys(s.lmSel).length,
+      lmNone: Object.keys(s.lmSel).length === 0, coordCount: s.coords.length, elegCount: s.eleg.length,
+      errAvisoCls: (s.avisoTried && !s.avisoText.trim()) ? 'err' : '',
+      avisoCloseLabel: s.avisoSent ? 'Fechar' : 'Cancelar',
+      dispoWeeks, dispoCountCls: dispoCount > 0 ? 'b-navy' : 'b-neutral',
+      userName: s.role === 'Pároco' ? 'Pe. Antônio' : s.role === 'Admin' ? 'Suporte UNITINS' : 'Mateus Viana',
+      userRoleLabel: s.role === 'Pároco' ? 'Pároco Ativo' : s.role === 'Admin' ? 'Admin de Sistema' : 'Coordenador · Coroinhas',
+      userInitials: s.role === 'Pároco' ? 'PA' : s.role === 'Admin' ? 'SU' : 'MV',
+      isParoco: s.role === 'Pároco', notParoco: s.role !== 'Pároco',
+      setRoleParoco: () => this.setState({ role: 'Pároco' }),
+      setRoleCoord: () => this.setState({ role: 'Coordenador' }),
+      setRoleAdmin: () => this.setState({ role: 'Admin' }),
+      setPastoral: e => this.setState({ pastoral: e.target.value }),
+      goLauncher: this.go('launcher'), goMembers: this.go('members'), goEscala: this.go('escala'),
+      goCiencia: this.go('ciencia'), goDispo: this.go('dispo'),
+      goMemberFormNew: () => this.setState({ screen: 'form', formMode: 'new', submitted: false, formSaved: false, fNome: '', fNasc: '', fTel: '', fResp: '', fRespTel: '', fConsent: false }),
+      goMemberFormEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: 'Lucas Oliveira Prado', fNasc: '14/06/2017', fTel: '(63) 98411-2233', fResp: 'Carlos Oliveira', fRespTel: '(63) 98455-0091', fConsent: true }),
+      loginEmail: s.loginEmail, loginPass: s.loginPass, loginError: s.loginError,
+      setLoginEmail: e => this.setState({ loginEmail: e.target.value }),
+      setLoginPass: e => this.setState({ loginPass: e.target.value, loginError: false }),
+      doLogin: () => { if (!s.loginPass) this.setState({ loginError: true }); else this.setState({ screen: 'members', loginError: false }); },
+      formTitle: s.formMode === 'edit' ? 'Editar dados do membro' : 'Cadastrar novo membro',
+      formBreadcrumb: s.formMode === 'edit' ? 'Editar membro' : 'Novo cadastro',
+      fNome: s.fNome, fNasc: s.fNasc, fTel: s.fTel, fPastoral: s.fPastoral, fResp: s.fResp, fVinculo: s.fVinculo, fRespTel: s.fRespTel, fConsent: s.fConsent,
+      setNome: e => this.setState({ fNome: e.target.value }), setNasc: e => this.setState({ fNasc: e.target.value }),
+      setTel: e => this.setState({ fTel: e.target.value }), setFPastoral: e => this.setState({ fPastoral: e.target.value }),
+      setResp: e => this.setState({ fResp: e.target.value }), setVinculo: e => this.setState({ fVinculo: e.target.value }),
+      setRespTel: e => this.setState({ fRespTel: e.target.value }), setConsent: e => this.setState({ fConsent: e.target.checked }),
+      isMenor, isMaior: !isMenor, respReq: isMenor ? '*' : '',
+      idadeHint: idade === null ? 'Define a obrigatoriedade do responsável legal' : idade + ' anos — ' + (isMenor ? 'menor sob tutela' : 'maior de idade'),
+      fSlug: s.fNome.trim() ? s.fNome.trim().toLowerCase().replace(/\s+/g, '-') : 'novo-membro',
+      errNome, errRespTel, errConsent, errorList, errorCount: errorList.length,
+      hasErrors: errorList.length > 0, formSaved: s.formSaved,
+      submitForm: () => {
+        const ok = this.state.fNome.trim().length >= 3 && this.state.fConsent && (!isMenor || this.state.fRespTel.trim().length >= 8);
+        this.setState({ submitted: true, formSaved: ok });
+      },
+      detailFields: [
+        { label: 'Nome completo', value: 'Lucas Oliveira Prado' },
+        { label: 'Data de nascimento', value: '14/06/2017 (9 anos)' },
+        { label: 'Telefone / WhatsApp', value: '(63) 98411-2233' },
+        { label: 'Responsável legal', value: 'Carlos Oliveira (pai)' },
+        { label: 'Telefone do responsável', value: '(63) 98455-0091' },
+        { label: 'Situação', value: 'Ativo · escalável' }
+      ],
+      accessLog: [
+        { who: 'Mateus Viana', papel: 'Coordenador · Coroinhas', when: '21/09 14:32', acao: 'Visualizou perfil' },
+        { who: 'Pe. Antônio', papel: 'Pároco', when: '18/09 09:11', acao: 'Visualizou perfil' },
+        { who: 'Mateus Viana', papel: 'Coordenador · Coroinhas', when: '12/09 20:04', acao: 'Editou telefone' },
+        { who: 'Suporte UNITINS', papel: 'Admin de Sistema', when: '02/09 08:47', acao: 'Exportou dados' }
+      ],
+      historico: [
+        { missa: 'Missa Dominical · 19:00', data: '14/09/2026' },
+        { missa: 'Vigília Dominical · 18:00', data: '06/09/2026' },
+        { missa: 'Missa Semanal · 19:30', data: '02/09/2026' }
+      ],
+      apName: apCurrent.name, apInitials: apCurrent.initials, apCadastro: apCurrent.cadastro,
+      apDocName: apCurrent.docName, apDocInfo: apCurrent.docInfo,
+      apIdx1: Math.min(s.approveIdx + 1, s.approveQueue.length), apTotal: s.approveQueue.length,
+      approveFields: apCurrent.fields,
+      approveIdle: s.approveState === 'idle', approveRejecting: s.approveState === 'rejecting',
+      approveDone: s.approveState === 'done', approveRejected: s.approveState === 'rejected',
+      approveQueueDone: s.approveState === 'queueDone',
+      rejectReason: s.rejectReason, errReject: s.rejectTried && !s.rejectReason.trim(),
+      setRejectReason: e => this.setState({ rejectReason: e.target.value, rejectTried: false }),
+      doApprove: () => this.setState({ approveState: 'done' }),
+      startReject: () => this.setState({ approveState: 'rejecting', rejectTried: false }),
+      cancelReject: () => this.setState({ approveState: 'idle' }),
+      doReject: () => { if (!this.state.rejectReason.trim()) this.setState({ rejectTried: true }); else this.setState({ approveState: 'rejected' }); },
+      nextPending: () => this.setState(st => {
+        const next = st.approveIdx + 1;
+        if (next >= st.approveQueue.length) return { approveState: 'queueDone', approveIdx: next };
+        return { approveState: 'idle', approveIdx: next, rejectReason: '', rejectTried: false };
+      }),
+      lmData: s.lmData, lmHora: s.lmHora, lmTitulo: s.lmTitulo, lmPostos: s.lmPostos,
+      setLmData: e => this.setState({ lmData: e.target.value }), setLmHora: e => this.setState({ lmHora: e.target.value }),
+      setLmTitulo: e => this.setState({ lmTitulo: e.target.value }), setLmPostos: e => this.setState({ lmPostos: e.target.value }),
+      lmMembers: lmPool, lmCount: Object.keys(s.lmSel).length,
+      lmSent: s.lmSent, lmNotSent: !s.lmSent,
+      lmSend: () => this.setState({ lmSent: true }),
+      viewLmCiencia: () => this.setState({ screen: 'ciencia', cienciaDone: false }),
+      coordenadores: s.coords.map(c => Object.assign({}, c, { initials: this.init(c.name), act: () => this.setState(st => ({ coords: st.coords.filter(x => x.id !== c.id), eleg: st.eleg.concat([{ id: c.id, name: c.name, info: 'Membro comum · acesso administrativo revogado' }]), roleMsg: c.name + ' foi rebaixado a membro comum. Acesso administrativo revogado.' })) })),
+      elegiveis: s.eleg.map(c => Object.assign({}, c, { initials: this.init(c.name), act: () => this.setState(st => ({ eleg: st.eleg.filter(x => x.id !== c.id), coords: st.coords.concat([{ id: c.id, name: c.name, info: 'Coordenador · promovido em 21/09/2026' }]), roleMsg: c.name + ' foi promovido a Coordenador de Pastoral.' })) })),
+      roleMsg: s.roleMsg,
+      avisoOpen: s.avisoOpen, avisoTo: s.avisoTo, avisoPhone: s.avisoPhone, avisoVia: s.avisoVia,
+      avisoText: s.avisoText, avisoSent: s.avisoSent, avisoNotSent: !s.avisoSent,
+      errAviso: s.avisoTried && !s.avisoText.trim(),
+      setAvisoText: e => this.setState({ avisoText: e.target.value, avisoTried: false }),
+      closeAviso: () => this.setState({ avisoOpen: false }),
+      sendAviso: () => { if (!this.state.avisoText.trim()) this.setState({ avisoTried: true }); else this.setState({ avisoSent: true }); },
+      openAvisoLucas: () => this.setState({ avisoOpen: true, avisoTo: 'Lucas Oliveira Prado', avisoPhone: '(63) 98411-2233', avisoVia: 'A partir do perfil individual', avisoText: '', avisoSent: false, avisoTried: false }),
+      avisoTemplates: [
+        { label: 'Lembrete de escala', pick: () => this.setState({ avisoText: 'Paz e bem! Lembrando que você está escalado para a Missa Dominical de 04/10 às 19:00. Chegada na sacristia às 18:30.' }) },
+        { label: 'Reunião da pastoral', pick: () => this.setState({ avisoText: 'Reunião da Pastoral dos Coroinhas no sábado, 26/09, às 15:00, no salão paroquial. Contamos com sua presença.' }) },
+        { label: 'Disponibilidade pendente', pick: () => this.setState({ avisoText: 'Sua disponibilidade de outubro ainda não foi enviada. O prazo encerra em 26/09 — use o link enviado no WhatsApp.' }) }
+      ],
+      weekLabels: [{ l: 'Dom' }, { l: 'Seg' }, { l: 'Ter' }, { l: 'Qua' }, { l: 'Qui' }, { l: 'Sex' }, { l: 'Sáb' }],
+      monthCells: cells, dispoMasses, dispoCount,
+      dispoSaved: s.dispoSaved, dispoZero: s.dispoTried && dispoCount === 0,
+      dispoBtn: dispoCount === 0 ? 'Enviar disponibilidade' : dispoCount === 1 ? 'Salvar 1 missa' : 'Salvar ' + dispoCount + ' missas',
+      dispoSave: () => { if (Object.keys(this.state.dispoSel).length === 0) this.setState({ dispoTried: true, dispoSaved: false }); else this.setState({ dispoSaved: true, dispoTried: false }); },
+      cienciaDone: s.cienciaDone, cienciaPending: !s.cienciaDone,
+      confirmCiencia: () => this.setState({ cienciaDone: true }),
+      escalaEmpty: s.escalaEmpty, escalaHas: !s.escalaEmpty,
+      minhasEscalas: [
+        { dia: '04', dow: 'Dom', hora: '19:00', titulo: 'Missa Dominical Solene', equipe: '6 servidores · chegada 18:30', confirmado: false, pendente: true },
+        { dia: '15', dow: 'Qui', hora: '19:30', titulo: 'Missa Semanal', equipe: '2 servidores · chegada 19:00', confirmado: true, pendente: false },
+        { dia: '24', dow: 'Sáb', hora: '18:00', titulo: 'Vigília Dominical', equipe: '4 servidores · chegada 17:30', confirmado: true, pendente: false }
+      ],
+      mobileStates
+    };
+  }
+}
+
+</script>
+</body>
+</html>
