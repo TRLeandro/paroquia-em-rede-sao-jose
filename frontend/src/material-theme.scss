@@ -1,0 +1,41 @@
+@use '@angular/material' as mat;
+@use './styles/theme-colors' as brand;
+
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (
+      primary: brand.$primary-palette,
+      tertiary: brand.$tertiary-palette,
+    ),
+    typography: Roboto,
+    density: 0,
+  ));
+
+  // Overrides das cores exatas da identidade visual da Paróquia / Santuário
+  @include mat.theme-overrides((
+    primary: #102F5D,
+    on-primary: #FFFFFF,
+    primary-container: #1E3A8A,
+    on-primary-container: #EEF4FF,
+    secondary: #FDC204,
+    on-secondary: #102F5D,
+    secondary-container: #FFE58F,
+    on-secondary-container: #102F5D,
+    tertiary: #057D36,
+    on-tertiary: #FFFFFF,
+    tertiary-container: #C5FFC8,
+    on-tertiary-container: #002109,
+    surface: #FFFFFF,
+    surface-container: #F8FAFC,
+    surface-container-low: #F1F5F9,
+    on-surface: #0F172A,
+    on-surface-variant: #475569,
+  ));
+}
+
+@media (prefers-contrast: more) {
+  html {
+    @include brand.high-contrast-overrides(light);
+  }
+}
