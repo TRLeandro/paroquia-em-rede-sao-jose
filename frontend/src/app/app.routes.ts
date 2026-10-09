@@ -15,18 +15,16 @@ export const routes: Routes = [
         path: 'dashboard',
         loadComponent: () =>
           import('./features/dashboard/dashboard').then((m) => m.DashboardComponent),
-        data: { breadcrumb: 'Início' },
+        data: { breadcrumb: 'Painel geral' },
       },
       {
         path: 'membros',
-        loadComponent: () =>
-          import('./features/membros/membros').then((m) => m.MembrosComponent),
+        loadComponent: () => import('./features/membros/membros').then((m) => m.MembrosComponent),
         data: { breadcrumb: 'Membros' },
       },
       {
         path: 'escalas',
-        loadComponent: () =>
-          import('./features/escalas/escalas').then((m) => m.EscalasComponent),
+        loadComponent: () => import('./features/escalas/escalas').then((m) => m.EscalasComponent),
         data: { breadcrumb: 'Escalas' },
       },
       {

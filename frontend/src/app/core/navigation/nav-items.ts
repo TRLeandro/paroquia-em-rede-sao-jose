@@ -3,43 +3,45 @@ export interface NavItem {
   shortLabel: string;
   icon: string;
   route: string;
-  description?: string;
+  unavailable?: boolean;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
+  { label: 'Painel geral', shortLabel: 'Painel', icon: 'grid', route: '/dashboard' },
+  { label: 'Membros', shortLabel: 'Membros', icon: 'users', route: '/membros' },
+  { label: 'Escalas', shortLabel: 'Escalas', icon: 'list', route: '/escalas' },
   {
-    label: 'Início',
-    shortLabel: 'Início',
-    icon: 'home',
-    route: '/dashboard',
-    description: 'Visão geral e avisos',
+    label: 'Calendário litúrgico',
+    shortLabel: 'Calendário',
+    icon: 'calendar',
+    route: '/calendario',
+    unavailable: true,
   },
   {
-    label: 'Membros',
-    shortLabel: 'Membros',
-    icon: 'groups',
-    route: '/membros',
-    description: 'Gestão de coroinhas e acólitos',
+    label: 'Missa de última hora',
+    shortLabel: 'Última hora',
+    icon: 'zap',
+    route: '/missa-ultima-hora',
+    unavailable: true,
   },
   {
-    label: 'Escalas',
-    shortLabel: 'Escalas',
-    icon: 'calendar_month',
-    route: '/escalas',
-    description: 'Calendário e montagem de escalas',
+    label: 'Relatórios',
+    shortLabel: 'Relatórios',
+    icon: 'chart',
+    route: '/relatorios',
+    unavailable: true,
   },
   {
-    label: 'Homologação',
-    shortLabel: 'Homolog.',
-    icon: 'verified',
-    route: '/homologacao',
-    description: 'Aprovação de voluntários e escalas',
+    label: 'Perfis de acesso',
+    shortLabel: 'Perfis',
+    icon: 'shield',
+    route: '/perfis',
+    unavailable: true,
   },
-  {
-    label: 'Configurações',
-    shortLabel: 'Config.',
-    icon: 'settings',
-    route: '/configuracoes',
-    description: 'Parâmetros e perfis do sistema',
-  },
+];
+
+export const MOBILE_NAV_ITEMS: readonly NavItem[] = [
+  ...NAV_ITEMS.filter((item) => !item.unavailable),
+  { label: 'Homologação', shortLabel: 'Homolog.', icon: 'shield', route: '/homologacao' },
+  { label: 'Configurações', shortLabel: 'Config.', icon: 'settings', route: '/configuracoes' },
 ];

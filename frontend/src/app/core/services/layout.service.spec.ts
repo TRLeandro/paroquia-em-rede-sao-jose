@@ -19,6 +19,15 @@ describe('LayoutService', () => {
     expect(service.isSidebarCollapsed()).toBe(false);
   });
 
+  it('restores the persisted state after recreating the service', () => {
+    service.setSidebarCollapsed(true);
+    TestBed.tick();
+    expect(localStorage.getItem('paroquia_sidebar_collapsed')).toBe('true');
+    TestBed.resetTestingModule();
+    const restoredService = TestBed.inject(LayoutService);
+    expect(restoredService.isSidebarCollapsed()).toBe(true);
+  });
+
   it('should toggle sidebar state', () => {
     service.toggleSidebar();
     expect(service.isSidebarCollapsed()).toBe(true);

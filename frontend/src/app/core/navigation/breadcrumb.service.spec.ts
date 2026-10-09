@@ -17,7 +17,7 @@ describe('BreadcrumbService', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-breadcrumb')?.textContent).toContain(
-      'Início',
+      'Painel geral',
     );
   });
 });

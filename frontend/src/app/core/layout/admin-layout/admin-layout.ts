@@ -16,52 +16,37 @@ import { BreadcrumbComponent } from '../breadcrumb/breadcrumb';
     BreadcrumbComponent,
   ],
   template: `
-    <!-- Link de acessibilidade: pular para conteúdo principal -->
     <a
       href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-on-primary focus:rounded-lg focus:shadow-md focus:outline-none"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-navy focus:text-surface focus:rounded-md"
     >
       Pular para o conteúdo principal
     </a>
-
-    <div class="flex flex-col min-h-screen bg-surface-container-lowest text-on-surface">
-      <!-- Navbar Superior -->
-      <app-navbar class="sticky top-0 z-30 shrink-0" />
-
-      <!-- Corpo da Aplicação: Sidebar (Desktop) + Conteúdo Principal -->
-      <div class="flex flex-1 min-h-0">
-        <!-- Sidebar Desktop -->
-        <div class="hidden md:block shrink-0 h-full">
-          <app-sidebar />
-        </div>
-
-        <!-- Área Central com Conteúdo da Página -->
-        <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
-          <main
-            id="main-content"
-            class="flex-1 w-full max-w-7xl mx-auto px-4 py-4 md:px-8 md:py-6 pb-24 md:pb-8"
-            tabindex="-1"
-          >
-            <!-- Breadcrumb dinâmico -->
-            <div class="mb-4">
-              <app-breadcrumb />
-            </div>
-
-            <!-- View da rota atual -->
-            <router-outlet />
-          </main>
-        </div>
+    <div class="flex min-h-screen bg-bg text-ink">
+      <div class="hidden md:block shrink-0">
+        <app-sidebar />
       </div>
-
-      <!-- Menu Inferior Mobile (visível apenas em telas < 768px) -->
+      <div class="flex flex-1 min-w-0 flex-col">
+        <app-navbar class="sticky top-0 z-30" />
+        <main
+          id="main-content"
+          class="w-full max-w-310 px-4 pt-6 pb-24 md:px-8 md:pt-7 md:pb-12"
+          tabindex="-1"
+        >
+          <div class="mb-4"><app-breadcrumb /></div>
+          <router-outlet />
+        </main>
+      </div>
       <app-bottom-nav />
     </div>
   `,
-  styles: [`
-    :host {
-      display: block;
-      min-height: 100vh;
-    }
-  `],
+  styles: [
+    `
+      :host {
+        display: block;
+        min-height: 100vh;
+      }
+    `,
+  ],
 })
 export class AdminLayoutComponent {}

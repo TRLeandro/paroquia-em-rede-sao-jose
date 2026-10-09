@@ -1,38 +1,166 @@
-@import "tailwindcss";
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+@import 'tailwindcss';
+@import './styles/icons.css';
 @plugin "@tailwindcss/forms" {
   strategy: 'class';
 }
 
-@theme inline {
-  --color-primary: var(--mat-sys-primary);
-  --color-on-primary: var(--mat-sys-on-primary);
-  --color-primary-container: var(--mat-sys-primary-container);
-  --color-on-primary-container: var(--mat-sys-on-primary-container);
-  --color-secondary: var(--mat-sys-secondary);
-  --color-on-secondary: var(--mat-sys-on-secondary);
-  --color-secondary-container: var(--mat-sys-secondary-container);
-  --color-on-secondary-container: var(--mat-sys-on-secondary-container);
-  --color-tertiary: var(--mat-sys-tertiary);
-  --color-on-tertiary: var(--mat-sys-on-tertiary);
-  --color-tertiary-container: var(--mat-sys-tertiary-container);
-  --color-on-tertiary-container: var(--mat-sys-on-tertiary-container);
-  --color-surface: var(--mat-sys-surface);
-  --color-surface-container: var(--mat-sys-surface-container);
-  --color-surface-container-low: var(--mat-sys-surface-container-low);
-  --color-on-surface: var(--mat-sys-on-surface);
-  --color-on-surface-variant: var(--mat-sys-on-surface-variant);
-  --color-outline-variant: var(--mat-sys-outline-variant);
-  --color-error: var(--mat-sys-error);
-  --font-sans: Roboto, ui-sans-serif, system-ui, sans-serif;
+/* Tokens com os mesmos nomes de docs/design/DESIGN.md (Tailwind v4). */
+@theme {
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8f9fb;
+  --color-line: #e3e6eb;
+  --color-line-2: #d0d5dd;
+  --color-ink: #0e1a2e;
+  --color-ink-2: #344054;
+  --color-muted: #5b6576;
+  --color-placeholder: #6b7483;
+  --color-navy: #16305a;
+  --color-navy-h: #0f2446;
+  --color-navy-side: #12284c;
+  --color-navy-50: #eef2f8;
+  --color-navy-100: #dce3ef;
+  --color-gold: #c99a3f;
+  --color-gold-ink: #855e12;
+  --color-gold-50: #fbf5e8;
+  --color-gold-200: #edddb6;
+  --color-green: #16794a;
+  --color-green-50: #ebf6f0;
+  --color-green-200: #c3e4d2;
+  --color-red: #b42318;
+  --color-red-h: #9a1d14;
+  --color-red-50: #fef1ef;
+  --color-red-200: #f6cec8;
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-nav: 7px;
+  --radius-md: 8px;
+  --radius-seg: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-full: 999px;
+  --spacing: 4px;
+  --breakpoint-form: 1100px;
+  --shadow-sh-1: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-sh-2: 0 4px 12px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.05);
+  --shadow-sh-3: 0 20px 40px -8px rgb(14 26 46 / 0.25), 0 8px 16px -8px rgb(14 26 46 / 0.15);
+  --text-display: 28px;
+  --text-display--line-height: 36px;
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.02em;
+  --text-headline: 24px;
+  --text-headline--line-height: 32px;
+  --text-headline--font-weight: 600;
+  --text-headline--letter-spacing: -0.018em;
+  --text-headline-mobile: 22px;
+  --text-headline-mobile--line-height: 28px;
+  --text-headline-mobile--font-weight: 600;
+  --text-headline-mobile--letter-spacing: -0.018em;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.006em;
+  --text-title-sm: 14px;
+  --text-title-sm--line-height: 20px;
+  --text-title-sm--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 1.5;
+  --text-body--font-weight: 400;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 20px;
+  --text-body-lg--font-weight: 600;
+  --text-label: 13px;
+  --text-label--line-height: 1.5;
+  --text-label--font-weight: 500;
+  --text-caption: 12.5px;
+  --text-caption--line-height: 1.5;
+  --text-caption--font-weight: 400;
+  --text-stat: 24px;
+  --text-stat--line-height: 32px;
+  --text-stat--font-weight: 600;
+  --text-stat--letter-spacing: -0.02em;
+  --text-mono: 12.5px;
+  --text-mono--line-height: 1.5;
+  --text-mono--font-weight: 400;
 }
 
-html, body {
-  height: 100%;
+@layer base {
+  html,
+  body {
+    min-height: 100%;
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    background: var(--color-bg);
+    color: var(--color-ink);
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  ::selection {
+    background: var(--color-navy-100);
+    color: var(--color-navy);
+  }
+  ::placeholder {
+    color: var(--color-placeholder);
+    opacity: 1;
+  }
+  :focus-visible {
+    outline: 3px solid rgb(22 48 90 / 0.28);
+    outline-offset: 2px;
+  }
 }
 
-body {
-  margin: 0;
-  font-family: Roboto, "Helvetica Neue", sans-serif;
-  background-color: var(--mat-sys-surface-container-low, #f1f5f9);
-  color: var(--mat-sys-on-surface, #0f172a);
+@layer components {
+  .panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sh-1);
+  }
+  .button-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    background: var(--color-navy);
+    color: var(--color-surface);
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow-sh-1);
+    text-decoration: none;
+  }
+  .button-primary:hover {
+    background: var(--color-navy-h);
+  }
+  .button-primary:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px white;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

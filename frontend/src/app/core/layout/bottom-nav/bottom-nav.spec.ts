@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BottomNavComponent } from './bottom-nav';
 import { provideRouter } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { NAV_ITEMS } from '../../navigation/nav-items';
+import { MOBILE_NAV_ITEMS } from '../../navigation/nav-items';
 
 describe('BottomNavComponent', () => {
   let component: BottomNavComponent;
@@ -11,10 +11,7 @@ describe('BottomNavComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [BottomNavComponent],
-      providers: [
-        provideRouter([]),
-        provideAnimationsAsync(),
-      ],
+      providers: [provideRouter([]), provideAnimationsAsync()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(BottomNavComponent);
@@ -29,9 +26,9 @@ describe('BottomNavComponent', () => {
   it('should render all navigation items for mobile', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('a.nav-tab');
-    expect(links.length).toBe(NAV_ITEMS.length);
+    expect(links.length).toBe(MOBILE_NAV_ITEMS.length);
 
-    NAV_ITEMS.forEach((item) => {
+    MOBILE_NAV_ITEMS.forEach((item) => {
       expect(compiled.textContent).toContain(item.shortLabel);
     });
   });

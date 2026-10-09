@@ -1,92 +1,159 @@
-import { Component, inject } from '@angular/core';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { Component } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatDividerModule } from '@angular/material/divider';
 import { RouterLink } from '@angular/router';
-import { LayoutService } from '../../services/layout.service';
 
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [
-    MatToolbarModule,
-    MatButtonModule,
-    MatIconModule,
-    MatMenuModule,
-    MatDividerModule,
-    RouterLink,
-  ],
+  imports: [MatMenuModule, RouterLink],
   template: `
-    <mat-toolbar
-      component="header"
-      class="!bg-primary !text-on-primary !px-3 md:!px-6 shadow-sm z-30 sticky top-0 flex items-center justify-between"
-    >
-      <!-- Lado Esquerdo: Botão Menu + Brasão + Título -->
-      <div class="flex items-center gap-3">
-        <button
-          mat-icon-button
-          class="hidden md:inline-flex !text-on-primary"
-          (click)="layoutService.toggleSidebar()"
-          [attr.aria-expanded]="!layoutService.isSidebarCollapsed()"
-          aria-label="Alternar recolhimento da barra lateral"
-        >
-          <mat-icon>{{ layoutService.isSidebarCollapsed() ? 'menu' : 'menu_open' }}</mat-icon>
+    <header class="topbar">
+      <select class="pastoral-select" aria-label="Pastoral">
+        <option>Pastoral dos Coroinhas</option>
+      </select>
+      <div class="user-actions">
+        <button class="notification-button" type="button" aria-label="Notificações" disabled>
+          <span class="icon i-bell" aria-hidden="true"></span>
         </button>
-
-        <a routerLink="/dashboard" class="flex items-center gap-3 no-underline text-inherit group">
-          <img
-            src="logo.jpg"
-            alt="Brasão do Santuário Nossa Senhora de Fátima"
-            class="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover border-2 border-secondary shadow-xs group-hover:scale-105 transition-transform"
-          />
-          <div class="flex flex-col leading-tight">
-            <span class="font-bold text-base md:text-lg tracking-tight">
-              Paróquia em Rede
-            </span>
-            <span class="text-[11px] md:text-xs text-on-primary/80 font-normal truncate max-w-[190px] sm:max-w-none">
-              Santuário N. Sra. de Fátima — Palmas/TO
-            </span>
-          </div>
-        </a>
-      </div>
-
-      <!-- Lado Direito: Perfil / Avatar com Menu Material -->
-      <div class="flex items-center gap-2">
-        <button
-          mat-icon-button
-          [matMenuTriggerFor]="userMenu"
-          class="!text-on-primary"
-          aria-label="Menu do usuário"
-        >
-          <mat-icon class="!text-2xl">account_circle</mat-icon>
+        <span class="divider" aria-hidden="true"></span>
+        <button class="user-button" [matMenuTriggerFor]="userMenu" aria-label="Menu do usuário">
+          <span class="avatar" aria-hidden="true">PC</span>
+          <span class="user-details"
+            ><span class="user-name">Pe. Pároco</span
+            ><span class="user-role">Pároco / Coordenador</span></span
+          >
+          <span class="icon i-chevron-down" aria-hidden="true"></span>
         </button>
-
-        <mat-menu #userMenu="matMenu" xPosition="before" class="!min-w-56">
-          <div class="px-4 py-2.5">
-            <p class="text-sm font-semibold text-on-surface m-0">Pe. Pároco / Coordenador</p>
-            <p class="text-xs text-on-surface-variant m-0 truncate">admin&#64;paroquia.org</p>
-          </div>
-          <mat-divider></mat-divider>
-          <a mat-menu-item routerLink="/configuracoes">
-            <mat-icon class="text-primary">person</mat-icon>
-            <span>Meu Perfil</span>
-          </a>
-          <a mat-menu-item routerLink="/configuracoes">
-            <mat-icon class="text-primary">settings</mat-icon>
-            <span>Configurações</span>
-          </a>
-          <mat-divider></mat-divider>
-          <button mat-menu-item class="!text-error">
-            <mat-icon class="!text-error">logout</mat-icon>
-            <span>Sair</span>
-          </button>
+        <mat-menu #userMenu="matMenu" xPosition="before">
+          <a mat-menu-item routerLink="/configuracoes">Meu perfil</a>
+          <a mat-menu-item routerLink="/configuracoes">Configurações</a>
         </mat-menu>
       </div>
-    </mat-toolbar>
+    </header>
   `,
+  styles: [
+    `
+      .topbar {
+        height: 56px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 28px;
+        border-bottom: 1px solid var(--color-line);
+        background: var(--color-surface);
+      }
+      .pastoral-select {
+        min-width: 220px;
+        height: 34px;
+        padding: 0 12px;
+        border: 1px solid var(--color-line-2);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        color: var(--color-ink);
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .user-actions {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .notification-button {
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--color-muted);
+        background: transparent;
+        border: 0;
+        border-radius: var(--radius-md);
+      }
+      .notification-button .icon {
+        width: 20px;
+        height: 20px;
+      }
+      .divider {
+        width: 1px;
+        height: 24px;
+        margin: 0 6px;
+        background: var(--color-line);
+      }
+      .user-button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 8px 4px 4px;
+        border: 0;
+        border-radius: var(--radius-seg);
+        background: transparent;
+        cursor: pointer;
+      }
+      .user-button:hover {
+        background: var(--color-surface-2);
+      }
+      .avatar {
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--radius-full);
+        background: var(--color-navy-50);
+        color: var(--color-navy);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .user-details {
+        display: flex;
+        flex-direction: column;
+        text-align: left;
+        line-height: 18px;
+        white-space: nowrap;
+      }
+      .user-name {
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .user-role {
+        font-size: 12.5px;
+        color: var(--color-muted);
+      }
+      .user-button .icon {
+        color: var(--color-muted);
+        width: 14px;
+        height: 14px;
+      }
+      @media (max-width: 1099px) {
+        .user-details {
+          display: none;
+        }
+      }
+      @media (max-width: 767px) {
+        .topbar {
+          padding: 0 16px;
+          gap: 8px;
+        }
+        .pastoral-select {
+          min-width: 0;
+          width: 100%;
+          max-width: 220px;
+          font-size: 13px;
+        }
+        .user-actions {
+          gap: 4px;
+        }
+        .user-details,
+        .divider,
+        .user-button .icon {
+          display: none;
+        }
+        .user-button {
+          padding: 4px;
+        }
+      }
+    `,
+  ],
 })
-export class NavbarComponent {
-  readonly layoutService = inject(LayoutService);
-}
+export class NavbarComponent {}

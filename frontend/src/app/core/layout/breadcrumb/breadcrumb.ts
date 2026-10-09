@@ -1,38 +1,37 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
 import { BreadcrumbService } from '../../navigation/breadcrumb.service';
 
 @Component({
   selector: 'app-breadcrumb',
   standalone: true,
-  imports: [RouterLink, MatIconModule],
+  imports: [RouterLink],
   template: `
     @if (breadcrumbs().length > 0) {
-      <nav aria-label="Navegação estrutural" class="flex items-center text-xs md:text-sm text-on-surface-variant">
+      <nav aria-label="Navegação estrutural" class="flex items-center text-label text-muted">
         <ol class="flex items-center flex-wrap gap-1.5 list-none m-0 p-0">
           <li class="inline-flex items-center gap-1.5">
             <a
               routerLink="/dashboard"
-              class="flex items-center gap-1 text-on-surface-variant hover:text-primary transition-colors no-underline"
+              class="flex items-center gap-1 text-muted hover:text-navy transition-colors no-underline"
               aria-label="Início"
             >
-              <mat-icon class="!text-base !w-4 !h-4">home</mat-icon>
+              <span class="icon i-grid" aria-hidden="true"></span>
             </a>
-            <mat-icon class="!text-base !w-4 !h-4 text-outline select-none">chevron_right</mat-icon>
+            <span class="icon i-chevron-right text-muted" aria-hidden="true"></span>
           </li>
           @for (item of breadcrumbs(); track item.url) {
             <li class="inline-flex items-center gap-1.5">
               @if (!item.isLast) {
                 <a
                   [routerLink]="item.url"
-                  class="text-on-surface-variant hover:text-primary transition-colors no-underline hover:underline underline-offset-2"
+                  class="text-muted hover:text-navy transition-colors no-underline hover:underline underline-offset-2"
                 >
                   {{ item.label }}
                 </a>
-                <mat-icon class="!text-base !w-4 !h-4 text-outline select-none">chevron_right</mat-icon>
+                <span class="icon i-chevron-right text-muted" aria-hidden="true"></span>
               } @else {
-                <span class="font-semibold text-primary" aria-current="page">
+                <span class="font-semibold text-ink" aria-current="page">
                   {{ item.label }}
                 </span>
               }
@@ -42,11 +41,13 @@ import { BreadcrumbService } from '../../navigation/breadcrumb.service';
       </nav>
     }
   `,
-  styles: [`
-    :host {
-      display: block;
-    }
-  `],
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+    `,
+  ],
 })
 export class BreadcrumbComponent {
   private readonly breadcrumbService = inject(BreadcrumbService);

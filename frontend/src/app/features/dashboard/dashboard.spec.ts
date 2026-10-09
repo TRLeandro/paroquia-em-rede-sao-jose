@@ -17,7 +17,7 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create and render welcome hero', () => {
+  it('should render the page header and module shortcuts', () => {
     expect(component).toBeTruthy();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Santuário Nossa Senhora de Fátima');
