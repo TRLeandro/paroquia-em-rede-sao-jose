@@ -5,13 +5,7 @@ import { PagePlaceholderComponent } from '../../shared/components/page-placehold
   selector: 'app-configuracoes',
   standalone: true,
   imports: [PagePlaceholderComponent],
-  template: `
-    <app-page-placeholder
-      title="Configurações e Parâmetros"
-      description="Gestão de usuários administrativos (Pároco, Coordenadores, Admin), grade de horários de celebrações e integração com gateway WhatsApp."
-      icon="settings"
-      sprintIssue="Sprint 1 (#S1-BE-02) e Sprint 2"
-    />
-  `,
+  templateUrl: './configuracoes.html',
+  styleUrl: './configuracoes.css',
 })
 export class ConfiguracoesComponent {}

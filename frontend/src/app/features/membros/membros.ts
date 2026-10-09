@@ -5,13 +5,7 @@ import { PagePlaceholderComponent } from '../../shared/components/page-placehold
   selector: 'app-membros',
   standalone: true,
   imports: [PagePlaceholderComponent],
-  template: `
-    <app-page-placeholder
-      title="Gestão de Membros por Pastoral"
-      description="Cadastro completo de coroinhas e acólitos, vinculação de responsáveis legais e consentimento LGPD para menores de idade, filtros avançados e ações rápidas."
-      icon="groups"
-      sprintIssue="Issue #S1-FE-03 e #S1-FE-04"
-    />
-  `,
+  templateUrl: './membros.html',
+  styleUrl: './membros.css',
 })
 export class MembrosComponent {}
