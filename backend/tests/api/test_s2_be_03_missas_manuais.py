@@ -16,8 +16,15 @@ Critérios de aceite:
   - Convocação direta associa os membros e agenda disparo de WhatsApp.
 """
 
+from freezegun import freeze_time
+
 from .. import fabricas as f
 from ..base import BaseAPITest, ComWhatsAppFalso, conflito, issue
+
+# Relógio fixo antes das missas dos testes (15/11/2026): sem isso, a partir dessa data a
+# validação de "data no futuro" (UC3.1-RN-20) passaria a recusar os cadastros e edições válidos.
+# 20/10/2026 09:00 em Palmas/São Paulo (UTC-3) = 12:00 UTC
+AGORA_UTC = "2026-10-20 12:00:00"
 
 NOVA = {
     "data_hora": "2026-11-15T20:00:00-03:00", "titulo": "Missa de Sétimo Dia - Família Rocha",
@@ -26,6 +33,7 @@ NOVA = {
 
 
 @issue("s2-be-03", "uc4.2", "api")
+@freeze_time(AGORA_UTC)
 class CadastrarMissaTest(BaseAPITest):
     def setUp(self):
         super().setUp()
@@ -68,6 +76,7 @@ class CadastrarMissaTest(BaseAPITest):
 
 
 @issue("s2-be-03", "uc4.3", "uc4.5", "api")
+@freeze_time(AGORA_UTC)
 class EditarExcluirMissaTest(BaseAPITest):
     def setUp(self):
         super().setUp()
@@ -104,6 +113,7 @@ class EditarExcluirMissaTest(BaseAPITest):
 
 
 @issue("s2-be-03", "uc4.6", "api")
+@freeze_time(AGORA_UTC)
 class ConvocarUltimaHoraTest(ComWhatsAppFalso, BaseAPITest):
     def setUp(self):
         super().setUp()
