@@ -1,0 +1,38 @@
+# Mantém a seção "Protótipo" de cada issue [Frontend] com o link da sua tela.
+#
+# Roda sozinho a cada push na develop que altere o script (por exemplo, ao trocar
+# a tela de uma issue no dicionário TELAS) e pode ser disparado à mão em
+# Actions → vincular-prototipo → Run workflow.
+# Usa o GITHUB_TOKEN do próprio Actions: não precisa cadastrar nenhum secret.
+
+name: vincular-prototipo
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "scripts/vincular_prototipo_issues.py"
+      - ".github/workflows/vincular-prototipo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: vincular-prototipo
+  cancel-in-progress: true
+
+jobs:
+  vincular:
+    name: vincular protótipo às issues
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Atualizar as issues
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/vincular_prototipo_issues.py --ref develop
