@@ -42,7 +42,7 @@ class LembretesTest(ComWhatsAppFalso, BaseAPITest):
         f.escalacao(self.em_26h, f.membro("Fora", self.cor, telefone="+5563999990099"))
 
     def test_comando_envia_so_para_a_janela_de_24h(self):
-        call_command("enviar_lembretes")
+        self.processar(call_command, "enviar_lembretes")
         tels = self.whats.telefones()
         self.assertIn("+5563999990014", tels)
         self.assertNotIn("+5563999990099", tels)  # 26h à frente
@@ -50,11 +50,11 @@ class LembretesTest(ComWhatsAppFalso, BaseAPITest):
 
     @issue("uc7.1-rn-15")
     def test_menor_recebe_pelo_responsavel(self):
-        call_command("enviar_lembretes")
+        self.processar(call_command, "enviar_lembretes")
         self.assertIn("+5563999990002", self.whats.telefones())
 
     def test_lembrete_tem_link_de_confirmacao(self):
-        call_command("enviar_lembretes")
+        self.processar(call_command, "enviar_lembretes")
         texto = next(m["texto"] for m in self.whats.enviadas if m["telefone"] == "+5563999990014")
         self.assertRegex(texto, r"https?://\S+")
 
@@ -62,18 +62,18 @@ class LembretesTest(ComWhatsAppFalso, BaseAPITest):
     def test_so_escala_publicada(self):
         self.escala.status = f.ESC_PENDENTE
         self.escala.save()
-        call_command("enviar_lembretes")
+        self.processar(call_command, "enviar_lembretes")
         self.assertEqual(self.whats.enviadas, [])
 
     @issue("uc1.5-rn-09")
     def test_membro_inativo_nao_recebe(self):
         self.adulto.status = f.INATIVO
         self.adulto.save()
-        call_command("enviar_lembretes")
+        self.processar(call_command, "enviar_lembretes")
         self.assertNotIn("+5563999990014", self.whats.telefones())
 
     def test_tarefa_celery_faz_o_mesmo(self):
-        carregar("task_enviar_lembretes_24h")()
+        self.processar(carregar("task_enviar_lembretes_24h"))
         self.assertIn("+5563999990014", self.whats.telefones())
 
 

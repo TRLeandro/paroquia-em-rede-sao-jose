@@ -10,6 +10,40 @@ from . import fabricas as f
 from .interfaces import PATCH_GET_CLIENTE
 
 
+class ClienteQueProcessa(APIClient):
+    """APIClient que, a cada requisição, roda o que a view deixou "para depois".
+
+    O envio de WhatsApp é em segundo plano (sprint-4: "Disparo ... iniciado em segundo plano").
+    Num ``TestCase`` os callbacks de ``transaction.on_commit`` não rodam sozinhos, então cada
+    requisição é feita dentro de ``captureOnCommitCallbacks(execute=True)``. Somado ao Celery em
+    modo eager (ver ``BaseAPITest.setUp``), o efeito final já está visível quando a resposta volta.
+    """
+
+    def __init__(self, teste, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._teste = teste
+
+    def request(self, **kwargs):
+        with self._teste.captureOnCommitCallbacks(execute=True):
+            return super().request(**kwargs)
+
+
+def _celery_sincrono(teste):
+    """Faz ``.delay()``/``.apply_async()`` executarem na hora, se o projeto usar Celery."""
+    try:
+        from celery import current_app
+    except ImportError:
+        return
+    conf = current_app.conf
+    antes = (conf.task_always_eager, conf.task_eager_propagates)
+    conf.task_always_eager, conf.task_eager_propagates = True, True
+
+    def restaurar():
+        conf.task_always_eager, conf.task_eager_propagates = antes
+
+    teste.addCleanup(restaurar)
+
+
 def itens(resposta):
     """Lista de itens de uma resposta paginada ({"results": [...]}) ou lista pura."""
     dados = resposta.data if hasattr(resposta, "data") else resposta.json()
@@ -28,6 +62,7 @@ class BaseAPITest(TestCase):
     """
 
     def setUp(self):
+        _celery_sincrono(self)
         self.cor = f.pastoral("Coroinhas")
         self.aco = f.pastoral("Acólitos")
         self.admin = f.usuario("admin@paroquia.org", f.ADMIN)
@@ -37,10 +72,15 @@ class BaseAPITest(TestCase):
 
     # ---------------------------------------------------------------- clientes
     def cliente(self, usuario=None):
-        c = APIClient()
+        c = ClienteQueProcessa(self)
         if usuario is not None:
             c.force_authenticate(usuario)
         return c
+
+    def processar(self, funcao, *args, **kwargs):
+        """Chama ``funcao`` (comando, tarefa) e já roda os ``on_commit`` que ela deixar pendentes."""
+        with self.captureOnCommitCallbacks(execute=True):
+            return funcao(*args, **kwargs)
 
     # ---------------------------------------------------------------- asserts
     def assertStatus(self, resposta, *esperados):

@@ -12,6 +12,8 @@ Critérios de aceite:
   - Download do PDF gera arquivo legível e pronto para impressão em A4.
 """
 
+from io import BytesIO
+
 from .. import fabricas as f
 from ..base import BaseAPITest, issue
 
@@ -111,11 +113,22 @@ class ExportarPdfTest(ComMesFechado):
         self.assertTrue(conteudo.startswith(b"%PDF"), "arquivo não é um PDF")
 
     def test_pdf_a4(self):
-        """Critério: pronto para impressão em A4 (595 x 842 pt)."""
+        """Critério: pronto para impressão em A4 (595,28 x 841,89 pt), retrato ou paisagem.
+
+        Lê as páginas com um parser de PDF: procurar "/MediaBox" nos bytes falha com PDFs
+        comprimidos (padrão do WeasyPrint, permitido na issue).
+        """
+        from pypdf import PdfReader
+
         r = self.cliente(self.coord).get(f"/api/escalas/{self.escala.pk}/exportar-pdf/")
         conteudo = b"".join(r.streaming_content) if getattr(r, "streaming", False) else r.content
-        self.assertRegex(conteudo, rb"/MediaBox\s*\[\s*0\s+0\s+595(\.\d+)?\s+841(\.\d+)?|"
-                                   rb"/MediaBox\s*\[\s*0\s+0\s+595(\.\d+)?\s+842(\.\d+)?")
+        paginas = PdfReader(BytesIO(conteudo)).pages
+        self.assertGreater(len(paginas), 0, "PDF sem páginas")
+        for n, pagina in enumerate(paginas, start=1):
+            caixa = pagina.mediabox
+            lados = sorted((abs(float(caixa.width)), abs(float(caixa.height))))
+            self.assertAlmostEqual(lados[0], 595.28, delta=1.5, msg=f"página {n}: largura não é A4 ({lados})")
+            self.assertAlmostEqual(lados[1], 841.89, delta=1.5, msg=f"página {n}: altura não é A4 ({lados})")
 
     def test_sem_login(self):
         self.assertNaoAutenticado(self.cliente().get(f"/api/escalas/{self.escala.pk}/exportar-pdf/"))
