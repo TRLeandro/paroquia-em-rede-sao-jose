@@ -1,0 +1,47 @@
+# ===== Editores / IDEs =====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ===== Sistema operacional =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== Segredos / ambiente =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ===== Python / Django (backend) =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.log
+db.sqlite3
+backend/media/
+backend/staticfiles/
+celerybeat-schedule*
+
+# ===== Angular / Node (frontend) =====
+node_modules/
+dist/
+.angular/
+coverage/
+npm-debug.log*
+yarn-error.log*
+
+# ===== Docker =====
+docker-compose.override.yml
