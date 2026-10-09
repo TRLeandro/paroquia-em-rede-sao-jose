@@ -1,0 +1,23 @@
+<app-page-header
+  title="Painel geral"
+  subtitle="Resumo das pastorais do Santuário Nossa Senhora de Fátima"
+>
+  <a page-actions class="button-primary" routerLink="/membros"
+    ><span class="icon i-users" aria-hidden="true"></span>Ver membros</a
+  >
+</app-page-header>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+  @for (shortcut of shortcuts; track shortcut.route) {
+    <section class="panel p-5 flex flex-col">
+      <h2 class="text-title font-semibold text-ink flex items-center gap-2">
+        <span [class]="'icon i-' + shortcut.icon" aria-hidden="true"></span>{{ shortcut.title }}
+      </h2>
+      <p class="text-body text-muted mt-3 mb-4">{{ shortcut.description }}</p>
+      <a
+        [routerLink]="shortcut.route"
+        class="text-navy font-medium mt-auto inline-flex items-center gap-1 self-start"
+        >Acessar<span class="icon i-chevron-right" aria-hidden="true"></span
+      ></a>
+    </section>
+  }
+</div>

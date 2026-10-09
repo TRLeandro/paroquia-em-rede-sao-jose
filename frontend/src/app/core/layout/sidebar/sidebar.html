@@ -1,0 +1,79 @@
+<aside
+  id="desktop-sidebar"
+  class="sidebar"
+  [class.collapsed]="layoutService.isSidebarCollapsed()"
+  aria-label="Navegação Principal"
+>
+  <div class="sidebar-header">
+    <div class="brand-row">
+      @if (!layoutService.isSidebarCollapsed()) {
+        <a routerLink="/dashboard" class="brand" aria-label="Paróquia em Rede — Painel geral">
+          <span class="brand-name">Paróquia em Rede</span>
+        </a>
+      }
+      @if (isDesktop()) {
+        <button
+          class="sidebar-toggle"
+          type="button"
+          (click)="layoutService.toggleSidebar()"
+          [attr.aria-expanded]="!layoutService.isSidebarCollapsed()"
+          aria-controls="desktop-sidebar"
+          aria-label="Alternar recolhimento da barra lateral"
+          [matTooltip]="layoutService.isSidebarCollapsed() ? 'Expandir menu' : 'Recolher menu'"
+          matTooltipPosition="right"
+        >
+          <span class="icon i-menu" aria-hidden="true"></span>
+        </button>
+      }
+    </div>
+    @if (!layoutService.isSidebarCollapsed()) {
+      <span class="brand-sub">Santuário N. Sra. de Fátima</span>
+    }
+  </div>
+  <nav class="nav-items" aria-label="Menu principal">
+    @for (item of navItems; track item.route) {
+      @if (item.unavailable) {
+        <span
+          class="nav-item unavailable"
+          aria-disabled="true"
+          [attr.aria-label]="item.label + ' — indisponível'"
+          [matTooltip]="item.label + ' — em breve'"
+          matTooltipPosition="right"
+        >
+          <span [class]="'icon i-' + item.icon" aria-hidden="true"></span>
+          @if (!layoutService.isSidebarCollapsed()) {
+            <span>{{ item.label }}</span>
+          }
+        </span>
+      } @else {
+        <a
+          class="nav-item"
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
+          [attr.aria-label]="item.label"
+          [matTooltip]="layoutService.isSidebarCollapsed() ? item.label : ''"
+          matTooltipPosition="right"
+        >
+          <span [class]="'icon i-' + item.icon" aria-hidden="true"></span>
+          @if (!layoutService.isSidebarCollapsed()) {
+            <span>{{ item.label }}</span>
+          }
+        </a>
+      }
+    }
+  </nav>
+  <div class="sidebar-footer">
+    <!-- Dados provisórios até a integração com o calendário litúrgico. -->
+    <div class="season" aria-label="Tempo Comum — cor litúrgica: verde">
+      <span class="season-dot" aria-hidden="true"></span>
+      @if (!layoutService.isSidebarCollapsed()) {
+        <div>
+          <div class="season-name">Tempo Comum</div>
+          <div class="season-color">Cor litúrgica: verde</div>
+        </div>
+      }
+    </div>
+  </div>
+</aside>

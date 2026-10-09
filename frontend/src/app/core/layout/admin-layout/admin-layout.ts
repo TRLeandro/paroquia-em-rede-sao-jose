@@ -1,0 +1,21 @@
+import { Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { NavbarComponent } from '../navbar/navbar';
+import { SidebarComponent } from '../sidebar/sidebar';
+import { BottomNavComponent } from '../bottom-nav/bottom-nav';
+import { BreadcrumbComponent } from '../breadcrumb/breadcrumb';
+
+@Component({
+  selector: 'app-admin-layout',
+  standalone: true,
+  imports: [
+    RouterOutlet,
+    NavbarComponent,
+    SidebarComponent,
+    BottomNavComponent,
+    BreadcrumbComponent,
+  ],
+  templateUrl: './admin-layout.html',
+  styleUrl: './admin-layout.css',
+})
+export class AdminLayoutComponent {}

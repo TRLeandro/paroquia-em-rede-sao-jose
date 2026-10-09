@@ -25,12 +25,41 @@ Atualmente, a elaboração da escala mensal consome cerca de 24 horas de esforç
 
 ## 🛠 Tecnologias e Arquitetura
 
-- **Frontend:** Angular 17+ (TypeScript, TailwindCSS), com foco em Mobile-First.
+- **Frontend:** Angular 22 (Standalone, Zoneless, Vitest), Angular Material M3 (tema personalizado com as cores do Santuário: Azul-Marinho `#102F5D`, Dourado `#FDC204`, Verde `#057D36`), TailwindCSS v4, com foco Mobile-First.
 - **Backend:** Python com Django REST Framework.
 - **Banco de Dados:** PostgreSQL 16+.
 - **Fila e Background Jobs:** Celery & Redis 7+ para tarefas assíncronas (geração de escalas e disparos de mensagens).
 - **Integração Externa:** Gateway WhatsApp (Evolution API / Baileys).
 - **Hospedagem:** Preparado para servidores Linux (Oracle Cloud Free Tier / VPS em Docker).
+
+### 💻 Executando o Frontend Localmente
+
+O frontend está localizado no diretório `/frontend`.
+
+```bash
+# 1. Acesse o diretório do frontend
+cd frontend
+
+# 2. Instale as dependências (caso ainda não tenham sido instaladas)
+npm install
+
+# 3. Inicie o servidor de desenvolvimento (com proxy configurado para http://localhost:8000)
+npm start
+# ou: npx ng serve
+```
+A aplicação estará disponível em `http://localhost:4200/`.
+
+#### Testes Unitários
+```bash
+npm test -- --watch=false
+# ou: npx ng test --watch=false
+```
+
+#### Build de Produção
+```bash
+npm run build
+```
+
 
 ## 📅 Status do Projeto e Sprints
 O projeto está sendo desenvolvido como requisito prático da disciplina de **Projeto Integrador** no curso de Sistemas de Informação da **UNITINS — Universidade Estadual do Tocantins** (segundo semestre letivo de 2026).

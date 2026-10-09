@@ -1,0 +1,23 @@
+<header class="topbar">
+  <select class="pastoral-select" aria-label="Pastoral">
+    <option>Pastoral dos Coroinhas</option>
+  </select>
+  <div class="user-actions">
+    <button class="notification-button" type="button" aria-label="Notificações" disabled>
+      <span class="icon i-bell" aria-hidden="true"></span>
+    </button>
+    <span class="divider" aria-hidden="true"></span>
+    <button class="user-button" [matMenuTriggerFor]="userMenu" aria-label="Menu do usuário">
+      <span class="avatar" aria-hidden="true">PC</span>
+      <span class="user-details"
+        ><span class="user-name">Pe. Pároco</span
+        ><span class="user-role">Pároco / Coordenador</span></span
+      >
+      <span class="icon i-chevron-down" aria-hidden="true"></span>
+    </button>
+    <mat-menu #userMenu="matMenu" xPosition="before">
+      <a mat-menu-item routerLink="/configuracoes">Meu perfil</a>
+      <a mat-menu-item routerLink="/configuracoes">Configurações</a>
+    </mat-menu>
+  </div>
+</header>
