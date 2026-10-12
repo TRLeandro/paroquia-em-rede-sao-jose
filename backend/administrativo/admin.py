@@ -1,1 +1,33 @@
-# Registro dos modelos no Django Admin entra junto com os modelos (#S1-BE-02 em diante).
+from django.contrib import admin
+
+from .models import Pastoral, Pessoa, Usuario
+
+
+@admin.register(Pessoa)
+class PessoaAdmin(admin.ModelAdmin):
+    list_display = ["nome_completo", "telefone", "data_nascimento", "ativo"]
+    list_filter = ["ativo"]
+    search_fields = ["nome_completo", "telefone"]
+    readonly_fields = ["data_cadastro", "data_atualizacao", "version"]
+
+
+@admin.register(Pastoral)
+class PastoralAdmin(admin.ModelAdmin):
+    list_display = ["nome"]
+    search_fields = ["nome"]
+    readonly_fields = ["data_cadastro", "data_atualizacao", "version"]
+
+
+@admin.register(Usuario)
+class UsuarioAdmin(admin.ModelAdmin):
+    """Logins são criados pela promoção (API) ou pelo comando criar_administrador."""
+
+    list_display = ["email", "pessoa", "perfis", "pastoral", "last_login"]
+    list_filter = ["pastoral"]
+    search_fields = ["email", "pessoa__nome_completo"]
+    fields = ["pessoa", "email", "perfis", "pastoral", "is_superuser", "last_login",
+              "data_cadastro", "data_atualizacao", "version"]
+    readonly_fields = ["pessoa", "last_login", "data_cadastro", "data_atualizacao", "version"]
+
+    def has_add_permission(self, request):
+        return False

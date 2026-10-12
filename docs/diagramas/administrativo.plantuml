@@ -1,0 +1,157 @@
+@startuml administrativo
+
+abstract class DefaultEntity <<MappedSuperclass>> {
+    - id: Long
+    - dataCadastro: LocalDateTime
+    - dataAtualizacao: LocalDateTime
+    - version: Long
+}
+
+note bottom of DefaultEntity
+  DefaultEntity será herdada pelas entidades.
+end note
+
+class Pessoa {
+    - nomeCompleto: String
+    - telefone: String
+    - dataNascimento: LocalDate
+    - ativo: boolean
+}
+
+class Usuario {
+    - email: String
+    - senhaHash: String
+    - perfis: Set<Perfil>
+}
+
+class Membro {
+    - statusAprovacao: StatusAprovacao
+}
+
+class Responsavel {
+}
+
+class Pastoral {
+    - nome: String
+}
+
+class EscalaMes {
+    - mes: int
+    - ano: int
+    - statusCalendario: StatusCalendario
+    - statusEscala: StatusEscala
+    - inicioColeta: LocalDateTime
+    - fimColeta: LocalDateTime
+}
+
+class Missa {
+    - nome: String
+    - corLiturgica: CorLiturgica
+    - data: LocalDateTime
+    - tipoMissa: TipoMissa
+}
+
+class Disponibilidade {
+    - dataResposta: LocalDateTime
+}
+
+class Escalacao {
+    - dataEscalacao: LocalDateTime
+}
+
+class ConfiguracaoTipoMissa {
+    - tipoMissa: TipoMissa
+    - quantidadeMembrosSugerida: int
+}
+
+enum StatusEscala {
+    RASCUNHO
+    EM_COLETA
+    EM_MONTAGEM
+    AGUARDANDO_PAROCO
+    PUBLICADA
+    CANCELADA
+}
+
+enum TipoMissa {
+    DOMINICAL
+    COMUM
+    SOLENE
+}
+
+enum Perfil {
+    ADMINISTRADOR
+    PAROCO
+    COORDENADOR
+}
+
+enum StatusAprovacao {
+    PENDENTE
+    APROVADO
+    RECUSADO
+}
+
+enum CorLiturgica {
+    VERDE
+    BRANCO
+    VERMELHO
+    ROXO
+    ROSA
+}
+
+enum StatusCalendario {
+    EM_ELABORACAO
+    AGUARDANDO_PAROCO
+    HOMOLOGADO
+    CANCELADO
+}
+
+' =========================
+' HERANÇA
+' =========================
+
+Pessoa <|-- Membro
+Pessoa <|-- Responsavel
+
+' =========================
+' USUARIO
+' =========================
+
+Pessoa "1" -- "0..1" Usuario : possui
+Usuario "0..*" -- "0..1" Pastoral : coordena
+
+' =========================
+' PASTORAL
+' =========================
+
+Pastoral "1" <-- "*" Membro
+Pastoral "1" -- "0..*" ConfiguracaoTipoMissa
+Missa "0.." -- "0.." Pastoral : participa
+
+' =========================
+' RESPONSÁVEL
+' =========================
+
+Responsavel "0..1" <-- "0..*" Membro
+
+' =========================
+' ESCALA
+' =========================
+
+EscalaMes "1" -- "0..*" Missa
+
+' =========================
+' DISPONIBILIDADE
+' =========================
+
+Membro "1" <-- "*" Disponibilidade
+Missa "1" <-- "*" Disponibilidade
+
+' =========================
+' ESCALAÇÃO
+' =========================
+
+Membro "1" <-- "*" Escalacao
+Missa "1" <-- "*" Escalacao
+
+@enduml

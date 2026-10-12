@@ -16,7 +16,7 @@ from ..interfaces import carregar
 def usuario(perfil=None, pastoral_id=None, autenticado=True):
     return SimpleNamespace(
         is_authenticated=autenticado, is_active=True, is_anonymous=not autenticado,
-        perfil=perfil, pastoral_id=pastoral_id, pastoral=SimpleNamespace(pk=pastoral_id, id=pastoral_id),
+        perfis=[perfil] if perfil else [], pastoral_id=pastoral_id, pastoral=SimpleNamespace(pk=pastoral_id, id=pastoral_id),
         is_superuser=False,
     )
 

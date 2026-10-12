@@ -10,8 +10,8 @@
 | **Nome** | Promover Perfil |
 | **Ator Principal** | Pároco |
 | **Atores Secundários / Interessados** | Admin, Coordenador e Membro |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco.<br>2. O membro a ser promovido deve estar cadastrado com status "Ativo" e perfil "Membro" (UC 1.1).<br>3. O membro deve ser maior de 18 anos. |
-| **Pós-condições (Sucesso)** | 1. O perfil do usuário é atualizado para "Coordenador", vinculado a uma pastoral específica (Coroinhas ou Acólitos).<br>2. O usuário promovido passa a ter acesso às funcionalidades de gestão de sua pastoral (RF1, RF3 e RF4).<br>3. O sistema notifica o usuário promovido via WhatsApp. |
+| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco.<br>2. A pessoa a ser promovida deve estar cadastrada e ativa (UC 1.1). |
+| **Pós-condições (Sucesso)** | 1. A pessoa passa a ter o perfil "Coordenador", vinculado a uma pastoral específica (Coroinhas ou Acólitos). Se ainda não tinha acesso ao sistema, é criado o login dela com o e-mail informado.<br>2. A pessoa promovida passa a ter acesso às funcionalidades de gestão de sua pastoral (RF1, RF3 e RF4).<br>3. O sistema notifica a pessoa promovida via WhatsApp e, se o login acabou de ser criado, envia por e-mail o link para ela criar a senha. |
 
 ---
 
@@ -19,9 +19,9 @@
 
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
-| **1** | O Pároco localiza o membro na lista de membros e clica em "Promover a Coordenador". | O sistema exibe um modal solicitando a pastoral de destino (Coroinhas ou Acólitos). |
-| **2** | O Pároco seleciona a pastoral e clica em "Confirmar Promoção". | O sistema valida se a pastoral já possui um Coordenador ativo. |
-| **3** | — | O sistema atualiza o perfil do usuário para "Coordenador" no banco de dados e registra o log de auditoria. |
+| **1** | O Pároco localiza o membro na lista de membros e clica em "Promover a Coordenador". | O sistema exibe um modal solicitando a pastoral de destino (Coroinhas ou Acólitos) e, se a pessoa ainda não tiver acesso ao sistema, o e-mail dela. |
+| **2** | O Pároco seleciona a pastoral e clica em "Confirmar Promoção". | O sistema valida se a pessoa já coordena alguma pastoral. |
+| **3** | — | O sistema acrescenta o perfil "Coordenador" e a pastoral no banco de dados. Se a pessoa não tinha login, o sistema o cria sem senha e envia por e-mail o link para ela criar a senha. |
 | **4** | — | O sistema enfileira o disparo assíncrono de mensagem de notificação via WhatsApp ao usuário promovido. |
 | **5** | — | O sistema exibe mensagem de sucesso: *"Membro promovido a Coordenador com sucesso!"* e atualiza a listagem. |
 
@@ -31,7 +31,6 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **2a** | **Pastoral já possui Coordenador ativo** | 1. O sistema alerta que já existe um Coordenador para a pastoral selecionada.<br>2. O sistema pergunta se o Pároco deseja substituí-lo.<br>3. Caso confirmado, o sistema rebaixa automaticamente o Coordenador atual (UC 2.2) e continua no passo 3 do Fluxo Principal para o novo Coordenador. |
 | ***a** | **Cancelamento da Operação**<br>*(Pode ocorrer a qualquer momento)* | 1. O Pároco clica em "Cancelar".<br>2. O sistema fecha o modal sem alterar o perfil do membro.<br>3. O caso de uso é encerrado. |
 
 ---
@@ -40,7 +39,7 @@
 
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
-| **2b** | **Membro selecionado é menor de idade**<br>*(passo 2)* | 1. O sistema identifica que o membro possui idade inferior a 18 anos.<br>2. O sistema bloqueia a promoção e exibe: *"Membros menores de idade não podem ser promovidos a Coordenador."*<br>3. O caso de uso é encerrado sem alterações. |
+| **2a** | **Pessoa já coordena uma pastoral**<br>*(passo 2)* | 1. O sistema identifica que a pessoa já possui o perfil "Coordenador".<br>2. O sistema bloqueia a promoção e exibe: *"Esta pessoa já coordena uma pastoral."*<br>3. O caso de uso é encerrado sem alterações. |
 | **3a** | **Falha de comunicação com o banco de dados**<br>*(passo 3)* | 1. O sistema registra o log de erro.<br>2. O sistema exibe: *"Erro interno ao promover o membro. Tente novamente mais tarde."*<br>3. O caso de uso termina em falha sem persistir dados. |
 
 ---
@@ -50,10 +49,10 @@
 | Código | Tipo | Descrição |
 | :---: | :---: | :--- |
 | **RN-13** | Regra de Negócio | Apenas o Pároco possui permissão para promover um membro a Coordenador. |
-| **RN-14** | Regra de Negócio | Um membro menor de 18 anos não pode ser promovido ao perfil de Coordenador. |
-| **RN-15** | Regra de Negócio | Cada pastoral (Coroinhas ou Acólitos) possui apenas um Coordenador ativo por vez; a promoção de um novo Coordenador implica o rebaixamento automático do anterior. |
+| **RN-14** | Regra de Negócio | Menores de 18 anos podem ser promovidos ao perfil de Coordenador. |
+| **RN-15** | Regra de Negócio | Uma pessoa coordena no máximo uma pastoral. Uma pastoral (Coroinhas ou Acólitos) pode ter mais de um Coordenador (ex.: um casal). |
 | **RNF-2.1** | Requisito Não Funcional | A notificação de promoção deve ser enviada ao membro via integração assíncrona com o WhatsApp. |
 
 ---
 
-A promoção de um membro a Coordenador é um ato de confiança pastoral e deve permanecer registrada no histórico do sistema, mesmo que o usuário venha a ser rebaixado posteriormente (UC 2.2).
+A promoção de um membro a Coordenador é um ato de confiança pastoral. Não é guardado histórico das alterações de perfil: se a pessoa for rebaixada (UC 2.2), o login dela é apagado.

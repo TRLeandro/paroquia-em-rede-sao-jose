@@ -13,7 +13,7 @@ from django.utils import timezone
 from .interfaces import carregar
 
 # ------------------------------------------------------------------ valores das issues
-ADMIN, PADRE, COORDENADOR = "ADMIN", "PADRE", "COORDENADOR"            # S1-BE-02
+ADMIN, PADRE, COORDENADOR = "ADMINISTRADOR", "PAROCO", "COORDENADOR"   # S1-BE-02 (enum Perfil do diagrama)
 PENDENTE, ATIVO, INATIVO, REJEITADO = "PENDENTE", "ATIVO", "INATIVO", "REJEITADO"  # S1-BE-03
 CAL_RASCUNHO, CAL_PENDENTE, CAL_PUBLICADO, CAL_CANCELADO = (               # S2-BE-01
     "RASCUNHO", "PENDENTE_APROVACAO", "PUBLICADO", "CANCELADO")
@@ -40,10 +40,16 @@ def pastoral(nome):
     return M("Pastoral").objects.create(nome=nome)
 
 
+def pessoa(nome="Pessoa Teste", nascimento=date(1980, 1, 1), telefone="+5563999990000", ativo=True):
+    return M("Pessoa").objects.create(nome_completo=nome, data_nascimento=nascimento, telefone=telefone, ativo=ativo)
+
+
 def usuario(email, perfil, pastoral=None, nome=None):
+    """Pessoa + Usuario (login). ``perfil`` pode ser um perfil ou uma lista de perfis."""
+    perfis = list(perfil) if isinstance(perfil, (list, tuple)) else [perfil]
     return M("Usuario").objects.create_user(
-        email=email, password=SENHA, nome=nome or email.split("@")[0].title(),
-        perfil=perfil, pastoral=pastoral,
+        email=email, pessoa=pessoa(nome or email.split("@")[0].title()), perfis=perfis,
+        password=SENHA, pastoral=pastoral,
     )
 
 
