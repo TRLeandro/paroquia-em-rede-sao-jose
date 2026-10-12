@@ -61,6 +61,38 @@ npm run build
 ```
 
 
+### 🐍 Executando o Backend Localmente
+
+O backend está localizado no diretório `/backend` (Python 3.12, Django REST Framework e PostgreSQL 16 via Docker).
+
+```bash
+# 1. Acesse o diretório do backend
+cd backend
+
+# 2. Crie o arquivo de ambiente a partir do exemplo
+cp .env.example .env          # no Windows: copy .env.example .env
+
+# 3. Suba o PostgreSQL 16
+docker compose up -d
+
+# 4. Crie o ambiente virtual e instale as dependências
+python -m venv .venv
+.venv\Scripts\activate         # no Linux/macOS: source .venv/bin/activate
+pip install -r requirements-dev.txt
+
+# 5. Aplique as migrations e inicie o servidor
+python manage.py migrate
+python manage.py runserver
+```
+A API estará disponível em `http://localhost:8000/` e a documentação Swagger em `http://localhost:8000/api/docs/`.
+
+#### Testes
+```bash
+python manage.py test tests --tag=s1-be-01     # testes de uma issue
+python manage.py test tests                    # suíte inteira
+```
+Mais detalhes em [`backend/tests/README.md`](backend/tests/README.md).
+
 ## 📅 Status do Projeto e Sprints
 O projeto está sendo desenvolvido como requisito prático da disciplina de **Projeto Integrador** no curso de Sistemas de Informação da **UNITINS — Universidade Estadual do Tocantins** (segundo semestre letivo de 2026).
 

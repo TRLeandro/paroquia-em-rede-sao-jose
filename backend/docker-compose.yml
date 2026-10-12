@@ -1,0 +1,25 @@
+# PostgreSQL 16 para desenvolvimento local.
+# Uso (dentro de backend/):  docker compose up -d
+# Lê usuário, senha e nome do banco do backend/.env (copie do .env.example).
+
+services:
+  db:
+    image: postgres:16
+    container_name: paroquia-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-paroquia}
+      POSTGRES_USER: ${DB_USER:-paroquia}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-paroquia}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-paroquia} -d ${DB_NAME:-paroquia}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
