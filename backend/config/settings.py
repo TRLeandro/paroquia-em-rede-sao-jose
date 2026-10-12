@@ -5,6 +5,7 @@ Em desenvolvimento, o arquivo backend/.env é carregado automaticamente.
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -44,6 +45,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
     # terceiros
     "rest_framework",
     "rest_framework_simplejwt",
@@ -98,6 +100,9 @@ DATABASES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# ------------------------------------------------------------------ usuário (login por e-mail)
+AUTH_USER_MODEL = "administrativo.Usuario"
+
 # ------------------------------------------------------------------ senhas
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -122,7 +127,36 @@ CORS_ALLOWED_ORIGINS = env_lista("CORS_ALLOWED_ORIGINS", "http://localhost:4200"
 # ------------------------------------------------------------------ Django REST Framework
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    # Conflito de versão (edição simultânea) vira 409.
+    "EXCEPTION_HANDLER": "administrativo.excecoes.tratar_excecao",
 }
+
+# ------------------------------------------------------------------ JWT (djangorestframework-simplejwt)
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.getenv("JWT_ACCESS_MINUTOS", "30"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.getenv("JWT_REFRESH_DIAS", "1"))),
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "UPDATE_LAST_LOGIN": True,
+}
+
+# ------------------------------------------------------------------ e-mail (recuperação de senha)
+# Em desenvolvimento o e-mail é só impresso no terminal (console backend).
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Paróquia em Rede <nao-responda@paroquiaemrede.local>")
+
+# Endereço do frontend, usado no link de redefinição de senha enviado por e-mail.
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:4200")
 
 # ------------------------------------------------------------------ OpenAPI (drf-spectacular)
 SPECTACULAR_SETTINGS = {

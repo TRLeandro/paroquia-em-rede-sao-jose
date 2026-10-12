@@ -18,8 +18,10 @@ import importlib
 
 CAMINHOS = {
     # ---------------------------------------------------------------- modelos (S1–S3)
-    "Pastoral": ("administrativo.models.Pastoral", "S1-BE-03", "PROPOSTA"),
+    "Pessoa": ("administrativo.models.Pessoa", "S1-BE-02", "DIAGRAMA"),
+    "Pastoral": ("administrativo.models.Pastoral", "S1-BE-02", "DIAGRAMA"),
     "Usuario": ("administrativo.models.Usuario", "S1-BE-02", "ISSUE"),
+    "ConflitoDeVersao": ("administrativo.models.ConflitoDeVersao", "S1-BE-02", "PROPOSTA"),
     "Membro": ("administrativo.models.Membro", "S1-BE-03", "ISSUE"),
     "ResponsavelLegal": ("administrativo.models.ResponsavelLegal", "S1-BE-03", "ISSUE"),
     "CalendarioLiturgico": ("administrativo.models.CalendarioLiturgico", "S2-BE-01", "ISSUE"),
