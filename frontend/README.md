@@ -32,10 +32,11 @@ em `src/styles.css`:
 - [x] Ícones de linha em máscaras SVG locais, foco visível e respeito a
       `prefers-reduced-motion`.
 
-As telas continuam provisórias. O seletor de pastoral, o usuário e o tempo
-litúrgico são dados estáticos nesta etapa. A sidebar segue os sete itens do
-protótipo; telas sem rota implementada aparecem indisponíveis. No celular,
-o menu inferior preserva os cinco destinos já existentes.
+Login, recuperação de senha e gestão de perfis estão implementados. Membros,
+escalas e homologação continuam como telas provisórias. O tempo litúrgico ainda
+é estático. A identidade e o perfil da navbar vêm da sessão autenticada.
+No celular, a navegação é filtrada por permissão; os gestores acessam perfis
+por Configurações.
 
 O botão de recolher usa `BreakpointObserver` e só é renderizado a partir de
 768px, dentro do cabeçalho azul da sidebar, inclusive quando recolhida. O teste
@@ -48,6 +49,86 @@ Para validar a entrega:
 npm test -- --watch=false
 npm run build
 ```
+
+## Autenticação e perfis — S1-FE-02
+
+`npm start` usa o adaptador mock explicitamente. Contas fictícias:
+
+| Perfil | E-mail | Senha de desenvolvimento |
+|---|---|---|
+| Pároco | padre@paroquia.org | Senha-Forte-2026 |
+| Admin | admin@paroquia.org | Senha-Forte-2026 |
+| Coordenador | coord@paroquia.org | Senha-Forte-2026 |
+
+Acesso administrativo: `/login`. Recuperação: `/recuperar-senha`. Pároco e Admin
+acessam `/perfis`, promovem membros ativos com 18 anos completos e rebaixam
+coordenadores. Há confirmação de substituição e de responsabilidades pendentes.
+O mock mantém alterações e histórico durante a execução; recarregar a página
+reinicia os dados de perfis fictícios. Nenhum e-mail ou WhatsApp real é enviado.
+
+`npm run build` e `npm start -- --configuration production` usam HTTP. O build
+de produção exclui os providers e dados do mock; falhas HTTP não ativam mock.
+A URL base é `environment.apiUrl`, atualmente `/api`. O proxy de desenvolvimento
+aponta para Django. A hospedagem de produção deve encaminhar `/api` ao backend
+e suportar fallback de rotas Angular para `index.html`.
+
+Sessões mock e HTTP usam chaves diferentes: `paroquia.auth.v1.mock` e
+`paroquia.auth.v1.http`. Persistem somente tokens e identidade mínima; senha
+não é salva. O logout é local e sincronizado entre abas. Preferências de layout
+são preservadas. Se o storage estiver indisponível, a sessão vive em memória.
+`localStorage` é acessível por JavaScript e não protege tokens contra XSS.
+Guards e botões ocultos não substituem autorização do servidor.
+
+Os [contratos e extensões propostas](../docs/contracts/frontend-auth.md)
+identificam o que falta no backend, incluindo `/auth/me/`, listagens e o perfil
+`MEMBRO`. O frontend está validado com mock e contratos HTTP simulados; ainda
+não há homologação contra uma API implementada neste repositório. Revogação
+efetiva, auditoria e notificações são responsabilidade do servidor. Recuperação
+cobre a solicitação de instruções; redefinição de senha não faz parte desta issue.
+
+## Testes de autenticação e perfis
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+npm test -- --watch=false
+npm run test:e2e
+```
+
+`test:e2e` faz o build de produção e executa as duas suítes:
+
+- `npm run test:e2e:mock`: navegador em desenvolvimento na porta 4200, com contas
+  fictícias, responsividade, teclado, foco, promoção e rebaixamento.
+- `npm run test:e2e:http`: navegador no build de produção na porta 4201, com API
+  interceptada pelo Playwright. Requer `npm run build` se executado isoladamente.
+
+Os testes Vitest ficam junto dos serviços/componentes. `src/testing` concentra
+fixtures e utilitários isolados para relógio, storage e respostas pendentes.
+Os testes HTTP verificam ausência de requisições inesperadas. Relatórios HTML
+ficam em `playwright-report/{mock,http}`; capturas e traces de falha ficam em
+`test-results/{mock,http}`. A CI executa as mesmas verificações e publica os
+artefatos por sete dias. Nenhuma etapa depende de API externa disponível.
+
+Se já houver um Chromium instalado, é possível definir
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/caminho/absoluto/do/chromium` para testes
+locais. O caminho não é usado na configuração padrão da CI.
+
+### Roteiro de homologação
+
+1. Abrir uma rota administrativa sem sessão: deve ir ao login e retornar ao
+   destino permitido após autenticação.
+2. Entrar com cada perfil, recarregar e usar Sair. Coordenador não vê homologação
+   nem gestão de perfis; links diretos não concedem acesso.
+3. Solicitar recuperação para e-mail conhecido e desconhecido: a confirmação
+   deve ser a mesma.
+4. Como Pároco ou Admin, promover Maria para Coroinhas, confirmar a substituição
+   de Mateus e rebaixar Maria. Cancelar um diálogo deve preservar os dados.
+5. Recarregar para reiniciar o mock e rebaixar Mateus antes de substituí-lo:
+   exigir confirmação das pendências.
+6. Conferir login/recuperação em 360, 390, 768 e 1440px; conferir perfis em desktop
+   e celular, teclado e restauração de foco dos diálogos.
+7. Rodar a suíte HTTP para renovar token, encerrar refresh inválido e confirmar
+   que falha da API aparece como erro, sem login simulado.
 
 ## Development server
 

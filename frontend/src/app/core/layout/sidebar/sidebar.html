@@ -31,7 +31,7 @@
     }
   </div>
   <nav class="nav-items" aria-label="Menu principal">
-    @for (item of navItems; track item.route) {
+    @for (item of navItems(); track item.route) {
       @if (item.unavailable) {
         <span
           class="nav-item unavailable"

@@ -1,3 +1,6 @@
+import { computed } from '@angular/core';
+import { AuthService } from '../../auth/auth.service';
+import { canSeeNavigation } from '../../auth/permissions';
 import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -18,7 +21,10 @@ export const DESKTOP_QUERY = '(min-width: 768px)';
 })
 export class SidebarComponent {
   readonly layoutService = inject(LayoutService);
-  readonly navItems = NAV_ITEMS;
+  private readonly auth = inject(AuthService);
+  readonly navItems = computed(() =>
+    NAV_ITEMS.filter((item) => canSeeNavigation(item, this.auth.currentUser())),
+  );
   readonly isDesktop = toSignal(
     inject(BreakpointObserver)
       .observe(DESKTOP_QUERY)

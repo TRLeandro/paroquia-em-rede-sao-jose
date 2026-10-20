@@ -1,3 +1,5 @@
+import { authStub } from '../../../../testing/auth-stub';
+import { AuthService } from '../../auth/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavbarComponent } from './navbar';
 import { provideRouter } from '@angular/router';
@@ -8,7 +10,7 @@ describe('NavbarComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [NavbarComponent],
-      providers: [provideRouter([])],
+      providers: [{ provide: AuthService, useValue: authStub() }, provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(NavbarComponent);
     fixture.detectChanges();
@@ -17,9 +19,9 @@ describe('NavbarComponent', () => {
   it('renders the pastoral selector and user initials without a logo', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('select[aria-label="Pastoral"]')?.textContent).toContain(
-      'Pastoral dos Coroinhas',
+      'Todas as pastorais',
     );
-    expect(compiled.querySelector('.avatar')?.textContent).toBe('PC');
+    expect(compiled.querySelector('.avatar')?.textContent).toBe('PA');
     expect(compiled.querySelector('img')).toBeNull();
   });
 

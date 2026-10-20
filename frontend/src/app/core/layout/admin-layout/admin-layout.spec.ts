@@ -1,3 +1,5 @@
+import { authStub } from '../../../../testing/auth-stub';
+import { AuthService } from '../../auth/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdminLayoutComponent } from './admin-layout';
 import { provideRouter } from '@angular/router';
@@ -11,6 +13,7 @@ describe('AdminLayoutComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AdminLayoutComponent],
       providers: [
+        { provide: AuthService, useValue: authStub() },
         provideRouter([]),
         provideAnimationsAsync(),
       ],

@@ -1,0 +1,72 @@
+import { TestBed } from '@angular/core/testing';
+import { Component } from '@angular/core';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { authGuard, roleGuard } from './auth.guards';
+import { MANAGER_ROLES, ROUTE_ROLES, canAccessRoute, safeReturnUrl } from './permissions';
+import { AuthService } from './auth.service';
+import { authStub } from '../../../testing/auth-stub';
+import { AuthUser } from './auth.models';
+@Component({ template: '<h1>Página de teste</h1>' })
+class Page {}
+let stub: ReturnType<typeof authStub>;
+beforeEach(() => {
+  stub = authStub();
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: AuthService, useValue: stub },
+      provideRouter([
+        { path: 'login', component: Page },
+        ...Object.entries(ROUTE_ROLES).map(([path, roles]) => ({
+          path: path.slice(1),
+          component: Page,
+          canActivate: [authGuard, roleGuard],
+          data: { roles },
+        })),
+      ]),
+    ],
+  });
+});
+afterEach(() => TestBed.resetTestingModule());
+it.each(['PADRE', 'ADMIN', 'COORDENADOR', 'MEMBRO', null] as const)(
+  'aplica matriz completa ao perfil %s',
+  async (perfil) => {
+    stub.currentUser.set(perfil ? { ...stub.currentUser()!, perfil } : null);
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    for (const path of Object.keys(ROUTE_ROLES)) {
+      await harness.navigateByUrl(path);
+      const expected =
+        !perfil || perfil === 'MEMBRO'
+          ? '/login'
+          : canAccessRoute(path, stub.currentUser())
+            ? path
+            : '/dashboard';
+      expect(router.url.split('?')[0]).toBe(expected);
+    }
+  },
+);
+it.each([
+  'https://evil.org',
+  '//evil.org',
+  '/\\evil.org',
+  '/%5cevil.org',
+  '/inexistente',
+  '/perfis',
+  '/login',
+  '/%ZZ',
+])('rejeita retorno externo/inválido/não autorizado %s', (value) => {
+  expect(safeReturnUrl(value, { ...stub.currentUser()!, perfil: 'COORDENADOR' })).toBe(
+    '/dashboard',
+  );
+});
+it('preserva destino e parâmetros autorizados', () => {
+  expect(safeReturnUrl('/membros?page=2', stub.currentUser())).toBe('/membros?page=2');
+});
+it('revoga acesso após atualização para membro', async () => {
+  const harness = await RouterTestingHarness.create('/membros');
+  stub.currentUser.update((user) => ({ ...user!, perfil: 'MEMBRO' }));
+  await harness.navigateByUrl('/escalas');
+  expect(TestBed.inject(Router).url).toContain('/login?returnUrl=');
+});

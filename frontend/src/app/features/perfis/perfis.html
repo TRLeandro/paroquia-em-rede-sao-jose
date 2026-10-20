@@ -1,0 +1,88 @@
+<app-page-header
+  title="Perfis de acesso"
+  subtitle="Quem coordena cada pastoral. Pároco e Admin gerenciam os perfis."
+/>
+@if (canManage()) {
+  @if (success()) {
+    <p class="notice success" role="status">{{ success() }}</p>
+  }
+  @if (error()) {
+    <div class="notice error" role="alert">
+      {{ error() }} <button type="button" (click)="load()">Tentar novamente</button>
+    </div>
+  }
+  @if (loading()) {
+    <p role="status">Carregando perfis…</p>
+  } @else {
+    <div class="profiles-grid">
+      <section class="panel" aria-labelledby="coordinators-title">
+        <header>
+          <div>
+            <h2 id="coordinators-title">Coordenadores</h2>
+            <p>Têm acesso administrativo à própria pastoral</p>
+          </div>
+          <span class="badge">{{ coordenadores().length }}</span>
+        </header>
+        <ul>
+          @for (user of coordenadores(); track user.id) {
+            <li>
+              <div class="identity">
+                <span class="avatar" aria-hidden="true">{{ user.nome.slice(0, 1) }}</span>
+                <div>
+                  <strong>{{ user.nome }}</strong>
+                  <p>{{ pastoralName(user.pastoral_id) }}</p>
+                </div>
+              </div>
+              <button
+                class="danger-soft"
+                type="button"
+                (click)="open(user)"
+                [attr.aria-label]="'Rebaixar ' + user.nome"
+              >
+                Rebaixar
+              </button>
+            </li>
+          } @empty {
+            <li>Nenhum coordenador cadastrado.</li>
+          }
+        </ul>
+        <footer>
+          Rebaixar revoga o acesso administrativo. O histórico de escalações é mantido.
+        </footer>
+      </section>
+      <section class="panel" aria-labelledby="eligible-title">
+        <header>
+          <div>
+            <h2 id="eligible-title">Podem ser promovidos</h2>
+            <p>Maiores de idade e já homologados</p>
+          </div>
+          <span class="badge neutral">{{ elegiveis().length }}</span>
+        </header>
+        <ul>
+          @for (user of elegiveis(); track user.id) {
+            <li>
+              <div class="identity">
+                <span class="avatar gold" aria-hidden="true">{{ user.nome.slice(0, 1) }}</span>
+                <div>
+                  <strong>{{ user.nome }}</strong>
+                  <p>Membro · {{ pastoralName(user.pastoral_id) }}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="open(user)"
+                [attr.aria-label]="'Promover ' + user.nome"
+              >
+                Promover
+              </button>
+            </li>
+          } @empty {
+            <li>Nenhum membro elegível para promoção.</li>
+          }
+        </ul>
+      </section>
+    </div>
+  }
+} @else {
+  <p role="alert">Você não possui permissão para gerenciar perfis.</p>
+}

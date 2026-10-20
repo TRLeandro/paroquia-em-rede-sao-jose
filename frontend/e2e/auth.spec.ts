@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test';
+
+test('login por teclado e recuperação de senha', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('E-mail', { exact: true }).fill('padre@paroquia.org');
+  await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+  await page.getByLabel('Senha', { exact: true }).press('Enter');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/recuperar-senha');
+  await page.getByLabel('E-mail', { exact: true }).fill('desconhecido@paroquia.org');
+  await page.getByRole('button', { name: 'Enviar instruções' }).click();
+  await expect(page.getByRole('status')).toContainText('Se o e-mail estiver cadastrado');
+  await page.getByRole('link', { name: 'Voltar ao login' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+for (const width of [360, 390, 768, 1440]) {
+  for (const route of ['/login', '/recuperar-senha']) {
+    test(`${route} responsivo em ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(route);
+      await expect(page.locator('h1')).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      await page.getByLabel('E-mail', { exact: true }).focus();
+      await expect(page.getByLabel('E-mail', { exact: true })).toBeFocused();
+      await page.screenshot({ path: testInfo.outputPath('tela.png'), fullPage: true });
+    });
+  }
+}
+for (const [email, allowed] of [
+  ['padre@paroquia.org', true],
+  ['admin@paroquia.org', true],
+  ['coord@paroquia.org', false],
+] as const) {
+  test(`rotas, reload e logout para ${email}`, async ({ page }) => {
+    await page.goto('/homologacao');
+    await expect(page).toHaveURL(/\/login\?returnUrl=/);
+    await page.getByLabel('E-mail', { exact: true }).fill(email);
+    await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page).toHaveURL(allowed ? /\/homologacao$/ : /\/dashboard$/);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Menu do usuário' })).toBeVisible();
+    if (!allowed) await expect(page.locator('a[href="/homologacao"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Menu do usuário' }).click();
+    await page.getByRole('menuitem', { name: 'Sair' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto('/membros');
+    await expect(page).toHaveURL(/\/login\?returnUrl=/);
+  });
+}
+test('logout é sincronizado entre abas', async ({ page, context }) => {
+  await page.goto('/login');
+  await page.getByLabel('E-mail', { exact: true }).fill('padre@paroquia.org');
+  await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const other = await context.newPage();
+  await other.goto('/membros');
+  await expect(other).toHaveURL(/\/membros$/);
+  await page.getByRole('button', { name: 'Menu do usuário' }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await expect(other).toHaveURL(/\/login$/);
+});

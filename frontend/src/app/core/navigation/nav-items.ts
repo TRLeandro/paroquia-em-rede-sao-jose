@@ -36,12 +36,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortLabel: 'Perfis',
     icon: 'shield',
     route: '/perfis',
-    unavailable: true,
   },
 ];
 
 export const MOBILE_NAV_ITEMS: readonly NavItem[] = [
-  ...NAV_ITEMS.filter((item) => !item.unavailable),
+  ...NAV_ITEMS.filter((item) => !item.unavailable && item.route !== '/perfis'),
   { label: 'Homologação', shortLabel: 'Homolog.', icon: 'shield', route: '/homologacao' },
   { label: 'Configurações', shortLabel: 'Config.', icon: 'settings', route: '/configuracoes' },
 ];

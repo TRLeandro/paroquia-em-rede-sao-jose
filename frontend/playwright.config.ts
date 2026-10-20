@@ -1,0 +1,28 @@
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './e2e',
+  testIgnore: '**/http.spec.ts',
+  outputDir: './test-results/mock',
+  workers: 2,
+  fullyParallel: true,
+  forbidOnly: !!process.env['CI'],
+  retries: process.env['CI'] ? 1 : 0,
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report/mock' }]],
+  use: {
+    baseURL: 'http://127.0.0.1:4200',
+    trace: 'retain-on-failure',
+    launchOptions: process.env['PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH']
+      ? {
+          executablePath: process.env['PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH'],
+          args: ['--no-sandbox', '--disable-dev-shm-usage'],
+        }
+      : {},
+  },
+  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  webServer: {
+    command: 'npm start -- --host 127.0.0.1',
+    url: 'http://127.0.0.1:4200',
+    reuseExistingServer: !process.env['CI'],
+  },
+});
