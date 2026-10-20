@@ -15,7 +15,7 @@ export class NavbarComponent {
   readonly auth = inject(AuthService);
   readonly user = this.auth.currentUser;
   readonly initials = computed(() =>
-    (this.user()?.nome ?? '')
+    (this.user()?.nome_completo ?? '')
       .split(' ')
       .filter(Boolean)
       .slice(0, 2)
@@ -24,8 +24,13 @@ export class NavbarComponent {
   );
   readonly role = computed(
     () =>
-      ({ PADRE: 'Pároco', ADMIN: 'Administrador', COORDENADOR: 'Coordenador', MEMBRO: 'Membro' })[
-        this.user()?.perfil ?? 'MEMBRO'
-      ],
+      this.user()
+        ?.perfis.map(
+          (perfil) =>
+            ({ PAROCO: 'Pároco', ADMINISTRADOR: 'Administrador', COORDENADOR: 'Coordenador' })[
+              perfil
+            ],
+        )
+        .join(' / ') ?? '',
   );
 }

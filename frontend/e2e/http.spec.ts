@@ -1,18 +1,12 @@
 import { expect, test, Page } from '@playwright/test';
-import { usuarios, pastorais } from '../src/testing/fixtures';
+import { usuarios, pessoas, pastorais } from '../src/testing/fixtures';
 function jwt(seconds: number, id = 1) {
   return `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + seconds, user_id: id })).toString('base64url')}.http-test`;
 }
 async function backend(page: Page) {
   const state = {
-    user: { ...usuarios[0] } as {
-      id: number;
-      nome: string;
-      email: string;
-      perfil: string;
-      pastoral_id: number | null;
-    },
-    users: usuarios.map((user) => ({ ...user })) as any[],
+    user: structuredClone(usuarios[0]),
+    pessoas: structuredClone(pessoas),
     access: jwt(900),
     refresh: jwt(86400),
     refreshCalls: 0,
@@ -51,20 +45,26 @@ async function backend(page: Page) {
       state.failed.add(path);
       return send(401, { detail: 'Access expirado.' });
     }
-    if (path === '/api/usuarios/') return send(200, state.users);
+    if (path === '/api/pessoas/') return send(200, state.pessoas);
     if (path === '/api/pastorais/') return send(200, pastorais);
-    const match = path.match(/^\/api\/usuarios\/(\d+)\/alterar-perfil\/$/);
+    const match = path.match(/^\/api\/pessoas\/(\d+)\/alterar-perfil\/$/);
     if (match) {
-      const user = state.users.find((user) => user.id === Number(match[1]));
-      if (body.perfil === 'COORDENADOR' && body.substituir_coordenador)
-        state.users
-          .filter(
-            (candidate) =>
-              candidate.perfil === 'COORDENADOR' && candidate.pastoral_id === body.pastoral_id,
-          )
-          .forEach((candidate) => (candidate.perfil = 'MEMBRO'));
-      Object.assign(user, body);
-      return send(200, user);
+      const pessoa = state.pessoas.find((p) => p.id === Number(match[1]))!;
+      if (body.acao === 'PROMOVER') {
+        pessoa.usuario = {
+          id: 4,
+          nome_completo: pessoa.nome_completo,
+          email: body.email,
+          perfis: ['COORDENADOR'],
+          pastoral_id: body.pastoral_id,
+        };
+      } else pessoa.usuario = null;
+      return send(200, {
+        id: pessoa.id,
+        nome_completo: pessoa.nome_completo,
+        perfis: pessoa.usuario?.perfis ?? [],
+        pastoral_id: pessoa.usuario?.pastoral_id ?? null,
+      });
     }
     return send(404, { detail: 'Endpoint não simulado.' });
   });
@@ -82,19 +82,20 @@ test('produção usa HTTP no login e nas alterações de perfil', async ({ page 
   await page.getByRole('button', { name: 'Promover Maria Silva', exact: true }).click();
   const modal = page.getByRole('dialog');
   await modal.getByLabel('Pastoral de destino').selectOption({ label: 'Acólitos' });
+  await modal.getByLabel('E-mail do novo acesso').fill('maria@paroquia.org');
   await modal.getByRole('button', { name: 'Confirmar promoção' }).click();
-  await expect(page.getByRole('status')).toContainText('promovido');
+  await expect(page.getByRole('status')).toContainText('promovida');
   expect(
-    state.requests.find((request) => request.path === '/api/usuarios/4/alterar-perfil/')?.body,
-  ).toEqual({ perfil: 'COORDENADOR', pastoral_id: 2, substituir_coordenador: false });
-  expect(state.requests.some((request) => request.path.includes('/104/'))).toBe(false);
+    state.requests.find((request) => request.path === '/api/pessoas/104/alterar-perfil/')?.body,
+  ).toEqual({ acao: 'PROMOVER', pastoral_id: 2, email: 'maria@paroquia.org' });
+  expect(state.requests.some((request) => request.path.includes('/4/'))).toBe(false);
   await page.getByRole('button', { name: 'Rebaixar Maria Silva', exact: true }).click();
   await modal.getByRole('button', { name: 'Confirmar rebaixamento' }).click();
-  await expect(page.getByRole('status')).toContainText('rebaixado');
+  await expect(page.getByRole('status')).toContainText('retirado');
   expect(
     state.requests.find((request) => request.path === '/api/auth/login/')?.authorization,
   ).toBeUndefined();
-  expect(state.requests.find((request) => request.path === '/api/usuarios/')?.authorization).toBe(
+  expect(state.requests.find((request) => request.path === '/api/pessoas/')?.authorization).toBe(
     `Bearer ${state.access}`,
   );
 });
@@ -155,7 +156,7 @@ test('perfil rebaixado perde acesso na restauração', async ({ page }) => {
   const state = await backend(page);
   await login(page);
   await expect(page).toHaveURL(/\/dashboard$/);
-  state.user.perfil = 'MEMBRO';
+  state.user.perfis = [];
   await page.reload();
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole('heading', { name: 'Acesso administrativo' })).toBeVisible();

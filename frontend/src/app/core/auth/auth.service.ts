@@ -146,16 +146,15 @@ export class AuthService {
   private commit(response: AuthResponse) {
     if (
       !validUser(response.user) ||
-      response.user.perfil === 'MEMBRO' ||
       tokenExpiry(response.access) <= Date.now() ||
       tokenExpiry(response.refresh) <= Date.now()
     )
       throw new HttpErrorResponse({ status: 401, error: { detail: 'Sessão inválida.' } });
-    const { id, nome, email, perfil, pastoral_id } = response.user;
+    const { id, nome_completo, email, perfis, pastoral_id } = response.user;
     this.session = {
       access: response.access,
       refresh: response.refresh,
-      user: { id, nome, email, perfil, pastoral_id },
+      user: { id, nome_completo, email, perfis: [...perfis], pastoral_id },
     };
     this.publish(this.session.user);
     this.notice.set('');

@@ -1,35 +1,38 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { authStub } from '../../../testing/auth-stub';
-import { deferred, controlClock } from '../../../testing/helpers';
-import { usuarios, pastorais } from '../../../testing/fixtures';
+import { deferred } from '../../../testing/helpers';
+import { pessoas, pastorais } from '../../../testing/fixtures';
 import { PERFIS_API, PerfisApi } from './perfis.api';
-import { UsuarioPerfil } from './perfis.models';
+import { PessoaPerfil, PerfilAlterado } from './perfis.models';
 import { PerfisComponent } from './perfis';
-import { AlterarPerfilComponent } from './alterar-perfil/alterar-perfil';
+import { AlterarPerfilComponent, AlterarPerfilData } from './alterar-perfil/alterar-perfil';
 let api: PerfisApi;
 let stub: ReturnType<typeof authStub>;
 let ref: { close: ReturnType<typeof vi.fn>; disableClose: boolean };
-let data: { user: UsuarioPerfil; pastorais: typeof pastorais; coordenadores: UsuarioPerfil[] };
+let data: AlterarPerfilData;
 let dialog: { open: ReturnType<typeof vi.fn> };
 beforeEach(() => {
-  controlClock();
   stub = authStub();
   ref = { close: vi.fn(), disableClose: false };
-  data = {
-    user: { ...usuarios[3] } as UsuarioPerfil,
-    pastorais,
-    coordenadores: [{ ...usuarios[2] } as UsuarioPerfil],
-  };
+  data = { user: structuredClone(pessoas[3]), pastorais };
   dialog = { open: vi.fn(() => ({ afterClosed: () => of(true) })) };
   api = {
-    users: vi.fn(() => of(usuarios.map((user) => ({ ...user })) as UsuarioPerfil[])),
+    pessoas: vi.fn(() => of(structuredClone(pessoas))),
     pastorais: vi.fn(() => of(pastorais)),
-    change: vi.fn(() => of({ ...usuarios[3] } as UsuarioPerfil)),
+    change: vi.fn(() =>
+      of({
+        id: 104,
+        nome_completo: 'Maria Silva',
+        perfis: ['COORDENADOR' as const],
+        pastoral_id: 1,
+      }),
+    ),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -44,58 +47,53 @@ beforeEach(() => {
 });
 afterEach(() => {
   TestBed.resetTestingModule();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
-it('lista coordenadores e apenas membros elegíveis', () => {
+it('lista pessoas ativas, contas com outros perfis e coordenadores', () => {
   const fixture = TestBed.createComponent(PerfisComponent);
   fixture.detectChanges();
   const text = fixture.nativeElement.textContent;
-  expect(text).toContain('Mateus Viana');
-  expect(text).toContain('Maria Silva');
-  expect(text).not.toContain('Pedro Santos');
-  expect(text).not.toContain('Ana Souza');
-  expect(text).not.toContain('Pe. Antônio');
+  for (const name of ['Mateus Viana', 'Maria Silva', 'Pedro Santos', 'Suporte UNITINS'])
+    expect(text).toContain(name);
+  for (const name of ['Ana Souza', 'Pe. Antônio']) expect(text).not.toContain(name);
 });
 it('mostra carregamento e listas vazias', () => {
-  const pending = deferred<UsuarioPerfil[]>();
-  vi.mocked(api.users).mockReturnValue(pending);
+  const pending = deferred<PessoaPerfil[]>();
+  vi.mocked(api.pessoas).mockReturnValue(pending);
   const fixture = TestBed.createComponent(PerfisComponent);
   fixture.detectChanges();
   expect(fixture.nativeElement.textContent).toContain('Carregando');
   pending.next([]);
   pending.complete();
   fixture.detectChanges();
-  expect(fixture.nativeElement.textContent).toContain('Nenhum membro elegível');
+  expect(fixture.nativeElement.textContent).toContain('Nenhuma pessoa elegível');
 });
 it('preserva lista após erro e permite nova tentativa', () => {
   const fixture = TestBed.createComponent(PerfisComponent);
-  vi.mocked(api.users).mockReturnValueOnce(throwError(() => Error()));
+  vi.mocked(api.pessoas).mockReturnValueOnce(throwError(() => Error()));
   fixture.componentInstance.load();
   fixture.detectChanges();
   expect(fixture.nativeElement.querySelector('[role=alert]')).not.toBeNull();
   expect(fixture.componentInstance.users()).toHaveLength(6);
   fixture.nativeElement.querySelector('.error button').click();
-  fixture.detectChanges();
   expect(fixture.componentInstance.error()).toBe('');
 });
-it('não consulta nem mostra ações ao coordenador', () => {
-  stub.currentUser.update((user) => ({ ...user!, perfil: 'COORDENADOR' }));
+it('não consulta perfis como coordenador', () => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR'] }));
   const fixture = TestBed.createComponent(PerfisComponent);
   fixture.detectChanges();
-  expect(api.users).not.toHaveBeenCalled();
-  expect(fixture.nativeElement.querySelector('button')).toBeNull();
+  expect(api.pessoas).not.toHaveBeenCalled();
 });
-it('cancelamento não recarrega; sucesso recarrega e mostra confirmação', () => {
+it('cancelamento não recarrega; sucesso recarrega', () => {
   dialog.open.mockReturnValueOnce({ afterClosed: () => of(undefined) });
   const fixture = TestBed.createComponent(PerfisComponent);
   fixture.componentInstance.open(data.user);
-  expect(api.users).toHaveBeenCalledOnce();
+  expect(api.pessoas).toHaveBeenCalledOnce();
   fixture.componentInstance.open(data.user);
-  expect(api.users).toHaveBeenCalledTimes(2);
-  expect(fixture.componentInstance.success()).toContain('promovido');
+  expect(api.pessoas).toHaveBeenCalledTimes(2);
+  expect(fixture.componentInstance.success()).toContain('promovida');
 });
-it('diálogo exige pastoral e confirmação de substituição', () => {
+it('promoção exige pastoral e email para pessoa sem conta', () => {
   const fixture = TestBed.createComponent(AlterarPerfilComponent);
   const component = fixture.componentInstance;
   component.submit();
@@ -104,47 +102,58 @@ it('diálogo exige pastoral e confirmação de substituição', () => {
   expect(fixture.nativeElement.querySelector('#pastoral-error')).not.toBeNull();
   component.form.controls.pastoralId.setValue(1);
   component.submit();
-  expect(component.error()).toContain('substituição');
   expect(api.change).not.toHaveBeenCalled();
-  component.form.controls.substituir.setValue(true);
+  component.form.controls.email.setValue('Maria@paroquia.org');
   component.submit();
-  expect(api.change).toHaveBeenCalledWith(4, {
-    perfil: 'COORDENADOR',
+  expect(api.change).toHaveBeenCalledWith(104, {
+    acao: 'PROMOVER',
     pastoral_id: 1,
-    substituir_coordenador: true,
+    email: 'maria@paroquia.org',
   });
   expect(ref.close).toHaveBeenCalledWith(true);
 });
-it('diálogo bloqueia duplicidade e mantém erro sem fechar', () => {
-  const pending = deferred<any>();
+it('conta existente não exige email nem substitui coordenadores', () => {
+  data.user = structuredClone(pessoas[1]);
+  const component = TestBed.createComponent(AlterarPerfilComponent).componentInstance;
+  component.form.controls.pastoralId.setValue(1);
+  component.submit();
+  expect(api.change).toHaveBeenCalledWith(102, { acao: 'PROMOVER', pastoral_id: 1 });
+});
+it('bloqueia envio duplicado e exibe erros de campo do Django', () => {
+  const pending = deferred<PerfilAlterado>();
   vi.mocked(api.change).mockReturnValue(pending);
-  const fixture = TestBed.createComponent(AlterarPerfilComponent);
-  const component = fixture.componentInstance;
-  component.form.controls.pastoralId.setValue(2);
+  const component = TestBed.createComponent(AlterarPerfilComponent).componentInstance;
+  component.form.setValue({ pastoralId: 2, email: 'maria@paroquia.org' });
   component.submit();
   component.submit();
   component.cancel();
   expect(api.change).toHaveBeenCalledOnce();
   expect(ref.disableClose).toBe(true);
   expect(ref.close).not.toHaveBeenCalled();
-  pending.error(Error());
-  expect(component.error()).toContain('Tente novamente');
+  pending.error(
+    new HttpErrorResponse({ status: 400, error: { email: ['Este e-mail já está em uso.'] } }),
+  );
+  expect(component.error()).toContain('já está em uso');
   expect(ref.disableClose).toBe(false);
   component.cancel();
   expect(ref.close).toHaveBeenCalledWith();
 });
-it('diálogo de rebaixamento aceita motivo opcional e exige confirmação de pendências', () => {
-  data.user = { ...usuarios[2] } as UsuarioPerfil;
-  const fixture = TestBed.createComponent(AlterarPerfilComponent);
-  const component = fixture.componentInstance;
+it('rebaixamento envia somente a ação e preserva outros perfis', () => {
+  data.user = structuredClone(pessoas[2]);
+  const component = TestBed.createComponent(AlterarPerfilComponent).componentInstance;
   component.submit();
-  expect(api.change).not.toHaveBeenCalled();
-  component.form.controls.confirmarPendencias.setValue(true);
-  component.submit();
-  expect(api.change).toHaveBeenCalledWith(3, {
-    perfil: 'MEMBRO',
-    pastoral_id: 1,
-    motivo: undefined,
-    confirmar_sem_coordenador: true,
-  });
+  expect(api.change).toHaveBeenCalledWith(103, { acao: 'REBAIXAR' });
+});
+
+it('desabilita rebaixamento do próprio usuário mesmo com múltiplos perfis', () => {
+  const list = structuredClone(pessoas);
+  list[0].usuario!.perfis.push('COORDENADOR');
+  list[0].usuario!.pastoral_id = 1;
+  vi.mocked(api.pessoas).mockReturnValue(of(list));
+  const fixture = TestBed.createComponent(PerfisComponent);
+  fixture.detectChanges();
+  const button = fixture.nativeElement.querySelector('button[aria-label="Rebaixar Pe. Antônio"]');
+  expect(button.disabled).toBe(true);
+  fixture.componentInstance.open(list[0]);
+  expect(dialog.open).not.toHaveBeenCalled();
 });

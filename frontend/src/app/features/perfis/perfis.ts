@@ -6,7 +6,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { AuthService } from '../../core/auth/auth.service';
 import { hasRole, MANAGER_ROLES } from '../../core/auth/permissions';
 import { PERFIS_API } from './perfis.api';
-import { isEligible, Pastoral, UsuarioPerfil } from './perfis.models';
+import { isCoordinator, isEligible, Pastoral, PessoaPerfil } from './perfis.models';
 import { AlterarPerfilComponent } from './alterar-perfil/alterar-perfil';
 @Component({
   selector: 'app-perfis',
@@ -23,12 +23,12 @@ export class PerfisComponent {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly success = signal('');
-  readonly users = signal<UsuarioPerfil[]>([]);
+  readonly users = signal<PessoaPerfil[]>([]);
   readonly pastorais = signal<Pastoral[]>([]);
-  readonly coordenadores = computed(() =>
-    this.users().filter((user) => user.perfil === 'COORDENADOR'),
+  readonly coordenadores = computed(() => this.users().filter(isCoordinator));
+  readonly elegiveis = computed(() =>
+    this.users().filter((user) => isEligible(user) && this.canChange(user)),
   );
-  readonly elegiveis = computed(() => this.users().filter((user) => isEligible(user)));
   readonly canManage = computed(() => hasRole(this.auth.currentUser(), MANAGER_ROLES));
   constructor() {
     this.load();
@@ -37,7 +37,7 @@ export class PerfisComponent {
     if (!this.canManage()) return;
     this.loading.set(true);
     this.error.set('');
-    forkJoin({ users: this.api.users(), pastorais: this.api.pastorais() })
+    forkJoin({ users: this.api.pessoas(), pastorais: this.api.pastorais() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
@@ -54,9 +54,12 @@ export class PerfisComponent {
   pastoralName(id: number | null) {
     return this.pastorais().find((pastoral) => pastoral.id === id)?.nome ?? 'Sem pastoral';
   }
-  open(user: UsuarioPerfil) {
-    if (!this.canManage() || !(user.perfil === 'COORDENADOR' || isEligible(user))) return;
-    const demote = user.perfil === 'COORDENADOR';
+  canChange(user: PessoaPerfil) {
+    return this.canManage() && user.usuario?.id !== this.auth.currentUser()?.id;
+  }
+  open(user: PessoaPerfil) {
+    if (!this.canChange(user) || !(isCoordinator(user) || isEligible(user))) return;
+    const demote = isCoordinator(user);
     this.dialog
       .open(AlterarPerfilComponent, {
         panelClass: 'profile-dialog',
@@ -65,8 +68,8 @@ export class PerfisComponent {
         maxWidth: 'calc(100vw - 32px)',
         autoFocus: 'first-tabbable',
         restoreFocus: true,
-        ariaLabel: demote ? 'Rebaixar a Membro' : 'Promover a Coordenador',
-        data: { user, pastorais: this.pastorais(), coordenadores: this.coordenadores() },
+        ariaLabel: demote ? 'Retirar perfil de Coordenador' : 'Promover a Coordenador',
+        data: { user, pastorais: this.pastorais() },
       })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -74,8 +77,8 @@ export class PerfisComponent {
         if (changed) {
           this.success.set(
             demote
-              ? 'Coordenador rebaixado a Membro com sucesso!'
-              : 'Membro promovido a Coordenador com sucesso!',
+              ? 'Perfil de Coordenador retirado com sucesso!'
+              : 'Pessoa promovida a Coordenador com sucesso!',
           );
           this.load();
         }

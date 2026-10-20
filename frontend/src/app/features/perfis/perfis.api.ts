@@ -2,14 +2,11 @@ import { inject, Injectable, InjectionToken } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AlterarPerfil, Pastoral, UsuarioPerfil } from './perfis.models';
+import { AlterarPerfil, Pastoral, PessoaPerfil, PerfilAlterado } from './perfis.models';
 export interface PerfisApi {
-  users(): Observable<UsuarioPerfil[]>;
+  pessoas(): Observable<PessoaPerfil[]>;
   pastorais(): Observable<Pastoral[]>;
-  change(
-    id: number,
-    data: AlterarPerfil,
-  ): Observable<Pick<UsuarioPerfil, 'id' | 'nome' | 'perfil' | 'pastoral_id'>>;
+  change(pessoaId: number, data: AlterarPerfil): Observable<PerfilAlterado>;
 }
 export const PERFIS_API = new InjectionToken<PerfisApi>('PERFIS_API', {
   factory: () => inject(HttpPerfisApi),
@@ -18,13 +15,16 @@ export const PERFIS_API = new InjectionToken<PerfisApi>('PERFIS_API', {
 export class HttpPerfisApi implements PerfisApi {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
-  users() {
-    return this.http.get<UsuarioPerfil[]>(`${this.base}/usuarios/`);
+  pessoas() {
+    return this.http.get<PessoaPerfil[]>(`${this.base}/pessoas/`);
   }
   pastorais() {
     return this.http.get<Pastoral[]>(`${this.base}/pastorais/`);
   }
-  change(id: number, data: AlterarPerfil) {
-    return this.http.patch<UsuarioPerfil>(`${this.base}/usuarios/${id}/alterar-perfil/`, data);
+  change(pessoaId: number, data: AlterarPerfil) {
+    return this.http.patch<PerfilAlterado>(
+      `${this.base}/pessoas/${pessoaId}/alterar-perfil/`,
+      data,
+    );
   }
 }

@@ -1,10 +1,10 @@
 import { AuthUser, PerfilAdministrativo } from './auth.models';
 export const ADMINISTRATIVE_ROLES: readonly PerfilAdministrativo[] = [
-  'PADRE',
-  'ADMIN',
+  'PAROCO',
+  'ADMINISTRADOR',
   'COORDENADOR',
 ];
-export const MANAGER_ROLES: readonly PerfilAdministrativo[] = ['PADRE', 'ADMIN'];
+export const MANAGER_ROLES: readonly PerfilAdministrativo[] = ['PAROCO', 'ADMINISTRADOR'];
 export const ROUTE_ROLES: Readonly<Record<string, readonly PerfilAdministrativo[]>> = {
   '/dashboard': ADMINISTRATIVE_ROLES,
   '/membros': ADMINISTRATIVE_ROLES,
@@ -17,7 +17,7 @@ export function hasRole(
   user: AuthUser | null,
   roles: readonly string[] = ADMINISTRATIVE_ROLES,
 ): boolean {
-  return !!user && roles.includes(user.perfil);
+  return !!user && user.perfis.some((perfil) => roles.includes(perfil));
 }
 export function canAccessRoute(route: string, user: AuthUser | null): boolean {
   return hasRole(user, ROUTE_ROLES[route] ?? []);

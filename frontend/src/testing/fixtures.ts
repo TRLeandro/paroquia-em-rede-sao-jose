@@ -1,77 +1,44 @@
+import { AuthUser } from '../app/core/auth/auth.models';
+import { PessoaPerfil } from '../app/features/perfis/perfis.models';
 export const SENHA = 'Senha-Forte-2026';
 export const pastorais = [
   { id: 1, nome: 'Coroinhas' },
   { id: 2, nome: 'Acólitos' },
 ];
-export const usuarios = [
+export const usuarios: AuthUser[] = [
   {
     id: 1,
-    membro_id: null,
-    nome: 'Pe. Antônio',
+    nome_completo: 'Pe. Antônio',
     email: 'padre@paroquia.org',
-    perfil: 'PADRE',
+    perfis: ['PAROCO'],
     pastoral_id: null,
-    status: 'ATIVO',
-    data_nascimento: '1975-01-01',
-    possui_pendencias: false,
   },
   {
     id: 2,
-    membro_id: null,
-    nome: 'Suporte UNITINS',
+    nome_completo: 'Suporte UNITINS',
     email: 'admin@paroquia.org',
-    perfil: 'ADMIN',
+    perfis: ['ADMINISTRADOR'],
     pastoral_id: null,
-    status: 'ATIVO',
-    data_nascimento: '1990-01-01',
-    possui_pendencias: false,
   },
   {
     id: 3,
-    membro_id: 103,
-    nome: 'Mateus Viana',
+    nome_completo: 'Mateus Viana',
     email: 'coord@paroquia.org',
-    perfil: 'COORDENADOR',
+    perfis: ['COORDENADOR'],
     pastoral_id: 1,
-    status: 'ATIVO',
-    data_nascimento: '1995-03-10',
-    possui_pendencias: true,
   },
-  {
-    id: 4,
-    membro_id: 104,
-    nome: 'Maria Silva',
-    email: 'maria@paroquia.org',
-    perfil: 'MEMBRO',
-    pastoral_id: 2,
-    status: 'ATIVO',
-    data_nascimento: '2000-05-15',
-    possui_pendencias: false,
-  },
-  {
-    id: 5,
-    membro_id: 105,
-    nome: 'Pedro Santos',
-    email: 'pedro@paroquia.org',
-    perfil: 'MEMBRO',
-    pastoral_id: 1,
-    status: 'ATIVO',
-    data_nascimento: '2015-05-15',
-    possui_pendencias: false,
-  },
-  {
-    id: 6,
-    membro_id: 106,
-    nome: 'Ana Souza',
-    email: 'ana@paroquia.org',
-    perfil: 'MEMBRO',
-    pastoral_id: 1,
-    status: 'INATIVO',
-    data_nascimento: '1990-05-15',
-    possui_pendencias: false,
-  },
-] as const;
-
+];
+export const pessoas: PessoaPerfil[] = [
+  ...usuarios.map((usuario) => ({
+    id: 100 + usuario.id,
+    nome_completo: usuario.nome_completo,
+    ativo: true,
+    usuario,
+  })),
+  { id: 104, nome_completo: 'Maria Silva', ativo: true, usuario: null },
+  { id: 105, nome_completo: 'Pedro Santos', ativo: true, usuario: null },
+  { id: 106, nome_completo: 'Ana Souza', ativo: false, usuario: null },
+];
 export function token(exp = Math.floor(Date.now() / 1000) + 900, id = 1, kind = 'access'): string {
   return `${btoa(JSON.stringify({ alg: 'none', typ: 'JWT' }))}.${btoa(JSON.stringify({ exp, user_id: id, token_type: kind }))}.mock`;
 }

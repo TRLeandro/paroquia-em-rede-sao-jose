@@ -13,7 +13,7 @@ label {
   margin: 16px 0 6px;
 }
 select,
-textarea {
+input {
   width: 100%;
   border: 1px solid var(--color-line-2);
   border-radius: 8px;
@@ -22,20 +22,9 @@ textarea {
   color: var(--color-ink);
 }
 select:focus,
-textarea:focus {
+input:focus {
   outline: 3px solid rgb(22 48 90 / 0.14);
   border-color: var(--color-navy);
-}
-.check {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  line-height: 1.5;
-}
-.check input {
-  margin-top: 3px;
-  flex-shrink: 0;
-  accent-color: var(--color-navy);
 }
 .message,
 .warning {

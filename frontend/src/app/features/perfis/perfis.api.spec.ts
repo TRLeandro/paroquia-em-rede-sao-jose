@@ -2,18 +2,16 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { firstValueFrom } from 'rxjs';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { MockAuthApi } from '../../core/auth/mock-auth.api';
 import { authStub } from '../../../testing/auth-stub';
-import { controlClock } from '../../../testing/helpers';
-import { usuarios } from '../../../testing/fixtures';
+import { pessoas, SENHA } from '../../../testing/fixtures';
 import { HttpPerfisApi } from './perfis.api';
 import { MockPerfisApi } from './mock-perfis.api';
-import { UsuarioPerfil, isEligible } from './perfis.models';
+import { isEligible } from './perfis.models';
 let stub: ReturnType<typeof authStub>;
 beforeEach(() => {
-  controlClock();
   stub = authStub();
   TestBed.configureTestingModule({
     providers: [
@@ -26,102 +24,92 @@ beforeEach(() => {
 afterEach(() => {
   TestBed.inject(HttpTestingController).verify();
   TestBed.resetTestingModule();
-  vi.useRealTimers();
 });
-it.each([
-  ['2008-10-21', 'ATIVO', false],
-  ['2008-10-20', 'ATIVO', true],
-  ['2008-10-19', 'ATIVO', true],
-  ['2000-01-01', 'INATIVO', false],
-  ['2026-02-31', 'ATIVO', false],
-  ['invalid', 'ATIVO', false],
-])('valida elegibilidade em %s / %s', (data_nascimento, status, expected) => {
-  expect(isEligible({ ...usuarios[3], data_nascimento, status } as UsuarioPerfil)).toBe(expected);
+it('promove pessoas ativas sem exigir idade ou conta prévia', () => {
+  expect(isEligible(pessoas[3])).toBe(true);
+  expect(isEligible(pessoas[4])).toBe(true);
+  expect(isEligible(pessoas[5])).toBe(false);
+  expect(isEligible(pessoas[2])).toBe(false);
+  expect(isEligible(pessoas[1])).toBe(true);
 });
-it('filtra perfis administrativos e contas sem vínculo com membro', () => {
-  expect(isEligible({ ...usuarios[0] } as UsuarioPerfil)).toBe(false);
-  expect(isEligible({ ...usuarios[3], membro_id: null } as UsuarioPerfil)).toBe(false);
-});
-it('substitui coordenador atomicamente e preserva histórico', async () => {
+it('permite vários coordenadores na mesma pastoral e cria conta com id independente', async () => {
   const api = TestBed.inject(MockPerfisApi);
-  const store = TestBed.inject(MockAuthApi);
-  await expect(
-    firstValueFrom(api.change(4, { perfil: 'COORDENADOR', pastoral_id: 1 })),
-  ).rejects.toBeDefined();
-  expect(store.users.find((user) => user.id === 3)?.perfil).toBe('COORDENADOR');
-  expect(store.users.find((user) => user.id === 4)?.perfil).toBe('MEMBRO');
-  await firstValueFrom(
-    api.change(4, { perfil: 'COORDENADOR', pastoral_id: 1, substituir_coordenador: true }),
+  const changed = await firstValueFrom(
+    api.change(104, { acao: 'PROMOVER', pastoral_id: 1, email: 'maria@paroquia.org' }),
   );
-  expect(
-    store.users.filter((user) => user.perfil === 'COORDENADOR' && user.pastoral_id === 1),
-  ).toHaveLength(1);
-  expect(store.users.find((user) => user.id === 3)?.perfil).toBe('MEMBRO');
-  expect(api.history).toHaveLength(2);
+  const list = await firstValueFrom(api.pessoas());
+  expect(changed.id).toBe(104);
+  expect(list.find((p) => p.id === 104)?.usuario?.id).toBe(4);
+  expect(list.filter((p) => p.usuario?.pastoral_id === 1)).toHaveLength(2);
 });
-it('rebaixa com motivo e exige confirmação das pendências', async () => {
+it('rebaixa retirando apenas coordenação e apaga conta sem outros perfis', async () => {
   const api = TestBed.inject(MockPerfisApi);
-  await expect(
-    firstValueFrom(api.change(3, { perfil: 'MEMBRO', pastoral_id: 1 })),
-  ).rejects.toBeDefined();
-  await firstValueFrom(
-    api.change(3, {
-      perfil: 'MEMBRO',
-      pastoral_id: 1,
-      motivo: 'Solicitação pessoal',
-      confirmar_sem_coordenador: true,
-    }),
-  );
-  expect(api.history[0].motivo).toBe('Solicitação pessoal');
-  expect((await firstValueFrom(api.users())).find((user) => user.id === 3)?.perfil).toBe('MEMBRO');
+  await firstValueFrom(api.change(102, { acao: 'PROMOVER', pastoral_id: 2 }));
+  const result = await firstValueFrom(api.change(102, { acao: 'REBAIXAR' }));
+  expect(result.perfis).toEqual(['ADMINISTRADOR']);
+  expect(result.pastoral_id).toBeNull();
+  await firstValueFrom(api.change(103, { acao: 'REBAIXAR' }));
+  expect((await firstValueFrom(api.pessoas())).find((p) => p.id === 103)?.usuario).toBeNull();
 });
-it.each(['PADRE', 'ADMIN', 'COORDENADOR'] as const)(
-  'aplica permissão %s no mock',
-  async (perfil) => {
-    stub.currentUser.update((user) => ({ ...user!, perfil }));
-    const api = TestBed.inject(MockPerfisApi);
-    if (perfil === 'COORDENADOR') {
-      await expect(firstValueFrom(api.users())).rejects.toBeDefined();
-      await expect(firstValueFrom(api.pastorais())).rejects.toBeDefined();
-      await expect(
-        firstValueFrom(api.change(4, { perfil: 'COORDENADOR', pastoral_id: 2 })),
-      ).rejects.toBeDefined();
-    } else expect(await firstValueFrom(api.users())).toHaveLength(6);
-  },
-);
-it.each([1, 2, 5, 6, 999])('não promove alvo inválido %s', async (id) => {
-  await expect(
-    firstValueFrom(
-      TestBed.inject(MockPerfisApi).change(id, { perfil: 'COORDENADOR', pastoral_id: 2 }),
-    ),
-  ).rejects.toBeDefined();
+it('nega autoalteração, falta de email, pastoral inválida e email duplicado', async () => {
+  const api = TestBed.inject(MockPerfisApi);
+  for (const [id, data] of [
+    [101, { acao: 'PROMOVER', pastoral_id: 1 }],
+    [104, { acao: 'PROMOVER', pastoral_id: 1 }],
+    [104, { acao: 'PROMOVER', pastoral_id: 999, email: 'maria@paroquia.org' }],
+    [104, { acao: 'PROMOVER', pastoral_id: 1, email: 'admin@paroquia.org' }],
+    [106, { acao: 'PROMOVER', pastoral_id: 1, email: 'ana@paroquia.org' }],
+  ] as const)
+    await expect(firstValueFrom(api.change(id, data))).rejects.toBeDefined();
+  expect(TestBed.inject(MockAuthApi).pessoas[3].usuario).toBeNull();
 });
-it('HTTP usa identidade de usuário, URLs e payloads exatos', () => {
+it('coordenador não consulta nem altera perfis', async () => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR'] }));
+  const api = TestBed.inject(MockPerfisApi);
+  await expect(firstValueFrom(api.pessoas())).rejects.toBeDefined();
+  await expect(firstValueFrom(api.pastorais())).rejects.toBeDefined();
+  await expect(firstValueFrom(api.change(103, { acao: 'REBAIXAR' }))).rejects.toBeDefined();
+});
+it('HTTP usa id da Pessoa e o corpo aceito pelo backend', () => {
   const api = TestBed.inject(HttpPerfisApi);
   const http = TestBed.inject(HttpTestingController);
-  api.users().subscribe();
-  http.expectOne('/api/usuarios/').flush([]);
+  api.pessoas().subscribe();
+  http.expectOne('/api/pessoas/').flush(pessoas);
   api.pastorais().subscribe();
   http.expectOne('/api/pastorais/').flush([]);
-  const body = {
-    perfil: 'MEMBRO' as const,
-    pastoral_id: 1,
-    motivo: 'Motivo',
-    confirmar_sem_coordenador: true,
-  };
-  api.change(3, body).subscribe();
-  const req = http.expectOne('/api/usuarios/3/alterar-perfil/');
-  expect(req.request.method).toBe('PATCH');
-  expect(req.request.body).toEqual(body);
-  req.flush({});
+  for (const body of [
+    { acao: 'REBAIXAR' },
+    { acao: 'PROMOVER', pastoral_id: 1, email: 'maria@paroquia.org' },
+  ] as const) {
+    api.change(104, body).subscribe();
+    const req = http.expectOne('/api/pessoas/104/alterar-perfil/');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual(body);
+    req.flush({});
+  }
 });
 it.each([400, 403, 404, 500])('HTTP propaga erro %s', (status) => {
   let failed = false;
   TestBed.inject(HttpPerfisApi)
-    .change(3, { perfil: 'MEMBRO', pastoral_id: 1 })
+    .change(103, { acao: 'REBAIXAR' })
     .subscribe({ error: () => (failed = true) });
   TestBed.inject(HttpTestingController)
-    .expectOne('/api/usuarios/3/alterar-perfil/')
+    .expectOne('/api/pessoas/103/alterar-perfil/')
     .flush({ detail: 'Falha' }, { status, statusText: 'Error' });
   expect(failed).toBe(true);
+});
+
+it('conta promovida no mock não recebe senha pronta', async () => {
+  await firstValueFrom(
+    TestBed.inject(MockPerfisApi).change(104, {
+      acao: 'PROMOVER',
+      pastoral_id: 1,
+      email: 'maria@paroquia.org',
+    }),
+  );
+  await expect(
+    firstValueFrom(
+      TestBed.inject(MockAuthApi).login({ email: 'maria@paroquia.org', password: SENHA }),
+    ),
+  ).rejects.toBeDefined();
 });

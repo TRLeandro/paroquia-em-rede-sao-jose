@@ -1,9 +1,7 @@
 <header class="topbar">
   <select class="pastoral-select" aria-label="Pastoral">
     @if (user()?.pastoral_id) {
-      <option>
-        {{ user()?.pastoral_id === 1 ? 'Pastoral dos Coroinhas' : 'Pastoral dos Acólitos' }}
-      </option>
+      <option>Pastoral #{{ user()?.pastoral_id }}</option>
     } @else {
       <option>Todas as pastorais</option>
     }
@@ -16,7 +14,7 @@
     <button class="user-button" [matMenuTriggerFor]="userMenu" aria-label="Menu do usuário">
       <span class="avatar" aria-hidden="true">{{ initials() }}</span>
       <span class="user-details"
-        ><span class="user-name">{{ user()?.nome }}</span
+        ><span class="user-name">{{ user()?.nome_completo }}</span
         ><span class="user-role">{{ role() }}</span></span
       >
       <span class="icon i-chevron-down" aria-hidden="true"></span>

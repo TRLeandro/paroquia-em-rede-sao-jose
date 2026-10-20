@@ -9,8 +9,7 @@ import { MockAuthApi } from './mock-auth.api';
 import { AuthResponse, AuthUser } from './auth.models';
 import { token, usuarios, SENHA } from '../../../testing/fixtures';
 import { controlClock, deferred, isolatedStorage } from '../../../testing/helpers';
-const { id, nome, email, perfil, pastoral_id } = usuarios[0];
-const user: AuthUser = { id, nome, email, perfil, pastoral_id };
+const user: AuthUser = { ...usuarios[0], perfis: [...usuarios[0].perfis] };
 const response = (): AuthResponse => ({
   user,
   access: token(),
@@ -47,10 +46,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe('AuthService', () => {
-  it.each(['PADRE', 'ADMIN', 'COORDENADOR'] as const)(
+  it.each(['PAROCO', 'ADMINISTRADOR', 'COORDENADOR'] as const)(
     'autentica %s e emite usuário sem persistir senha',
     async (perfil) => {
-      const nextUser = { ...user, perfil };
+      const nextUser = { ...user, perfis: [perfil] };
       vi.mocked(api.login).mockReturnValue(of({ ...response(), user: nextUser }));
       const auth = setup();
       const received = vi.fn();
@@ -76,7 +75,7 @@ describe('AuthService', () => {
     expect(auth.currentUser()).toEqual(user);
     expect(api.me).toHaveBeenCalledWith(response().access);
   });
-  it.each(['{', '{}', JSON.stringify({ ...response(), user: { perfil: 'INVALIDO' } })])(
+  it.each(['{', '{}', JSON.stringify({ ...response(), user: { ...user, perfis: ['INVALIDO'] } })])(
     'descarta armazenamento inválido: %s',
     async (value) => {
       storage.setItem('paroquia.auth.v1.mock', value);
@@ -114,7 +113,7 @@ describe('AuthService', () => {
       'paroquia.auth.v1.mock',
       JSON.stringify({ ...response(), access: token(Date.now() / 1000 - 1) }),
     );
-    const changed = { ...user, perfil: 'ADMIN' as const };
+    const changed = { ...user, perfis: ['ADMINISTRADOR' as const] };
     vi.mocked(api.me).mockReturnValue(of(changed));
     const auth = setup();
     expect(await firstValueFrom(auth.ensureSession())).toEqual(changed);
@@ -142,7 +141,7 @@ describe('AuthService', () => {
   });
   it('rejeita usuário rebaixado na restauração', async () => {
     storage.setItem('paroquia.auth.v1.mock', JSON.stringify(response()));
-    vi.mocked(api.me).mockReturnValue(of({ ...user, perfil: 'MEMBRO' }));
+    vi.mocked(api.me).mockReturnValue(of({ ...user, perfis: [] }));
     const auth = setup();
     expect(await firstValueFrom(auth.ensureSession())).toBeNull();
     expect(auth.currentUser()).toBeNull();
@@ -181,9 +180,9 @@ describe('AuthService', () => {
     vi.mocked(api.login).mockReturnValueOnce(pending);
     const stale = firstValueFrom(auth.login({ email: '', password: '' }));
     await firstValueFrom(auth.login({ email: '', password: '' }));
-    pending.next({ ...response(), user: { ...user, nome: 'Antigo' } });
+    pending.next({ ...response(), user: { ...user, nome_completo: 'Antigo' } });
     await expect(stale).rejects.toThrow();
-    expect(auth.currentUser()?.nome).toBe(user.nome);
+    expect(auth.currentUser()?.nome_completo).toBe(user.nome_completo);
   });
   it('recuperação usa adaptador e propaga erro', async () => {
     const auth = setup();
@@ -215,7 +214,7 @@ describe('MockAuthApi', () => {
     expect(await firstValueFrom(mock.recover(user.email))).toEqual(
       await firstValueFrom(mock.recover('desconhecido')),
     );
-    mock.users[0].perfil = 'MEMBRO';
+    mock.pessoas[0].usuario = null;
     await expect(firstValueFrom(mock.me(data.access))).rejects.toBeDefined();
   });
 });
@@ -230,5 +229,30 @@ it('persiste somente tokens e usuário mínimo mesmo com campos extras na respos
   await firstValueFrom(auth.login({ email: user.email, password: SENHA }));
   const stored = JSON.parse(storage.getItem(auth.storageKey)!);
   expect(Object.keys(stored).sort()).toEqual(['access', 'refresh', 'user']);
-  expect(Object.keys(stored.user).sort()).toEqual(['email', 'id', 'nome', 'pastoral_id', 'perfil']);
+  expect(Object.keys(stored.user).sort()).toEqual([
+    'email',
+    'id',
+    'nome_completo',
+    'pastoral_id',
+    'perfis',
+  ]);
+});
+
+it('aceita o contrato Django com múltiplos perfis e mantém as permissões após reload', async () => {
+  const multi = {
+    ...user,
+    perfis: ['ADMINISTRADOR', 'COORDENADOR'] as AuthUser['perfis'],
+    pastoral_id: 2,
+  };
+  vi.mocked(api.login).mockReturnValue(of({ ...response(), user: multi }));
+  vi.mocked(api.me).mockReturnValue(of(multi));
+  const auth = setup('http');
+  expect(await firstValueFrom(auth.login({ email: multi.email, password: SENHA }))).toEqual(multi);
+  expect(JSON.parse(storage.getItem(auth.storageKey)!).user.perfis).toEqual([
+    'ADMINISTRADOR',
+    'COORDENADOR',
+  ]);
+  TestBed.resetTestingModule();
+  const restored = setup('http');
+  expect(await firstValueFrom(restored.ensureSession())).toEqual(multi);
 });

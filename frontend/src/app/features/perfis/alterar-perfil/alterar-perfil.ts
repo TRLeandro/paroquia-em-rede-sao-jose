@@ -5,11 +5,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { PERFIS_API } from '../perfis.api';
-import { AlterarPerfil, Pastoral, UsuarioPerfil } from '../perfis.models';
+import { AlterarPerfil, isCoordinator, Pastoral, PessoaPerfil } from '../perfis.models';
 export interface AlterarPerfilData {
-  user: UsuarioPerfil;
+  user: PessoaPerfil;
   pastorais: Pastoral[];
-  coordenadores: UsuarioPerfil[];
 }
 @Component({
   selector: 'app-alterar-perfil',
@@ -23,21 +22,15 @@ export class AlterarPerfilComponent {
   private readonly ref = inject(MatDialogRef<AlterarPerfilComponent>);
   private readonly api = inject(PERFIS_API);
   private readonly destroyRef = inject(DestroyRef);
-  readonly demote = this.data.user.perfil === 'COORDENADOR';
+  readonly demote = isCoordinator(this.data.user);
+  readonly needsEmail = !this.demote && !this.data.user.usuario;
   readonly saving = signal(false);
   readonly error = signal('');
   readonly submitted = signal(false);
-  readonly form = inject(FormBuilder).group({
+  readonly form = inject(FormBuilder).nonNullable.group({
     pastoralId: [null as number | null, this.demote ? [] : [Validators.required]],
-    motivo: [''],
-    substituir: [false],
-    confirmarPendencias: [false],
+    email: ['', this.needsEmail ? [Validators.required, Validators.email] : []],
   });
-  currentCoordinator() {
-    return this.data.coordenadores.find(
-      (user) => user.pastoral_id === this.form.controls.pastoralId.value,
-    );
-  }
   cancel() {
     if (!this.saving()) this.ref.close();
   }
@@ -50,25 +43,12 @@ export class AlterarPerfilComponent {
       return;
     }
     const value = this.form.getRawValue();
-    if (!this.demote && this.currentCoordinator() && !value.substituir) {
-      this.error.set('Confirme a substituição do coordenador atual.');
-      return;
-    }
-    if (this.demote && this.data.user.possui_pendencias && !value.confirmarPendencias) {
-      this.error.set('Confirme que a pastoral ficará sem coordenador.');
-      return;
-    }
     const change: AlterarPerfil = this.demote
-      ? {
-          perfil: 'MEMBRO',
-          pastoral_id: this.data.user.pastoral_id,
-          motivo: value.motivo?.trim() || undefined,
-          confirmar_sem_coordenador: value.confirmarPendencias ?? false,
-        }
+      ? { acao: 'REBAIXAR' }
       : {
-          perfil: 'COORDENADOR',
-          pastoral_id: value.pastoralId,
-          substituir_coordenador: value.substituir ?? false,
+          acao: 'PROMOVER',
+          pastoral_id: value.pastoralId!,
+          ...(this.needsEmail ? { email: value.email.trim().toLowerCase() } : {}),
         };
     this.saving.set(true);
     this.ref.disableClose = true;
@@ -83,12 +63,17 @@ export class AlterarPerfilComponent {
       )
       .subscribe({
         next: () => this.ref.close(true),
-        error: (error: unknown) =>
+        error: (error: unknown) => {
+          const body = error instanceof HttpErrorResponse ? error.error : null;
+          const message = body?.detail ?? body?.email ?? body?.pastoral_id ?? body?.acao;
           this.error.set(
-            error instanceof HttpErrorResponse && [400, 403, 404].includes(error.status)
-              ? error.error?.detail || 'Não foi possível alterar o perfil.'
-              : 'Não foi possível alterar o perfil. Tente novamente.',
-          ),
+            typeof message === 'string'
+              ? message
+              : Array.isArray(message)
+                ? message.join(' ')
+                : 'Não foi possível alterar o perfil. Tente novamente.',
+          );
+        },
       });
   }
 }

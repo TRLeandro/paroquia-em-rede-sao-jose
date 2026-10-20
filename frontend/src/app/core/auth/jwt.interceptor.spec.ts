@@ -19,8 +19,7 @@ let http: HttpTestingController;
 let client: HttpClient;
 let auth: AuthService;
 let api: AuthApi;
-const { id, nome, email, perfil, pastoral_id } = usuarios[0];
-const user: AuthUser = { id, nome, email, perfil, pastoral_id };
+const user: AuthUser = { ...usuarios[0], perfis: [...usuarios[0].perfis] };
 beforeEach(async () => {
   api = {
     login: vi.fn(() => of({ user, access: token(), refresh: token(Date.now() / 1000 + 86400) })),

@@ -27,17 +27,18 @@
           @for (user of coordenadores(); track user.id) {
             <li>
               <div class="identity">
-                <span class="avatar" aria-hidden="true">{{ user.nome.slice(0, 1) }}</span>
+                <span class="avatar" aria-hidden="true">{{ user.nome_completo.slice(0, 1) }}</span>
                 <div>
-                  <strong>{{ user.nome }}</strong>
-                  <p>{{ pastoralName(user.pastoral_id) }}</p>
+                  <strong>{{ user.nome_completo }}</strong>
+                  <p>{{ pastoralName(user.usuario?.pastoral_id ?? null) }}</p>
                 </div>
               </div>
               <button
                 class="danger-soft"
+                [disabled]="!canChange(user)"
                 type="button"
                 (click)="open(user)"
-                [attr.aria-label]="'Rebaixar ' + user.nome"
+                [attr.aria-label]="'Rebaixar ' + user.nome_completo"
               >
                 Rebaixar
               </button>
@@ -47,14 +48,14 @@
           }
         </ul>
         <footer>
-          Rebaixar revoga o acesso administrativo. O histórico de escalações é mantido.
+          Retirar a coordenação preserva os demais perfis de acesso e o cadastro da pessoa.
         </footer>
       </section>
       <section class="panel" aria-labelledby="eligible-title">
         <header>
           <div>
             <h2 id="eligible-title">Podem ser promovidos</h2>
-            <p>Maiores de idade e já homologados</p>
+            <p>Pessoas ativas que ainda não são coordenadoras</p>
           </div>
           <span class="badge neutral">{{ elegiveis().length }}</span>
         </header>
@@ -62,22 +63,26 @@
           @for (user of elegiveis(); track user.id) {
             <li>
               <div class="identity">
-                <span class="avatar gold" aria-hidden="true">{{ user.nome.slice(0, 1) }}</span>
+                <span class="avatar gold" aria-hidden="true">{{
+                  user.nome_completo.slice(0, 1)
+                }}</span>
                 <div>
-                  <strong>{{ user.nome }}</strong>
-                  <p>Membro · {{ pastoralName(user.pastoral_id) }}</p>
+                  <strong>{{ user.nome_completo }}</strong>
+                  <p>
+                    {{ user.usuario ? 'Já possui acesso administrativo' : 'Sem conta de acesso' }}
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 (click)="open(user)"
-                [attr.aria-label]="'Promover ' + user.nome"
+                [attr.aria-label]="'Promover ' + user.nome_completo"
               >
                 Promover
               </button>
             </li>
           } @empty {
-            <li>Nenhum membro elegível para promoção.</li>
+            <li>Nenhuma pessoa elegível para promoção.</li>
           }
         </ul>
       </section>

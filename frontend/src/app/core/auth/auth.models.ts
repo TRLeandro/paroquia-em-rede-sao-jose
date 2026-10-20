@@ -1,10 +1,9 @@
-export type PerfilAdministrativo = 'ADMIN' | 'PADRE' | 'COORDENADOR';
-export type PerfilAcesso = PerfilAdministrativo | 'MEMBRO';
+export type PerfilAdministrativo = 'ADMINISTRADOR' | 'PAROCO' | 'COORDENADOR';
 export interface AuthUser {
   id: number;
-  nome: string;
+  nome_completo: string;
   email: string;
-  perfil: PerfilAcesso;
+  perfis: PerfilAdministrativo[];
   pastoral_id: number | null;
 }
 export interface AuthResponse {
@@ -29,9 +28,11 @@ export function validUser(value: unknown): value is AuthUser {
   return (
     Number.isInteger(user.id) &&
     user.id > 0 &&
-    typeof user.nome === 'string' &&
+    typeof user.nome_completo === 'string' &&
     typeof user.email === 'string' &&
-    ['ADMIN', 'PADRE', 'COORDENADOR', 'MEMBRO'].includes(user.perfil) &&
+    Array.isArray(user.perfis) &&
+    user.perfis.length > 0 &&
+    user.perfis.every((perfil) => ['ADMINISTRADOR', 'PAROCO', 'COORDENADOR'].includes(perfil)) &&
     (user.pastoral_id === null || Number.isInteger(user.pastoral_id))
   );
 }

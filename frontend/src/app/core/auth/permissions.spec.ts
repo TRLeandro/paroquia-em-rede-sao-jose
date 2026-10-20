@@ -29,16 +29,18 @@ beforeEach(() => {
   });
 });
 afterEach(() => TestBed.resetTestingModule());
-it.each(['PADRE', 'ADMIN', 'COORDENADOR', 'MEMBRO', null] as const)(
+it.each(['PAROCO', 'ADMINISTRADOR', 'COORDENADOR', 'SEM_PERFIL', null] as const)(
   'aplica matriz completa ao perfil %s',
   async (perfil) => {
-    stub.currentUser.set(perfil ? { ...stub.currentUser()!, perfil } : null);
+    stub.currentUser.set(
+      perfil ? { ...stub.currentUser()!, perfis: perfil === 'SEM_PERFIL' ? [] : [perfil] } : null,
+    );
     const harness = await RouterTestingHarness.create();
     const router = TestBed.inject(Router);
     for (const path of Object.keys(ROUTE_ROLES)) {
       await harness.navigateByUrl(path);
       const expected =
-        !perfil || perfil === 'MEMBRO'
+        !perfil || perfil === 'SEM_PERFIL'
           ? '/login'
           : canAccessRoute(path, stub.currentUser())
             ? path
@@ -57,16 +59,24 @@ it.each([
   '/login',
   '/%ZZ',
 ])('rejeita retorno externo/inválido/não autorizado %s', (value) => {
-  expect(safeReturnUrl(value, { ...stub.currentUser()!, perfil: 'COORDENADOR' })).toBe(
+  expect(safeReturnUrl(value, { ...stub.currentUser()!, perfis: ['COORDENADOR'] })).toBe(
     '/dashboard',
   );
 });
 it('preserva destino e parâmetros autorizados', () => {
   expect(safeReturnUrl('/membros?page=2', stub.currentUser())).toBe('/membros?page=2');
 });
-it('revoga acesso após atualização para membro', async () => {
+it('revoga acesso após remoção de todos os perfis', async () => {
   const harness = await RouterTestingHarness.create('/membros');
-  stub.currentUser.update((user) => ({ ...user!, perfil: 'MEMBRO' }));
+  stub.currentUser.update((user) => ({ ...user!, perfis: [] }));
   await harness.navigateByUrl('/escalas');
   expect(TestBed.inject(Router).url).toContain('/login?returnUrl=');
+});
+
+it('reconhece o perfil de gestor mesmo quando não é o primeiro perfil', async () => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR', 'ADMINISTRADOR'] }));
+  const harness = await RouterTestingHarness.create('/perfis');
+  expect(TestBed.inject(Router).url).toBe('/perfis');
+  await harness.navigateByUrl('/homologacao');
+  expect(TestBed.inject(Router).url).toBe('/homologacao');
 });
