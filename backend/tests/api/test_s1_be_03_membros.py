@@ -4,9 +4,9 @@ Contrato:
   POST  /api/membros/                 (Coordenador da pastoral ou Admin) -> 201 {id, nome, status, pastoral{id, nome}}
   GET   /api/membros/{id}/
   PUT   /api/membros/{id}/
-  PATCH /api/membros/{id}/homologar/  (Exclusivo Pároco) {acao: APROVAR | REPROVAR, motivo}
+  PATCH /api/membros/{id}/homologar/  (Pároco ou Admin) {acao: APROVAR | REPROVAR, motivo}
                                        -> {id, status, homologado_por, homologado_em}
-  PATCH /api/membros/{id}/desativar/  (Coordenador ou Pároco) {motivo} -> {id, status: INATIVO}
+  PATCH /api/membros/{id}/desativar/  (Pároco ou Admin) {motivo} -> {id, status: INATIVO}
 Critérios de aceite:
   - Membro recém-cadastrado entra com status PENDENTE.
   - Tentativa de aprovação por coordenador retorna 403.
@@ -17,7 +17,7 @@ Checklist (testes pedidos): cadastro de menor sem responsável -> 400; aprovaç�
 from datetime import date
 
 from .. import fabricas as f
-from ..base import BaseAPITest, conflito, issue
+from ..base import BaseAPITest, issue
 
 ADULTO = {
     "nome": "Carlos Souza", "data_nascimento": "1999-02-10", "telefone": "+5563999990001",
@@ -166,9 +166,6 @@ class HomologarMembroTest(BaseAPITest):
         self.m.refresh_from_db()
         self.assertEqual(self.m.status, f.PENDENTE)
 
-    @issue("uc1.2-rn-02")
-    @conflito("Contrato S1-BE-03 diz 'homologar (Exclusivo Pároco)'; o checklist da mesma issue diz "
-              "'protegido por IsPadreOrAdmin'; UC1.2-RN-02 permite Admin; PRD DoD 1 diz só o Pároco.")
     def test_admin_aprova(self):
         self.assertStatus(self.cliente(self.admin).patch(self.url, {"acao": "APROVAR"}, format="json"), 200)
 
@@ -185,20 +182,32 @@ class DesativarMembroTest(BaseAPITest):
         self.m = f.membro("Pedro Henrique", self.cor)
         self.url = f"/api/membros/{self.m.pk}/desativar/"
 
-    def test_coordenador_desativa(self):
+    def test_coordenador_nao_desativa(self):
         r = self.cliente(self.coord).patch(self.url, {"motivo": "Mudança de cidade"}, format="json")
-        self.assertStatus(r, 200)
-        self.assertEqual((r.data["id"], r.data["status"]), (self.m.pk, f.INATIVO))
+        self.assertProibido(r)
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.status, f.ATIVO)
 
     def test_padre_desativa(self):
         self.assertStatus(self.cliente(self.padre).patch(self.url, {"motivo": "Afastado"}, format="json"), 200)
 
+    def test_desativar_sem_motivo_400(self):
+        self.assertStatus(self.cliente(self.admin).patch(self.url, {}, format="json"), 400)
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.status, f.ATIVO)
+
+    def test_admin_desativa(self):
+        self.assertStatus(
+            self.cliente(self.admin).patch(self.url, {"motivo": "Afastado"}, format="json"),
+            200,
+        )
+
     @issue("uc1.5-rn-08")
     def test_desativacao_nao_exclui_fisicamente(self):
         """Critério: desativação mantém histórico e não exclui fisicamente o registro."""
-        self.cliente(self.coord).patch(self.url, {"motivo": "Mudança de cidade"}, format="json")
+        self.cliente(self.admin).patch(self.url, {"motivo": "Mudança de cidade"}, format="json")
         self.assertTrue(f.M("Membro").objects.filter(pk=self.m.pk).exists())
-        r = self.cliente(self.coord).get(f"/api/membros/{self.m.pk}/")
+        r = self.cliente(self.admin).get(f"/api/membros/{self.m.pk}/")
         self.assertStatus(r, 200)
         self.assertEqual(r.data["status"], f.INATIVO)
 
@@ -210,4 +219,4 @@ class DesativarMembroTest(BaseAPITest):
     @issue("uc1.5-rn-10")
     def test_coordenador_de_outra_pastoral_nao_desativa(self):
         r = self.cliente(self.coord_aco).patch(self.url, {"motivo": "x"}, format="json")
-        self.assertStatus(r, 403, 404)
+        self.assertProibido(r)

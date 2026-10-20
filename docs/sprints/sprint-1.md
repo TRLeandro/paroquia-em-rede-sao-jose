@@ -129,6 +129,16 @@
 
 ---
 
+### API de Pastorais
+
+Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, Pároco e Coordenador:
+
+- `GET /api/pastorais/` — lista `{id, nome}` de cada pastoral.
+- `POST /api/pastorais/` — cria com `{"nome": "Leitores"}`; o nome deve ser único.
+- `GET /api/pastorais/{id}/` — consulta uma pastoral.
+- `PUT /api/pastorais/{id}/` e `PATCH /api/pastorais/{id}/` — atualiza o nome.
+- `DELETE /api/pastorais/{id}/` — exclui se não houver membros ou coordenadores vinculados; caso contrário retorna `409`.
+
 ### Issue #S1-BE-03: [Backend] CRUD de Membros, Responsáveis Legais, Termo LGPD e Fluxo de Homologação Pastoral
 - **Responsável:** Equipe Backend
 - **Casos de Uso:** U.C 1.1 (Cadastrar), U.C 1.2 (Aprovar), U.C 1.3 (Editar), U.C 1.5 (Desativar)
