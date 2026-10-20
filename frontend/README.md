@@ -54,17 +54,19 @@ npm run build
 
 `npm start` usa o adaptador mock explicitamente. Contas fictícias:
 
-| Perfil | E-mail | Senha de desenvolvimento |
-|---|---|---|
-| Pároco | padre@paroquia.org | Senha-Forte-2026 |
-| Admin | admin@paroquia.org | Senha-Forte-2026 |
-| Coordenador | coord@paroquia.org | Senha-Forte-2026 |
+| Perfil      | E-mail             | Senha de desenvolvimento |
+| ----------- | ------------------ | ------------------------ |
+| Pároco      | padre@paroquia.org | Senha-Forte-2026         |
+| Admin       | admin@paroquia.org | Senha-Forte-2026         |
+| Coordenador | coord@paroquia.org | Senha-Forte-2026         |
 
 Acesso administrativo: `/login`. Recuperação: `/recuperar-senha`. Pároco e Admin
-acessam `/perfis`, promovem membros ativos com 18 anos completos e rebaixam
-coordenadores. Há confirmação de substituição e de responsabilidades pendentes.
-O mock mantém alterações e histórico durante a execução; recarregar a página
-reinicia os dados de perfis fictícios. Nenhum e-mail ou WhatsApp real é enviado.
+acessam `/perfis`, promovem pessoas ativas e retiram o perfil de coordenadores.
+Pessoas sem conta precisam de e-mail para receber o link de criação de senha.
+Uma pastoral pode ter vários coordenadores; outros perfis são preservados ao
+retirar a coordenação. Ninguém altera o próprio perfil. O mock mantém alterações
+durante a execução; recarregar reinicia os dados fictícios. Nenhum e-mail real é
+enviado, e novas contas do mock continuam sem senha utilizável.
 
 `npm run build` e `npm start -- --configuration production` usam HTTP. O build
 de produção exclui os providers e dados do mock; falhas HTTP não ativam mock.
@@ -79,12 +81,17 @@ são preservadas. Se o storage estiver indisponível, a sessão vive em memória
 `localStorage` é acessível por JavaScript e não protege tokens contra XSS.
 Guards e botões ocultos não substituem autorização do servidor.
 
-Os [contratos e extensões propostas](../docs/contracts/frontend-auth.md)
-identificam o que falta no backend, incluindo `/auth/me/`, listagens e o perfil
-`MEMBRO`. O frontend está validado com mock e contratos HTTP simulados; ainda
-não há homologação contra uma API implementada neste repositório. Revogação
-efetiva, auditoria e notificações são responsabilidade do servidor. Recuperação
-cobre a solicitação de instruções; redefinição de senha não faz parte desta issue.
+O [contrato de integração](../docs/contracts/frontend-auth.md) descreve os
+campos dos endpoints existentes no Django e as extensões pendentes:
+`/auth/me/`, `/pessoas/` e `/pastorais/`. Essas três rotas ficam para implementação
+futura do backend. Até lá, restauração, refresh e listagens de perfis são
+validáveis com mocks e HTTP simulado; a integração completa com a API real
+depende dessas implementações. A identidade usa `nome_completo` e `perfis[]`, com valores
+`PAROCO`, `ADMINISTRADOR` e `COORDENADOR`. Alterações usam o id da Pessoa e
+`acao: PROMOVER|REBAIXAR`; o id de Usuario não substitui o id da Pessoa.
+Esta entrega não modifica código nem testes do backend.
+Recuperação cobre a solicitação de instruções; a tela de redefinição de senha
+não faz parte desta issue. A API de definição de senha já existe no backend.
 
 ## Testes de autenticação e perfis
 
@@ -121,10 +128,12 @@ locais. O caminho não é usado na configuração padrão da CI.
    nem gestão de perfis; links diretos não concedem acesso.
 3. Solicitar recuperação para e-mail conhecido e desconhecido: a confirmação
    deve ser a mesma.
-4. Como Pároco ou Admin, promover Maria para Coroinhas, confirmar a substituição
-   de Mateus e rebaixar Maria. Cancelar um diálogo deve preservar os dados.
-5. Recarregar para reiniciar o mock e rebaixar Mateus antes de substituí-lo:
-   exigir confirmação das pendências.
+4. Como Pároco ou Admin, promover Maria para Coroinhas informando seu e-mail:
+   Mateus deve continuar coordenador. Retirar a coordenação de Maria deve manter
+   sua Pessoa e remover a conta quando não houver outros perfis.
+5. Promover uma pessoa com conta administrativa existente e depois retirar a
+   coordenação: seu perfil original deve continuar presente. Cancelar o diálogo
+   deve preservar os dados.
 6. Conferir login/recuperação em 360, 390, 768 e 1440px; conferir perfis em desktop
    e celular, teclado e restauração de foco dos diálogos.
 7. Rodar a suíte HTTP para renovar token, encerrar refresh inválido e confirmar
