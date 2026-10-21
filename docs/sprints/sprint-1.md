@@ -142,7 +142,7 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
 ### Issue #S1-BE-03: [Backend] CRUD de Membros, Responsáveis Legais, Termo LGPD e Fluxo de Homologação Pastoral
 - **Responsável:** Equipe Backend
 - **Casos de Uso:** U.C 1.1 (Cadastrar), U.C 1.2 (Aprovar), U.C 1.3 (Editar), U.C 1.5 (Desativar)
-- **Contexto:** Gestão de voluntários das pastorais (Coroinhas e Acólitos). Regra de negócio essencial: todo membro precisa do consentimento formal LGPD (a data do aceite fica gravada na `Pessoa`); membros menores de 18 anos exigem um responsável legal (nome, telefone e data de nascimento), que consente pelo menor. Novos membros iniciam com `status_aprovacao` `PENDENTE` e só podem ser escalados após homologação pelo Pároco. Estar ativo ou desativado é o campo `ativo` de `Pessoa`, separado da aprovação.
+- **Contexto:** Gestão de voluntários das pastorais (Coroinhas e Acólitos). Regra de negócio essencial: membros maiores de 18 anos exigem o próprio telefone; menores exigem um responsável legal (nome, telefone e data de nascimento), e o telefone do membro passa a ser opcional. O cadastro não trata de LGPD: `data_consentimento_lgpd` nasce vazia e é preenchida quando o próprio membro (ou o responsável) aceita o termo no Magic Link (#S4-BE-04). Novos membros iniciam com `status_aprovacao` `PENDENTE` e só podem ser escalados após homologação pelo Pároco. Estar ativo ou desativado é o campo `ativo` de `Pessoa`, separado da aprovação.
 - **Contrato de API:**
   - `POST /api/membros/` (Coordenador da pastoral ou Admin)
     - Request:
@@ -156,11 +156,10 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
           "nome": "Ana Souza",
           "telefone": "+5563999990002",
           "data_nascimento": "1985-03-10"
-        },
-        "consentimento_lgpd": true
+        }
       }
       ```
-    - Response (201): `{"id": 10, "nome": "Pedro Henrique", "status_aprovacao": "PENDENTE", "ativo": true, "data_consentimento_lgpd": "2026-10-01T10:00:00Z", "pastoral": {"id": 1, "nome": "Coroinhas"}}`
+    - Response (201): `{"id": 10, "nome": "Pedro Henrique", "status_aprovacao": "PENDENTE", "ativo": true, "data_consentimento_lgpd": null, "pastoral": {"id": 1, "nome": "Coroinhas"}}`
   - `GET /api/membros/{id}/`
   - `PUT /api/membros/{id}/`
   - `PATCH /api/membros/{id}/homologar/` (Exclusivo Pároco)
@@ -171,7 +170,7 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
     - Response (200): `{"id": 10, "ativo": false}`
 - **Checklist de Tarefas:**
   - [ ] Implementar modelos `Pessoa`, `Membro` e `Responsavel` (os dois herdam de `Pessoa`), conforme o diagrama de classes.
-  - [ ] Regra de validação no Serializer: `consentimento_lgpd=True` é obrigatório para todo membro; se menor de 18 anos, os dados do responsável também são.
+  - [ ] Regra de validação no Serializer: maior de 18 anos exige o telefone do membro; menor exige os dados do responsável (com telefone), e o telefone do membro é opcional.
   - [ ] Implementar `status_aprovacao` de Membro: `PENDENTE`, `APROVADO`, `RECUSADO`.
   - [ ] Endpoint de homologação pastoral protegido por `IsPadreOrAdmin`.
   - [ ] Endpoint de desativação lógica (`ativo = false`).
@@ -186,22 +185,21 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
 ### Issue #S1-FE-03: [Frontend] Telas de Cadastro e Edição de Membro (Menores com Responsável/LGPD) e Fila de Homologação
 - **Responsável:** Equipe Frontend
 - **Casos de Uso:** U.C 1.1, U.C 1.2, U.C 1.3, U.C 1.5
-- **Contexto:** Formulário reativo e dinâmico de cadastro de membro. Ao informar uma data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal. O aceite explícito do termo LGPD vale para todo cadastro (no caso do menor, dado pelo responsável). Tela dedicada ao Pároco para visualização e aprovação de membros pendentes.
+- **Contexto:** Formulário reativo e dinâmico de cadastro de membro. Ao informar uma data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal e torna o telefone do membro opcional (para adulto, o telefone do membro é obrigatório). O formulário não tem nada de LGPD: o próprio membro (ou o responsável) aceita o termo no Magic Link (#S4-FE-04). Tela dedicada ao Pároco para visualização e aprovação de membros pendentes.
 - **Contrato Consumido (DTO TypeScript):**
   ```typescript
   export interface MembroDTO {
     id?: number;
     nome: string;
     data_nascimento: string;
-    telefone: string;
+    telefone?: string;                       // obrigatório para adulto; opcional para menor
     pastoral_id: number;
     responsavel?: {
       nome: string;
       telefone: string;
       data_nascimento: string;
     };
-    consentimento_lgpd?: boolean;          // só no envio
-    data_consentimento_lgpd?: string;      // só na resposta
+    data_consentimento_lgpd?: string | null;  // só na resposta; vazio até o aceite no Magic Link
     status_aprovacao?: 'PENDENTE' | 'APROVADO' | 'RECUSADO';
     ativo?: boolean;
   }
@@ -210,12 +208,11 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
   - [ ] Criar `MembroService` com métodos CRUD e homologação (com mock para desenvolvimento imediato).
   - [ ] Construir formulário reativo com cálculo automático de maioridade pela data de nascimento.
   - [ ] Implementar validação e máscara para telefones (WhatsApp com DDD).
-  - [ ] Implementar checkbox de consentimento LGPD com link/modal do termo resumido.
   - [ ] Construir aba/card de "Pendentes de Homologação" para o Pároco com botões rápidos de "Aprovar" e "Recusar".
   - [ ] Modal de confirmação para ação de desativação do membro.
 - **Critérios de Aceite:**
   - Se a idade for menor que 18 anos, os campos do responsável tornam-se visíveis e obrigatórios.
-  - Botão de envio desabilitado se o termo LGPD não estiver marcado.
+  - Telefone do membro obrigatório para adulto e opcional para menor (aí o do responsável é obrigatório).
   - O Pároco consegue aprovar ou recusar um membro pendente em um clique.
 
 ---

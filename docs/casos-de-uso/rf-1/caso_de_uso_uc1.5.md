@@ -32,6 +32,7 @@
 | :---: | :--- | :--- |
 | **1a** | **Desativação acionada a partir de Editar Usuários (UC 1.3)** | 1. O Ator clica em "Desativar Membro" no formulário de edição.<br>2. Continua no passo 1 do Fluxo Principal (exibindo modal de confirmação). |
 | **2a** | **Reativação de Membro Inativo** | 1. O Ator filtra a lista por "Inativos" e clica em "Reativar" no registro do membro.<br>2. O sistema exibe modal de confirmação.<br>3. O Ator confirma a reativação.<br>4. O sistema marca o membro como ativo novamente, sem nova aprovação (a aprovação vale só para a entrada no sistema), e atualiza a lista. |
+| **2c** | **Revogação do consentimento LGPD (apenas Admin)** | 1. O titular (ou o responsável) pede a revogação pelo canal de contato informado no termo.<br>2. O Admin aciona "Revogar consentimento" no registro do membro e confirma.<br>3. O sistema desativa o membro e anonimiza os dados pessoais (nome, telefone, data de nascimento e do responsável, se não estiver ligado a outro membro), mantendo as escalas passadas ligadas ao registro anonimizado. |
 | ***a** | **Cancelamento da Operação**<br>*(Pode ocorrer a qualquer momento)* | 1. O Ator clica em "Cancelar" no modal de confirmação.<br>2. O sistema fecha a janela sem alterar o status do membro.<br>3. O caso de uso é encerrado. |
 
 ---

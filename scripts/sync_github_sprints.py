@@ -157,7 +157,7 @@ Telas de autenticação, armazenamento seguro de token JWT no navegador, interce
 RF 1: U.C 1.1 (Cadastrar), U.C 1.2 (Aprovar), U.C 1.3 (Editar), U.C 1.5 (Desativar)
 
 ### Contexto
-Gestão de voluntários das pastorais (Coroinhas e Acólitos). Todo membro precisa do consentimento formal LGPD (a data do aceite fica gravada na `Pessoa`). Membros menores de 18 anos exigem um responsável legal (nome, telefone e data de nascimento), que consente pelo menor. Novos membros iniciam com `status_aprovacao` `PENDENTE` e só podem ser escalados após homologação pelo Pároco. Ativo/desativado é o campo `ativo` de `Pessoa`.
+Gestão de voluntários das pastorais (Coroinhas e Acólitos). Membros maiores de 18 anos exigem o próprio telefone; menores exigem um responsável legal (nome, telefone e data de nascimento), e o telefone do membro passa a ser opcional. O cadastro não trata de LGPD: `data_consentimento_lgpd` nasce vazia e é preenchida quando o próprio membro (ou o responsável) aceita o termo no Magic Link (#S4-BE-04). Novos membros iniciam com `status_aprovacao` `PENDENTE` e só podem ser escalados após homologação pelo Pároco. Ativo/desativado é o campo `ativo` de `Pessoa`.
 
 ### Contrato de API
 - `POST /api/membros/` (Cadastro pelo coordenador)
@@ -167,7 +167,7 @@ Gestão de voluntários das pastorais (Coroinhas e Acólitos). Todo membro preci
 
 ### Checklist de Tarefas
 - [ ] Implementar modelos `Pessoa`, `Membro` e `Responsavel` (os dois herdam de `Pessoa`), conforme o diagrama de classes.
-- [ ] Validação no Serializer: `consentimento_lgpd=True` obrigatório para todo membro; se menor de idade, dados do responsável também.
+- [ ] Validação no Serializer: maior de 18 anos exige o telefone do membro; menor exige os dados do responsável (com telefone), e o telefone do membro é opcional.
 - [ ] `status_aprovacao`: `PENDENTE`, `APROVADO`, `RECUSADO`.
 - [ ] Endpoint de homologação pastoral protegido por `IsPadreOrAdmin`.
 - [ ] Testes automatizados validando bloqueios de segurança e permissões.
@@ -185,17 +185,16 @@ Gestão de voluntários das pastorais (Coroinhas e Acólitos). Todo membro preci
 RF 1: U.C 1.1, U.C 1.2, U.C 1.3, U.C 1.5
 
 ### Contexto
-Formulário dinâmico de cadastro de voluntário. Ao informar data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal. O aceite explícito do termo LGPD vale para todo cadastro. Aba do Pároco para aprovação com 1 clique.
+Formulário dinâmico de cadastro de voluntário. Ao informar data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal e torna o telefone do membro opcional (para adulto, é obrigatório). O formulário não tem nada de LGPD: o próprio membro aceita o termo no Magic Link (#S4-FE-04). Aba do Pároco para aprovação com 1 clique.
 
 ### Checklist de Tarefas
 - [ ] Criar `MembroService` com métodos CRUD e homologação (com mock).
 - [ ] Formulário reativo com cálculo de maioridade pela data de nascimento.
 - [ ] Máscara para telefones (WhatsApp).
-- [ ] Checkbox de consentimento LGPD com modal do termo.
 - [ ] Fila de "Pendentes de Homologação" para o Pároco com botões "Aprovar" e "Recusar".
 
 ### Critérios de Aceite
-- Menor de idade obriga o preenchimento do responsável; o termo LGPD é obrigatório para todos.
+- Menor de idade obriga o preenchimento do responsável; adulto obriga o telefone do membro.
 - Botão de envio desabilitado se dados do menor estiverem incompletos.
 - Pároco aprova membro com atualização visual imediata."""
     },
@@ -650,6 +649,77 @@ Polimento geral de interface, validação com voluntários reais em dispositivos
 ### Critérios de Aceite
 - Aplicação fluida, sem erros de console e responsiva em telas móveis.
 - MVP pronto para uso em produção no Santuário."""
+    },
+    {
+        "sprint_index": 3,
+        "title": "Issue #S4-BE-04: [Backend] Termo LGPD Vigente, Aceite pelo Titular, Reaceite e Revogação com Anonimização",
+        "labels": ["backend", "sprint-4", "lgpd", "api"],
+        "body": """### Casos de Uso
+U.C 1.1 (Cadastrar), U.C 1.5 (Desativar), U.C 6.1 (Responder Disponibilidade), RNF 1.3
+
+### Contexto
+Participar de uma pastoral revela convicção religiosa, que é dado pessoal sensível (LGPD, art. 5º, II e art. 11); a base legal é o consentimento específico e destacado do titular (ou do responsável, no caso de menor). O consentimento precisa ser dado pelo próprio titular e o controlador precisa conseguir provar qual texto foi aceito. Para isso, os termos ficam guardados no banco com a data de publicação e a pessoa guarda só a data do seu aceite: o termo que ela aceitou é o que estava vigente nessa data. Quando um termo novo é publicado, todos precisam aceitar de novo e ficam bloqueados até aceitar.
+
+### Modelo (diagrama de classes)
+- Nova entidade `TermoLgpd` (`dataPublicacao`, `arquivo` PDF). Publicada pelo Admin; nunca é editada nem apagada depois de publicada (um termo novo substitui o anterior). O vigente é o de maior `dataPublicacao` já alcançada.
+- `Pessoa.dataConsentimentoLgpd` (já existe). A pessoa tem aceite vigente quando essa data é igual ou posterior à publicação do termo vigente.
+
+### Cadastro (já feito na S1-BE-03)
+o cadastro de membro não tem campo de LGPD; `data_consentimento_lgpd` nasce vazia. O Coordenador não aceita nada pelo membro, só o termo dele mesmo, no login.
+
+### Contrato de API
+- `GET /api/termo-lgpd/vigente/` (público) → `{"id": 2, "data_publicacao": "2026-11-01T00:00:00Z", "url": "/api/termo-lgpd/vigente/arquivo/"}`
+- `GET /api/termo-lgpd/vigente/arquivo/` (público) → PDF do termo vigente
+- Publicação de termo novo: pelo Django Admin (só perfil Administrador), com upload do PDF.
+- Login (`POST /api/auth/login/`): o objeto `user` passa a trazer `precisa_aceitar_termo: true|false`.
+- `POST /api/auth/aceitar-termo/` (usuário logado) → grava a data na `Pessoa` do usuário. Enquanto houver termo pendente, as demais rotas autenticadas respondem 403 com `{"code": "termo_pendente"}`.
+- `GET /api/public/disponibilidade/{token}/` passa a trazer `precisa_aceitar_termo` e o link do termo vigente.
+- `POST /api/public/termo/{token}/aceitar/` → grava a data no membro e, se ele for menor, também no responsável (que aceita pelo menor). Enquanto não aceitar, `POST /api/public/disponibilidade/{token}/` responde 403.
+- `POST /api/membros/{id}/revogar-consentimento/` (Admin, a pedido do titular pelo canal de contato do termo) → desativa e anonimiza o membro.
+
+### Anonimização na revogação
+nome passa a "Membro removido #id", telefone vazio, data de nascimento e data do consentimento apagadas (ou substituídas por valor neutro), `ativo = false`. O responsável é anonimizado também, se não estiver ligado a outro membro. Escalas e disponibilidades passadas continuam no banco, apontando para o registro anonimizado, para não quebrar relatórios.
+
+### Bloqueio
+quem não tem aceite vigente não recebe convocação, não pode ser escalado (nem à força) e não envia disponibilidade.
+
+### Checklist de Tarefas
+- [ ] Criar a entidade `TermoLgpd` com upload do PDF no Django Admin (arquivo no disco da VM, servido só pela rota do termo vigente).
+- [ ] Regra "aceite vigente" reutilizável (ex.: `pessoa_tem_aceite_vigente(pessoa)`).
+- [ ] Aceite e reaceite no login e no Magic Link, com bloqueio enquanto pendente.
+- [ ] Revogação com anonimização, exclusiva do Admin.
+- [ ] Excluir pessoas sem aceite vigente da coleta, da escalação e dos disparos de WhatsApp.
+- [ ] Testes automatizados de cada regra acima.
+
+### Critérios de Aceite
+- Publicar um termo novo faz todas as pessoas voltarem a precisar aceitar, sem mexer em nenhum outro registro.
+- Membro recém-cadastrado só fica com `data_consentimento_lgpd` preenchida depois de aceitar no Magic Link.
+- Para um menor, o aceite no Magic Link grava a data no membro e no responsável.
+- Com termo pendente, o usuário logado recebe 403 `termo_pendente` e o Magic Link não aceita disponibilidade.
+- Após a revogação, nenhum dado pessoal do membro aparece na API, e as escalas passadas continuam íntegras.
+- Dado o aceite de uma pessoa, é possível saber qual PDF ela aceitou."""
+    },
+    {
+        "sprint_index": 3,
+        "title": "Issue #S4-FE-04: [Frontend] Termo de Consentimento LGPD: PDF, Aceite no Magic Link e no Login",
+        "labels": ["frontend", "sprint-4", "lgpd"],
+        "body": """### Casos de Uso
+U.C 1.1 (Cadastrar), U.C 6.1 (Responder Disponibilidade), RNF 1.3
+
+### Contexto
+O termo LGPD é um único PDF, publicado pelo Admin (#S4-BE-04). Ninguém assina nem envia arquivo: o próprio titular aceita, e o sistema guarda a data. Membro e responsável aceitam na página do Magic Link; Coordenador, Pároco e Admin aceitam, cada um por si, num modal logo após o login. O cadastro de membro não tem nada de LGPD. Quando um termo novo é publicado, o aceite é pedido de novo e a pessoa fica bloqueada até aceitar.
+
+### Checklist de Tarefas
+- [ ] Redigir o texto do termo com a paróquia e gerar o PDF. O texto precisa ter: aviso em destaque de que a participação na pastoral revela convicção religiosa (dado sensível); finalidades (escalas e avisos); quem acessa os dados; compartilhamento com o WhatsApp (Meta) e com a hospedagem (Oracle); por quanto tempo os dados ficam guardados; direitos do titular (acesso, correção, eliminação, revogação); canal de contato da paróquia para exercer esses direitos.
+- [ ] Publicar o PDF pelo Django Admin (#S4-BE-04).
+- [ ] Página do Magic Link: antes do formulário de disponibilidade, tela de aceite com o botão "Ler o termo" e checkbox próprio e destacado; para menor, o texto deixa claro que é o responsável quem aceita.
+- [ ] Modal de aceite logo após o login, sem como fechar até aceitar (ou sair).
+- [ ] Botões "Ver termo" do perfil e da homologação abrindo o PDF vigente.
+
+### Critérios de Aceite
+- O titular (ou o responsável) consegue ler o PDF e aceitar pelo celular, no Magic Link.
+- Com termo pendente, o formulário de disponibilidade e o sistema administrativo ficam bloqueados até o aceite.
+- O texto do termo foi aprovado pela paróquia."""
     }
 ]
 

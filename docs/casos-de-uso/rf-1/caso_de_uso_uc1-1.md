@@ -20,8 +20,8 @@
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
 | **1** | O Admin ou Coordenador navega até o menu de Gestão de Membros e clica em Adicionar. | O sistema exibe o formulário de cadastro com os campos obrigatórios. |
-| **2** | O Admin ou Coordenador preenche os campos requeridos ([Nome], [Data Nascimento], [Data de Envio para a pastora], [Pastoral que Pertence (coroinhas ou cerimoniários)], [Telefone]; se menor de 18 anos, os dados do responsável: [Nome], [Telefone] e [Data de Nascimento]), marca o aceite do termo de consentimento LGPD e clica em "Salvar". | O sistema valida os dados inseridos. |
-| **3** | — | O sistema persiste as informações no banco de dados com status de aprovação "Pendente" e grava a data do consentimento LGPD no membro e, se houver, no responsável. |
+| **2** | O Admin ou Coordenador preenche os campos requeridos ([Nome], [Data Nascimento], [Data de Envio para a pastora], [Pastoral que Pertence (coroinhas ou cerimoniários)], [Telefone], obrigatório para maiores de 18 anos; se menor de 18 anos, os dados do responsável: [Nome], [Telefone] e [Data de Nascimento], e o telefone do membro passa a ser opcional) e clica em "Salvar". | O sistema valida os dados inseridos. |
+| **3** | — | O sistema persiste as informações no banco de dados com status de aprovação "Pendente" e sem consentimento LGPD: o próprio titular (ou o responsável, se menor) aceita o termo no primeiro Magic Link, e só então a data do aceite é gravada. |
 | **4** | — | O sistema exibe mensagem de sucesso e redireciona para a tela de listagem. |
 
 ---
@@ -41,7 +41,6 @@
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
 | **2c** | **Campos obrigatórios em branco ou inválidos**<br>*(passo 2)* | 1. O sistema identifica inconsistências.<br>2. O sistema exibe mensagens de erro destacando os campos com pendência.<br>3. O sistema permanece na mesma tela para correção do formulário. |
-| **2d** | **Termo de consentimento LGPD não aceito**<br>*(passo 2)* | 1. O sistema identifica que o aceite do termo não foi marcado.<br>2. O sistema exibe: *"O consentimento LGPD é obrigatório."*<br>3. O sistema permanece na mesma tela sem gravar o cadastro. |
 | **3a** | **Falha de comunicação com o banco de dados**<br>*(passo 3)* | 1. O sistema registra o log de erro.<br>2. O sistema exibe: *"Erro interno ao salvar. Tente novamente mais tarde."*<br>3. O caso de uso termina em falha sem persistir dados. |
 
 ---
