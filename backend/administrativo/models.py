@@ -61,6 +61,89 @@ class Pessoa(DefaultEntity):
         return self.nome_completo
 
 
+class ResponsavelLegal(DefaultEntity):
+    nome = models.CharField("nome", max_length=150)
+    telefone = models.CharField("telefone", max_length=20)
+    grau_parentesco = models.CharField("grau de parentesco", max_length=30)
+    documento = models.CharField("documento", max_length=30, blank=True)
+
+    class Meta:
+        verbose_name = "responsável legal"
+        verbose_name_plural = "responsáveis legais"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class StatusMembro(models.TextChoices):
+    PENDENTE = "PENDENTE", "Pendente"
+    ATIVO = "ATIVO", "Ativo"
+    INATIVO = "INATIVO", "Inativo"
+    REJEITADO = "REJEITADO", "Rejeitado"
+
+
+class Membro(Pessoa):
+    status = models.CharField(
+        "status",
+        max_length=10,
+        choices=StatusMembro.choices,
+        default=StatusMembro.PENDENTE,
+    )
+    pastoral = models.ForeignKey(
+        "Pastoral",
+        verbose_name="pastoral",
+        on_delete=models.PROTECT,
+        related_name="membros",
+    )
+    responsavel = models.ForeignKey(
+        ResponsavelLegal,
+        verbose_name="responsável legal",
+        on_delete=models.PROTECT,
+        related_name="membros",
+        null=True,
+        blank=True,
+    )
+    consentimento_lgpd = models.BooleanField("consentimento LGPD", default=False)
+    homologado_por = models.ForeignKey(
+        "Usuario",
+        verbose_name="homologado por",
+        on_delete=models.SET_NULL,
+        related_name="membros_homologados",
+        null=True,
+        blank=True,
+    )
+    homologado_em = models.DateTimeField("homologado em", null=True, blank=True)
+    motivo_reprovacao = models.TextField("motivo da reprovação", blank=True)
+    motivo_desativacao = models.TextField("motivo da desativação", blank=True)
+
+    class Meta:
+        verbose_name = "membro"
+        verbose_name_plural = "membros"
+        ordering = ["nome_completo"]
+
+    def __init__(self, *args, **kwargs):
+        nome = kwargs.pop("nome", None)
+        if nome is not None:
+            kwargs["nome_completo"] = nome
+        super().__init__(*args, **kwargs)
+
+    @property
+    def nome(self):
+        return self.nome_completo
+
+    @nome.setter
+    def nome(self, valor):
+        self.nome_completo = valor
+
+    def __str__(self):
+        return self.nome_completo
+
+
+# Alias para código que use o nome curto da entidade no diagrama.
+Responsavel = ResponsavelLegal
+
+
 class Pastoral(DefaultEntity):
     nome = models.CharField("nome", max_length=100, unique=True)
 
@@ -156,4 +239,3 @@ class Usuario(DefaultEntity, AbstractBaseUser, PermissionsMixin):
 
     def tem_perfil(self, *perfis):
         return any(p in self.perfis for p in perfis)
-

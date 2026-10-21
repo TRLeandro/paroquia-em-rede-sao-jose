@@ -8,6 +8,10 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
+from administrativo.permissions import (
+    IsAdminOrCoordenadorOfPastoral,
+)
+
 from ..base import issue
 from ..fabricas import ADMIN, COORDENADOR, PADRE
 from ..interfaces import carregar
@@ -56,6 +60,20 @@ class IsCoordenadorOfPastoralTest(SimpleTestCase):
 
     def test_anonimo(self):
         self.assertFalse(self.permite(usuario(autenticado=False), 1))
+
+
+@issue("s1-be-03", "unit")
+class PermissoesMembrosTest(SimpleTestCase):
+    def test_admin_ou_coordenador_permite_acesso_a_membros(self):
+        permissao = IsAdminOrCoordenadorOfPastoral()
+        self.assertTrue(permissao.has_permission(req(usuario(ADMIN)), None))
+        self.assertTrue(permissao.has_permission(req(usuario(COORDENADOR, pastoral_id=1)), None))
+
+    def test_coordenador_fica_limitado_a_propria_pastoral(self):
+        permissao = IsAdminOrCoordenadorOfPastoral()
+        coordenador = usuario(COORDENADOR, pastoral_id=1)
+        self.assertTrue(permissao.has_object_permission(req(coordenador), None, SimpleNamespace(pastoral_id=1)))
+        self.assertFalse(permissao.has_object_permission(req(coordenador), None, SimpleNamespace(pastoral_id=2)))
 
 
 @issue("s1-be-03", "s1-be-04", "uc1.4-rn-07", "unit")
