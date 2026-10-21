@@ -630,20 +630,20 @@
             </div>
 
             <div class="section">
-              <div class="section-aside"><h2 class="h3">Consentimento LGPD</h2><p class="small" style="margin:0">Sem o termo assinado o cadastro não é registrado.</p></div>
+              <div class="section-aside"><h2 class="h3">Consentimento LGPD</h2><p class="small" style="margin:0">Sem o aceite do termo o cadastro não é registrado.</p></div>
               <div>
                 <div style="background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;font-size:13.5px;color:var(--ink-2);line-height:1.6;margin-bottom:14px;max-width:70ch">
                   Autorizo o Santuário N. Sra. de Fátima a tratar os dados pessoais informados (nome, data de nascimento e telefones) exclusivamente para a organização das escalas litúrgicas e o envio de avisos por WhatsApp, com acesso restrito ao pároco, coordenação da pastoral e administração do sistema.
                 </div>
                 <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
                   <input class="checkbox" type="checkbox" checked="{{ fConsent }}" onChange="{{ setConsent }}">
-                  <span style="font-size:14px;font-weight:500;color:var(--ink)">O termo foi lido e assinado pelo membro e/ou responsável legal<span class="req">*</span></span>
+                  <span style="font-size:14px;font-weight:500;color:var(--ink)">O membro (ou o responsável legal, se menor de idade) leu e aceitou o termo de consentimento<span class="req">*</span></span>
                 </label>
                 <sc-if value="{{ errConsent }}"><div class="field-err"><span class="ic sm i-alert"></span>Confirme o termo de consentimento para continuar.</div></sc-if>
                 <div style="margin-top:14px;border:1px dashed var(--line-2);border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;gap:12px">
                   <span class="ic lg i-file" style="color:var(--muted)"></span>
-                  <div style="min-width:0;flex:1"><div class="mono" style="color:var(--ink-2)">termo-consentimento-{{ fSlug }}.pdf</div><div class="xs">PDF ou foto do termo assinado, até 5 MB</div></div>
-                  <button class="btn btn-secondary btn-sm"><span class="ic sm i-upload"></span>Anexar</button>
+                  <div style="min-width:0;flex:1"><div style="font-weight:500;color:var(--ink)">Termo de consentimento LGPD</div><div class="xs">PDF com o texto completo, o mesmo para todos os cadastros</div></div>
+                  <button class="btn btn-secondary btn-sm"><span class="ic sm i-eye"></span>Ler o termo</button>
                 </div>
               </div>
             </div>
@@ -705,8 +705,8 @@
                 <div class="divider"></div>
                 <div style="display:flex;align-items:center;gap:12px">
                   <span class="ic lg i-file" style="color:var(--muted)"></span>
-                  <div style="flex:1;min-width:0"><div style="font-weight:500">Termo de consentimento</div><div class="xs">Assinado em 12/03/2024 · <span class="mono">termo-consentimento-lucas-oliveira.pdf</span></div></div>
-                  <button class="btn btn-secondary btn-sm">Abrir</button>
+                  <div style="flex:1;min-width:0"><div style="font-weight:500">Consentimento LGPD</div><div class="xs">Termo aceito pelo responsável legal em 12/03/2024</div></div>
+                  <button class="btn btn-secondary btn-sm">Ver termo</button>
                 </div>
               </div>
             </div>
@@ -1071,11 +1071,11 @@
                   </sc-for>
                 </dl>
                 <div class="divider"></div>
-                <div class="h3" style="margin-bottom:10px">Termo de consentimento</div>
+                <div class="h3" style="margin-bottom:10px">Consentimento LGPD</div>
                 <div style="display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--surface-2)">
                   <div style="width:36px;height:46px;border-radius:4px;background:var(--surface);border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;color:var(--red);font-size:11px;font-weight:700;flex:0 0 36px">PDF</div>
                   <div style="min-width:0;flex:1"><div class="mono" style="color:var(--ink)">{{ apDocName }}</div><div class="xs" style="margin-top:2px">{{ apDocInfo }}</div></div>
-                  <button class="btn btn-secondary btn-sm"><span class="ic sm i-eye"></span>Abrir</button>
+                  <button class="btn btn-secondary btn-sm"><span class="ic sm i-eye"></span>Ver termo</button>
                 </div>
               </div>
             </div>
@@ -1465,7 +1465,7 @@ class Component extends DCLogic {
           { label: 'Responsável legal', value: 'Roberto Fontana (pai)' },
           { label: 'Telefone do responsável', value: '(63) 99877-1234' },
           { label: 'Formação concluída', value: 'Sim — turma de agosto/2026' }
-        ], docName: 'termo-consentimento-beatrice-fontana.pdf', docInfo: 'Assinado pelo responsável legal (Roberto Fontana) · 17/09/2026 · 240 KB' },
+        ], docName: 'termo-consentimento-lgpd.pdf', docInfo: 'Aceito pelo responsável legal (Roberto Fontana) em 17/09/2026' },
       { name: 'Pedro Henrique Prado', initials: 'PP', cadastro: 'Cadastrado por Mateus Viana (Coordenador) em 15/09/2026',
         fields: [
           { label: 'Nome completo', value: 'Pedro Henrique Prado' },
@@ -1474,7 +1474,7 @@ class Component extends DCLogic {
           { label: 'Responsável legal', value: 'Juliana Prado (mãe)' },
           { label: 'Telefone do responsável', value: '(63) 99123-4477' },
           { label: 'Formação concluída', value: 'Sim — turma de agosto/2026' }
-        ], docName: 'termo-consentimento-pedro-henrique.pdf', docInfo: 'Assinada pela responsável legal (Juliana Prado) · 14/09/2026 · 198 KB' },
+        ], docName: 'termo-consentimento-lgpd.pdf', docInfo: 'Aceito pela responsável legal (Juliana Prado) em 14/09/2026' },
       { name: 'Mateus Vieira Campos', initials: 'MC', cadastro: 'Cadastrado por Tiago Rocha (Coordenador) em 10/09/2026',
         fields: [
           { label: 'Nome completo', value: 'Mateus Vieira Campos' },
@@ -1483,7 +1483,7 @@ class Component extends DCLogic {
           { label: 'Responsável legal', value: 'Maior de idade — contato próprio' },
           { label: 'Telefone', value: '(63) 99100-4455' },
           { label: 'Formação concluída', value: 'Sim — concluiu formação de acólito' }
-        ], docName: 'termo-consentimento-mateus-vieira.pdf', docInfo: 'Assinado pelo próprio (maior de idade) · 09/09/2026 · 212 KB' }
+        ], docName: 'termo-consentimento-lgpd.pdf', docInfo: 'Aceito pelo próprio membro (maior de idade) em 09/09/2026' }
     ],
     avisoOpen: false, avisoTo: '', avisoPhone: '', avisoVia: 'A partir da lista de membros', avisoText: '', avisoSent: false, avisoTried: false,
     lmData: '27/09/2026', lmHora: '16:00', lmTitulo: 'Missa Exequial — Sra. Therezinha Lopes', lmPostos: 4,
@@ -1568,7 +1568,7 @@ class Component extends DCLogic {
     const errorList = [];
     if (errNome) errorList.push({ text: 'Nome completo é obrigatório.' });
     if (errRespTel) errorList.push({ text: 'Telefone do responsável legal é obrigatório para membros menores de idade.' });
-    if (errConsent) errorList.push({ text: 'Confirme o termo de consentimento LGPD assinado.' });
+    if (errConsent) errorList.push({ text: 'Confirme o aceite do termo de consentimento LGPD.' });
 
     const members = [
       { name: 'Gabriel Santos', code: '#CR-014', age: '11 anos', funcao: 'Coroinha', tempo: '1 ano e 4 meses', tel: '(63) 99233-8877' },
@@ -1651,7 +1651,7 @@ class Component extends DCLogic {
         { rf: 'RNF 1.3', device: 'Desktop', title: 'Perfil individual do membro', desc: 'Dados completos, histórico de serviço e log de acessos auditável.', who: 'Pároco / Coordenador / Admin', open: this.go('detail') }
       ] },
       { kicker: 'Prioridade média', tone: 'b-gold', items: [
-        { rf: 'RF 1.2', device: 'Desktop', title: 'Homologar cadastro pendente', desc: 'Dados do candidato, termo anexado e recusa com confirmação.', who: 'Pároco', open: () => this.setState({ screen: 'approve', approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false }) },
+        { rf: 'RF 1.2', device: 'Desktop', title: 'Homologar cadastro pendente', desc: 'Dados do candidato, consentimento LGPD e recusa com confirmação.', who: 'Pároco', open: () => this.setState({ screen: 'approve', approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false }) },
         { rf: 'RF 4.2 · 4.6', device: 'Desktop', title: 'Missa de última hora', desc: 'Celebração esporádica e convocação direta por WhatsApp.', who: 'Pároco / Admin', open: this.go('lastminute') },
         { rf: 'RF 5.5', device: 'Mobile', title: 'Escala pública do membro', desc: 'Dias em que está escalado, sem login — inclui estado vazio.', who: 'Membro / Responsável legal', open: this.go('escala') },
         { rf: 'RF 2.1 · 2.2', device: 'Desktop', title: 'Gerenciar perfis de acesso', desc: 'Promover membro a coordenador e rebaixar coordenador.', who: 'Pároco', open: this.go('roles') }

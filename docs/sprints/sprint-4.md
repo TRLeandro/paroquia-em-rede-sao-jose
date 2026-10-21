@@ -16,6 +16,7 @@
 | **#S4-FE-02** | Frontend | Painel de Dashboard com Gráficos/Métricas e Emissão/Impressão de Escala em PDF | 14h | RF 8 (UC 8.1, 8.2) |
 | **#S4-BE-03** | Backend | Rotinas Assíncronas Celery Beat (Lembretes 24h), Testes de Integração E2E e LGPD | 12h | Confiabilidade / Qualidade |
 | **#S4-FE-03** | Frontend | Testes de Usabilidade Mobile, Feedback Offline/Carregamento e Homologação Final | 10h | Qualidade / UX |
+| **#S4-FE-04** | Frontend | Termo de Consentimento LGPD em PDF e Link no Cadastro de Membro | 4h | RF 1 (UC 1.1), RNF 1.3 |
 
 ---
 
@@ -177,3 +178,18 @@
 - **Critérios de Aceite:**
   - Zero erros críticos no console do navegador.
   - Interface fluida e responsiva em todas as resoluções suportadas.
+
+---
+
+### Issue #S4-FE-04: [Frontend] Termo de Consentimento LGPD em PDF e Link no Cadastro de Membro
+- **Responsável:** Equipe Frontend
+- **Casos de Uso:** U.C 1.1 (Cadastrar), RNF 1.3
+- **Contexto:** O cadastro de membro já exige o aceite do termo LGPD (checkbox) e o backend grava a data do aceite em `Pessoa.data_consentimento_lgpd` (S1-BE-03). Falta o documento: um único PDF do termo, o mesmo para todos os cadastros, aberto por link ao lado do checkbox. Ninguém assina nem envia arquivo, e não há controle de versão do termo.
+- **Checklist de Tarefas:**
+  - [ ] Redigir o texto do termo com a paróquia e gerar o PDF.
+  - [ ] Publicar o PDF como arquivo estático do frontend (ex.: `frontend/src/assets/termo-consentimento-lgpd.pdf`).
+  - [ ] Ligar o botão "Ler o termo" do cadastro ao PDF (abre em nova aba).
+  - [ ] Ligar o botão "Ver termo" do perfil e da homologação ao mesmo PDF.
+- **Critérios de Aceite:**
+  - O PDF abre a partir do cadastro, do perfil e da homologação, no desktop e no celular.
+  - O texto do termo foi aprovado pela paróquia.

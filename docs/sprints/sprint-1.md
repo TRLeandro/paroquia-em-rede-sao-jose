@@ -210,7 +210,7 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
   - [ ] Criar `MembroService` com métodos CRUD e homologação (com mock para desenvolvimento imediato).
   - [ ] Construir formulário reativo com cálculo automático de maioridade pela data de nascimento.
   - [ ] Implementar validação e máscara para telefones (WhatsApp com DDD).
-  - [ ] Implementar checkbox de consentimento LGPD com link/modal do termo resumido.
+  - [ ] Implementar checkbox de consentimento LGPD (obrigatório em todo cadastro). O PDF do termo e o link ficam para a #S4-FE-04.
   - [ ] Construir aba/card de "Pendentes de Homologação" para o Pároco com botões rápidos de "Aprovar" e "Recusar".
   - [ ] Modal de confirmação para ação de desativação do membro.
 - **Critérios de Aceite:**

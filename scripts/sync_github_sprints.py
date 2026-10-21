@@ -191,7 +191,7 @@ Formulário dinâmico de cadastro de voluntário. Ao informar data de nascimento
 - [ ] Criar `MembroService` com métodos CRUD e homologação (com mock).
 - [ ] Formulário reativo com cálculo de maioridade pela data de nascimento.
 - [ ] Máscara para telefones (WhatsApp).
-- [ ] Checkbox de consentimento LGPD com modal do termo.
+- [ ] Checkbox de consentimento LGPD (obrigatório em todo cadastro). O PDF do termo e o link ficam para a #S4-FE-04.
 - [ ] Fila de "Pendentes de Homologação" para o Pároco com botões "Aprovar" e "Recusar".
 
 ### Critérios de Aceite
@@ -650,6 +650,26 @@ Polimento geral de interface, validação com voluntários reais em dispositivos
 ### Critérios de Aceite
 - Aplicação fluida, sem erros de console e responsiva em telas móveis.
 - MVP pronto para uso em produção no Santuário."""
+    },
+    {
+        "sprint_index": 3,
+        "title": "Issue #S4-FE-04: [Frontend] Termo de Consentimento LGPD em PDF e Link no Cadastro de Membro",
+        "labels": ["frontend", "sprint-4", "lgpd"],
+        "body": """### Casos de Uso
+RF 1: U.C 1.1 (Cadastrar), RNF 1.3
+
+### Contexto
+O cadastro de membro já exige o aceite do termo LGPD (checkbox) e o backend grava a data do aceite em `Pessoa.data_consentimento_lgpd` (S1-BE-03). Falta o documento: um único PDF do termo, o mesmo para todos os cadastros, aberto por link ao lado do checkbox. Ninguém assina nem envia arquivo, e não há controle de versão do termo.
+
+### Checklist de Tarefas
+- [ ] Redigir o texto do termo com a paróquia e gerar o PDF.
+- [ ] Publicar o PDF como arquivo estático do frontend (ex.: `frontend/src/assets/termo-consentimento-lgpd.pdf`).
+- [ ] Ligar o botão "Ler o termo" do cadastro ao PDF (abre em nova aba).
+- [ ] Ligar o botão "Ver termo" do perfil e da homologação ao mesmo PDF.
+
+### Critérios de Aceite
+- O PDF abre a partir do cadastro, do perfil e da homologação, no desktop e no celular.
+- O texto do termo foi aprovado pela paróquia."""
     }
 ]
 
