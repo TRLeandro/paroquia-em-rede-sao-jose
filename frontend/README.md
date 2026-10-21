@@ -32,7 +32,7 @@ em `src/styles.css`:
 - [x] Ícones de linha em máscaras SVG locais, foco visível e respeito a
       `prefers-reduced-motion`.
 
-Login, recuperação de senha e gestão de perfis estão implementados. Membros,
+Login, recuperação/definição de senha e gestão de perfis estão implementados. Membros,
 escalas e homologação continuam como telas provisórias. O tempo litúrgico ainda
 é estático. A identidade e o perfil da navbar vêm da sessão autenticada.
 No celular, a navegação é filtrada por permissão; os gestores acessam perfis
@@ -60,7 +60,9 @@ npm run build
 | Admin       | admin@paroquia.org | Senha-Forte-2026         |
 | Coordenador | coord@paroquia.org | Senha-Forte-2026         |
 
-Acesso administrativo: `/login`. Recuperação: `/recuperar-senha`. Pároco e Admin
+Acesso administrativo: `/login`. Recuperação: `/recuperar-senha`. O link enviado
+por e-mail abre `/definir-senha?uid=...&token=...` para criar ou redefinir a senha,
+com confirmação, validação pela API e retorno ao login. Pároco e Admin
 acessam `/perfis`, promovem pessoas ativas e retiram o perfil de coordenadores.
 Pessoas sem conta precisam de e-mail para receber o link de criação de senha.
 Uma pastoral pode ter vários coordenadores; outros perfis são preservados ao
@@ -82,16 +84,17 @@ são preservadas. Se o storage estiver indisponível, a sessão vive em memória
 Guards e botões ocultos não substituem autorização do servidor.
 
 O [contrato de integração](../docs/contracts/frontend-auth.md) descreve os
-campos dos endpoints existentes no Django e as extensões pendentes:
-`/auth/me/`, `/pessoas/` e `/pastorais/`. Essas três rotas ficam para implementação
-futura do backend. Até lá, restauração, refresh e listagens de perfis são
-validáveis com mocks e HTTP simulado; a integração completa com a API real
-depende dessas implementações. A identidade usa `nome_completo` e `perfis[]`, com valores
+campos dos endpoints existentes no Django. `/auth/me/` valida a sessão e fornece
+a identidade e os perfis atuais para restauração e refresh, rejeitando contas
+removidas e pessoas inativas. `/pessoas/` e `/pastorais/` ficam para implementação
+futura do backend; as listagens de perfis ainda dependem dessas duas rotas e são
+validadas com mock e HTTP simulado. A identidade usa `nome_completo` e `perfis[]`, com valores
 `PAROCO`, `ADMINISTRADOR` e `COORDENADOR`. Alterações usam o id da Pessoa e
 `acao: PROMOVER|REBAIXAR`; o id de Usuario não substitui o id da Pessoa.
-Esta entrega não modifica código nem testes do backend.
-Recuperação cobre a solicitação de instruções; a tela de redefinição de senha
-não faz parte desta issue. A API de definição de senha já existe no backend.
+A tela pública de definição de senha consome a API já existente no backend;
+erros de link inválido/expirado e de senha são exibidos com opção de nova recuperação.
+O mock não emite nem aceita links de definição de senha; esse fluxo é validado
+na suíte HTTP e nos testes de backend.
 
 ## Testes de autenticação e perfis
 
@@ -127,7 +130,8 @@ locais. O caminho não é usado na configuração padrão da CI.
 2. Entrar com cada perfil, recarregar e usar Sair. Coordenador não vê homologação
    nem gestão de perfis; links diretos não concedem acesso.
 3. Solicitar recuperação para e-mail conhecido e desconhecido: a confirmação
-   deve ser a mesma.
+   deve ser a mesma. Abrir o link recebido, confirmar a nova senha e entrar com
+   ela. Conferir também link incompleto, expirado e senha recusada pelo servidor.
 4. Como Pároco ou Admin, promover Maria para Coroinhas informando seu e-mail:
    Mateus deve continuar coordenador. Retirar a coordenação de Maria deve manter
    sua Pessoa e remover a conta quando não houver outros perfis.
