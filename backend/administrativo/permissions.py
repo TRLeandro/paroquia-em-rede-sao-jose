@@ -72,3 +72,19 @@ class IsAdminOrCoordenadorOfPastoral(BasePermission):
             Perfil.COORDENADOR in perfis
             and getattr(request.user, "pastoral_id", None) == getattr(obj, "pastoral_id", None)
         )
+
+
+class PodeVisualizarMembro(BasePermission):
+    """Pároco e Admin veem qualquer membro; o Coordenador só os da própria pastoral (UC 1.4, RN-06)."""
+
+    message = "Você só pode visualizar membros da pastoral que coordena."
+
+    def has_permission(self, request, view):
+        perfis = _perfis(request.user)
+        return any(p in perfis for p in (Perfil.ADMINISTRADOR, Perfil.PAROCO, Perfil.COORDENADOR))
+
+    def has_object_permission(self, request, view, obj):
+        perfis = _perfis(request.user)
+        if Perfil.ADMINISTRADOR in perfis or Perfil.PAROCO in perfis:
+            return True
+        return getattr(request.user, "pastoral_id", None) == getattr(obj, "pastoral_id", None)

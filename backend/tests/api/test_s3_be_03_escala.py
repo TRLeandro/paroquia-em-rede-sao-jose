@@ -145,7 +145,7 @@ class GerarPreviaTest(ComCalendario):
     @issue("uc1.2-rn-03", "uc1.5-rn-09")
     def test_ignora_pendentes_e_inativos(self):
         self.responder(f.membro("Pend", self.cor, status=f.PENDENTE), [self.m1], 1)
-        self.responder(f.membro("Inat", self.cor, status=f.INATIVO), [self.m1], 2)
+        self.responder(f.membro("Inat", self.cor, ativo=False), [self.m1], 2)
         self.responder(f.membro("Ativo", self.cor), [self.m1], 3)
         self.cliente(self.coord).post(self.url)
         self.assertEqual(self.escalados(self.m1), {"Ativo"})

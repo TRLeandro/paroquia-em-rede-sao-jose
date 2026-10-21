@@ -51,75 +51,13 @@ class Pessoa(DefaultEntity):
     telefone = models.CharField("telefone", max_length=20, blank=True)
     data_nascimento = models.DateField("data de nascimento")
     ativo = models.BooleanField("ativo", default=True)
+    # Data em que a pessoa (ou o responsável, no caso de menor) aceitou o termo da LGPD.
+    # Vazio = ainda não consentiu.
+    data_consentimento_lgpd = models.DateTimeField("data do consentimento LGPD", null=True, blank=True)
 
     class Meta:
         verbose_name = "pessoa"
         verbose_name_plural = "pessoas"
-        ordering = ["nome_completo"]
-
-    def __str__(self):
-        return self.nome_completo
-
-
-class ResponsavelLegal(DefaultEntity):
-    nome = models.CharField("nome", max_length=150)
-    telefone = models.CharField("telefone", max_length=20)
-    grau_parentesco = models.CharField("grau de parentesco", max_length=30)
-    documento = models.CharField("documento", max_length=30, blank=True)
-
-    class Meta:
-        verbose_name = "responsável legal"
-        verbose_name_plural = "responsáveis legais"
-        ordering = ["nome"]
-
-    def __str__(self):
-        return self.nome
-
-
-class StatusMembro(models.TextChoices):
-    PENDENTE = "PENDENTE", "Pendente"
-    ATIVO = "ATIVO", "Ativo"
-    INATIVO = "INATIVO", "Inativo"
-    REJEITADO = "REJEITADO", "Rejeitado"
-
-
-class Membro(Pessoa):
-    status = models.CharField(
-        "status",
-        max_length=10,
-        choices=StatusMembro.choices,
-        default=StatusMembro.PENDENTE,
-    )
-    pastoral = models.ForeignKey(
-        "Pastoral",
-        verbose_name="pastoral",
-        on_delete=models.PROTECT,
-        related_name="membros",
-    )
-    responsavel = models.ForeignKey(
-        ResponsavelLegal,
-        verbose_name="responsável legal",
-        on_delete=models.PROTECT,
-        related_name="membros",
-        null=True,
-        blank=True,
-    )
-    consentimento_lgpd = models.BooleanField("consentimento LGPD", default=False)
-    homologado_por = models.ForeignKey(
-        "Usuario",
-        verbose_name="homologado por",
-        on_delete=models.SET_NULL,
-        related_name="membros_homologados",
-        null=True,
-        blank=True,
-    )
-    homologado_em = models.DateTimeField("homologado em", null=True, blank=True)
-    motivo_reprovacao = models.TextField("motivo da reprovação", blank=True)
-    motivo_desativacao = models.TextField("motivo da desativação", blank=True)
-
-    class Meta:
-        verbose_name = "membro"
-        verbose_name_plural = "membros"
         ordering = ["nome_completo"]
 
     def __init__(self, *args, **kwargs):
@@ -140,8 +78,59 @@ class Membro(Pessoa):
         return self.nome_completo
 
 
-# Alias para código que use o nome curto da entidade no diagrama.
-Responsavel = ResponsavelLegal
+class Responsavel(Pessoa):
+    """Responsável legal de um membro menor de idade."""
+
+    # Ligação explícita com Pessoa: sem o related_name, o Django criaria o atalho
+    # pessoa.responsavel, que colide com o campo Membro.responsavel.
+    pessoa_ptr = models.OneToOneField(
+        Pessoa, on_delete=models.CASCADE, parent_link=True, primary_key=True, related_name="como_responsavel",
+    )
+
+    class Meta:
+        verbose_name = "responsável"
+        verbose_name_plural = "responsáveis"
+        ordering = ["nome_completo"]
+
+
+class StatusAprovacao(models.TextChoices):
+    PENDENTE = "PENDENTE", "Pendente"
+    APROVADO = "APROVADO", "Aprovado"
+    RECUSADO = "RECUSADO", "Recusado"
+
+
+class Membro(Pessoa):
+    """Voluntário de uma pastoral.
+
+    ``status_aprovacao`` só registra a homologação do cadastro; estar ativo ou
+    desativado é o ``Pessoa.ativo``.
+    """
+
+    status_aprovacao = models.CharField(
+        "status de aprovação",
+        max_length=10,
+        choices=StatusAprovacao.choices,
+        default=StatusAprovacao.PENDENTE,
+    )
+    pastoral = models.ForeignKey(
+        "Pastoral",
+        verbose_name="pastoral",
+        on_delete=models.PROTECT,
+        related_name="membros",
+    )
+    responsavel = models.ForeignKey(
+        Responsavel,
+        verbose_name="responsável",
+        on_delete=models.PROTECT,
+        related_name="membros",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        verbose_name = "membro"
+        verbose_name_plural = "membros"
+        ordering = ["nome_completo"]
 
 
 class Pastoral(DefaultEntity):

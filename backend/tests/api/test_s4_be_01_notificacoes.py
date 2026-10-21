@@ -70,7 +70,7 @@ class DispararConvocacoesTest(ComEscalaPublicada):
 
     @issue("uc1.5-rn-09")
     def test_membro_inativo_nao_recebe(self):
-        self.adulto.status = f.INATIVO
+        self.adulto.ativo = False
         self.adulto.save()
         self.cliente(self.padre).post(self.url)
         self.assertNotIn("+5563999990014", self.whats.telefones())

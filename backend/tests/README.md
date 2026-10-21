@@ -41,8 +41,8 @@ NaoImplementado: Ainda não implementado: administrativo.services.escala.alocar_
 |---|---|---:|
 | #S1-BE-01 Setup | `api/test_s1_be_01_setup.py` | 7 |
 | #S1-BE-02 Auth JWT e perfis | `api/test_s1_be_02_auth_perfis.py`, `unit/test_permissoes_e_idade.py` | 23 |
-| #S1-BE-03 Membros, LGPD e homologação | `api/test_s1_be_03_membros.py`, `unit/test_permissoes_e_idade.py` | 33 |
-| #S1-BE-04 Listagem e aviso | `api/test_s1_be_04_listagem_aviso.py`, `unit/test_whatsapp.py` | 22 |
+| #S1-BE-03 Membros, LGPD e homologação | `api/test_s1_be_03_membros.py`, `unit/test_permissoes_e_idade.py` | 37 |
+| #S1-BE-04 Listagem e aviso | `api/test_s1_be_04_listagem_aviso.py`, `unit/test_whatsapp.py` | 24 |
 | #S2-BE-01 Calendário litúrgico | `api/test_s2_be_01_calendario.py` | 17 |
 | #S2-BE-02 Grade e geração de missas | `api/test_s2_be_02_grade_missas.py`, `unit/test_grade.py` | 20 |
 | #S2-BE-03 Missas manuais e última hora | `api/test_s2_be_03_missas_manuais.py` | 18 |

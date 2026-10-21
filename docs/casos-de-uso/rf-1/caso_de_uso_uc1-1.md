@@ -20,8 +20,8 @@
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
 | **1** | O Admin ou Coordenador navega até o menu de Gestão de Membros e clica em Adicionar. | O sistema exibe o formulário de cadastro com os campos obrigatórios. |
-| **2** | O Admin ou Coordenador preenche os campos requeridos ([Nome], [Data Nascimento], [Data de Envio para a pastora], [Pastoral que Pertence (coroinhas ou cerimoniários)], [Telefone], [Telefone dos Responsáveis]) e clica em "Salvar". | O sistema valida os dados inseridos. |
-| **3** | — | O sistema persiste as informações no banco de dados. |
+| **2** | O Admin ou Coordenador preenche os campos requeridos ([Nome], [Data Nascimento], [Data de Envio para a pastora], [Pastoral que Pertence (coroinhas ou cerimoniários)], [Telefone], obrigatório para maiores de 18 anos; se menor de 18 anos, os dados do responsável: [Nome], [Telefone] e [Data de Nascimento], e o telefone do membro passa a ser opcional) e clica em "Salvar". | O sistema valida os dados inseridos. |
+| **3** | — | O sistema persiste as informações no banco de dados com status de aprovação "Pendente" e sem consentimento LGPD: o próprio titular (ou o responsável, se menor) aceita o termo no primeiro Magic Link, e só então a data do aceite é gravada. |
 | **4** | — | O sistema exibe mensagem de sucesso e redireciona para a tela de listagem. |
 
 ---

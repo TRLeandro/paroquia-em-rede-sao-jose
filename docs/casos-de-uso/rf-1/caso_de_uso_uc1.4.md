@@ -19,9 +19,9 @@
 
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
-| **1** | O Pároco, Coordenador ou Admin navega até o menu de Gestão de Membros. | O sistema exibe a interface com a lista de membros organizada em abas por pastoral (Coroinhas / Acólitos) e filtros por status (Ativos, Pendentes, Inativos). |
+| **1** | O Pároco, Coordenador ou Admin navega até o menu de Gestão de Membros. | O sistema exibe a interface com a lista de membros organizada em abas por pastoral (Coroinhas / Acólitos) e filtros por aprovação (Pendentes, Aprovados, Recusados) e por situação (Ativos, Inativos). |
 | **2** | — | O sistema renderiza a listagem exibindo: Nome abreviado, Idade, Telefone parcialmente mascarado (ex: `(**) *****-1234`), Telefone do Responsável (se menor) e Status. |
-| **3** | — | O sistema disponibiliza para cada membro as ações rápidas: Visualizar Perfil, Editar Dados, Desativar e Enviar Aviso. |
+| **3** | — | O sistema disponibiliza para cada membro as ações rápidas: Visualizar Perfil, Editar Dados, Desativar (apenas para Pároco e Admin) e Enviar Aviso. |
 | **4** | O Ator clica na ação "Visualizar Perfil" de um membro específico. | O sistema registra no log de auditoria o acesso aos dados sensíveis (identificador do operador, data/hora, IP e membro acessado). |
 | **5** | — | O sistema exibe a tela de perfil completo do membro com dados descriptografados, histórico de escalas e contatos completos. |
 
