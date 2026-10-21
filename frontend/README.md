@@ -104,9 +104,8 @@ erros de link inválido/expirado e de senha são exibidos com opção de nova re
 O mock não emite nem aceita links de definição de senha; esse fluxo é validado
 na suíte HTTP e nos testes de backend.
 
-A integração real ainda depende de corrigir a referência sem import de
-`UsuarioLogadoView` em `backend/administrativo/urls.py` e disponibilizar a
-listagem de pessoas. Também permanecem no servidor: a restrição de alteração
+A integração real ainda depende de disponibilizar a listagem de pessoas.
+Também permanecem no servidor: a restrição de alteração
 de perfis a Pároco, motivo de rebaixamento, notificações WhatsApp e suspensão de
 escalas sem Coordenador. O frontend não apresenta esses itens como concluídos;
 o [contrato de integração](../docs/contracts/frontend-auth.md) detalha os limites.

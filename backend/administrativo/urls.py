@@ -13,6 +13,7 @@ from .views import (
     PastoralDetailView,
     PastoralListCreateView,
     RecuperarSenhaView,
+    UsuarioLogadoView,
 )
 
 urlpatterns = [

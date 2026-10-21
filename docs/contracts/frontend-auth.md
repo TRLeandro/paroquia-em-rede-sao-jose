@@ -106,9 +106,6 @@ remota do refresh nem notificações WhatsApp.
 O frontend pode ser validado com mocks e respostas HTTP simuladas, mas a issue
 não está homologada integralmente com a API real enquanto houver estes bloqueios:
 
-- `administrativo/urls.py` referencia `UsuarioLogadoView` sem importá-la. O
-  carregamento das URLs falha com `NameError`; tratar o erro no cliente não
-  recupera o servidor.
 - Falta `GET /api/pessoas/` no formato documentado. `/api/pastorais/` já existe.
 - O backend ainda permite Admin alterar perfis, divergindo da RN-13 aplicada no
   frontend. Ocultar a ação não impede chamadas diretas à API.

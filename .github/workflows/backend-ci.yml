@@ -76,7 +76,7 @@ jobs:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U paroquia"
+          --health-cmd "pg_isready -U paroquia -d paroquia_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       # Ajuste os nomes para os que o settings.py ler (issue #S1-BE-01).
@@ -84,7 +84,7 @@ jobs:
       DJANGO_SECRET_KEY: ci-${{ github.run_id }}-${{ github.sha }}
       DJANGO_DEBUG: "false"
       DB_ENGINE: postgres
-      DB_NAME: paroquia
+      DB_NAME: paroquia_test
       DB_USER: paroquia
       DB_PASSWORD: ""
       DB_HOST: localhost

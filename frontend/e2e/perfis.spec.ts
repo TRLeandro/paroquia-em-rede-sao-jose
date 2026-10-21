@@ -23,7 +23,7 @@ for (const width of [360, 390, 480, 1440]) {
     await modal.getByLabel('E-mail do novo acesso').fill('maria@paroquia.org');
     await modal.getByRole('button', { name: 'Confirmar promoção' }).click();
     await expect(modal).toHaveCount(0);
-    await expect(page.getByRole('status')).toContainText('promovida');
+    await expect(page.getByRole('status').filter({ hasText: 'promovida' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Rebaixar Mateus Viana', exact: true }),
     ).toBeVisible();
@@ -32,7 +32,7 @@ for (const width of [360, 390, 480, 1440]) {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Rebaixar Maria Silva', exact: true }).click();
     await modal.getByRole('button', { name: 'Confirmar rebaixamento' }).click();
-    await expect(page.getByRole('status')).toContainText('retirado');
+    await expect(page.getByRole('status').filter({ hasText: 'retirado' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Promover Maria Silva', exact: true }),
     ).toBeVisible();
@@ -56,7 +56,10 @@ test('rebaixamento preserva o cadastro e remove acesso sem outros perfis', async
   await expect(modal).toBeVisible();
   await modal.getByRole('checkbox').check();
   await modal.getByRole('button', { name: 'Confirmar rebaixamento' }).click();
-  await expect(page.getByRole('status')).toContainText('retirado');
+  await expect(page.getByRole('status').filter({ hasText: 'retirado' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Promover Mateus Viana', exact: true }),
+  ).toBeVisible();
 });
 for (const email of ['admin@paroquia.org', 'coord@paroquia.org']) {
   test(`${email} não acessa gestão de perfis nem vê ações de promoção`, async ({ page }) => {

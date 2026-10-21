@@ -96,14 +96,27 @@ test('produção usa HTTP no login e nas alterações de perfil', async ({ page 
   await modal.getByLabel('Pastoral de destino').selectOption({ label: 'Acólitos' });
   await modal.getByLabel('E-mail do novo acesso').fill('maria@paroquia.org');
   await modal.getByRole('button', { name: 'Confirmar promoção' }).click();
-  await expect(page.getByRole('status')).toContainText('promovida');
+  await expect(page.getByRole('status').filter({ hasText: 'promovida' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Rebaixar Maria Silva', exact: true }),
+  ).toBeVisible();
   expect(
     state.requests.find((request) => request.path === '/api/pessoas/104/alterar-perfil/')?.body,
   ).toEqual({ acao: 'PROMOVER', pastoral_id: 2, email: 'maria@paroquia.org' });
   expect(state.requests.some((request) => request.path.includes('/4/'))).toBe(false);
   await page.getByRole('button', { name: 'Rebaixar Maria Silva', exact: true }).click();
+  await expect(modal.getByRole('alert')).toContainText('sem Coordenador ativo');
+  await modal
+    .getByRole('checkbox', {
+      name: 'Confirmo o rebaixamento mesmo sem outro Coordenador ativo.',
+      exact: true,
+    })
+    .check();
   await modal.getByRole('button', { name: 'Confirmar rebaixamento' }).click();
-  await expect(page.getByRole('status')).toContainText('retirado');
+  await expect(page.getByRole('status').filter({ hasText: 'retirado' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Promover Maria Silva', exact: true }),
+  ).toBeVisible();
   expect(
     state.requests.find((request) => request.path === '/api/auth/login/')?.authorization,
   ).toBeUndefined();
@@ -142,7 +155,22 @@ test('listagem ausente mostra indisponibilidade sem mock nem ações de perfil',
     page.getByRole('button', { name: 'Promover Maria Silva', exact: true }),
   ).toBeVisible();
 });
+async function injectInlineScript(page: Page, removeCsp = false) {
+  await page.route('**/login', async (route) => {
+    const response = await route.fetch();
+    let html = await response.text();
+    if (removeCsp) {
+      html = html.replace(/<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*>/gi, '');
+    }
+    expect(html).toContain('</body>');
+    // A injeção chega no HTML: a execução pelo protocolo do Playwright pode ignorar a CSP.
+    const script =
+      "<script>document.documentElement.setAttribute('data-injected-script', 'executou')</script>";
+    await route.fulfill({ response, body: html.replace('</body>', `${script}</body>`) });
+  });
+}
 test('produção aplica CSP e bloqueia execução de script inline injetado', async ({ page }) => {
+  await injectInlineScript(page);
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Acesso administrativo' })).toBeVisible();
   const policy = await page
@@ -150,14 +178,14 @@ test('produção aplica CSP e bloqueia execução de script inline injetado', as
     .getAttribute('content');
   expect(policy).toContain("'strict-dynamic'");
   expect(policy).not.toContain("'unsafe-eval'");
-  const executed = await page.evaluate(() => {
-    const script = document.createElement('script');
-    script.textContent =
-      "document.documentElement.setAttribute('data-injected-script', 'executou')";
-    document.head.append(script);
-    return document.documentElement.hasAttribute('data-injected-script');
-  });
-  expect(executed).toBe(false);
+  await expect(page.locator('html')).not.toHaveAttribute('data-injected-script', 'executou');
+});
+test('controle sem CSP executa o mesmo script inline injetado', async ({ page }) => {
+  await injectInlineScript(page, true);
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Acesso administrativo' })).toBeVisible();
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-injected-script', 'executou');
 });
 test('produção compartilha refresh entre respostas 401 concorrentes', async ({ page }) => {
   const state = await backend(page);
