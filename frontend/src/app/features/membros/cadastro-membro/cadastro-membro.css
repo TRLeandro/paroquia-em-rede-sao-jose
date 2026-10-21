@@ -109,6 +109,52 @@
   line-height: 1.5;
 }
 
+/* Seção Identificação elevada no eixo Z para o efeito de camada */
+.section-identificacao {
+  position: relative;
+  z-index: 2;
+  background: var(--color-surface);
+}
+
+/* Wrapper animado para Responsável Legal (desliza de trás de Identificação) */
+.section-responsavel-wrapper {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-24px);
+  pointer-events: none;
+  visibility: hidden;
+  position: relative;
+  z-index: 1;
+  transition: grid-template-rows 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.35s ease,
+              transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+              visibility 0.45s;
+}
+
+.section-responsavel-wrapper.visivel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.section-responsavel-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.section-responsavel {
+  background: linear-gradient(180deg, var(--color-surface) 0%, rgba(253, 194, 4, 0.03) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-responsavel-wrapper {
+    transition: none !important;
+  }
+}
+
 /* Grid de Campos */
 .grid-2 {
   display: grid;

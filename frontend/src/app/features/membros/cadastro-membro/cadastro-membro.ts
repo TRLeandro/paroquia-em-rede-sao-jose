@@ -46,7 +46,7 @@ export class CadastroMembroComponent implements OnInit {
   readonly idadeCalculada = signal<number | null>(null);
   readonly isMenor = computed(() => {
     const idade = this.idadeCalculada();
-    return idade === null ? true : idade < 18;
+    return idade !== null && idade < 18;
   });
 
   readonly papelAtual = this.authService.papelAtual;
@@ -109,17 +109,27 @@ export class CadastroMembroComponent implements OnInit {
     const ctrlNomeResp = this.formMembro.get('nomeResponsavel');
     const ctrlVinculoResp = this.formMembro.get('vinculoResponsavel');
     const ctrlTelResp = this.formMembro.get('telefoneResponsavel');
+    const ctrlTelefone = this.formMembro.get('telefone');
 
     if (menorDeIdade) {
+      // Para menores de 18 anos: telefone próprio é opcional (menor sem celular)
+      ctrlTelefone?.clearValidators();
+
+      // Responsável legal é obrigatório
       ctrlNomeResp?.setValidators([Validators.required, Validators.minLength(3)]);
       ctrlVinculoResp?.setValidators([Validators.required]);
       ctrlTelResp?.setValidators([Validators.required, Validators.minLength(14)]); // (XX) XXXXX-XXXX
     } else {
+      // Para maiores de 18 anos: telefone próprio é obrigatório
+      ctrlTelefone?.setValidators([Validators.required, Validators.minLength(14)]);
+
+      // Responsável legal não é obrigatório para maiores
       ctrlNomeResp?.clearValidators();
       ctrlVinculoResp?.clearValidators();
       ctrlTelResp?.clearValidators();
     }
 
+    ctrlTelefone?.updateValueAndValidity({ emitEvent: false });
     ctrlNomeResp?.updateValueAndValidity({ emitEvent: false });
     ctrlVinculoResp?.updateValueAndValidity({ emitEvent: false });
     ctrlTelResp?.updateValueAndValidity({ emitEvent: false });
@@ -170,6 +180,10 @@ export class CadastroMembroComponent implements OnInit {
       if (f.get('telefoneResponsavel')?.invalid) {
         erros.push('Telefone/WhatsApp do responsável legal é obrigatório para menores.');
       }
+    } else {
+      if (f.get('telefone')?.invalid) {
+        erros.push('Telefone/WhatsApp é obrigatório.');
+      }
     }
     if (f.get('termoConsentimento')?.invalid) {
       erros.push('É obrigatório confirmar a leitura e assinatura do termo LGPD.');
@@ -217,7 +231,7 @@ export class CadastroMembroComponent implements OnInit {
       pastoral: formVal.pastoral,
       telefone: formVal.telefone,
       funcao: funcaoPadrao,
-      responsavel: this.isMenor() || formVal.nomeResponsavel
+      responsavel: this.isMenor() && formVal.nomeResponsavel
         ? {
             nome: formVal.nomeResponsavel.trim(),
             vinculo: formVal.vinculoResponsavel,

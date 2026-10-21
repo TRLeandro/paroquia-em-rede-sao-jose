@@ -35,7 +35,7 @@
       <form [formGroup]="formMembro" (ngSubmit)="onSubmit()" novalidate>
         <div class="panel">
           <!-- Seção 1: Identificação -->
-          <div class="section">
+          <div class="section section-identificacao">
             <div class="section-aside">
               <h2 class="section-title">Identificação</h2>
               <p class="section-desc">Dados básicos do coroinha ou acólito.</p>
@@ -104,86 +104,105 @@
               </div>
 
               <div class="col-span-full">
-                <label for="campo-telefone" class="form-label">Telefone / WhatsApp</label>
+                <label for="campo-telefone" class="form-label">
+                  Telefone / WhatsApp @if (!isMenor()) { <span class="req">*</span> }
+                </label>
                 <input
                   id="campo-telefone"
                   type="tel"
                   formControlName="telefone"
                   appPhoneMask
                   class="input num"
+                  [class.input-err]="submetido() && formMembro.get('telefone')?.invalid"
                   placeholder="(63) 98411-2233"
                 />
-                <div class="hint">Recebe o link de disponibilidade e as convocações litúrgicas.</div>
+                <div class="hint">
+                  @if (isMenor()) {
+                    Opcional para menores de idade que não possuem celular próprio (o contato será feito com o responsável).
+                  } @else {
+                    Recebe o link de disponibilidade e as convocações litúrgicas.
+                  }
+                </div>
+                @if (submetido() && formMembro.get('telefone')?.invalid) {
+                  <div class="field-err">
+                    <span class="icon sm i-alert"></span>
+                    Telefone / WhatsApp é obrigatório.
+                  </div>
+                }
               </div>
             </div>
           </div>
 
-          <!-- Seção 2: Responsável Legal (Condicional à Maioridade) -->
-          <div class="section">
-            <div class="section-aside">
-              <h2 class="section-title">Responsável legal</h2>
-              <p class="section-desc">
-                {{ isMenor() ? 'Obrigatório para membros menores de 18 anos conforme a LGPD e o ECA.' : 'Opcional para membros já maiores de idade.' }}
-              </p>
-              <div class="mt-2">
-                @if (isMenor()) {
-                  <span class="badge badge-gold">Obrigatório</span>
-                } @else {
-                  <span class="badge badge-neutral">Opcional</span>
-                }
-              </div>
-            </div>
-
-            <div class="section-fields grid-2">
-              <div>
-                <label for="campo-resp-nome" class="form-label">
-                  Nome do responsável @if (isMenor()) { <span class="req">*</span> }
-                </label>
-                <input
-                  id="campo-resp-nome"
-                  type="text"
-                  formControlName="nomeResponsavel"
-                  class="input"
-                  [class.input-err]="submetido() && formMembro.get('nomeResponsavel')?.invalid"
-                  placeholder="Ex.: Carlos Oliveira"
-                />
-                @if (submetido() && formMembro.get('nomeResponsavel')?.invalid) {
-                  <div class="field-err">
-                    <span class="icon sm i-alert"></span>
-                    Nome do responsável é obrigatório para menores.
+          <!-- Seção 2: Responsável Legal (Condicional à Maioridade - desliza suavemente de trás da Identificação) -->
+          <div
+            class="section-responsavel-wrapper"
+            [class.visivel]="isMenor()"
+            [attr.aria-hidden]="!isMenor()"
+          >
+            <div class="section-responsavel-inner">
+              <div class="section section-responsavel">
+                <div class="section-aside">
+                  <h2 class="section-title">Responsável legal</h2>
+                  <p class="section-desc">
+                    Obrigatório para membros menores de 18 anos conforme a LGPD e o ECA.
+                  </p>
+                  <div class="mt-2">
+                    <span class="badge badge-gold">Obrigatório</span>
                   </div>
-                }
-              </div>
+                </div>
 
-              <div>
-                <label for="campo-resp-vinculo" class="form-label">Vínculo de parentesco</label>
-                <select id="campo-resp-vinculo" formControlName="vinculoResponsavel" class="input">
-                  @for (v of vinculos; track v) {
-                    <option [value]="v">{{ v }}</option>
-                  }
-                </select>
-              </div>
-
-              <div class="col-span-full">
-                <label for="campo-resp-telefone" class="form-label">
-                  Telefone / WhatsApp do responsável @if (isMenor()) { <span class="req">*</span> }
-                </label>
-                <input
-                  id="campo-resp-telefone"
-                  type="tel"
-                  formControlName="telefoneResponsavel"
-                  appPhoneMask
-                  class="input num"
-                  [class.input-err]="submetido() && formMembro.get('telefoneResponsavel')?.invalid"
-                  placeholder="(63) 98455-0091"
-                />
-                <div class="hint">Responsável recebe os avisos pastorais e pedidos de autorização.</div>
-                @if (submetido() && formMembro.get('telefoneResponsavel')?.invalid) {
-                  <div class="field-err">
-                    <span class="icon sm i-alert"></span>
-                    Telefone do responsável legal é obrigatório para menores.
+                <div class="section-fields grid-2">
+                  <div>
+                    <label for="campo-resp-nome" class="form-label">
+                      Nome do responsável <span class="req">*</span>
+                    </label>
+                    <input
+                      id="campo-resp-nome"
+                      type="text"
+                      formControlName="nomeResponsavel"
+                      class="input"
+                      [class.input-err]="submetido() && formMembro.get('nomeResponsavel')?.invalid"
+                      placeholder="Ex.: Carlos Oliveira"
+                    />
+                    @if (submetido() && formMembro.get('nomeResponsavel')?.invalid) {
+                      <div class="field-err">
+                        <span class="icon sm i-alert"></span>
+                        Nome do responsável é obrigatório para menores.
+                      </div>
+                    }
                   </div>
-                }
+
+                  <div>
+                    <label for="campo-resp-vinculo" class="form-label">Vínculo de parentesco</label>
+                    <select id="campo-resp-vinculo" formControlName="vinculoResponsavel" class="input">
+                      @for (v of vinculos; track v) {
+                        <option [value]="v">{{ v }}</option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="col-span-full">
+                    <label for="campo-resp-telefone" class="form-label">
+                      Telefone / WhatsApp do responsável <span class="req">*</span>
+                    </label>
+                    <input
+                      id="campo-resp-telefone"
+                      type="tel"
+                      formControlName="telefoneResponsavel"
+                      appPhoneMask
+                      class="input num"
+                      [class.input-err]="submetido() && formMembro.get('telefoneResponsavel')?.invalid"
+                      placeholder="(63) 98455-0091"
+                    />
+                    <div class="hint">Responsável recebe os avisos pastorais e pedidos de autorização.</div>
+                    @if (submetido() && formMembro.get('telefoneResponsavel')?.invalid) {
+                      <div class="field-err">
+                        <span class="icon sm i-alert"></span>
+                        Telefone do responsável legal é obrigatório para menores.
+                      </div>
+                    }
+                  </div>
+                </div>
               </div>
             </div>
           </div>
