@@ -21,6 +21,19 @@ class IsPadreOrAdmin(BasePermission):
         return Perfil.PAROCO in perfis or Perfil.ADMINISTRADOR in perfis
 
 
+class IsPastoralManager(BasePermission):
+    """Libera a gestão de pastorais a Admins, Párocos e Coordenadores."""
+
+    message = "Apenas o Administrador, o Pároco ou um Coordenador pode gerenciar pastorais."
+
+    def has_permission(self, request, view):
+        perfis = _perfis(request.user)
+        return any(
+            perfil in perfis
+            for perfil in (Perfil.ADMINISTRADOR, Perfil.PAROCO, Perfil.COORDENADOR)
+        )
+
+
 class IsCoordenadorOfPastoral(BasePermission):
     """Libera o Coordenador apenas para objetos da pastoral que ele coordena.
 
@@ -40,3 +53,22 @@ class IsCoordenadorOfPastoral(BasePermission):
     def has_object_permission(self, request, view, obj):
         pastoral_id = self._pastoral_coordenada(request.user)
         return pastoral_id is not None and getattr(obj, "pastoral_id", None) == pastoral_id
+
+
+class IsAdminOrCoordenadorOfPastoral(BasePermission):
+    """Libera Admins globalmente e Coordenadores apenas na própria pastoral."""
+
+    message = "Você só pode gerenciar dados da pastoral que coordena."
+
+    def has_permission(self, request, view):
+        perfis = _perfis(request.user)
+        return Perfil.ADMINISTRADOR in perfis or Perfil.COORDENADOR in perfis
+
+    def has_object_permission(self, request, view, obj):
+        perfis = _perfis(request.user)
+        if Perfil.ADMINISTRADOR in perfis:
+            return True
+        return (
+            Perfil.COORDENADOR in perfis
+            and getattr(request.user, "pastoral_id", None) == getattr(obj, "pastoral_id", None)
+        )
