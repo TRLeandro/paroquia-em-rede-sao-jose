@@ -13,6 +13,7 @@ async function backend(page: Page) {
     loginStatus: 200,
     refreshStatus: 200,
     defineStatus: 200,
+    pessoasStatus: 200,
     defineError: { detail: 'Link inválido ou expirado.' } as Record<string, string | string[]>,
     failProtectedOnce: false,
     failed: new Set<string>(),
@@ -52,7 +53,11 @@ async function backend(page: Page) {
       state.failed.add(path);
       return send(401, { detail: 'Access expirado.' });
     }
-    if (path === '/api/pessoas/') return send(200, state.pessoas);
+    if (path === '/api/pessoas/')
+      return send(
+        state.pessoasStatus,
+        state.pessoasStatus === 200 ? state.pessoas : { detail: 'Indisponível.' },
+      );
     if (path === '/api/pastorais/') return send(200, pastorais);
     const match = path.match(/^\/api\/pessoas\/(\d+)\/alterar-perfil\/$/);
     if (match) {
@@ -123,6 +128,36 @@ test('produção renova access expirado no reload', async ({ page }) => {
   expect(state.requests.find((request) => request.path === '/api/auth/refresh/')?.body).toEqual({
     refresh: state.refresh,
   });
+});
+test('listagem ausente mostra indisponibilidade sem mock nem ações de perfil', async ({ page }) => {
+  const state = await backend(page);
+  state.pessoasStatus = 404;
+  await login(page, '/perfis');
+  await expect(page.getByRole('alert')).toContainText('gestão de perfis está indisponível');
+  await expect(page.getByRole('button', { name: /^Promover/ })).toHaveCount(0);
+  expect(state.requests.some((request) => request.method === 'PATCH')).toBe(false);
+  state.pessoasStatus = 200;
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Promover Maria Silva', exact: true }),
+  ).toBeVisible();
+});
+test('produção aplica CSP e bloqueia execução de script inline injetado', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Acesso administrativo' })).toBeVisible();
+  const policy = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute('content');
+  expect(policy).toContain("'strict-dynamic'");
+  expect(policy).not.toContain("'unsafe-eval'");
+  const executed = await page.evaluate(() => {
+    const script = document.createElement('script');
+    script.textContent =
+      "document.documentElement.setAttribute('data-injected-script', 'executou')";
+    document.head.append(script);
+    return document.documentElement.hasAttribute('data-injected-script');
+  });
+  expect(executed).toBe(false);
 });
 test('produção compartilha refresh entre respostas 401 concorrentes', async ({ page }) => {
   const state = await backend(page);

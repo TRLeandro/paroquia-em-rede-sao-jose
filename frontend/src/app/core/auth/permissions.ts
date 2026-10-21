@@ -5,13 +5,14 @@ export const ADMINISTRATIVE_ROLES: readonly PerfilAdministrativo[] = [
   'COORDENADOR',
 ];
 export const MANAGER_ROLES: readonly PerfilAdministrativo[] = ['PAROCO', 'ADMINISTRADOR'];
+export const PROFILE_MANAGER_ROLES: readonly PerfilAdministrativo[] = ['PAROCO'];
 export const ROUTE_ROLES: Readonly<Record<string, readonly PerfilAdministrativo[]>> = {
   '/dashboard': ADMINISTRATIVE_ROLES,
   '/membros': ADMINISTRATIVE_ROLES,
   '/escalas': ADMINISTRATIVE_ROLES,
   '/configuracoes': ADMINISTRATIVE_ROLES,
   '/homologacao': MANAGER_ROLES,
-  '/perfis': MANAGER_ROLES,
+  '/perfis': PROFILE_MANAGER_ROLES,
 };
 export function hasRole(
   user: AuthUser | null,

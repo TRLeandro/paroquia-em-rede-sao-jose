@@ -68,21 +68,39 @@ it('mostra carregamento e listas vazias', () => {
   fixture.detectChanges();
   expect(fixture.nativeElement.textContent).toContain('Nenhuma pessoa elegível');
 });
-it('preserva lista após erro e permite nova tentativa', () => {
+it('limpa ações após erro e permite nova tentativa', () => {
   const fixture = TestBed.createComponent(PerfisComponent);
   vi.mocked(api.pessoas).mockReturnValueOnce(throwError(() => Error()));
   fixture.componentInstance.load();
   fixture.detectChanges();
   expect(fixture.nativeElement.querySelector('[role=alert]')).not.toBeNull();
-  expect(fixture.componentInstance.users()).toHaveLength(6);
+  expect(fixture.componentInstance.users()).toHaveLength(0);
+  fixture.componentInstance.open(data.user);
+  expect(dialog.open).not.toHaveBeenCalled();
   fixture.nativeElement.querySelector('.error button').click();
   expect(fixture.componentInstance.error()).toBe('');
 });
-it('não consulta perfis como coordenador', () => {
-  stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR'] }));
+it.each(['COORDENADOR', 'ADMINISTRADOR'] as const)('não consulta perfis como %s', (perfil) => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: [perfil] }));
   const fixture = TestBed.createComponent(PerfisComponent);
   fixture.detectChanges();
   expect(api.pessoas).not.toHaveBeenCalled();
+});
+it('exibe indisponibilidade sem listas vazias quando a API não oferece a listagem', () => {
+  vi.mocked(api.pessoas).mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+  const fixture = TestBed.createComponent(PerfisComponent);
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('indisponível');
+  expect(fixture.nativeElement.querySelector('.profiles-grid')).toBeNull();
+  expect(api.change).not.toHaveBeenCalled();
+});
+it('envia ao modal o alerta sobre o último coordenador ativo', () => {
+  const fixture = TestBed.createComponent(PerfisComponent);
+  fixture.componentInstance.open(pessoas[2]);
+  expect(dialog.open).toHaveBeenCalledWith(
+    AlterarPerfilComponent,
+    expect.objectContaining({ data: expect.objectContaining({ lastCoordinator: true }) }),
+  );
 });
 it('cancelamento não recarrega; sucesso recarrega', () => {
   dialog.open.mockReturnValueOnce({ afterClosed: () => of(undefined) });
@@ -123,7 +141,7 @@ it('bloqueia envio duplicado e exibe erros de campo do Django', () => {
   const pending = deferred<PerfilAlterado>();
   vi.mocked(api.change).mockReturnValue(pending);
   const component = TestBed.createComponent(AlterarPerfilComponent).componentInstance;
-  component.form.setValue({ pastoralId: 2, email: 'maria@paroquia.org' });
+  component.form.patchValue({ pastoralId: 2, email: 'maria@paroquia.org' });
   component.submit();
   component.submit();
   component.cancel();
@@ -143,6 +161,34 @@ it('rebaixamento envia somente a ação e preserva outros perfis', () => {
   const component = TestBed.createComponent(AlterarPerfilComponent).componentInstance;
   component.submit();
   expect(api.change).toHaveBeenCalledWith(103, { acao: 'REBAIXAR' });
+});
+it('exige confirmação explícita para retirar o último coordenador e permite cancelar', () => {
+  data.user = structuredClone(pessoas[2]);
+  data.lastCoordinator = true;
+  const fixture = TestBed.createComponent(AlterarPerfilComponent);
+  const component = fixture.componentInstance;
+  component.submit();
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('.warning').textContent).toContain('sem Coordenador');
+  expect(api.change).not.toHaveBeenCalled();
+  component.cancel();
+  expect(ref.close).toHaveBeenCalledWith();
+});
+it('confirma retirada do último coordenador sem enviar campos não suportados pela API', () => {
+  data.user = structuredClone(pessoas[2]);
+  data.lastCoordinator = true;
+  const component = TestBed.createComponent(AlterarPerfilComponent).componentInstance;
+  component.form.controls.confirmLastCoordinator.setValue(true);
+  component.submit();
+  expect(api.change).toHaveBeenCalledWith(103, { acao: 'REBAIXAR' });
+});
+it('não envia alteração se o operador perder o perfil de Pároco com o modal aberto', () => {
+  data.user = structuredClone(pessoas[2]);
+  const component = TestBed.createComponent(AlterarPerfilComponent).componentInstance;
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
+  component.submit();
+  expect(api.change).not.toHaveBeenCalled();
+  expect(component.error()).toContain('Apenas o Pároco');
 });
 
 it('desabilita rebaixamento do próprio usuário mesmo com múltiplos perfis', () => {

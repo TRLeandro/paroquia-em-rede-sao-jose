@@ -44,13 +44,32 @@ for (const width of [360, 390, 480, 1440]) {
 }
 test('rebaixamento preserva o cadastro e remove acesso sem outros perfis', async ({ page }) => {
   await page.goto('/login');
-  await page.getByLabel('E-mail', { exact: true }).fill('admin@paroquia.org');
+  await page.getByLabel('E-mail', { exact: true }).fill('padre@paroquia.org');
   await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await page.goto('/perfis');
   await page.getByRole('button', { name: 'Rebaixar Mateus Viana', exact: true }).click();
   const modal = page.getByRole('dialog');
   await expect(modal).toContainText('cadastro da pessoa será preservado');
+  await expect(modal.getByRole('alert')).toContainText('sem Coordenador ativo');
+  await modal.getByRole('button', { name: 'Confirmar rebaixamento' }).click();
+  await expect(modal).toBeVisible();
+  await modal.getByRole('checkbox').check();
   await modal.getByRole('button', { name: 'Confirmar rebaixamento' }).click();
   await expect(page.getByRole('status')).toContainText('retirado');
 });
+for (const email of ['admin@paroquia.org', 'coord@paroquia.org']) {
+  test(`${email} não acessa gestão de perfis nem vê ações de promoção`, async ({ page }) => {
+    await page.goto('/perfis');
+    await page.getByLabel('E-mail', { exact: true }).fill(email);
+    await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.goto('/perfis');
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.locator('a[href="/perfis"]')).toHaveCount(0);
+    await page.goto('/configuracoes');
+    await expect(page.locator('a[href="/perfis"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Promover/ })).toHaveCount(0);
+  });
+}

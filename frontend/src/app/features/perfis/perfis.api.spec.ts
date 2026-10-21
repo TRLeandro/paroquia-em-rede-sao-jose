@@ -9,7 +9,7 @@ import { authStub } from '../../../testing/auth-stub';
 import { pessoas, SENHA } from '../../../testing/fixtures';
 import { HttpPerfisApi } from './perfis.api';
 import { MockPerfisApi } from './mock-perfis.api';
-import { isEligible } from './perfis.models';
+import { isEligible, isLastCoordinator } from './perfis.models';
 let stub: ReturnType<typeof authStub>;
 beforeEach(() => {
   stub = authStub();
@@ -63,12 +63,30 @@ it('nega autoalteração, falta de email, pastoral inválida e email duplicado',
     await expect(firstValueFrom(api.change(id, data))).rejects.toBeDefined();
   expect(TestBed.inject(MockAuthApi).pessoas[3].usuario).toBeNull();
 });
-it('coordenador não consulta nem altera perfis', async () => {
-  stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR'] }));
-  const api = TestBed.inject(MockPerfisApi);
-  await expect(firstValueFrom(api.pessoas())).rejects.toBeDefined();
-  await expect(firstValueFrom(api.pastorais())).rejects.toBeDefined();
-  await expect(firstValueFrom(api.change(103, { acao: 'REBAIXAR' }))).rejects.toBeDefined();
+it.each(['COORDENADOR', 'ADMINISTRADOR'] as const)(
+  '%s não consulta nem altera perfis',
+  async (perfil) => {
+    stub.currentUser.update((user) => ({ ...user!, perfis: [perfil] }));
+    const api = TestBed.inject(MockPerfisApi);
+    await expect(firstValueFrom(api.pessoas())).rejects.toBeDefined();
+    await expect(firstValueFrom(api.pastorais())).rejects.toBeDefined();
+    await expect(firstValueFrom(api.change(103, { acao: 'REBAIXAR' }))).rejects.toBeDefined();
+  },
+);
+it('detecta a retirada do último coordenador ativo da mesma pastoral', () => {
+  const list = structuredClone(pessoas);
+  expect(isLastCoordinator(list[2], list)).toBe(true);
+  list[1].usuario!.perfis.push('COORDENADOR');
+  list[1].usuario!.pastoral_id = 1;
+  expect(isLastCoordinator(list[2], list)).toBe(false);
+  list[1].ativo = false;
+  expect(isLastCoordinator(list[2], list)).toBe(true);
+  list[1].ativo = true;
+  list[1].usuario!.pastoral_id = 2;
+  expect(isLastCoordinator(list[2], list)).toBe(true);
+  list[2].ativo = false;
+  expect(isLastCoordinator(list[2], list)).toBe(false);
+  expect(isLastCoordinator(list[3], list)).toBe(false);
 });
 it('HTTP usa id da Pessoa e o corpo aceito pelo backend', () => {
   const api = TestBed.inject(HttpPerfisApi);

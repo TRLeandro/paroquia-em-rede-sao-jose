@@ -1,5 +1,5 @@
 import { authGuard, roleGuard } from './core/auth/auth.guards';
-import { MANAGER_ROLES } from './core/auth/permissions';
+import { MANAGER_ROLES, PROFILE_MANAGER_ROLES } from './core/auth/permissions';
 import { Routes } from '@angular/router';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
 
@@ -29,7 +29,7 @@ export const routes: Routes = [
       {
         path: 'perfis',
         canActivate: [roleGuard],
-        data: { breadcrumb: 'Perfis de acesso', roles: MANAGER_ROLES },
+        data: { breadcrumb: 'Perfis de acesso', roles: PROFILE_MANAGER_ROLES },
         loadComponent: () => import('./features/perfis/perfis').then((m) => m.PerfisComponent),
       },
       {

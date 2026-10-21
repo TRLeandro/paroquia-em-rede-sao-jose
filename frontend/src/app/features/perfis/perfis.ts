@@ -1,12 +1,19 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { AuthService } from '../../core/auth/auth.service';
-import { hasRole, MANAGER_ROLES } from '../../core/auth/permissions';
+import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
 import { PERFIS_API } from './perfis.api';
-import { isCoordinator, isEligible, Pastoral, PessoaPerfil } from './perfis.models';
+import {
+  isCoordinator,
+  isEligible,
+  isLastCoordinator,
+  Pastoral,
+  PessoaPerfil,
+} from './perfis.models';
 import { AlterarPerfilComponent } from './alterar-perfil/alterar-perfil';
 @Component({
   selector: 'app-perfis',
@@ -29,12 +36,12 @@ export class PerfisComponent {
   readonly elegiveis = computed(() =>
     this.users().filter((user) => isEligible(user) && this.canChange(user)),
   );
-  readonly canManage = computed(() => hasRole(this.auth.currentUser(), MANAGER_ROLES));
+  readonly canManage = computed(() => hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES));
   constructor() {
     this.load();
   }
   load() {
-    if (!this.canManage()) return;
+    if (!this.canManage() || this.loading()) return;
     this.loading.set(true);
     this.error.set('');
     forkJoin({ users: this.api.pessoas(), pastorais: this.api.pastorais() })
@@ -45,8 +52,14 @@ export class PerfisComponent {
           this.pastorais.set(data.pastorais);
           this.loading.set(false);
         },
-        error: () => {
-          this.error.set('Não foi possível carregar os perfis. Tente novamente.');
+        error: (error: unknown) => {
+          this.users.set([]);
+          this.pastorais.set([]);
+          this.error.set(
+            error instanceof HttpErrorResponse && [404, 501].includes(error.status)
+              ? 'A gestão de perfis está indisponível no momento. Tente novamente mais tarde.'
+              : 'Não foi possível carregar os perfis. Tente novamente.',
+          );
           this.loading.set(false);
         },
       });
@@ -55,7 +68,12 @@ export class PerfisComponent {
     return this.pastorais().find((pastoral) => pastoral.id === id)?.nome ?? 'Sem pastoral';
   }
   canChange(user: PessoaPerfil) {
-    return this.canManage() && user.usuario?.id !== this.auth.currentUser()?.id;
+    return (
+      this.canManage() &&
+      !this.loading() &&
+      !this.error() &&
+      user.usuario?.id !== this.auth.currentUser()?.id
+    );
   }
   open(user: PessoaPerfil) {
     if (!this.canChange(user) || !(isCoordinator(user) || isEligible(user))) return;
@@ -69,7 +87,11 @@ export class PerfisComponent {
         autoFocus: 'first-tabbable',
         restoreFocus: true,
         ariaLabel: demote ? 'Retirar perfil de Coordenador' : 'Promover a Coordenador',
-        data: { user, pastorais: this.pastorais() },
+        data: {
+          user,
+          pastorais: this.pastorais(),
+          lastCoordinator: isLastCoordinator(user, this.users()),
+        },
       })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))

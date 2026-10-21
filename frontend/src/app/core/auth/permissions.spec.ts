@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { authGuard, roleGuard } from './auth.guards';
-import { MANAGER_ROLES, ROUTE_ROLES, canAccessRoute, safeReturnUrl } from './permissions';
+import { ROUTE_ROLES, canAccessRoute, safeReturnUrl } from './permissions';
 import { AuthService } from './auth.service';
 import { authStub } from '../../../testing/auth-stub';
 import { AuthUser } from './auth.models';
@@ -73,10 +73,15 @@ it('revoga acesso após remoção de todos os perfis', async () => {
   expect(TestBed.inject(Router).url).toContain('/login?returnUrl=');
 });
 
-it('reconhece o perfil de gestor mesmo quando não é o primeiro perfil', async () => {
+it('Admin mantém homologação, mas não acessa gestão de perfis', async () => {
   stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR', 'ADMINISTRADOR'] }));
   const harness = await RouterTestingHarness.create('/perfis');
-  expect(TestBed.inject(Router).url).toBe('/perfis');
+  expect(TestBed.inject(Router).url).toBe('/dashboard');
   await harness.navigateByUrl('/homologacao');
   expect(TestBed.inject(Router).url).toBe('/homologacao');
+});
+it('Pároco acessa perfis mesmo quando não é o primeiro perfil', async () => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR', 'PAROCO'] }));
+  await RouterTestingHarness.create('/perfis');
+  expect(TestBed.inject(Router).url).toBe('/perfis');
 });

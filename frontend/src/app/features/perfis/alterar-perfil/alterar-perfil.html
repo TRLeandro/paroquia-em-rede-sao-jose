@@ -42,6 +42,27 @@
         <p>A pessoa receberá por e-mail um link para criar a senha.</p>
       }
     } @else {
+      @if (lastCoordinator) {
+        <div class="warning" role="alert">
+          <p id="last-coordinator-warning">
+            Esta pastoral ficará sem Coordenador ativo até que um novo seja promovido. Deseja
+            continuar?
+          </p>
+          <label class="confirmation" for="confirm-last-coordinator">
+            <input
+              id="confirm-last-coordinator"
+              type="checkbox"
+              formControlName="confirmLastCoordinator"
+              aria-describedby="last-coordinator-warning"
+              [attr.aria-invalid]="submitted() && form.controls.confirmLastCoordinator.invalid"
+            />
+            Confirmo o rebaixamento mesmo sem outro Coordenador ativo.
+          </label>
+          @if (submitted() && form.controls.confirmLastCoordinator.invalid) {
+            <p class="field-error">Confirme que deseja continuar ou cancele a operação.</p>
+          }
+        </div>
+      }
       <p>
         O perfil de Coordenador será retirado. Os outros perfis serão mantidos; se não houver outro
         perfil, a conta de acesso será removida. O cadastro da pessoa será preservado.

@@ -35,3 +35,12 @@ it('navbar mostra identidade e aciona logout', () => {
   fixture.componentInstance.auth.logout();
   expect(stub.logout).toHaveBeenCalledOnce();
 });
+it.each([SidebarComponent, ConfiguracoesComponent])(
+  'oculta gestão de perfis de Admin em $name',
+  (component) => {
+    stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
+    const fixture = TestBed.createComponent(component as any);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href="/perfis"]')).toBeNull();
+  },
+);

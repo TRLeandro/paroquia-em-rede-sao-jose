@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { defer, of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { hasRole, MANAGER_ROLES } from '../../core/auth/permissions';
+import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
 import { MockAuthApi, mockError } from '../../core/auth/mock-auth.api';
 import { pastorais } from '../../../testing/fixtures';
 import { PerfisApi } from './perfis.api';
@@ -12,7 +12,7 @@ export class MockPerfisApi implements PerfisApi {
   private readonly auth = inject(AuthService);
   private nextUserId = 4;
   private authorize() {
-    if (!hasRole(this.auth.currentUser(), MANAGER_ROLES))
+    if (!hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES))
       mockError(403, 'Sem permissão para gerenciar perfis.');
   }
   pessoas() {

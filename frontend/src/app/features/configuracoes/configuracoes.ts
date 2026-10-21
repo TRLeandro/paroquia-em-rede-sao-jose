@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { hasRole, MANAGER_ROLES } from '../../core/auth/permissions';
+import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
 import { Component } from '@angular/core';
 import { PagePlaceholderComponent } from '../../shared/components/page-placeholder/page-placeholder';
 
@@ -14,5 +14,5 @@ import { PagePlaceholderComponent } from '../../shared/components/page-placehold
 })
 export class ConfiguracoesComponent {
   readonly auth = inject(AuthService);
-  readonly canManage = () => hasRole(this.auth.currentUser(), MANAGER_ROLES);
+  readonly canManage = () => hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES);
 }

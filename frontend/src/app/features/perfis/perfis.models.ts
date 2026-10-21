@@ -25,3 +25,18 @@ export function isCoordinator(pessoa: PessoaPerfil): boolean {
 export function isEligible(pessoa: PessoaPerfil): boolean {
   return pessoa.ativo && !isCoordinator(pessoa);
 }
+export function isLastCoordinator(pessoa: PessoaPerfil, pessoas: PessoaPerfil[]): boolean {
+  const pastoralId = pessoa.usuario?.pastoral_id;
+  return (
+    pessoa.ativo &&
+    isCoordinator(pessoa) &&
+    pastoralId != null &&
+    !pessoas.some(
+      (candidate) =>
+        candidate.id !== pessoa.id &&
+        candidate.ativo &&
+        isCoordinator(candidate) &&
+        candidate.usuario?.pastoral_id === pastoralId,
+    )
+  );
+}

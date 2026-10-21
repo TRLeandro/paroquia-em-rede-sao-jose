@@ -1,6 +1,6 @@
 <app-page-header
   title="Perfis de acesso"
-  subtitle="Quem coordena cada pastoral. Pároco e Admin gerenciam os perfis."
+  subtitle="Quem coordena cada pastoral. O Pároco gerencia os perfis."
 />
 @if (canManage()) {
   @if (success()) {
@@ -13,7 +13,7 @@
   }
   @if (loading()) {
     <p role="status">Carregando perfis…</p>
-  } @else {
+  } @else if (!error()) {
     <div class="profiles-grid">
       <section class="panel" aria-labelledby="coordinators-title">
         <header>
