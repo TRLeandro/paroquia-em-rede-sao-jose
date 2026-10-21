@@ -6,7 +6,7 @@ from django.utils.http import urlsafe_base64_decode
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -19,6 +19,7 @@ from .serializers import (
     DefinirSenhaSerializer,
     LoginSerializer,
     RecuperarSenhaSerializer,
+    UsuarioLogadoSerializer,
     validar_senha,
 )
 
@@ -31,6 +32,16 @@ class LoginView(TokenObtainPairView):
     """POST /api/auth/login/ -> {access, refresh, user}."""
 
     serializer_class = LoginSerializer
+
+
+class UsuarioLogadoView(APIView):
+    """GET /api/auth/me/ -> identidade e perfis atuais do usuário autenticado."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: UsuarioLogadoSerializer})
+    def get(self, request):
+        return Response(UsuarioLogadoSerializer(request.user).data)
 
 
 class RecuperarSenhaView(APIView):
