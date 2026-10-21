@@ -16,7 +16,8 @@
 | **#S4-FE-02** | Frontend | Painel de Dashboard com Gráficos/Métricas e Emissão/Impressão de Escala em PDF | 14h | RF 8 (UC 8.1, 8.2) |
 | **#S4-BE-03** | Backend | Rotinas Assíncronas Celery Beat (Lembretes 24h), Testes de Integração E2E e LGPD | 12h | Confiabilidade / Qualidade |
 | **#S4-FE-03** | Frontend | Testes de Usabilidade Mobile, Feedback Offline/Carregamento e Homologação Final | 10h | Qualidade / UX |
-| **#S4-FE-04** | Frontend | Termo de Consentimento LGPD em PDF e Link no Cadastro de Membro | 4h | RF 1 (UC 1.1), RNF 1.3 |
+| **#S4-BE-04** | Backend | Termo LGPD Vigente, Aceite pelo Titular, Reaceite e Revogação com Anonimização | 12h | RF 1 (UC 1.1, 1.5), RF 6 (UC 6.1), RNF 1.3 |
+| **#S4-FE-04** | Frontend | Termo de Consentimento LGPD: PDF, Aceite no Magic Link e no Login | 8h | RF 1 (UC 1.1), RF 6 (UC 6.1), RNF 1.3 |
 
 ---
 
@@ -181,15 +182,53 @@
 
 ---
 
-### Issue #S4-FE-04: [Frontend] Termo de Consentimento LGPD em PDF e Link no Cadastro de Membro
-- **Responsável:** Equipe Frontend
-- **Casos de Uso:** U.C 1.1 (Cadastrar), RNF 1.3
-- **Contexto:** O cadastro de membro já exige o aceite do termo LGPD (checkbox) e o backend grava a data do aceite em `Pessoa.data_consentimento_lgpd` (S1-BE-03). Falta o documento: um único PDF do termo, o mesmo para todos os cadastros, aberto por link ao lado do checkbox. Ninguém assina nem envia arquivo, e não há controle de versão do termo.
+### Issue #S4-BE-04: [Backend] Termo LGPD Vigente, Aceite pelo Titular, Reaceite e Revogação com Anonimização
+- **Responsável:** Equipe Backend
+- **Casos de Uso:** U.C 1.1 (Cadastrar), U.C 1.5 (Desativar), U.C 6.1 (Responder Disponibilidade), RNF 1.3
+- **Contexto:** Participar de uma pastoral revela convicção religiosa, que é dado pessoal sensível (LGPD, art. 5º, II e art. 11); a base legal é o consentimento específico e destacado do titular (ou do responsável, no caso de menor). O consentimento precisa ser dado pelo próprio titular e o controlador precisa conseguir provar qual texto foi aceito. Para isso, os termos ficam guardados no banco com a data de publicação e a pessoa guarda só a data do seu aceite: o termo que ela aceitou é o que estava vigente nessa data. Quando um termo novo é publicado, todos precisam aceitar de novo e ficam bloqueados até aceitar.
+- **Modelo (diagrama de classes):**
+  - Nova entidade `TermoLgpd` (`dataPublicacao`, `arquivo` PDF). Publicada pelo Admin; nunca é editada nem apagada depois de publicada (um termo novo substitui o anterior). O vigente é o de maior `dataPublicacao` já alcançada.
+  - `Pessoa.dataConsentimentoLgpd` (já existe). A pessoa tem aceite vigente quando essa data é igual ou posterior à publicação do termo vigente.
+- **Cadastro (já feito na S1-BE-03):** o cadastro de membro não tem campo de LGPD; `data_consentimento_lgpd` nasce vazia. O Coordenador não aceita nada pelo membro, só o termo dele mesmo, no login.
+- **Contrato de API:**
+  - `GET /api/termo-lgpd/vigente/` (público) → `{"id": 2, "data_publicacao": "2026-11-01T00:00:00Z", "url": "/api/termo-lgpd/vigente/arquivo/"}`
+  - `GET /api/termo-lgpd/vigente/arquivo/` (público) → PDF do termo vigente
+  - Publicação de termo novo: pelo Django Admin (só perfil Administrador), com upload do PDF.
+  - Login (`POST /api/auth/login/`): o objeto `user` passa a trazer `precisa_aceitar_termo: true|false`.
+  - `POST /api/auth/aceitar-termo/` (usuário logado) → grava a data na `Pessoa` do usuário. Enquanto houver termo pendente, as demais rotas autenticadas respondem 403 com `{"code": "termo_pendente"}`.
+  - `GET /api/public/disponibilidade/{token}/` passa a trazer `precisa_aceitar_termo` e o link do termo vigente.
+  - `POST /api/public/termo/{token}/aceitar/` → grava a data no membro e, se ele for menor, também no responsável (que aceita pelo menor). Enquanto não aceitar, `POST /api/public/disponibilidade/{token}/` responde 403.
+  - `POST /api/membros/{id}/revogar-consentimento/` (Admin, a pedido do titular pelo canal de contato do termo) → desativa e anonimiza o membro.
+- **Anonimização na revogação:** nome passa a "Membro removido #id", telefone vazio, data de nascimento e data do consentimento apagadas (ou substituídas por valor neutro), `ativo = false`. O responsável é anonimizado também, se não estiver ligado a outro membro. Escalas e disponibilidades passadas continuam no banco, apontando para o registro anonimizado, para não quebrar relatórios.
+- **Bloqueio:** quem não tem aceite vigente não recebe convocação, não pode ser escalado (nem à força) e não envia disponibilidade.
 - **Checklist de Tarefas:**
-  - [ ] Redigir o texto do termo com a paróquia e gerar o PDF.
-  - [ ] Publicar o PDF como arquivo estático do frontend (ex.: `frontend/src/assets/termo-consentimento-lgpd.pdf`).
-  - [ ] Ligar o botão "Ler o termo" do cadastro ao PDF (abre em nova aba).
-  - [ ] Ligar o botão "Ver termo" do perfil e da homologação ao mesmo PDF.
+  - [ ] Criar a entidade `TermoLgpd` com upload do PDF no Django Admin (arquivo no disco da VM, servido só pela rota do termo vigente).
+  - [ ] Regra "aceite vigente" reutilizável (ex.: `pessoa_tem_aceite_vigente(pessoa)`).
+  - [ ] Aceite e reaceite no login e no Magic Link, com bloqueio enquanto pendente.
+  - [ ] Revogação com anonimização, exclusiva do Admin.
+  - [ ] Excluir pessoas sem aceite vigente da coleta, da escalação e dos disparos de WhatsApp.
+  - [ ] Testes automatizados de cada regra acima.
 - **Critérios de Aceite:**
-  - O PDF abre a partir do cadastro, do perfil e da homologação, no desktop e no celular.
+  - Publicar um termo novo faz todas as pessoas voltarem a precisar aceitar, sem mexer em nenhum outro registro.
+  - Membro recém-cadastrado só fica com `data_consentimento_lgpd` preenchida depois de aceitar no Magic Link.
+  - Para um menor, o aceite no Magic Link grava a data no membro e no responsável.
+  - Com termo pendente, o usuário logado recebe 403 `termo_pendente` e o Magic Link não aceita disponibilidade.
+  - Após a revogação, nenhum dado pessoal do membro aparece na API, e as escalas passadas continuam íntegras.
+  - Dado o aceite de uma pessoa, é possível saber qual PDF ela aceitou.
+
+---
+
+### Issue #S4-FE-04: [Frontend] Termo de Consentimento LGPD: PDF, Aceite no Magic Link e no Login
+- **Responsável:** Equipe Frontend
+- **Casos de Uso:** U.C 1.1 (Cadastrar), U.C 6.1 (Responder Disponibilidade), RNF 1.3
+- **Contexto:** O termo LGPD é um único PDF, publicado pelo Admin (#S4-BE-04). Ninguém assina nem envia arquivo: o próprio titular aceita, e o sistema guarda a data. Membro e responsável aceitam na página do Magic Link; Coordenador, Pároco e Admin aceitam, cada um por si, num modal logo após o login. O cadastro de membro não tem nada de LGPD. Quando um termo novo é publicado, o aceite é pedido de novo e a pessoa fica bloqueada até aceitar.
+- **Checklist de Tarefas:**
+  - [ ] Redigir o texto do termo com a paróquia e gerar o PDF. O texto precisa ter: aviso em destaque de que a participação na pastoral revela convicção religiosa (dado sensível); finalidades (escalas e avisos); quem acessa os dados; compartilhamento com o WhatsApp (Meta) e com a hospedagem (Oracle); por quanto tempo os dados ficam guardados; direitos do titular (acesso, correção, eliminação, revogação); canal de contato da paróquia para exercer esses direitos.
+  - [ ] Publicar o PDF pelo Django Admin (#S4-BE-04).
+  - [ ] Página do Magic Link: antes do formulário de disponibilidade, tela de aceite com o botão "Ler o termo" e checkbox próprio e destacado; para menor, o texto deixa claro que é o responsável quem aceita.
+  - [ ] Modal de aceite logo após o login, sem como fechar até aceitar (ou sair).
+  - [ ] Botões "Ver termo" do perfil e da homologação abrindo o PDF vigente.
+- **Critérios de Aceite:**
+  - O titular (ou o responsável) consegue ler o PDF e aceitar pelo celular, no Magic Link.
+  - Com termo pendente, o formulário de disponibilidade e o sistema administrativo ficam bloqueados até o aceite.
   - O texto do termo foi aprovado pela paróquia.

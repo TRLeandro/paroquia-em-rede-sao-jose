@@ -2,8 +2,7 @@
 
 Contrato (alinhado ao diagrama de classes):
   POST  /api/membros/                 (Coordenador da pastoral ou Admin)
-        {nome, data_nascimento, telefone, pastoral_id, consentimento_lgpd,
-         responsavel{nome, telefone, data_nascimento}}
+        {nome, data_nascimento, telefone, pastoral_id, responsavel{nome, telefone, data_nascimento}}
         -> 201 {id, nome, status_aprovacao, ativo, data_consentimento_lgpd, pastoral{id, nome}}
   GET   /api/membros/{id}/
   PUT   /api/membros/{id}/
@@ -13,7 +12,8 @@ Critérios de aceite:
   - Membro recém-cadastrado entra com status_aprovacao PENDENTE.
   - Tentativa de aprovação por coordenador retorna 403.
   - Desativação mantém histórico e não exclui fisicamente o registro.
-  - Consentimento LGPD obrigatório para todo membro; a data fica no membro e no responsável.
+  - Telefone: adulto exige o do membro; menor exige o do responsável (o do membro é opcional).
+  - O cadastro não trata de LGPD: data_consentimento_lgpd nasce vazia (o membro aceita no Magic Link, #S4-BE-04).
 Checklist (testes pedidos): cadastro de menor sem responsável -> 400; aprovação por coordenador -> 403.
 """
 
@@ -24,7 +24,6 @@ from ..base import BaseAPITest, issue
 
 ADULTO = {
     "nome": "Carlos Souza", "data_nascimento": "1999-02-10", "telefone": "+5563999990001",
-    "consentimento_lgpd": True,
 }
 
 
@@ -34,7 +33,6 @@ def dados_menor(pastoral_id, **extra):
         "nome": "Pedro Henrique", "data_nascimento": nasc, "telefone": "+5563999990001",
         "pastoral_id": pastoral_id,
         "responsavel": {"nome": "Ana Souza", "telefone": "+5563999990002", "data_nascimento": "1985-03-10"},
-        "consentimento_lgpd": True,
     }
     base.update(extra)
     return base
@@ -86,23 +84,25 @@ class CadastrarMembroTest(BaseAPITest):
         dados = dados_menor(self.cor.pk, responsavel={"nome": "Ana", "telefone": "+5563999990002"})
         self.assertStatus(self.cliente(self.coord).post("/api/membros/", dados, format="json"), 400)
 
-    def test_menor_sem_consentimento_lgpd_400(self):
-        r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.cor.pk, consentimento_lgpd=False),
-                                          format="json")
-        self.assertStatus(r, 400)
-
-    def test_adulto_sem_consentimento_lgpd_400(self):
-        """O consentimento vale para toda pessoa, não só para menores."""
-        dados = {**ADULTO, "pastoral_id": self.cor.pk}
-        dados.pop("consentimento_lgpd")
-        self.assertStatus(self.cliente(self.coord).post("/api/membros/", dados, format="json"), 400)
-
-    def test_consentimento_grava_a_data_no_membro_e_no_responsavel(self):
+    def test_cadastro_nasce_sem_consentimento(self):
+        """O Coordenador não aceita o termo pelo membro: a data só é gravada no Magic Link (#S4-BE-04)."""
         r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.cor.pk), format="json")
-        self.assertTrue(r.data["data_consentimento_lgpd"])
+        self.assertStatus(r, 201)
+        self.assertIsNone(r.data["data_consentimento_lgpd"])
         membro = f.M("Membro").objects.get(pk=r.data["id"])
-        self.assertIsNotNone(membro.data_consentimento_lgpd)
-        self.assertIsNotNone(membro.responsavel.data_consentimento_lgpd)
+        self.assertIsNone(membro.data_consentimento_lgpd)
+        self.assertIsNone(membro.responsavel.data_consentimento_lgpd)
+
+    def test_adulto_sem_telefone_400(self):
+        dados = {**ADULTO, "telefone": "", "pastoral_id": self.cor.pk}
+        r = self.cliente(self.coord).post("/api/membros/", dados, format="json")
+        self.assertStatus(r, 400)
+        self.assertIn("telefone", r.data)
+
+    def test_menor_sem_telefone_do_membro_e_permitido(self):
+        """Para menor, o telefone obrigatório é o do responsável; o do membro é opcional."""
+        r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.cor.pk, telefone=""), format="json")
+        self.assertStatus(r, 201)
 
     def test_campos_obrigatorios_400(self):
         r = self.cliente(self.coord).post("/api/membros/", {}, format="json")
@@ -143,11 +143,9 @@ class EditarMembroTest(BaseAPITest):
         self.m.refresh_from_db()
         self.assertEqual(self.m.nome, "Carlos S. Lima")
 
-    def test_put_sem_reenviar_consentimento(self):
-        """Quem já consentiu não precisa marcar o termo de novo ao editar."""
-        dados = {**ADULTO, "nome": "Carlos S. Lima", "pastoral_id": self.cor.pk}
-        dados.pop("consentimento_lgpd")
-        self.assertStatus(self.cliente(self.coord).put(self.url, dados, format="json"), 200)
+    def test_put_adulto_sem_telefone_400(self):
+        dados = {**ADULTO, "telefone": "", "pastoral_id": self.cor.pk}
+        self.assertStatus(self.cliente(self.coord).put(self.url, dados, format="json"), 400)
 
     def test_put_invalido_nao_salva(self):
         r = self.cliente(self.coord).put(self.url, {**ADULTO, "nome": "", "pastoral_id": self.cor.pk}, format="json")

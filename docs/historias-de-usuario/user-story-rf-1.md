@@ -13,8 +13,9 @@
 
 - **UC 1.1 - Cadastrar Usuários**<br>
 [] Dado que estou logado com perfil Admin ou Coordenador, quando eu clicar no botão de cadastrar novo membro, então o sistema deve apresentar um modal do formulário de cadastro de membros<br>
-[] Dado que estou preenchendo o formulário de cadastro, o sistema deve exibir os campos: nome, telefone, data de nascimento, data de envio para a pastoral, pastoral que pertence (coroinhas ou cerimoniários) e o aceite do termo de consentimento LGPD, com link para o PDF do termo; se o membro for menor de 18 anos, também nome, telefone e data de nascimento do responsável<br>
-[] Dado que não marquei o aceite do termo LGPD, então o sistema não deve salvar o cadastro e deve indicar que o consentimento é obrigatório<br>
+[] Dado que estou preenchendo o formulário de cadastro, o sistema deve exibir os campos: nome, telefone, data de nascimento, data de envio para a pastoral, pastoral que pertence (coroinhas ou cerimoniários); se o membro for menor de 18 anos, também nome, telefone e data de nascimento do responsável<br>
+[] Dado que o membro é maior de 18 anos, então o telefone dele é obrigatório; dado que é menor, então o telefone do responsável é obrigatório e o do membro é opcional<br>
+[] Dado que o cadastro foi salvo, então o consentimento só é registrado quando o próprio membro (ou o responsável, se menor) aceitar o termo no primeiro Magic Link<br>
 [] Dado que estou preenchendo o formulário de cadastro mas deixo um campo obrigatório em branco ou com campos inválidos, então o sistema deve validar o formulário e apresentar uma mensagem de erro indicando o campo pendente<br>
 [] Dado que preenchi o formulário corretamente, então o sistema deve salvar os dados do novo membro na lista de membros<br>
 

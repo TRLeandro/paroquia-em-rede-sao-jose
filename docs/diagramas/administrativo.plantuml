@@ -36,6 +36,18 @@ class Pastoral {
     - nome: String
 }
 
+class TermoLgpd {
+    - dataPublicacao: LocalDateTime
+    - arquivo: String
+}
+
+note bottom of TermoLgpd
+  Termo vigente = maior dataPublicacao já alcançada.
+  Nunca é editado nem apagado depois de publicado.
+  Pessoa tem aceite vigente quando dataConsentimentoLgpd
+  >= dataPublicacao do termo vigente.
+end note
+
 class EscalaMes {
     - mes: int
     - ano: int
