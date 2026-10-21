@@ -24,6 +24,7 @@ from .serializers import (
     AlterarPerfilSerializer,
     DefinirSenhaSerializer,
     DesativarMembroSerializer,
+    EnviarAvisoSerializer,
     HomologarMembroSerializer,
     LoginSerializer,
     MembroListagemSerializer,
@@ -32,6 +33,7 @@ from .serializers import (
     RecuperarSenhaSerializer,
     validar_senha,
 )
+from .services import whatsapp
 
 MENSAGEM_RECUPERACAO = "Instruções enviadas por e-mail se cadastrado."
 
@@ -384,3 +386,42 @@ class DesativarMembroView(APIView):
             membro.motivo_desativacao = serializer.validated_data["motivo"]
             membro.save()
         return Response({"id": membro.pk, "status": membro.status})
+
+
+class EnviarAvisoMembroView(APIView):
+    """POST /api/membros/{id}/enviar-aviso/ {mensagem} (UC 1.6).
+
+    Admin ou Coordenador da pastoral do membro. Menor de idade: o aviso vai para o
+    telefone do responsável legal (RN-11). O disparo acontece após o commit.
+    """
+
+    permission_classes = [IsAdminOrCoordenadorOfPastoral]
+
+    @extend_schema(
+        request=EnviarAvisoSerializer,
+        responses={200: inline_serializer("AvisoEnviado", {
+            "status": serializers.CharField(),
+            "destinatario": serializers.CharField(),
+            "enviado_para_responsavel": serializers.BooleanField(),
+        })},
+    )
+    def post(self, request, pk):
+        membro = get_object_or_404(Membro.objects.select_related("responsavel"), pk=pk)
+        self.check_object_permissions(request, membro)
+        serializer = EnviarAvisoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        mensagem = serializer.validated_data["mensagem"]
+
+        telefone = whatsapp.destinatario(membro)
+        if not telefone:
+            raise ValidationError({
+                "detail": "O membro (ou o responsável legal) não tem telefone cadastrado. Atualize o cadastro.",
+            })
+        para_responsavel = whatsapp.e_menor(membro)
+
+        transaction.on_commit(lambda: whatsapp.get_cliente().enviar(telefone, mensagem))
+        return Response({
+            "status": "ENVIADO",
+            "destinatario": telefone,
+            "enviado_para_responsavel": para_responsavel,
+        })

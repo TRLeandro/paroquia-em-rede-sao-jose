@@ -157,6 +157,16 @@ class MembroListagemSerializer(serializers.ModelSerializer):
         return calcular_idade(membro.data_nascimento)
 
 
+class EnviarAvisoSerializer(serializers.Serializer):
+    mensagem = serializers.CharField(
+        trim_whitespace=True,
+        error_messages={
+            "blank": "Por favor, informe o conteúdo do aviso antes de enviar.",
+            "required": "Por favor, informe o conteúdo do aviso antes de enviar.",
+        },
+    )
+
+
 class HomologarMembroSerializer(serializers.Serializer):
     acao = serializers.ChoiceField(choices=["APROVAR", "REPROVAR"])
     motivo = serializers.CharField(required=False, allow_blank=False, trim_whitespace=True)
