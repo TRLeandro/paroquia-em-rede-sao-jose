@@ -8,14 +8,13 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
+from administrativo.permissions import (
+    IsAdminOrCoordenadorOfPastoral,
+)
+
 from ..base import issue
 from ..fabricas import ADMIN, COORDENADOR, PADRE
 from ..interfaces import carregar
-from administrativo.permissions import (
-    IsAdminOrCoordenadorOfPastoral,
-    IsCoordenadorOrPadreOfPastoral,
-    IsPadre,
-)
 
 
 def usuario(perfil=None, pastoral_id=None, autenticado=True):
@@ -75,24 +74,6 @@ class PermissoesMembrosTest(SimpleTestCase):
         coordenador = usuario(COORDENADOR, pastoral_id=1)
         self.assertTrue(permissao.has_object_permission(req(coordenador), None, SimpleNamespace(pastoral_id=1)))
         self.assertFalse(permissao.has_object_permission(req(coordenador), None, SimpleNamespace(pastoral_id=2)))
-
-    def test_homologacao_e_exclusiva_do_paroco(self):
-        permissao = IsPadre()
-        self.assertTrue(permissao.has_permission(req(usuario(PADRE)), None))
-        self.assertFalse(permissao.has_permission(req(usuario(ADMIN)), None))
-        self.assertFalse(permissao.has_permission(req(usuario(COORDENADOR, pastoral_id=1)), None))
-
-    def test_desativacao_por_paroco_ou_coordenador_da_pastoral(self):
-        permissao = IsCoordenadorOrPadreOfPastoral()
-        membro = SimpleNamespace(pastoral_id=1)
-        self.assertTrue(permissao.has_object_permission(req(usuario(PADRE)), None, membro))
-        self.assertTrue(permissao.has_object_permission(
-            req(usuario(COORDENADOR, pastoral_id=1)), None, membro
-        ))
-        self.assertFalse(permissao.has_object_permission(
-            req(usuario(COORDENADOR, pastoral_id=2)), None, membro
-        ))
-        self.assertFalse(permissao.has_permission(req(usuario(ADMIN)), None))
 
 
 @issue("s1-be-03", "s1-be-04", "uc1.4-rn-07", "unit")

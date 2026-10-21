@@ -1,5 +1,7 @@
 """CRUD de pastorais."""
 
+from django.utils import timezone
+
 from .. import fabricas as f
 from ..base import BaseAPITest
 
@@ -34,8 +36,8 @@ class PastoraisAPITest(BaseAPITest):
             {
                 "id": self.cor.pk,
                 "nome": "Coroinhas",
-                "data_cadastro": self.cor.data_cadastro.isoformat(),
-                "data_atualizacao": self.cor.data_atualizacao.isoformat(),
+                "data_cadastro": timezone.localtime(self.cor.data_cadastro).isoformat(),
+                "data_atualizacao": timezone.localtime(self.cor.data_atualizacao).isoformat(),
                 "version": self.cor.version,
             },
         )

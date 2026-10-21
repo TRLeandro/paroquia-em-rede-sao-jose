@@ -22,8 +22,8 @@ from .permissions import (
 )
 from .serializers import (
     AlterarPerfilSerializer,
-    DesativarMembroSerializer,
     DefinirSenhaSerializer,
+    DesativarMembroSerializer,
     HomologarMembroSerializer,
     LoginSerializer,
     MembroListagemSerializer,
