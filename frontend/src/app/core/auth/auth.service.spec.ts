@@ -38,6 +38,7 @@ beforeEach(() => {
     refresh: vi.fn(() => of({ access: token() })),
     me: vi.fn(() => of(user)),
     recover: vi.fn(() => of({ detail: 'Instruções enviadas por e-mail se cadastrado.' })),
+    definePassword: vi.fn(() => of({ detail: 'Senha definida com sucesso.' })),
   };
 });
 afterEach(() => {
@@ -159,6 +160,7 @@ describe('AuthService', () => {
   it('sincroniza logout de outra aba', async () => {
     const auth = setup();
     await firstValueFrom(auth.login({ email: '', password: '' }));
+    storage.removeItem(auth.storageKey);
     window.dispatchEvent(new StorageEvent('storage', { key: auth.storageKey, newValue: null }));
     expect(auth.currentUser()).toBeNull();
   });
@@ -191,6 +193,13 @@ describe('AuthService', () => {
     );
     vi.mocked(api.recover).mockReturnValue(throwError(() => Error('offline')));
     await expect(firstValueFrom(auth.recuperarSenha(''))).rejects.toThrow('offline');
+  });
+  it('envia a nova senha ao adaptador sem persistir senha ou token do link', async () => {
+    const auth = setup();
+    const definition = { uid: 'MQ', token: 'token-do-link', password: 'Nova-Senha-Forte' };
+    await firstValueFrom(auth.definirSenha(definition));
+    expect(api.definePassword).toHaveBeenCalledWith(definition);
+    expect(storage.length).toBe(0);
   });
 });
 describe('MockAuthApi', () => {

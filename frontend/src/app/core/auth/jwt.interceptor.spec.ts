@@ -26,6 +26,7 @@ beforeEach(async () => {
     me: vi.fn(() => of(user)),
     refresh: vi.fn(() => of({ access: token(Date.now() / 1000 + 1800) })),
     recover: vi.fn(),
+    definePassword: vi.fn(),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -60,6 +61,7 @@ it.each([
   '/api/auth/login/',
   '/api/auth/refresh/',
   '/api/auth/recuperar-senha/',
+  '/api/auth/definir-senha/',
 ])('não vaza Bearer em %s', (url) => {
   client.get(url).subscribe();
   const req = http.expectOne(url);

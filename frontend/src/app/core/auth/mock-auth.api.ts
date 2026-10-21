@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defer, of } from 'rxjs';
 import { AuthApi } from './auth.api';
-import { AuthUser, Credentials, tokenExpiry } from './auth.models';
+import { AuthUser, Credentials, PasswordDefinition, tokenExpiry } from './auth.models';
 import { SENHA, token, pessoas } from '../../../testing/fixtures';
 export function mockError(status: number, detail: string): never {
   throw new HttpErrorResponse({ status, error: { detail } });
@@ -58,5 +58,9 @@ export class MockAuthApi implements AuthApi {
   }
   recover(_email: string) {
     return of({ detail: 'Instruções enviadas por e-mail se cadastrado.' });
+  }
+  definePassword(_definition: PasswordDefinition) {
+    // O mock não emite links de e-mail nem simula tokens de definição de senha.
+    return defer(() => mockError(400, 'Link inválido ou expirado. Solicite um novo link.'));
   }
 }

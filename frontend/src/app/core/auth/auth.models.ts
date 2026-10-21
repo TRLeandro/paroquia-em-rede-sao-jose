@@ -22,6 +22,11 @@ export interface RefreshResponse {
 export interface DetailResponse {
   detail: string;
 }
+export interface PasswordDefinition {
+  uid: string;
+  token: string;
+  password: string;
+}
 export function validUser(value: unknown): value is AuthUser {
   if (!value || typeof value !== 'object') return false;
   const user = value as AuthUser;

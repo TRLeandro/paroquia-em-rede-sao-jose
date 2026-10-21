@@ -28,7 +28,7 @@ export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
   if (
     !isApiUrl(request.url) ||
     request.context.get(BYPASS_AUTH) ||
-    /\/auth\/(login|refresh|recuperar-senha)\/?$/.test(path)
+    /\/auth\/(login|refresh|recuperar-senha|definir-senha)\/?$/.test(path)
   )
     return next(request);
   const auth = inject(AuthService);

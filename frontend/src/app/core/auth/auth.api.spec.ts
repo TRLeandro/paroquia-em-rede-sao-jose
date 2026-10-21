@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { AUTH_API, HttpAuthApi } from './auth.api';
+import { AUTH_API, BYPASS_AUTH, HttpAuthApi } from './auth.api';
 let http: HttpTestingController;
 let api: HttpAuthApi;
 beforeEach(() => {
@@ -34,6 +34,14 @@ it('usa HTTP por padrão e preserva contratos sem fallback', () => {
   expect(me.request.method).toBe('GET');
   expect(me.request.headers.get('Authorization')).toBe('Bearer access');
   me.flush({});
+  const definition = { uid: 'MQ', token: 'token-do-link', password: 'Nova-Senha-Forte' };
+  api.definePassword(definition).subscribe();
+  const define = http.expectOne('/api/auth/definir-senha/');
+  expect(define.request.method).toBe('POST');
+  expect(define.request.body).toEqual(definition);
+  expect(define.request.context.get(BYPASS_AUTH)).toBe(true);
+  expect(define.request.headers.has('Authorization')).toBe(false);
+  define.flush({ detail: 'Senha definida com sucesso.' });
 });
 it('propaga falha da API sem simular sucesso', () => {
   let failed = false;

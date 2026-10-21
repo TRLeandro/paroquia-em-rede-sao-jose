@@ -16,6 +16,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'definir-senha',
+    loadComponent: () =>
+      import('./features/auth/definir-senha/definir-senha').then((m) => m.DefinirSenhaComponent),
+  },
+  {
     path: '',
     component: AdminLayoutComponent,
     canActivate: [authGuard],

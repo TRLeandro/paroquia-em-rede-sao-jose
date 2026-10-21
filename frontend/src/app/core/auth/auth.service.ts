@@ -15,7 +15,14 @@ import {
   throwError,
 } from 'rxjs';
 import { AUTH_API, AUTH_MODE } from './auth.api';
-import { AuthResponse, AuthUser, Credentials, tokenExpiry, validUser } from './auth.models';
+import {
+  AuthResponse,
+  AuthUser,
+  Credentials,
+  PasswordDefinition,
+  tokenExpiry,
+  validUser,
+} from './auth.models';
 export const SESSION_STORAGE = new InjectionToken<Storage | null>('SESSION_STORAGE', {
   factory: () => {
     try {
@@ -50,8 +57,18 @@ export class AuthService {
   }
   constructor() {
     const listener = (event: StorageEvent) => {
-      if ((event.key === this.storageKey && event.newValue === null) || event.key === null)
-        this.logout();
+      if (event.storageArea && event.storageArea !== this.storage) return;
+      if (!((event.key === this.storageKey && event.newValue === null) || event.key === null))
+        return;
+      try {
+        // Eventos são assíncronos: outra aba pode já ter gravado uma nova sessão.
+        if (this.storage?.getItem(this.storageKey)) return;
+      } catch {
+        /* Sem acesso ao storage, invalida somente a sessão em memória. */
+      }
+      this.reset(false);
+      this.notice.set('');
+      void this.router.navigate(['/login']);
     };
     window.addEventListener('storage', listener);
     inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', listener));
@@ -71,6 +88,9 @@ export class AuthService {
   }
   recuperarSenha(email: string) {
     return this.api.recover(email);
+  }
+  definirSenha(definition: PasswordDefinition) {
+    return this.api.definePassword(definition);
   }
   ensureSession(): Observable<AuthUser | null> {
     if (!this.session) return of(null);
@@ -168,12 +188,13 @@ export class AuthService {
     this.subject.next(user);
     this.userState.set(user);
   }
-  private reset() {
+  private reset(clearStorage = true) {
     this.epoch++;
     this.session = null;
     this.refreshing = undefined;
     this.restoring = undefined;
     this.publish(null);
+    if (!clearStorage) return;
     try {
       this.storage?.removeItem(this.storageKey);
     } catch {

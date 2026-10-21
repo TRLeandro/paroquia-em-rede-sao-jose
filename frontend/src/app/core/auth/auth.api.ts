@@ -7,6 +7,7 @@ import {
   AuthUser,
   Credentials,
   DetailResponse,
+  PasswordDefinition,
   RefreshResponse,
 } from './auth.models';
 export const BYPASS_AUTH = new HttpContextToken<boolean>(() => false);
@@ -15,6 +16,7 @@ export interface AuthApi {
   refresh(refresh: string): Observable<RefreshResponse>;
   me(access: string): Observable<AuthUser>;
   recover(email: string): Observable<DetailResponse>;
+  definePassword(definition: PasswordDefinition): Observable<DetailResponse>;
 }
 export const AUTH_MODE = new InjectionToken<'mock' | 'http'>('AUTH_MODE', {
   factory: () => environment.authMode,
@@ -51,5 +53,12 @@ export class HttpAuthApi implements AuthApi {
       ...this.options(),
       headers: new HttpHeaders({ Authorization: `Bearer ${access}` }),
     });
+  }
+  definePassword(definition: PasswordDefinition) {
+    return this.http.post<DetailResponse>(
+      `${this.base}/auth/definir-senha/`,
+      definition,
+      this.options(),
+    );
   }
 }

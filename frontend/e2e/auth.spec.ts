@@ -14,7 +14,7 @@ test('login por teclado e recuperação de senha', async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 });
 for (const width of [360, 390, 768, 1440]) {
-  for (const route of ['/login', '/recuperar-senha']) {
+  for (const route of ['/login', '/recuperar-senha', '/definir-senha?uid=MQ&token=exemplo']) {
     test(`${route} responsivo em ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(route);
@@ -22,8 +22,11 @@ for (const width of [360, 390, 768, 1440]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true);
-      await page.getByLabel('E-mail', { exact: true }).focus();
-      await expect(page.getByLabel('E-mail', { exact: true })).toBeFocused();
+      const field = page.getByLabel(route.startsWith('/definir-senha') ? 'Nova senha' : 'E-mail', {
+        exact: true,
+      });
+      await field.focus();
+      await expect(field).toBeFocused();
       await page.screenshot({ path: testInfo.outputPath('tela.png'), fullPage: true });
     });
   }
@@ -62,4 +65,25 @@ test('logout é sincronizado entre abas', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
   await page.getByRole('menuitem', { name: 'Sair' }).click();
   await expect(other).toHaveURL(/\/login$/);
+});
+
+test('novo login em outra aba preserva a sessão após eventos de storage', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/login');
+  await page.getByLabel('E-mail', { exact: true }).fill('padre@paroquia.org');
+  await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const other = await context.newPage();
+  await other.goto('/login');
+  await other.getByLabel('E-mail', { exact: true }).fill('admin@paroquia.org');
+  await other.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+  await other.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(other).toHaveURL(/\/dashboard$/);
+  await other.reload();
+  await expect(other.getByRole('button', { name: 'Menu do usuário' })).toContainText(
+    'Suporte UNITINS',
+  );
 });

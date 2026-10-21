@@ -12,6 +12,8 @@ async function backend(page: Page) {
     refreshCalls: 0,
     loginStatus: 200,
     refreshStatus: 200,
+    defineStatus: 200,
+    defineError: { detail: 'Link inválido ou expirado.' } as Record<string, string | string[]>,
     failProtectedOnce: false,
     failed: new Set<string>(),
     requests: [] as { path: string; method: string; authorization?: string; body: any }[],
@@ -39,6 +41,11 @@ async function backend(page: Page) {
     }
     if (path === '/api/auth/recuperar-senha/')
       return send(200, { detail: 'Instruções enviadas por e-mail se cadastrado.' });
+    if (path === '/api/auth/definir-senha/')
+      return send(
+        state.defineStatus,
+        state.defineStatus === 200 ? { detail: 'Senha definida com sucesso.' } : state.defineError,
+      );
     if (!authorization) return send(401, { detail: 'Bearer ausente.' });
     if (path === '/api/auth/me/') return send(200, state.user);
     if (state.failProtectedOnce && !state.failed.has(path)) {
@@ -172,4 +179,50 @@ test('storage corrompido e returnUrl externo não concedem acesso', async ({ pag
   await page.getByLabel('Senha', { exact: true }).fill('senha-http');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test('link de definição é público, valida confirmação e permite corrigir senha recusada', async ({
+  page,
+}) => {
+  const state = await backend(page);
+  state.defineStatus = 400;
+  state.defineError = { password: ['Esta senha é muito comum.'] };
+  await page.goto('/definir-senha?uid=MQ&token=token-do-email');
+  await expect(page.getByRole('heading', { name: 'Definir senha' })).toBeVisible();
+  await page.getByLabel('Nova senha', { exact: true }).fill('senha-fraca');
+  await page.getByLabel('Confirmar nova senha', { exact: true }).fill('diferente');
+  await page.getByRole('button', { name: 'Salvar senha' }).click();
+  await expect(page.getByText('As senhas não coincidem.')).toBeVisible();
+  expect(state.requests).toHaveLength(0);
+  await page.getByLabel('Confirmar nova senha', { exact: true }).fill('senha-fraca');
+  await page.getByRole('button', { name: 'Salvar senha' }).click();
+  await expect(page.getByRole('alert')).toContainText('Esta senha é muito comum.');
+  state.defineStatus = 200;
+  await page.getByLabel('Nova senha', { exact: true }).fill('Nova-Senha-Forte-2026');
+  await page.getByLabel('Confirmar nova senha', { exact: true }).fill('Nova-Senha-Forte-2026');
+  await page.getByRole('button', { name: 'Salvar senha' }).click();
+  await expect(page.getByRole('status')).toContainText('Senha definida com sucesso');
+  const request = state.requests.at(-1)!;
+  expect(request.path).toBe('/api/auth/definir-senha/');
+  expect(request.body).toEqual({
+    uid: 'MQ',
+    token: 'token-do-email',
+    password: 'Nova-Senha-Forte-2026',
+  });
+  expect(request.authorization).toBeUndefined();
+  expect(await page.evaluate(() => localStorage.getItem('paroquia.auth.v1.http'))).toBeNull();
+  await page.getByRole('link', { name: 'Voltar ao login' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('link expirado oferece nova recuperação sem simular sucesso', async ({ page }) => {
+  const state = await backend(page);
+  state.defineStatus = 400;
+  await page.goto('/definir-senha?uid=MQ&token=expirado');
+  await page.getByLabel('Nova senha', { exact: true }).fill('Nova-Senha-Forte-2026');
+  await page.getByLabel('Confirmar nova senha', { exact: true }).fill('Nova-Senha-Forte-2026');
+  await page.getByRole('button', { name: 'Salvar senha' }).click();
+  await expect(page.getByRole('alert')).toContainText('Link inválido ou expirado');
+  await page.getByRole('link', { name: 'Solicitar novo link' }).click();
+  await expect(page).toHaveURL(/\/recuperar-senha$/);
 });
