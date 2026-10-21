@@ -157,23 +157,23 @@ Telas de autenticação, armazenamento seguro de token JWT no navegador, interce
 RF 1: U.C 1.1 (Cadastrar), U.C 1.2 (Aprovar), U.C 1.3 (Editar), U.C 1.5 (Desativar)
 
 ### Contexto
-Gestão de voluntários das pastorais (Coroinhas e Acólitos). Membros menores de 18 anos exigem nome, telefone do responsável legal e consentimento formal LGPD. Novos membros iniciam como `PENDENTE` e só podem ser escalados após homologação pelo Pároco.
+Gestão de voluntários das pastorais (Coroinhas e Acólitos). Todo membro precisa do consentimento formal LGPD (a data do aceite fica gravada na `Pessoa`). Membros menores de 18 anos exigem um responsável legal (nome, telefone e data de nascimento), que consente pelo menor. Novos membros iniciam com `status_aprovacao` `PENDENTE` e só podem ser escalados após homologação pelo Pároco. Ativo/desativado é o campo `ativo` de `Pessoa`.
 
 ### Contrato de API
 - `POST /api/membros/` (Cadastro pelo coordenador)
 - `GET /api/membros/{id}/` e `PUT /api/membros/{id}/`
-- `PATCH /api/membros/{id}/homologar/` (Exclusivo Pároco: APROVAR ou REPROVAR)
-- `PATCH /api/membros/{id}/desativar/` (Coordenador ou Pároco com motivo)
+- `PATCH /api/membros/{id}/homologar/` (Pároco ou Admin: `{"acao": "APROVAR" | "RECUSAR"}`)
+- `PATCH /api/membros/{id}/desativar/` (Pároco ou Admin, sem corpo: `ativo = false`)
 
 ### Checklist de Tarefas
-- [ ] Implementar modelos `Pessoa`, `Membro` e `ResponsavelLegal`.
-- [ ] Validação no Serializer: se menor de idade, dados do responsável e `consentimento_lgpd=True` são obrigatórios.
-- [ ] Máquina de status: `PENDENTE`, `ATIVO`, `INATIVO`, `REJEITADO`.
+- [ ] Implementar modelos `Pessoa`, `Membro` e `Responsavel` (os dois herdam de `Pessoa`), conforme o diagrama de classes.
+- [ ] Validação no Serializer: `consentimento_lgpd=True` obrigatório para todo membro; se menor de idade, dados do responsável também.
+- [ ] `status_aprovacao`: `PENDENTE`, `APROVADO`, `RECUSADO`.
 - [ ] Endpoint de homologação pastoral protegido por `IsPadreOrAdmin`.
 - [ ] Testes automatizados validando bloqueios de segurança e permissões.
 
 ### Critérios de Aceite
-- Membro recém-cadastrado entra com status `PENDENTE`.
+- Membro recém-cadastrado entra com `status_aprovacao` `PENDENTE`.
 - Tentativa de aprovação por coordenador retorna 403.
 - Menor cadastrado sem dados do responsável retorna 400 Bad Request."""
     },
@@ -185,7 +185,7 @@ Gestão de voluntários das pastorais (Coroinhas e Acólitos). Membros menores d
 RF 1: U.C 1.1, U.C 1.2, U.C 1.3, U.C 1.5
 
 ### Contexto
-Formulário dinâmico de cadastro de voluntário. Ao informar data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal com aceite explícito do termo LGPD. Aba do Pároco para aprovação com 1 clique.
+Formulário dinâmico de cadastro de voluntário. Ao informar data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal. O aceite explícito do termo LGPD vale para todo cadastro. Aba do Pároco para aprovação com 1 clique.
 
 ### Checklist de Tarefas
 - [ ] Criar `MembroService` com métodos CRUD e homologação (com mock).
@@ -195,7 +195,7 @@ Formulário dinâmico de cadastro de voluntário. Ao informar data de nascimento
 - [ ] Fila de "Pendentes de Homologação" para o Pároco com botões "Aprovar" e "Recusar".
 
 ### Critérios de Aceite
-- Menor de idade obriga o preenchimento do responsável e o termo LGPD.
+- Menor de idade obriga o preenchimento do responsável; o termo LGPD é obrigatório para todos.
 - Botão de envio desabilitado se dados do menor estiverem incompletos.
 - Pároco aprova membro com atualização visual imediata."""
     },
@@ -210,11 +210,11 @@ RF 1: U.C 1.4 (Visualizar Usuários por Pastoral), U.C 1.6 (Enviar Aviso a Membr
 Listagem de membros com separação por pastoral (Coroinhas / Acólitos) e visibilidade restrita (o coordenador só enxerga membros da sua pastoral; o pároco enxerga todas). Disparo de aviso individual via WhatsApp ao membro ou responsável (se menor).
 
 ### Contrato de API
-- `GET /api/membros/?pastoral_id=1&status=ATIVO&search=Maria`
+- `GET /api/membros/?pastoral_id=1&status_aprovacao=APROVADO&ativo=true&search=Maria`
 - `POST /api/membros/{id}/enviar-aviso/` (Body: `{"mensagem": "..."}`)
 
 ### Checklist de Tarefas
-- [ ] Implementar `MembroViewSet` com filtros por pastoral, status e busca por nome.
+- [ ] Implementar `MembroViewSet` com filtros por pastoral, `status_aprovacao`, `ativo` e busca por nome.
 - [ ] Cálculo dinâmico da idade na serialização.
 - [ ] Isolamento no queryset: coordenador só acessa membros da sua pastoral.
 - [ ] Action `enviar-aviso`: se for menor, direciona ao telefone do responsável.
@@ -235,7 +235,7 @@ Tabela moderna com abas por pastoral (Coroinhas / Acólitos), badges de status, 
 
 ### Checklist de Tarefas
 - [ ] Abas para alternar entre "Coroinhas" e "Acólitos".
-- [ ] Barra de busca rápida por nome e filtros de status.
+- [ ] Barra de busca rápida por nome e filtros de aprovação (Pendentes, Aprovados, Recusados) e situação (Ativos, Inativos).
 - [ ] Colunas: Nome, Idade, Contato, Status e Ações Rápidas.
 - [ ] Modal de Envio de Aviso individual com contagem de caracteres.
 - [ ] Visualização em cards responsivos para smartphones.

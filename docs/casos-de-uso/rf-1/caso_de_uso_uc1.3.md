@@ -33,7 +33,7 @@
 | :---: | :--- | :--- |
 | **1a** | **Edição a partir da Visualização Individual (UC 1.4)** | 1. O Ator está visualizando o perfil detalhado do membro (UC 1.4).<br>2. O Ator clica em "Editar Perfil".<br>3. Continua no passo 1 do Fluxo Principal (carregando o formulário). |
 | **2a** | **Alteração de Número de Contato (WhatsApp)** | 1. O Ator modifica o número de telefone do membro ou do responsável.<br>2. O sistema revalida o formato e sinaliza necessidade de novo disparo de validação.<br>3. Continua no passo 2 do Fluxo Principal. |
-| **2b** | **Desativação a partir da Edição (UC 1.5)** | 1. O Ator seleciona a opção "Desativar Membro" dentro do formulário de edição.<br>2. O sistema aciona a rotina de desativação (UC 1.5). |
+| **2b** | **Desativação a partir da Edição (UC 1.5)**<br>*(apenas Admin)* | 1. O Ator seleciona a opção "Desativar Membro" dentro do formulário de edição.<br>2. O sistema aciona a rotina de desativação (UC 1.5). |
 | ***a** | **Cancelamento da Operação**<br>*(Pode ocorrer a qualquer momento)* | 1. O Admin ou Coordenador clica em "Cancelar".<br>2. O sistema descarta todas as alterações não salvas.<br>3. O sistema retorna para a tela anterior sem gravar alterações.<br>4. O caso de uso é encerrado. |
 
 ---

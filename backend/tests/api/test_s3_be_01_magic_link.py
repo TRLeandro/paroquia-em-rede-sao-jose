@@ -161,7 +161,7 @@ class MagicLinkTest(BaseAPITest):
 
     @issue("uc1.2-rn-03", "uc1.5-rn-09")
     def test_membro_inativo_ou_pendente_nao_responde(self):
-        for status in (f.INATIVO, f.PENDENTE):
-            self.pedro.status = status
+        for status, ativo in ((f.APROVADO, False), (f.PENDENTE, True)):
+            self.pedro.status_aprovacao, self.pedro.ativo = status, ativo
             self.pedro.save()
             self.assertStatus(self.salvar([self.m1]), 403, 404, 410)

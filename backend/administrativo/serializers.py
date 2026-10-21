@@ -1,10 +1,11 @@
 from datetime import date
 
 from django.contrib.auth.password_validation import validate_password
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import Membro, Pastoral, ResponsavelLegal, Usuario
+from .models import Membro, Pastoral, Responsavel, StatusAprovacao, Usuario
 from .utils import calcular_idade
 
 
@@ -52,10 +53,13 @@ class PastoralSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "data_cadastro", "data_atualizacao", "version"]
 
 
-class ResponsavelLegalSerializer(serializers.ModelSerializer):
+class ResponsavelSerializer(serializers.ModelSerializer):
+    nome = serializers.CharField(source="nome_completo", max_length=150)
+    telefone = serializers.CharField(max_length=20)
+
     class Meta:
-        model = ResponsavelLegal
-        fields = ["id", "nome", "grau_parentesco", "telefone", "documento"]
+        model = Responsavel
+        fields = ["id", "nome", "telefone", "data_nascimento"]
         read_only_fields = ["id"]
 
 
@@ -65,72 +69,89 @@ class PastoralMembroSerializer(serializers.ModelSerializer):
         fields = ["id", "nome"]
 
 
+MENSAGEM_LGPD = "O consentimento LGPD é obrigatório."
+
+
 class MembroSerializer(serializers.ModelSerializer):
-    nome = serializers.CharField(source="nome_completo")
+    """Cadastro e edição de membro.
+
+    ``consentimento_lgpd`` é o checkbox do termo: ao ser marcado, grava a data do
+    consentimento no membro e no responsável (que consente pelo menor).
+    """
+
+    nome = serializers.CharField(source="nome_completo", max_length=150)
     pastoral = PastoralMembroSerializer(read_only=True)
     pastoral_id = serializers.PrimaryKeyRelatedField(
         queryset=Pastoral.objects.all(), source="pastoral", write_only=True,
     )
-    responsavel = ResponsavelLegalSerializer(required=False, allow_null=True)
-    is_menor = serializers.BooleanField(write_only=True, required=False)
-    status = serializers.CharField(read_only=True)
-    homologado_por = serializers.CharField(source="homologado_por.pessoa.nome_completo", read_only=True)
-    homologado_em = serializers.DateTimeField(read_only=True)
+    responsavel = ResponsavelSerializer(required=False, allow_null=True)
+    consentimento_lgpd = serializers.BooleanField(write_only=True, required=False)
 
     class Meta:
         model = Membro
         fields = [
-            "id", "nome", "data_nascimento", "telefone", "pastoral", "pastoral_id",
-            "responsavel", "is_menor", "consentimento_lgpd", "status",
-            "homologado_por", "homologado_em", "motivo_reprovacao", "motivo_desativacao",
+            "id", "nome", "data_nascimento", "telefone", "pastoral", "pastoral_id", "responsavel",
+            "consentimento_lgpd", "data_consentimento_lgpd", "status_aprovacao", "ativo",
         ]
-        read_only_fields = ["motivo_reprovacao", "motivo_desativacao"]
+        read_only_fields = ["data_consentimento_lgpd", "status_aprovacao", "ativo"]
 
     def validate(self, attrs):
         nascimento = attrs.get("data_nascimento", getattr(self.instance, "data_nascimento", None))
         if nascimento is not None and nascimento > date.today():
             raise serializers.ValidationError({"data_nascimento": "A data de nascimento não pode estar no futuro."})
 
+        consentiu = attrs.get("consentimento_lgpd") is True
+        if (self.instance is None or self.instance.data_consentimento_lgpd is None) and not consentiu:
+            raise serializers.ValidationError({"consentimento_lgpd": MENSAGEM_LGPD})
+
+        if "responsavel" in attrs:
+            responsavel = attrs["responsavel"]
+        else:
+            responsavel = self.instance.responsavel if self.instance is not None else None
         menor = nascimento is not None and calcular_idade(nascimento) < 18
-        responsavel = attrs.get("responsavel", serializers.empty)
-        if self.instance is not None and responsavel is serializers.empty:
-            responsavel_atual = self.instance.responsavel
-            responsavel = (
-                {"id": responsavel_atual.pk} if responsavel_atual is not None else None
-            )
-        if menor and (responsavel is serializers.empty or responsavel is None):
+        if menor and not responsavel:
             raise serializers.ValidationError({"responsavel": "Responsável legal é obrigatório para menores de 18 anos."})
-        if menor and attrs.get("consentimento_lgpd", getattr(self.instance, "consentimento_lgpd", False)) is not True:
-            raise serializers.ValidationError({"consentimento_lgpd": "O consentimento LGPD é obrigatório para menores de 18 anos."})
+
+        responsavel_novo = isinstance(attrs.get("responsavel"), dict) and (
+            self.instance is None or self.instance.responsavel is None
+        )
+        if responsavel_novo and not consentiu:
+            raise serializers.ValidationError({"consentimento_lgpd": MENSAGEM_LGPD})
         return attrs
 
-    def _persistir_responsavel(self, instance, dados):
+    def _persistir_responsavel(self, instance, dados, agora):
+        """Cria ou atualiza o responsável a partir dos dados aninhados."""
         if dados is serializers.empty:
             return instance.responsavel if instance else None
         if dados is None:
             return None
         responsavel = instance.responsavel if instance else None
         if responsavel is None:
-            return ResponsavelLegal.objects.create(**dados)
+            return Responsavel.objects.create(**dados, data_consentimento_lgpd=agora)
         for campo, valor in dados.items():
             setattr(responsavel, campo, valor)
         responsavel.save()
         return responsavel
 
     def create(self, validated_data):
-        validated_data.pop("is_menor", None)
+        validated_data.pop("consentimento_lgpd", None)
+        agora = timezone.now()
         dados_responsavel = validated_data.pop("responsavel", serializers.empty)
         if dados_responsavel is not serializers.empty:
-            validated_data["responsavel"] = self._persistir_responsavel(None, dados_responsavel)
-        validated_data["status"] = "PENDENTE"
+            validated_data["responsavel"] = self._persistir_responsavel(None, dados_responsavel, agora)
+        validated_data["status_aprovacao"] = StatusAprovacao.PENDENTE
         validated_data["ativo"] = True
+        validated_data["data_consentimento_lgpd"] = agora
         return Membro.objects.create(**validated_data)
 
     def update(self, instance, validated_data):
-        validated_data.pop("is_menor", None)
+        consentiu = validated_data.pop("consentimento_lgpd", False)
+        agora = timezone.now()
         dados_responsavel = validated_data.pop("responsavel", serializers.empty)
         if dados_responsavel is not serializers.empty:
-            validated_data["responsavel"] = self._persistir_responsavel(instance, dados_responsavel)
+            validated_data["responsavel"] = self._persistir_responsavel(instance, dados_responsavel, agora)
+        if consentiu and instance.data_consentimento_lgpd is None:
+            validated_data["data_consentimento_lgpd"] = agora
         for campo, valor in validated_data.items():
             setattr(instance, campo, valor)
         instance.save()
@@ -138,8 +159,10 @@ class MembroSerializer(serializers.ModelSerializer):
 
 
 class ResponsavelResumoSerializer(serializers.ModelSerializer):
+    nome = serializers.CharField(source="nome_completo", read_only=True)
+
     class Meta:
-        model = ResponsavelLegal
+        model = Responsavel
         fields = ["nome", "telefone"]
 
 
@@ -151,7 +174,7 @@ class MembroListagemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Membro
-        fields = ["id", "nome", "idade", "telefone", "pastoral", "status", "responsavel"]
+        fields = ["id", "nome", "idade", "telefone", "pastoral", "status_aprovacao", "ativo", "responsavel"]
 
     def get_idade(self, membro):
         return calcular_idade(membro.data_nascimento)
@@ -168,17 +191,9 @@ class EnviarAvisoSerializer(serializers.Serializer):
 
 
 class HomologarMembroSerializer(serializers.Serializer):
-    acao = serializers.ChoiceField(choices=["APROVAR", "REPROVAR"])
-    motivo = serializers.CharField(required=False, allow_blank=False, trim_whitespace=True)
+    APROVAR, RECUSAR = "APROVAR", "RECUSAR"
 
-    def validate(self, attrs):
-        if attrs["acao"] == "REPROVAR" and not attrs.get("motivo"):
-            raise serializers.ValidationError({"motivo": "Informe o motivo da reprovação."})
-        return attrs
-
-
-class DesativarMembroSerializer(serializers.Serializer):
-    motivo = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    acao = serializers.ChoiceField(choices=[APROVAR, RECUSAR])
 
 
 class AlterarPerfilSerializer(serializers.Serializer):

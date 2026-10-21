@@ -618,10 +618,8 @@
                   <input class="input" value="{{ fResp }}" onChange="{{ setResp }}" placeholder="Ex.: Carlos Oliveira">
                 </div>
                 <div>
-                  <label class="label">Vínculo</label>
-                  <select class="input" value="{{ fVinculo }}" onChange="{{ setVinculo }}">
-                    <option>Mãe</option><option>Pai</option><option>Avô / Avó</option><option>Tutor legal</option>
-                  </select>
+                  <label class="label">Data de nascimento do responsável</label>
+                  <input class="input num" value="{{ fRespNasc }}" onChange="{{ setRespNasc }}" placeholder="dd/mm/aaaa">
                 </div>
                 <div>
                   <label class="label">Telefone do responsável<span class="req">{{ respReq }}</span></label>
@@ -1087,16 +1085,14 @@
                 <h2 class="h2" style="margin-bottom:6px">Sua decisão</h2>
                 <sc-if value="{{ approveIdle }}">
                   <div>
-                    <p class="small" style="margin:0 0 18px;line-height:1.55">Ao aprovar, o responsável recebe as boas-vindas no WhatsApp e o membro entra no banco de voluntários. Recusar exige uma justificativa.</p>
+                    <p class="small" style="margin:0 0 18px;line-height:1.55">Ao aprovar, o responsável recebe as boas-vindas no WhatsApp e o membro entra no banco de voluntários. Ao recusar, o coordenador é avisado.</p>
                     <button class="btn btn-primary btn-lg btn-block" onClick="{{ doApprove }}"><span class="ic i-check"></span>Aprovar cadastro</button>
                     <button class="btn btn-danger-soft btn-block" onClick="{{ startReject }}" style="margin-top:8px;height:40px">Recusar</button>
                   </div>
                 </sc-if>
                 <sc-if value="{{ approveRejecting }}">
                   <div style="margin-top:12px">
-                    <label class="label">Justificativa da recusa<span class="req">*</span></label>
-                    <textarea class="input {{ errRejectCls }}" value="{{ rejectReason }}" onChange="{{ setRejectReason }}" placeholder="Ex.: formação ainda não concluída; retomar em novembro."></textarea>
-                    <sc-if value="{{ errReject }}"><div class="field-err"><span class="ic sm i-alert"></span>Escreva a justificativa. Ela vai para o histórico e para o coordenador.</div></sc-if>
+                    <p class="small" style="margin:0;line-height:1.55">Confirmar a recusa deste cadastro? O coordenador da pastoral será avisado.</p>
                     <div style="display:flex;gap:8px;margin-top:14px">
                       <button class="btn btn-secondary" onClick="{{ cancelReject }}" style="flex:1">Voltar</button>
                       <button class="btn btn-danger" onClick="{{ doReject }}" style="flex:1.4">Confirmar recusa</button>
@@ -1111,7 +1107,7 @@
                 </sc-if>
                 <sc-if value="{{ approveRejected }}">
                   <div style="margin-top:12px">
-                    <div class="note n-red"><span class="ic i-x"></span><div><b>Cadastro recusado.</b> A justificativa foi registrada e o coordenador foi avisado.</div></div>
+                    <div class="note n-red"><span class="ic i-x"></span><div><b>Cadastro recusado.</b> O coordenador da pastoral foi avisado.</div></div>
                     <button class="btn btn-primary btn-block" onClick="{{ nextPending }}" style="margin-top:12px">Próxima pendência<span class="ic sm i-chevron-right"></span></button>
                   </div>
                 </sc-if>
@@ -1457,7 +1453,7 @@ class Component extends DCLogic {
     userMenuOpen: false,
     loginEmail: 'coordenacao@santuariofatima.org', loginPass: '', loginError: false,
     fNome: '', fNasc: '', fTel: '', fPastoral: 'Pastoral dos Coroinhas',
-    fResp: '', fVinculo: 'Mãe', fRespTel: '', fConsent: false,
+    fResp: '', fRespNasc: '', fRespTel: '', fConsent: false,
     submitted: false, formSaved: false, formMode: 'new',
     approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false,
     approveQueue: [
@@ -1584,7 +1580,7 @@ class Component extends DCLogic {
       initials: this.init(m.name), pending: !!m.pending, inactive: !!m.inactive, active: !m.pending && !m.inactive,
       rowCls: m.inactive ? 'muted' : '', avatarCls: m.pending ? 'gold' : '',
       openDetail: () => this.setState({ screen: 'detail' }),
-      openEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: m.name, fNasc: '14/06/2017', fTel: m.tel, fResp: 'Carlos Oliveira', fRespTel: '(63) 98455-0091', fConsent: true }),
+      openEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: m.name, fNasc: '14/06/2017', fTel: m.tel, fResp: 'Carlos Oliveira', fRespNasc: '03/02/1984', fRespTel: '(63) 98455-0091', fConsent: true }),
       openAviso: () => this.setState({ avisoOpen: true, avisoTo: m.name, avisoPhone: m.tel, avisoVia: 'A partir da lista de membros', avisoText: '', avisoSent: false, avisoTried: false }),
       openApprove: () => this.setState({ screen: 'approve', role: 'Pároco', approveState: 'idle', approveIdx: 0 })
     }));
@@ -1655,7 +1651,7 @@ class Component extends DCLogic {
         { rf: 'RNF 1.3', device: 'Desktop', title: 'Perfil individual do membro', desc: 'Dados completos, histórico de serviço e log de acessos auditável.', who: 'Pároco / Coordenador / Admin', open: this.go('detail') }
       ] },
       { kicker: 'Prioridade média', tone: 'b-gold', items: [
-        { rf: 'RF 1.2', device: 'Desktop', title: 'Homologar cadastro pendente', desc: 'Dados do candidato, termo anexado e recusa com justificativa.', who: 'Pároco', open: () => this.setState({ screen: 'approve', approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false }) },
+        { rf: 'RF 1.2', device: 'Desktop', title: 'Homologar cadastro pendente', desc: 'Dados do candidato, termo anexado e recusa com confirmação.', who: 'Pároco', open: () => this.setState({ screen: 'approve', approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false }) },
         { rf: 'RF 4.2 · 4.6', device: 'Desktop', title: 'Missa de última hora', desc: 'Celebração esporádica e convocação direta por WhatsApp.', who: 'Pároco / Admin', open: this.go('lastminute') },
         { rf: 'RF 5.5', device: 'Mobile', title: 'Escala pública do membro', desc: 'Dias em que está escalado, sem login — inclui estado vazio.', who: 'Membro / Responsável legal', open: this.go('escala') },
         { rf: 'RF 2.1 · 2.2', device: 'Desktop', title: 'Gerenciar perfis de acesso', desc: 'Promover membro a coordenador e rebaixar coordenador.', who: 'Pároco', open: this.go('roles') }
@@ -1851,18 +1847,18 @@ class Component extends DCLogic {
       setPastoral: e => this.setState({ pastoral: e.target.value }),
       goLauncher: this.go('launcher'), goMembers: this.go('members'), goEscala: this.go('escala'),
       goCiencia: this.go('ciencia'), goDispo: this.go('dispo'),
-      goMemberFormNew: () => this.setState({ screen: 'form', formMode: 'new', submitted: false, formSaved: false, fNome: '', fNasc: '', fTel: '', fResp: '', fRespTel: '', fConsent: false }),
-      goMemberFormEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: 'Lucas Oliveira Prado', fNasc: '14/06/2017', fTel: '(63) 98411-2233', fResp: 'Carlos Oliveira', fRespTel: '(63) 98455-0091', fConsent: true }),
+      goMemberFormNew: () => this.setState({ screen: 'form', formMode: 'new', submitted: false, formSaved: false, fNome: '', fNasc: '', fTel: '', fResp: '', fRespNasc: '', fRespTel: '', fConsent: false }),
+      goMemberFormEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: 'Lucas Oliveira Prado', fNasc: '14/06/2017', fTel: '(63) 98411-2233', fResp: 'Carlos Oliveira', fRespNasc: '03/02/1984', fRespTel: '(63) 98455-0091', fConsent: true }),
       loginEmail: s.loginEmail, loginPass: s.loginPass, loginError: s.loginError,
       setLoginEmail: e => this.setState({ loginEmail: e.target.value }),
       setLoginPass: e => this.setState({ loginPass: e.target.value, loginError: false }),
       doLogin: () => { if (!s.loginPass) this.setState({ loginError: true }); else this.setState({ screen: 'members', loginError: false }); },
       formTitle: s.formMode === 'edit' ? 'Editar dados do membro' : 'Cadastrar novo membro',
       formBreadcrumb: s.formMode === 'edit' ? 'Editar membro' : 'Novo cadastro',
-      fNome: s.fNome, fNasc: s.fNasc, fTel: s.fTel, fPastoral: s.fPastoral, fResp: s.fResp, fVinculo: s.fVinculo, fRespTel: s.fRespTel, fConsent: s.fConsent,
+      fNome: s.fNome, fNasc: s.fNasc, fTel: s.fTel, fPastoral: s.fPastoral, fResp: s.fResp, fRespNasc: s.fRespNasc, fRespTel: s.fRespTel, fConsent: s.fConsent,
       setNome: e => this.setState({ fNome: e.target.value }), setNasc: e => this.setState({ fNasc: e.target.value }),
       setTel: e => this.setState({ fTel: e.target.value }), setFPastoral: e => this.setState({ fPastoral: e.target.value }),
-      setResp: e => this.setState({ fResp: e.target.value }), setVinculo: e => this.setState({ fVinculo: e.target.value }),
+      setResp: e => this.setState({ fResp: e.target.value }), setRespNasc: e => this.setState({ fRespNasc: e.target.value }),
       setRespTel: e => this.setState({ fRespTel: e.target.value }), setConsent: e => this.setState({ fConsent: e.target.checked }),
       isMenor, isMaior: !isMenor, respReq: isMenor ? '*' : '',
       idadeHint: idade === null ? 'Define a obrigatoriedade do responsável legal' : idade + ' anos — ' + (isMenor ? 'menor sob tutela' : 'maior de idade'),
@@ -1904,7 +1900,7 @@ class Component extends DCLogic {
       doApprove: () => this.setState({ approveState: 'done' }),
       startReject: () => this.setState({ approveState: 'rejecting', rejectTried: false }),
       cancelReject: () => this.setState({ approveState: 'idle' }),
-      doReject: () => { if (!this.state.rejectReason.trim()) this.setState({ rejectTried: true }); else this.setState({ approveState: 'rejected' }); },
+      doReject: () => this.setState({ approveState: 'rejected' }),
       nextPending: () => this.setState(st => {
         const next = st.approveIdx + 1;
         if (next >= st.approveQueue.length) return { approveState: 'queueDone', approveIdx: next };

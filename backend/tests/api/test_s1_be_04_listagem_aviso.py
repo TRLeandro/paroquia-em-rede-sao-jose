@@ -1,8 +1,8 @@
 """#S1-BE-04 — Listagem de Membros por Pastoral, Filtros de Status e Disparo de Aviso Individual.
 
 Contrato:
-  GET  /api/membros/?pastoral_id=1&status=ATIVO&search=Maria
-       -> {count, results[{id, nome, idade, telefone, pastoral, status, responsavel{nome, telefone}}]}
+  GET  /api/membros/?pastoral_id=1&status_aprovacao=APROVADO&ativo=true&search=Maria
+       -> {count, results[{id, nome, idade, telefone, pastoral, status_aprovacao, ativo, responsavel{nome, telefone}}]}
   POST /api/membros/{id}/enviar-aviso/  {mensagem}
        -> {status: ENVIADO, destinatario, enviado_para_responsavel}
 Critérios de aceite:
@@ -31,7 +31,8 @@ class ListarMembrosTest(BaseAPITest):
         r = self.cliente(self.padre).get("/api/membros/", {"search": "Maria"})
         self.assertCampos(r.data, "count", "results")
         item = r.data["results"][0]
-        self.assertCampos(item, "id", "nome", "idade", "telefone", "pastoral", "status", "responsavel")
+        self.assertCampos(item, "id", "nome", "idade", "telefone", "pastoral", "status_aprovacao", "ativo",
+                          "responsavel")
         self.assertEqual(item["pastoral"], "Coroinhas")
         self.assertEqual(item["responsavel"]["telefone"], "+5563999990002")
 
@@ -55,11 +56,23 @@ class ListarMembrosTest(BaseAPITest):
         r = self.cliente(self.coord).get(f"/api/membros/{self.lucas.pk}/")
         self.assertStatus(r, 403, 404)
 
+    @issue("uc1.4-rn-06")
+    def test_padre_ve_detalhe_de_qualquer_pastoral(self):
+        r = self.cliente(self.padre).get(f"/api/membros/{self.lucas.pk}/")
+        self.assertStatus(r, 200)
+        self.assertEqual(r.data["nome"], "Lucas Lima")
+
     def test_filtro_pastoral(self):
         self.assertEqual(self.nomes(self.padre, pastoral_id=self.aco.pk), ["Lucas Lima"])
 
-    def test_filtro_status(self):
-        self.assertEqual(self.nomes(self.padre, status=f.PENDENTE), ["João Victor"])
+    def test_filtro_status_aprovacao(self):
+        self.assertEqual(self.nomes(self.padre, status_aprovacao=f.PENDENTE), ["João Victor"])
+
+    def test_filtro_ativo(self):
+        self.lucas.ativo = False
+        self.lucas.save()
+        self.assertEqual(self.nomes(self.padre, ativo="false"), ["Lucas Lima"])
+        self.assertEqual(self.nomes(self.padre, ativo="true"), ["João Victor", "Maria Eduarda"])
 
     def test_busca_por_nome(self):
         self.assertEqual(self.nomes(self.padre, search="lima"), ["Lucas Lima"])
