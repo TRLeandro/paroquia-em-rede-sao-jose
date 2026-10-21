@@ -1,7 +1,19 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from .views import AlterarPerfilView, DefinirSenhaView, LoginView, RecuperarSenhaView, UsuarioLogadoView
+from .views import (
+    AlterarPerfilView,
+    DefinirSenhaView,
+    DesativarMembroView,
+    EnviarAvisoMembroView,
+    HomologarMembroView,
+    LoginView,
+    MembroCriacaoView,
+    MembroView,
+    PastoralDetailView,
+    PastoralListCreateView,
+    RecuperarSenhaView,
+)
 
 urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="auth-login"),
@@ -10,4 +22,11 @@ urlpatterns = [
     path("auth/recuperar-senha/", RecuperarSenhaView.as_view(), name="auth-recuperar-senha"),
     path("auth/definir-senha/", DefinirSenhaView.as_view(), name="auth-definir-senha"),
     path("pessoas/<int:pk>/alterar-perfil/", AlterarPerfilView.as_view(), name="pessoa-alterar-perfil"),
+    path("pastorais/", PastoralListCreateView.as_view(), name="pastoral-lista-criacao"),
+    path("pastorais/<int:pk>/", PastoralDetailView.as_view(), name="pastoral-detalhe"),
+    path("membros/", MembroCriacaoView.as_view(), name="membro-criacao"),
+    path("membros/<int:pk>/", MembroView.as_view(), name="membro-detalhe"),
+    path("membros/<int:pk>/homologar/", HomologarMembroView.as_view(), name="membro-homologar"),
+    path("membros/<int:pk>/desativar/", DesativarMembroView.as_view(), name="membro-desativar"),
+    path("membros/<int:pk>/enviar-aviso/", EnviarAvisoMembroView.as_view(), name="membro-enviar-aviso"),
 ]
