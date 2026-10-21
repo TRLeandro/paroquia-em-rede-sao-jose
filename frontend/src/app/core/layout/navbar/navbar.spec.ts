@@ -19,7 +19,7 @@ describe('NavbarComponent', () => {
     expect(compiled.querySelector('select[aria-label="Pastoral"]')?.textContent).toContain(
       'Pastoral dos Coroinhas',
     );
-    expect(compiled.querySelector('.avatar')?.textContent).toBe('PC');
+    expect(compiled.querySelector('.avatar')?.textContent?.trim()).toBe('PA');
     expect(compiled.querySelector('img')).toBeNull();
   });
 

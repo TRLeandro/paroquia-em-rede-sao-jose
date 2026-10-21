@@ -1,6 +1,267 @@
-<app-page-placeholder
-  title="Homologação Pastoral e Escalas"
-  description="Fluxo exclusivo do Pároco para aprovação formal de novos voluntários da paróquia e homologação final das escalas mensais antes da publicação."
-  icon="verified"
-  sprintIssue="Sprint 1 (#S1-FE-03) e Sprint 3 (#S3-FE-03)"
+<div class="page-container">
+  @if (!isParoco()) {
+    <!-- Estado Não-Pároco (Bloqueio / Acesso Restrito) -->
+    <div class="empty-state-card">
+      <div class="empty-state-icon">
+        <span class="icon lg i-lock"></span>
+      </div>
+      <h1 class="empty-state-title">Só o pároco homologa cadastros</h1>
+      <p class="empty-state-desc">
+        Com o perfil <b>{{ papelAtual() }}</b> você pode cadastrar e enviar voluntários para análise, mas a aprovação formal e inclusão definitiva nas escalas é exclusiva do Pároco.
+      </p>
+      <button type="button" class="btn btn-primary" (click)="simularParoco()">
+        Simular perfil Pároco
+      </button>
+    </div>
+  } @else {
+    <!-- Tela do Pároco: Homologação -->
+    <div class="crumb">
+      <a routerLink="/membros" class="crumb-link">Membros</a>
+      <span class="icon sm i-chevron-right" aria-hidden="true"></span>
+      <span class="crumb-current">Homologação</span>
+    </div>
+
+    <div class="page-hd">
+      <div>
+        <h1 class="page-title">Homologar cadastro</h1>
+        <p class="page-subtitle">Novos voluntários só entram nas escalas depois da sua aprovação.</p>
+      </div>
+
+      @if (!filaVazia()) {
+        <div class="queue-counter">
+          <span class="queue-text">
+            Pendência <b class="num text-ink">{{ indiceAtual() + 1 }}</b> de <span class="num">{{ totalPendentes() }}</span>
+          </span>
+          <div class="progress-bars" aria-hidden="true">
+            @for (p of filaPendentes(); track p.id; let i = $index) {
+              <span
+                class="bar-dot"
+                [class.bar-dot-active]="i === indiceAtual()"
+                [class.bar-dot-passed]="i < indiceAtual()"
+              ></span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (filaVazia()) {
+      <!-- Fila Concluída / Sem Pendências -->
+      <div class="panel panel-padded text-center empty-queue">
+        <div class="note note-navy max-w-md mx-auto">
+          <span class="icon lg i-check"></span>
+          <div class="text-left">
+            <b>Fila de homologação concluída!</b>
+            <p class="mt-1">Não há mais cadastros pendentes de validação no momento. Todos os voluntários aptos já foram alocados.</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-secondary mt-4" (click)="voltarParaMembros()">
+          Voltar para membros
+        </button>
+      </div>
+    } @else if (membroAtual(); as m) {
+      <div class="homolog-layout">
+        <!-- Coluna Esquerda: Dados Completos do Voluntário -->
+        <div class="homolog-main">
+          <div class="panel">
+            <div class="panel-hd-voluntario">
+              <div class="avatar lg avatar-gold">
+                {{ obterIniciais(m.nome) }}
+              </div>
+              <div class="voluntario-header-info">
+                <div class="voluntario-title-row">
+                  <h2 class="voluntario-name">{{ m.nome }}</h2>
+                  <span class="badge badge-gold">
+                    <span class="badge-dot"></span> Aguardando homologação
+                  </span>
+                </div>
+                <div class="voluntario-sub-info">
+                  Cadastrado por {{ m.cadastradoPor || 'Coordenação da Pastoral' }} em {{ m.dataCadastro }}
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-bd">
+              <dl class="kv-grid">
+                <div class="kv-item">
+                  <dt class="kv-label">Nome completo</dt>
+                  <dd class="kv-value">{{ m.nome }}</dd>
+                </div>
+                <div class="kv-item">
+                  <dt class="kv-label">Data de nascimento</dt>
+                  <dd class="kv-value num">
+                    {{ m.dataNascimento }} ({{ m.idade }} anos)
+                  </dd>
+                </div>
+                <div class="kv-item">
+                  <dt class="kv-label">Pastoral pretendida</dt>
+                  <dd class="kv-value">{{ m.pastoral }}</dd>
+                </div>
+                <div class="kv-item">
+                  <dt class="kv-label">Responsável legal</dt>
+                  <dd class="kv-value">
+                    @if (m.responsavel) {
+                      {{ m.responsavel.nome }} ({{ m.responsavel.vinculo }})
+                    } @else {
+                      <span class="text-muted">Maior de idade — contato próprio</span>
+                    }
+                  </dd>
+                </div>
+                <div class="kv-item">
+                  <dt class="kv-label">Telefone de contato</dt>
+                  <dd class="kv-value num">
+                    {{ m.responsavel?.telefone || m.telefone || '(63) 99877-1234' }}
+                  </dd>
+                </div>
+                <div class="kv-item">
+                  <dt class="kv-label">Formação concluída</dt>
+                  <dd class="kv-value">
+                    {{ m.formacaoConcluida || 'Sim — formação inicial paroquial' }}
+                  </dd>
+                </div>
+              </dl>
+
+              <hr class="divider" />
+
+              <div class="doc-section">
+                <h3 class="doc-title">Termo de consentimento LGPD</h3>
+                <div class="doc-card">
+                  <div class="doc-badge-pdf">PDF</div>
+                  <div class="doc-meta">
+                    <div class="doc-name">{{ m.termoConsentimento.nomeDocumento || 'termo-consentimento-assinado.pdf' }}</div>
+                    <div class="doc-desc">
+                      {{ m.termoConsentimento.infoDocumento || 'Assinado pelo responsável legal · ' + m.dataCadastro + ' · 240 KB' }}
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="abrirTermo()">
+                    <span class="icon sm i-eye"></span>
+                    Visualizar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Coluna Direita: Caixa de Decisão do Pároco -->
+        <aside class="homolog-aside">
+          <div class="panel panel-padded">
+            <h2 class="decision-title">Sua decisão pastoral</h2>
+
+            <!-- Estado 1: Idle (Aprovar em 1 clique ou Recusar) -->
+            @if (estadoDecisao() === 'idle') {
+              <div>
+                <p class="decision-text">
+                  Ao aprovar, o responsável recebe as boas-vindas no WhatsApp e o membro entra no banco de voluntários. Recusar exige uma justificativa.
+                </p>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-block btn-lg"
+                  (click)="aprovarCadastro()"
+                >
+                  <span class="icon sm i-check"></span>
+                  Aprovar cadastro
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-danger-soft btn-block mt-2"
+                  (click)="iniciarRecusa()"
+                >
+                  Recusar
+                </button>
+              </div>
+            }
+
+            <!-- Estado 2: Justificativa de Recusa -->
+            @if (estadoDecisao() === 'recusando') {
+              <div class="mt-2">
+                <label for="campo-justificativa" class="form-label">
+                  Justificativa da recusa <span class="req">*</span>
+                </label>
+                <textarea
+                  id="campo-justificativa"
+                  class="input textarea-field"
+                  [ngModel]="justificativaRecusa()"
+                  (ngModelChange)="justificativaRecusa.set($event)"
+                  placeholder="Ex.: formação pastoral ainda não concluída; retomar contato em novembro."
+                ></textarea>
+                @if (erroJustificativa()) {
+                  <div class="field-err">
+                    <span class="icon sm i-alert"></span>
+                    Escreva a justificativa. Ela vai para o histórico e para a coordenação.
+                  </div>
+                }
+
+                <div class="action-row mt-3">
+                  <button type="button" class="btn btn-secondary flex-1" (click)="cancelarRecusa()">
+                    Voltar
+                  </button>
+                  <button type="button" class="btn btn-danger flex-1-5" (click)="confirmarRecusa()">
+                    Confirmar recusa
+                  </button>
+                </div>
+              </div>
+            }
+
+            <!-- Estado 3: Aprovado com Sucesso -->
+            @if (estadoDecisao() === 'aprovado') {
+              <div class="mt-2">
+                <div class="note note-green">
+                  <span class="icon lg i-check"></span>
+                  <div>
+                    <b>Cadastro homologado!</b>
+                    <p class="mt-1">
+                      {{ m.nome }} agora está no banco de voluntários e as boas-vindas foram enviadas ao WhatsApp.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-block mt-3"
+                  (click)="proximaPendencia()"
+                >
+                  Próxima pendência
+                  <span class="icon sm i-chevron-right"></span>
+                </button>
+              </div>
+            }
+
+            <!-- Estado 4: Recusado com Registro -->
+            @if (estadoDecisao() === 'recusado') {
+              <div class="mt-2">
+                <div class="note note-red">
+                  <span class="icon lg i-x"></span>
+                  <div>
+                    <b>Cadastro recusado.</b>
+                    <p class="mt-1">A justificativa foi registrada e a coordenação da pastoral foi notificada.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-block mt-3"
+                  (click)="proximaPendencia()"
+                >
+                  Próxima pendência
+                  <span class="icon sm i-chevron-right"></span>
+                </button>
+              </div>
+            }
+          </div>
+
+          <div class="exclusive-notice">
+            <span class="icon sm i-lock"></span>
+            <span>Homologar é exclusivo do pároco. Coordenadores só enviam a proposta.</span>
+          </div>
+        </aside>
+      </div>
+    }
+  }
+</div>
+
+<!-- Modal LGPD para Leitura do Termo Anexado -->
+<app-lgpd-modal
+  [aberto]="modalTermoAberto()"
+  (fechar)="fecharTermo()"
+  (confirmar)="fecharTermo()"
 />

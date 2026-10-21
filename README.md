@@ -105,4 +105,3 @@ Consulte o planejamento de desenvolvimento dividido entre **Backend** e **Fronte
 
 ---
 *Este documento é uma síntese baseada no PRD (Product Requirements Document).*
-FAZ O L 

@@ -19,8 +19,29 @@ export const routes: Routes = [
       },
       {
         path: 'membros',
-        loadComponent: () => import('./features/membros/membros').then((m) => m.MembrosComponent),
-        data: { breadcrumb: 'Membros' },
+        children: [
+          {
+            path: '',
+            loadComponent: () => import('./features/membros/membros').then((m) => m.MembrosComponent),
+            data: { breadcrumb: 'Membros' },
+          },
+          {
+            path: 'novo',
+            loadComponent: () =>
+              import('./features/membros/cadastro-membro/cadastro-membro').then(
+                (m) => m.CadastroMembroComponent
+              ),
+            data: { breadcrumb: 'Novo membro' },
+          },
+          {
+            path: ':id/editar',
+            loadComponent: () =>
+              import('./features/membros/cadastro-membro/cadastro-membro').then(
+                (m) => m.CadastroMembroComponent
+              ),
+            data: { breadcrumb: 'Editar membro' },
+          },
+        ],
       },
       {
         path: 'escalas',
