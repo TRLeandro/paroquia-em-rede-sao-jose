@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-for (const width of [390, 1440]) {
+for (const width of [360, 390, 480, 1440]) {
   test(`promoção, múltiplos coordenadores, rebaixamento e foco em ${width}px`, async ({
     page,
   }, testInfo) => {

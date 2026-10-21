@@ -138,8 +138,8 @@ locais. O caminho não é usado na configuração padrão da CI.
 5. Promover uma pessoa com conta administrativa existente e depois retirar a
    coordenação: seu perfil original deve continuar presente. Cancelar o diálogo
    deve preservar os dados.
-6. Conferir login/recuperação em 360, 390, 768 e 1440px; conferir perfis em desktop
-   e celular, teclado e restauração de foco dos diálogos.
+6. Conferir login/recuperação/definição de senha em 360, 390, 480, 768 e 1440px;
+   conferir perfis em desktop e celular, teclado e restauração de foco dos diálogos.
 7. Rodar a suíte HTTP para renovar token, encerrar refresh inválido e confirmar
    que falha da API aparece como erro, sem login simulado.
 

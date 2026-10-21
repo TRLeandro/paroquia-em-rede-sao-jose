@@ -13,7 +13,7 @@ test('login por teclado e recuperação de senha', async ({ page }) => {
   await page.getByRole('link', { name: 'Voltar ao login' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
-for (const width of [360, 390, 768, 1440]) {
+for (const width of [360, 390, 480, 768, 1440]) {
   for (const route of ['/login', '/recuperar-senha', '/definir-senha?uid=MQ&token=exemplo']) {
     test(`${route} responsivo em ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
