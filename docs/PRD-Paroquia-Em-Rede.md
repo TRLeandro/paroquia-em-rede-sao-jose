@@ -63,8 +63,9 @@ graph TD
 
 1. **Pároco (Acesso Administrativo Global):**
    * Visualização integrada de todas as pastorais do Santuário.
-   * **Homologação Pastoral de Membros:** aprovação ou reprovação dos cadastros de novos voluntários submetidos pelos coordenadores, garantindo a validação pastoral antes da habilitação para escalas.
+   * **Homologação Pastoral de Membros:** aprovação ou recusa dos cadastros de novos voluntários submetidos pelos coordenadores, garantindo a validação pastoral antes da habilitação para escalas.
    * Visualização de membros, calendário, missas e escalas.
+   * **Desativação de membros** de qualquer pastoral (o Coordenador não desativa).
    * Aprovação e ajuste final do Calendário de Celebrações mensal (pode editar e cadastrar celebrações antes de aprovar).
    * Edição de dados de celebrações, missas e escalas.
    * **Missa de última hora:** criação de missa esporádica fora do calendário aprovado e convocação direta de membros para servir nela.
@@ -73,7 +74,7 @@ graph TD
 
 2. **Coordenador de Pastoral (Acesso Administrativo Setorial):**
    * Cadastro e manutenção de dados de membros da sua própria pastoral (incluindo dados de pais/responsáveis legais e consentimento LGPD), que ingressam como pendentes de validação pelo Pároco.
-   * **Lista de membros por pastoral:** visualização dos membros separados por pastoral (Coroinhas / Acólitos) com dados pessoais (nome, idade, telefone, telefone do responsável) e ações: visualizar membro, editar dados, desativar membro e enviar aviso.
+   * **Lista de membros por pastoral:** visualização dos membros separados por pastoral (Coroinhas / Acólitos) com dados pessoais (nome, idade, telefone, telefone do responsável) e ações: visualizar membro, editar dados e enviar aviso (a desativação é exclusiva do Pároco e do Administrador).
    * Criação do Calendário de Celebrações mensal e manutenção da grade recorrente de celebrações, com parametrização de servidores por tipo de missa.
    * Revisão e ajuste do Calendário antes do envio ao Padre.
    * Visualização das disponibilidades recebidas por missa; revisão, edição manual (adicionar ou remover membros à força) e validação da Escala Prévia gerada automaticamente por rodízio e desempate cronológico.
@@ -89,6 +90,7 @@ graph TD
    * Os **Responsáveis Legais** possuem exatamente as mesmas permissões dos membros voluntários.
 
 4. **Administrador do Sistema (Acesso Técnico Total):**
+   * Pode executar todas as funcionalidades do sistema, inclusive as do Pároco e as do Coordenador em qualquer pastoral.
    * Acesso total ao CRUD de membros, celebrações e missas.
    * Gerenciamento de credenciais administrativas e perfis de acesso.
    * Monitoramento de logs de integração com a API do WhatsApp e filas de mensageria.
@@ -161,7 +163,7 @@ A especificação funcional a seguir consolida o levantamento de contexto, as en
 | **U.C 1.2** | Aprovar Cadastro de Usuários | O sistema deve permitir que o pároco aprove o cadastro de usuários realizado pelos coordenadores da pastoral |
 | **U.C 1.3** | Editar Usuários | O sistema deve permitir que admins e coordenadores editem os dados de usuários |
 | **U.C 1.4** | Visualizar Usuários | O sistema deve permitir que somente o pároco, coordenadores e admins visualizem todos os usuários, em lista separada por pastoral (Coroinhas / Acólitos), exibindo nome, idade, telefone e telefone do responsável, com ações de visualizar, editar, desativar e enviar aviso |
-| **U.C 1.5** | Desativar Usuários | O sistema deve permitir que admins e coordenadores desativem usuários e membros |
+| **U.C 1.5** | Desativar Usuários | O sistema deve permitir que o pároco e os admins desativem membros |
 | **U.C 1.6** | Enviar Aviso a Membro | O sistema deve permitir que coordenadores e admins enviem um aviso individual a um membro a partir da lista de membros |
 
 ### RF 2 - Gerenciar Perfis de Acesso

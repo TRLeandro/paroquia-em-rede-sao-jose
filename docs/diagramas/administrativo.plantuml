@@ -16,6 +16,7 @@ class Pessoa {
     - telefone: String
     - dataNascimento: LocalDate
     - ativo: boolean
+    - dataConsentimentoLgpd: LocalDateTime
 }
 
 class Usuario {

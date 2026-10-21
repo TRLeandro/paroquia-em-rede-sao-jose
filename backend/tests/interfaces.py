@@ -23,7 +23,7 @@ CAMINHOS = {
     "Usuario": ("administrativo.models.Usuario", "S1-BE-02", "ISSUE"),
     "ConflitoDeVersao": ("administrativo.models.ConflitoDeVersao", "S1-BE-02", "PROPOSTA"),
     "Membro": ("administrativo.models.Membro", "S1-BE-03", "ISSUE"),
-    "ResponsavelLegal": ("administrativo.models.ResponsavelLegal", "S1-BE-03", "ISSUE"),
+    "Responsavel": ("administrativo.models.Responsavel", "S1-BE-03", "DIAGRAMA"),
     "CalendarioLiturgico": ("administrativo.models.CalendarioLiturgico", "S2-BE-01", "ISSUE"),
     "ConfiguracaoTipoMissa": ("administrativo.models.ConfiguracaoTipoMissa", "S2-BE-02", "ISSUE"),
     "Missa": ("administrativo.models.Missa", "S2-BE-02", "ISSUE"),
