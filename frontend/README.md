@@ -62,11 +62,13 @@ npm run build
 
 Acesso administrativo: `/login`. Recuperação: `/recuperar-senha`. O link enviado
 por e-mail abre `/definir-senha?uid=...&token=...` para criar ou redefinir a senha,
-com confirmação, validação pela API e retorno ao login. Pároco e Admin
-acessam `/perfis`, promovem pessoas ativas e retiram o perfil de coordenadores.
+com confirmação, validação pela API e retorno ao login. Somente o Pároco
+acessa `/perfis`, promove pessoas ativas e retira o perfil de coordenadores,
+conforme UC2.1/RN-13. Admin mantém acesso à homologação, mas não à gestão de perfis.
 Pessoas sem conta precisam de e-mail para receber o link de criação de senha.
 Uma pastoral pode ter vários coordenadores; outros perfis são preservados ao
-retirar a coordenação. Ninguém altera o próprio perfil. O mock mantém alterações
+retirar a coordenação. Retirar o último Coordenador ativo da pastoral exige
+confirmação adicional; cancelar preserva os dados. Ninguém altera o próprio perfil. O mock mantém alterações
 durante a execução; recarregar reinicia os dados fictícios. Nenhum e-mail real é
 enviado, e novas contas do mock continuam sem senha utilizável.
 
@@ -81,20 +83,33 @@ Sessões mock e HTTP usam chaves diferentes: `paroquia.auth.v1.mock` e
 não é salva. O logout é local e sincronizado entre abas. Preferências de layout
 são preservadas. Se o storage estiver indisponível, a sessão vive em memória.
 `localStorage` é acessível por JavaScript e não protege tokens contra XSS.
+O build de produção gera uma CSP estrita com `security.autoCsp`, sem liberar
+`unsafe-eval`, para reduzir a execução de scripts injetados. Essa mitigação não
+torna o localStorage inacessível ao JavaScript autorizado.
 Guards e botões ocultos não substituem autorização do servidor.
 
 O [contrato de integração](../docs/contracts/frontend-auth.md) descreve os
 campos dos endpoints existentes no Django. `/auth/me/` valida a sessão e fornece
 a identidade e os perfis atuais para restauração e refresh, rejeitando contas
-removidas e pessoas inativas. `/pessoas/` e `/pastorais/` ficam para implementação
-futura do backend; as listagens de perfis ainda dependem dessas duas rotas e são
-validadas com mock e HTTP simulado. A identidade usa `nome_completo` e `perfis[]`, com valores
+removidas e pessoas inativas. `/pastorais/` já existe; falta `/pessoas/` no backend.
+A tela trata a ausência da listagem com mensagem de indisponibilidade e nova
+tentativa, sem exibir listas vazias ou permitir alterações com dados antigos.
+`/membros/` não oferece a identidade e os perfis necessários para substituir
+`/pessoas/`. Os fluxos são validados com mock e HTTP simulado.
+A identidade usa `nome_completo` e `perfis[]`, com valores
 `PAROCO`, `ADMINISTRADOR` e `COORDENADOR`. Alterações usam o id da Pessoa e
 `acao: PROMOVER|REBAIXAR`; o id de Usuario não substitui o id da Pessoa.
 A tela pública de definição de senha consome a API já existente no backend;
 erros de link inválido/expirado e de senha são exibidos com opção de nova recuperação.
 O mock não emite nem aceita links de definição de senha; esse fluxo é validado
 na suíte HTTP e nos testes de backend.
+
+A integração real ainda depende de corrigir a referência sem import de
+`UsuarioLogadoView` em `backend/administrativo/urls.py` e disponibilizar a
+listagem de pessoas. Também permanecem no servidor: a restrição de alteração
+de perfis a Pároco, motivo de rebaixamento, notificações WhatsApp e suspensão de
+escalas sem Coordenador. O frontend não apresenta esses itens como concluídos;
+o [contrato de integração](../docs/contracts/frontend-auth.md) detalha os limites.
 
 ## Testes de autenticação e perfis
 
@@ -132,12 +147,15 @@ locais. O caminho não é usado na configuração padrão da CI.
 3. Solicitar recuperação para e-mail conhecido e desconhecido: a confirmação
    deve ser a mesma. Abrir o link recebido, confirmar a nova senha e entrar com
    ela. Conferir também link incompleto, expirado e senha recusada pelo servidor.
-4. Como Pároco ou Admin, promover Maria para Coroinhas informando seu e-mail:
+4. Como Pároco, promover Maria para Coroinhas informando seu e-mail:
    Mateus deve continuar coordenador. Retirar a coordenação de Maria deve manter
    sua Pessoa e remover a conta quando não houver outros perfis.
 5. Promover uma pessoa com conta administrativa existente e depois retirar a
    coordenação: seu perfil original deve continuar presente. Cancelar o diálogo
    deve preservar os dados.
+   Retirar Mateus quando ele for o único Coordenador ativo deve exigir confirmação
+   adicional. Como Admin ou Coordenador, `/perfis` deve retornar ao painel sem
+   oferecer atalhos ou ações de promoção/rebaixamento.
 6. Conferir login/recuperação/definição de senha em 360, 390, 480, 768 e 1440px;
    conferir perfis em desktop e celular, teclado e restauração de foco dos diálogos.
 7. Rodar a suíte HTTP para renovar token, encerrar refresh inválido e confirmar

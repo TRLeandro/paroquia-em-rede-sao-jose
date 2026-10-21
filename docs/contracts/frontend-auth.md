@@ -2,9 +2,9 @@
 
 Os contratos existentes seguem `backend/administrativo/serializers.py`, `models.py`
 e `urls.py`. Os adaptadores HTTP, mocks e testes do frontend usam esses campos
-e valores. O backend fornece a identidade atual em `/auth/me/` para restauração
-e refresh da sessão. As extensões de listagem abaixo ficam para implementação
-futura do backend.
+e valores. A identidade atual em `/auth/me/` é necessária para restauração
+e refresh da sessão. A listagem de pessoas abaixo fica para implementação
+futura do backend; as pendências de integração estão descritas ao final.
 
 ## Identidade e permissões
 
@@ -19,33 +19,36 @@ são intercambiáveis.
 
 ## Endpoints existentes no backend
 
-| Método e rota                                    | Entrada                                                       | Resposta de sucesso                                         |
-| ------------------------------------------------ | ------------------------------------------------------------- | ----------------------------------------------------------- |
-| POST `/api/auth/login/`                          | `{email,password}`                                            | `{access,refresh,user:AuthUser}`                            |
-| GET `/api/auth/me/`                              | Bearer access de usuário autenticado                           | `AuthUser`, com os perfis atuais do banco                   |
-| POST `/api/auth/refresh/`                        | `{refresh}`                                                   | `{access}` (o frontend também aceita `refresh` rotacionado) |
-| POST `/api/auth/recuperar-senha/`                | `{email}`                                                     | `{detail}`, genérico para conta conhecida ou desconhecida   |
-| POST `/api/auth/definir-senha/`                  | `{uid,token,password}`                                        | `{detail}`; link inválido ou senha recusada retorna 400      |
-| PATCH `/api/pessoas/{pessoa_id}/alterar-perfil/` | `{acao:"PROMOVER",pastoral_id,email?}` ou `{acao:"REBAIXAR"}` | `{id,nome_completo,perfis,pastoral_id}`; `id` é o da Pessoa |
+| Método e rota                                    | Entrada                                                       | Resposta de sucesso                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| POST `/api/auth/login/`                          | `{email,password}`                                            | `{access,refresh,user:AuthUser}`                                                      |
+| GET `/api/auth/me/`                              | Bearer access de usuário autenticado                          | `AuthUser`, com os perfis atuais do banco                                             |
+| POST `/api/auth/refresh/`                        | `{refresh}`                                                   | `{access}` (o frontend também aceita `refresh` rotacionado)                           |
+| POST `/api/auth/recuperar-senha/`                | `{email}`                                                     | `{detail}`, genérico para conta conhecida ou desconhecida                             |
+| POST `/api/auth/definir-senha/`                  | `{uid,token,password}`                                        | `{detail}`; link inválido ou senha recusada retorna 400                               |
+| GET `/api/pastorais/`                            | Bearer access                                                 | Array de `{id,nome,data_cadastro,data_atualizacao,version}`; a tela usa `id` e `nome` |
+| PATCH `/api/pessoas/{pessoa_id}/alterar-perfil/` | `{acao:"PROMOVER",pastoral_id,email?}` ou `{acao:"REBAIXAR"}` | `{id,nome_completo,perfis,pastoral_id}`; `id` é o da Pessoa                           |
 
 ## Endpoints pendentes no backend
 
-O frontend está preparado para consumir as extensões abaixo. Elas ainda não
-existem no backend desta branch e são simuladas pelos mocks e testes HTTP.
+O frontend está preparado para consumir a extensão abaixo. Ela ainda não
+existe no backend desta branch e é simulada pelos mocks e testes HTTP.
 
-| Método e rota         | Autorização esperada                 | Resposta esperada                                                                                 |
-| --------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| GET `/api/pessoas/`   | Bearer access de Pároco/Admin        | Array de `{id,nome_completo,ativo,usuario}`; `usuario` é `AuthUser` ou `null`; `id` é o da Pessoa |
-| GET `/api/pastorais/` | Bearer access de Pároco/Admin        | Array de `{id,nome}`                                                                              |
+| Método e rota       | Autorização esperada    | Resposta esperada                                                                                 |
+| ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
+| GET `/api/pessoas/` | Bearer access de Pároco | Array de `{id,nome_completo,ativo,usuario}`; `usuario` é `AuthUser` ou `null`; `id` é o da Pessoa |
 
-As listagens são arrays sem paginação neste contrato proposto. Uma futura
+A listagem de pessoas é um array sem paginação neste contrato proposto. Uma futura
 paginação precisa alterar coordenadamente servidor, adaptador e testes.
 
 A restauração e o refresh dependem de `/auth/me/` antes de autorizar a sessão.
 O endpoint exige access válido e consulta a conta atual; conta removida ou Pessoa
 inativa retorna 401, mesmo que o token tenha sido emitido anteriormente.
-A tela de gestão de perfis depende das duas listagens pendentes.
-Falhas HTTP continuam sendo exibidas como erros, sem fallback para mock.
+A tela de gestão de perfis depende da listagem de pessoas pendente. A listagem
+existente de membros não a substitui: não informa a conta, os perfis ou o vínculo
+de coordenação. Respostas 404/501 na carga exibem indisponibilidade, sem mostrar
+listas vazias ou permitir ações com dados antigos. É possível tentar novamente.
+Falhas HTTP não ativam fallback para mock.
 
 ## Definição de senha
 
@@ -58,7 +61,10 @@ o token do link e a senha não são persistidos no navegador.
 
 ## Promoção e rebaixamento
 
-- Pároco e Admin gerenciam outras pessoas; ninguém altera o próprio perfil.
+- Somente o Pároco acessa `/perfis` e seus atalhos, conforme UC2.1/RN-13. A mesma
+  restrição vale para o mock e para o envio do modal. Admin mantém acesso à
+  homologação. Usuários com múltiplos perfis precisam possuir `PAROCO` para
+  gerenciar perfis. Ninguém altera o próprio perfil.
 - Pessoa ativa pode ser promovida, inclusive menor de idade e quem já possui
   outro perfil administrativo. Uma pessoa coordena no máximo uma pastoral;
   uma pastoral pode ter vários coordenadores. Promover não substitui ninguém.
@@ -67,8 +73,14 @@ o token do link e a senha não são persistidos no navegador.
 - Promoção de conta existente acrescenta `COORDENADOR` e preserva os outros perfis.
 - Rebaixar retira apenas `COORDENADOR` e limpa `pastoral_id`. Se não restar perfil,
   o servidor apaga a conta de acesso e mantém o cadastro da Pessoa.
-- Motivo, substituição automática, maioridade e confirmação de pendências não
-  fazem parte desse endpoint e não são enviados pelo frontend.
+- Ao retirar o último Coordenador ativo de uma pastoral, a tela exige uma
+  confirmação explícita adicional. Outros coordenadores inativos ou de outra
+  pastoral não dispensam esse alerta. Cancelar não envia alteração. A confirmação
+  usa a listagem carregada; o servidor precisa validar mudanças concorrentes.
+- Motivo e confirmação não fazem parte do contrato atual do endpoint. A
+  confirmação é local; o frontend envia somente `acao: "REBAIXAR"` e não coleta
+  motivo que o servidor não possa registrar. Não há substituição automática nem
+  exigência de maioridade.
 
 ## Erros e limites
 
@@ -79,10 +91,36 @@ compartilha refresh entre requisições concorrentes e repete cada requisição
 protegida no máximo uma vez.
 
 Tokens e identidade mínima ficam no localStorage, acessível por JavaScript/XSS.
+O build de produção habilita `security.autoCsp` do Angular para gerar uma CSP
+estrita baseada em hashes dos scripts, sem liberar `unsafe-eval`. Essa proteção
+reduz a possibilidade de execução de scripts injetados e preserva a persistência
+exigida pela issue; não torna os tokens inacessíveis ao JavaScript autorizado.
+Ver [segurança do Angular](https://angular.dev/best-practices/security).
 Guards e menus não substituem autorização no servidor. Logout é local e
 sincronizado entre abas; eventos remotos invalidam apenas a memória local e
 remoções já superadas por uma nova sessão são ignoradas. Não implementa revogação
 remota do refresh nem notificações WhatsApp.
+
+## Pendências de integração que exigem backend
+
+O frontend pode ser validado com mocks e respostas HTTP simuladas, mas a issue
+não está homologada integralmente com a API real enquanto houver estes bloqueios:
+
+- `administrativo/urls.py` referencia `UsuarioLogadoView` sem importá-la. O
+  carregamento das URLs falha com `NameError`; tratar o erro no cliente não
+  recupera o servidor.
+- Falta `GET /api/pessoas/` no formato documentado. `/api/pastorais/` já existe.
+- O backend ainda permite Admin alterar perfis, divergindo da RN-13 aplicada no
+  frontend. Ocultar a ação não impede chamadas diretas à API.
+- O motivo opcional do rebaixamento e a notificação assíncrona de promoção e
+  rebaixamento via WhatsApp não estão implementados no contrato/fluxo servidor.
+  O cliente não simula envio real nem persiste o motivo apenas no navegador.
+- Suspender a geração de escala de pastoral sem Coordenador (RN-17), verificar
+  responsabilidades pendentes e validar o último Coordenador de forma atômica
+  dependem das regras no servidor. O alerta da tela não garante essas regras.
+
+Nenhuma dessas pendências é resolvida substituindo erros reais por mocks ou
+inferindo identidades de Pessoa/Usuario a partir da listagem de membros.
 
 O mock mantém dados apenas na execução e não envia e-mails. Contas criadas por
 promoção permanecem sem login utilizável no mock, pois a definição de senha não
@@ -97,5 +135,5 @@ Os testes HTTP interceptam as chamadas e verificam o contrato esperado;
 não comprovam integração completa com a API real. Os testes de backend em
 `tests.api.test_s1_be_02_auth_perfis` cobrem `/auth/me/` com JWT real, renovação,
 perfis atualizados e rejeição de contas desativadas/removidas, além dos links de
-senha. A homologação completa da gestão de perfis depende das listagens pendentes,
+senha. A homologação completa da gestão de perfis depende das pendências acima,
 incluindo identidades Pessoa/Usuario distintas.
