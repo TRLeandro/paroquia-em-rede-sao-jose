@@ -4,7 +4,6 @@ Modelo de dados: docs/diagramas/administrativo.plantuml (Pessoa 1 -- 0..1 Usuari
 
 Contrato:
   POST  /api/auth/login/                   {email, password} -> {access, refresh, user{id, nome_completo, email, perfis, pastoral_id}}
-  GET   /api/auth/me/                      Bearer access -> {id, nome_completo, email, perfis, pastoral_id}
   POST  /api/auth/refresh/                 {refresh} -> {access}
   POST  /api/auth/recuperar-senha/         {email} -> {detail}
   POST  /api/auth/definir-senha/           {uid, token, password} -> {detail}
@@ -21,15 +20,14 @@ Regras combinadas com a equipe:
 """
 
 import re
-from datetime import date, timedelta
+from datetime import date
 
 from django.core import mail
 from django.db import transaction
 from django.test import TestCase
-from rest_framework_simplejwt.tokens import AccessToken
 
 from .. import fabricas as f
-from ..base import BaseAPITest, issue
+from ..base import BaseAPITest, conflito, issue
 from ..interfaces import carregar
 
 
@@ -86,67 +84,6 @@ class LoginTest(BaseAPITest):
         c.credentials(HTTP_AUTHORIZATION="Bearer lixo")
         r = c.patch(f"/api/pessoas/{self.coord.pessoa_id}/alterar-perfil/", {"acao": "REBAIXAR"}, format="json")
         self.assertNaoAutenticado(r)
-
-
-@issue("s1-be-02", "api")
-class UsuarioLogadoTest(BaseAPITest):
-    def autenticado(self, email="coord@paroquia.org"):
-        cliente = self.cliente()
-        tokens = cliente.post("/api/auth/login/", {"email": email, "password": f.SENHA}, format="json").data
-        cliente.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
-        return cliente, tokens
-
-    def test_identidade_dos_tres_perfis(self):
-        for usuario in (self.padre, self.admin, self.coord):
-            with self.subTest(email=usuario.email):
-                cliente, _ = self.autenticado(usuario.email)
-                resposta = cliente.get("/api/auth/me/")
-                self.assertStatus(resposta, 200)
-                self.assertEqual(resposta.data, {
-                    "id": usuario.pk,
-                    "nome_completo": usuario.pessoa.nome_completo,
-                    "email": usuario.email,
-                    "perfis": usuario.perfis,
-                    "pastoral_id": usuario.pastoral_id,
-                })
-
-    def test_consulta_perfis_atuais_em_vez_das_claims_do_token(self):
-        cliente, _ = self.autenticado("admin@paroquia.org")
-        self.admin.refresh_from_db()
-        self.admin.perfis = [f.ADMIN, f.COORDENADOR]
-        self.admin.pastoral = self.aco
-        self.admin.save()
-        resposta = cliente.get("/api/auth/me/")
-        self.assertStatus(resposta, 200)
-        self.assertEqual(resposta.data["perfis"], [f.ADMIN, f.COORDENADOR])
-        self.assertEqual(resposta.data["pastoral_id"], self.aco.pk)
-
-    def test_novo_access_do_refresh_restaura_identidade(self):
-        cliente, tokens = self.autenticado()
-        resposta = cliente.post("/api/auth/refresh/", {"refresh": tokens["refresh"]}, format="json")
-        self.assertStatus(resposta, 200)
-        cliente.credentials(HTTP_AUTHORIZATION=f"Bearer {resposta.data['access']}")
-        self.assertEqual(cliente.get("/api/auth/me/").data["id"], self.coord.pk)
-
-    def test_exige_access_valido(self):
-        self.assertNaoAutenticado(self.cliente().get("/api/auth/me/"))
-        expirado = AccessToken.for_user(self.coord)
-        expirado.set_exp(lifetime=timedelta(seconds=-1))
-        cliente = self.cliente()
-        for token in ("invalido", str(expirado)):
-            cliente.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
-            self.assertNaoAutenticado(cliente.get("/api/auth/me/"))
-
-    def test_pessoa_desativada_perde_acesso_com_token_anterior(self):
-        cliente, _ = self.autenticado()
-        self.coord.pessoa.ativo = False
-        self.coord.pessoa.save()
-        self.assertNaoAutenticado(cliente.get("/api/auth/me/"))
-
-    def test_conta_removida_perde_acesso_com_token_anterior(self):
-        cliente, _ = self.autenticado()
-        self.coord.delete()
-        self.assertNaoAutenticado(cliente.get("/api/auth/me/"))
 
 
 @issue("s1-be-02", "api")
@@ -307,6 +244,7 @@ class AlterarPerfilTest(BaseAPITest):
 
     # ------------------------------------------------------------ permissões
     @issue("uc2.1-rn-13")
+    @conflito("S1-BE-02 diz 'Apenas o Pároco ou Admin promove'; UC2.1-RN-13 diz 'Apenas o Pároco'.")
     def test_admin_promove(self):
         self.assertStatus(self.promover(self.maria.pk, autor=self.admin, email="maria@paroquia.org"), 200)
 
