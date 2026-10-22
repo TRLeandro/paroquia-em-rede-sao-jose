@@ -22,10 +22,16 @@ export class LoginComponent {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly submitted = signal(false);
+  readonly wrongCredentials = signal(false);
   readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
+  constructor() {
+    this.form.controls.password.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.wrongCredentials.set(false));
+  }
   invalid(field: 'email' | 'password') {
     const control = this.form.controls[field];
     return control.invalid && (control.touched || this.submitted());
@@ -34,6 +40,7 @@ export class LoginComponent {
     if (this.loading()) return;
     this.submitted.set(true);
     this.error.set('');
+    this.wrongCredentials.set(false);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -52,12 +59,14 @@ export class LoginComponent {
             safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'), user),
           );
         },
-        error: (error: unknown) =>
+        error: (error: unknown) => {
+          this.wrongCredentials.set(error instanceof HttpErrorResponse && error.status === 401);
           this.error.set(
             error instanceof HttpErrorResponse && error.status === 401
               ? 'E-mail ou senha incorretos. Confira os dados e tente de novo.'
               : 'Não foi possível entrar. Verifique sua conexão e tente novamente.',
-          ),
+          );
+        },
       });
   }
 }

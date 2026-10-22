@@ -29,3 +29,10 @@ export const roleGuard: CanActivateFn = (route, state) => {
     }),
   );
 };
+export const guestGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth
+    .ensureSession()
+    .pipe(map((user) => (hasRole(user) ? router.createUrlTree(['/dashboard']) : true)));
+};

@@ -61,12 +61,11 @@ o token do link e a senha não são persistidos no navegador.
 
 ## Promoção e rebaixamento
 
-- Somente o Pároco acessa `/perfis` e seus atalhos, conforme UC2.1/RN-13. A mesma
-  restrição vale para o mock e para o envio do modal. Admin mantém acesso à
-  homologação. Usuários com múltiplos perfis precisam possuir `PAROCO` para
-  gerenciar perfis. Ninguém altera o próprio perfil.
-- Pessoa ativa pode ser promovida, inclusive menor de idade e quem já possui
-  outro perfil administrativo. Uma pessoa coordena no máximo uma pastoral;
+- O Pároco e o Administrador acessam `/perfis` e seus atalhos, conforme
+  UC2.1/RN-13. A mesma regra vale para o mock e para o envio do modal.
+  Coordenador não gerencia perfis. Ninguém altera o próprio perfil.
+- Pessoa ativa pode ser promovida, inclusive menor de idade e o Pároco. O
+  Administrador não é promovível, pois não participa das pastorais. Uma pessoa coordena no máximo uma pastoral;
   uma pastoral pode ter vários coordenadores. Promover não substitui ninguém.
 - Pessoa sem conta precisa de e-mail válido e único. O servidor cria a conta
   sem senha utilizável e envia um link para a pessoa definir sua senha.
@@ -107,8 +106,8 @@ O frontend pode ser validado com mocks e respostas HTTP simuladas, mas a issue
 não está homologada integralmente com a API real enquanto houver estes bloqueios:
 
 - Falta `GET /api/pessoas/` no formato documentado. `/api/pastorais/` já existe.
-- O backend ainda permite Admin alterar perfis, divergindo da RN-13 aplicada no
-  frontend. Ocultar a ação não impede chamadas diretas à API.
+- O backend deve recusar promover quem tem perfil `ADMINISTRADOR` (RN-13). O
+  frontend não oferece a ação, mas isso não impede chamadas diretas à API.
 - O motivo opcional do rebaixamento e a notificação assíncrona de promoção e
   rebaixamento via WhatsApp não estão implementados no contrato/fluxo servidor.
   O cliente não simula envio real nem persiste o motivo apenas no navegador.

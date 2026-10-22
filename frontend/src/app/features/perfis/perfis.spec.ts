@@ -49,13 +49,13 @@ afterEach(() => {
   TestBed.resetTestingModule();
   vi.restoreAllMocks();
 });
-it('lista pessoas ativas, contas com outros perfis e coordenadores', () => {
+it('lista pessoas ativas e coordenadores, sem Admin entre os promovíveis', () => {
   const fixture = TestBed.createComponent(PerfisComponent);
   fixture.detectChanges();
   const text = fixture.nativeElement.textContent;
-  for (const name of ['Mateus Viana', 'Maria Silva', 'Pedro Santos', 'Suporte UNITINS'])
-    expect(text).toContain(name);
-  for (const name of ['Ana Souza', 'Pe. Antônio']) expect(text).not.toContain(name);
+  for (const name of ['Mateus Viana', 'Maria Silva', 'Pedro Santos']) expect(text).toContain(name);
+  for (const name of ['Ana Souza', 'Pe. Antônio', 'Suporte UNITINS'])
+    expect(text).not.toContain(name);
 });
 it('mostra carregamento e listas vazias', () => {
   const pending = deferred<PessoaPerfil[]>();
@@ -80,7 +80,13 @@ it('limpa ações após erro e permite nova tentativa', () => {
   fixture.nativeElement.querySelector('.error button').click();
   expect(fixture.componentInstance.error()).toBe('');
 });
-it.each(['COORDENADOR', 'ADMINISTRADOR'] as const)('não consulta perfis como %s', (perfil) => {
+it('consulta perfis como ADMINISTRADOR', () => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
+  const fixture = TestBed.createComponent(PerfisComponent);
+  fixture.detectChanges();
+  expect(api.pessoas).toHaveBeenCalled();
+});
+it.each(['COORDENADOR'] as const)('não consulta perfis como %s', (perfil) => {
   stub.currentUser.update((user) => ({ ...user!, perfis: [perfil] }));
   const fixture = TestBed.createComponent(PerfisComponent);
   fixture.detectChanges();
@@ -182,13 +188,13 @@ it('confirma retirada do último coordenador sem enviar campos não suportados p
   component.submit();
   expect(api.change).toHaveBeenCalledWith(103, { acao: 'REBAIXAR' });
 });
-it('não envia alteração se o operador perder o perfil de Pároco com o modal aberto', () => {
+it('não envia alteração se o operador perder o perfil de gestão com o modal aberto', () => {
   data.user = structuredClone(pessoas[2]);
   const component = TestBed.createComponent(AlterarPerfilComponent).componentInstance;
-  stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR'] }));
   component.submit();
   expect(api.change).not.toHaveBeenCalled();
-  expect(component.error()).toContain('Apenas o Pároco');
+  expect(component.error()).toContain('Apenas o Pároco ou o Administrador');
 });
 
 it('desabilita rebaixamento do próprio usuário mesmo com múltiplos perfis', () => {

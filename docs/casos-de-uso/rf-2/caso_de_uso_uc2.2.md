@@ -8,9 +8,9 @@
 | :--- | :--- |
 | **Identificador** | UC2.2 |
 | **Nome** | Rebaixar Perfil |
-| **Ator Principal** | Pároco |
-| **Atores Secundários / Interessados** | Admin, Coordenador e Membro |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco.<br>2. O usuário a ser rebaixado deve estar cadastrado com perfil "Coordenador". |
+| **Ator Principal** | Pároco ou Administrador |
+| **Atores Secundários / Interessados** | Coordenador e Membro |
+| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco ou Administrador.<br>2. O usuário a ser rebaixado deve estar cadastrado com perfil "Coordenador". |
 | **Pós-condições (Sucesso)** | 1. O perfil "Coordenador" e a pastoral são retirados do usuário. Se ele não tiver outro perfil, o login é apagado (membro não tem acesso ao sistema).<br>2. O usuário perde o acesso às funcionalidades administrativas de gestão da pastoral. |
 
 ---

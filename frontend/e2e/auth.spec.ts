@@ -6,6 +6,12 @@ test('login por teclado e recuperação de senha', async ({ page }) => {
   await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
   await page.getByLabel('Senha', { exact: true }).press('Enter');
   await expect(page).toHaveURL(/\/dashboard$/);
+  // Logado, as telas públicas de acesso levam ao painel.
+  await page.goto('/recuperar-senha');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByRole('button', { name: 'Menu do usuário' }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await page.goto('/recuperar-senha');
   await page.getByLabel('E-mail', { exact: true }).fill('desconhecido@paroquia.org');
   await page.getByRole('button', { name: 'Enviar instruções' }).click();
@@ -78,6 +84,10 @@ test('novo login em outra aba preserva a sessão após eventos de storage', asyn
   await expect(page).toHaveURL(/\/dashboard$/);
   const other = await context.newPage();
   await other.goto('/login');
+  await expect(other).toHaveURL(/\/dashboard$/);
+  await other.getByRole('button', { name: 'Menu do usuário' }).click();
+  await other.getByRole('menuitem', { name: 'Sair' }).click();
+  await expect(other).toHaveURL(/\/login$/);
   await other.getByLabel('E-mail', { exact: true }).fill('admin@paroquia.org');
   await other.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
   await other.getByRole('button', { name: 'Entrar', exact: true }).click();

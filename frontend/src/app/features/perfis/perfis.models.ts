@@ -23,7 +23,12 @@ export function isCoordinator(pessoa: PessoaPerfil): boolean {
   return pessoa.usuario?.perfis.includes('COORDENADOR') ?? false;
 }
 export function isEligible(pessoa: PessoaPerfil): boolean {
-  return pessoa.ativo && !isCoordinator(pessoa);
+  // Admin só opera o sistema; não participa das pastorais.
+  return (
+    pessoa.ativo &&
+    !isCoordinator(pessoa) &&
+    !(pessoa.usuario?.perfis.includes('ADMINISTRADOR') ?? false)
+  );
 }
 export function isLastCoordinator(pessoa: PessoaPerfil, pessoas: PessoaPerfil[]): boolean {
   const pastoralId = pessoa.usuario?.pastoral_id;

@@ -61,7 +61,7 @@ test('rebaixamento preserva o cadastro e remove acesso sem outros perfis', async
     page.getByRole('button', { name: 'Promover Mateus Viana', exact: true }),
   ).toBeVisible();
 });
-for (const email of ['admin@paroquia.org', 'coord@paroquia.org']) {
+for (const email of ['coord@paroquia.org']) {
   test(`${email} não acessa gestão de perfis nem vê ações de promoção`, async ({ page }) => {
     await page.goto('/perfis');
     await page.getByLabel('E-mail', { exact: true }).fill(email);

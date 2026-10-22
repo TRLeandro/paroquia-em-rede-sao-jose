@@ -64,6 +64,14 @@ export class PerfisComponent {
         },
       });
   }
+  initials(name: string) {
+    return name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join('');
+  }
   pastoralName(id: number | null) {
     return this.pastorais().find((pastoral) => pastoral.id === id)?.nome ?? 'Sem pastoral';
   }

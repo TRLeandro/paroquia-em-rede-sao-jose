@@ -3,7 +3,7 @@ import { Component } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { authGuard, roleGuard } from './auth.guards';
+import { authGuard, guestGuard, roleGuard } from './auth.guards';
 import { ROUTE_ROLES, canAccessRoute, safeReturnUrl } from './permissions';
 import { AuthService } from './auth.service';
 import { authStub } from '../../../testing/auth-stub';
@@ -18,6 +18,7 @@ beforeEach(() => {
       { provide: AuthService, useValue: stub },
       provideRouter([
         { path: 'login', component: Page },
+        { path: 'recuperar-senha', component: Page, canActivate: [guestGuard] },
         ...Object.entries(ROUTE_ROLES).map(([path, roles]) => ({
           path: path.slice(1),
           component: Page,
@@ -73,10 +74,10 @@ it('revoga acesso após remoção de todos os perfis', async () => {
   expect(TestBed.inject(Router).url).toContain('/login?returnUrl=');
 });
 
-it('Admin mantém homologação, mas não acessa gestão de perfis', async () => {
-  stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR', 'ADMINISTRADOR'] }));
+it('Admin acessa homologação e gestão de perfis', async () => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
   const harness = await RouterTestingHarness.create('/perfis');
-  expect(TestBed.inject(Router).url).toBe('/dashboard');
+  expect(TestBed.inject(Router).url).toBe('/perfis');
   await harness.navigateByUrl('/homologacao');
   expect(TestBed.inject(Router).url).toBe('/homologacao');
 });
@@ -84,4 +85,14 @@ it('Pároco acessa perfis mesmo quando não é o primeiro perfil', async () => {
   stub.currentUser.update((user) => ({ ...user!, perfis: ['COORDENADOR', 'PAROCO'] }));
   await RouterTestingHarness.create('/perfis');
   expect(TestBed.inject(Router).url).toBe('/perfis');
+});
+
+it('visitante abre telas públicas; usuário logado vai para o painel', async () => {
+  const harness = await RouterTestingHarness.create();
+  const router = TestBed.inject(Router);
+  await harness.navigateByUrl('/recuperar-senha');
+  expect(router.url).toBe('/dashboard');
+  stub.currentUser.set(null);
+  await harness.navigateByUrl('/recuperar-senha');
+  expect(router.url).toBe('/recuperar-senha');
 });

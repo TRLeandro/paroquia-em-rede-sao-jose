@@ -1,8 +1,16 @@
 <app-auth-layout>
   <h1>Acesso administrativo</h1>
   <p class="subtitle">Para pároco, coordenadores e administradores.</p>
-  @if (error() || auth.notice()) {
-    <p class="message" role="alert">{{ error() || auth.notice() }}</p>
+  @if (wrongCredentials()) {
+    <div class="message" role="alert">
+      <span class="icon i-alert" aria-hidden="true"></span>
+      <p><b>E-mail ou senha incorretos.</b> Confira os dados e tente de novo.</p>
+    </div>
+  } @else if (error() || auth.notice()) {
+    <div class="message" role="alert">
+      <span class="icon i-alert" aria-hidden="true"></span>
+      <p>{{ error() || auth.notice() }}</p>
+    </div>
   }
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate [attr.aria-busy]="loading()">
     <div class="field">
@@ -30,6 +38,7 @@
         formControlName="password"
         autocomplete="current-password"
         placeholder="Sua senha"
+        [class.error]="wrongCredentials()"
         [attr.aria-invalid]="invalid('password')"
         [attr.aria-describedby]="invalid('password') ? 'password-error' : null"
       />

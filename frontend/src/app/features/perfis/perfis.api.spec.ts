@@ -30,7 +30,9 @@ it('promove pessoas ativas sem exigir idade ou conta prévia', () => {
   expect(isEligible(pessoas[4])).toBe(true);
   expect(isEligible(pessoas[5])).toBe(false);
   expect(isEligible(pessoas[2])).toBe(false);
-  expect(isEligible(pessoas[1])).toBe(true);
+  // Pároco pode ser promovido; Admin não participa das pastorais.
+  expect(isEligible(pessoas[0])).toBe(true);
+  expect(isEligible(pessoas[1])).toBe(false);
 });
 it('permite vários coordenadores na mesma pastoral e cria conta com id independente', async () => {
   const api = TestBed.inject(MockPerfisApi);
@@ -63,7 +65,13 @@ it('nega autoalteração, falta de email, pastoral inválida e email duplicado',
     await expect(firstValueFrom(api.change(id, data))).rejects.toBeDefined();
   expect(TestBed.inject(MockAuthApi).pessoas[3].usuario).toBeNull();
 });
-it.each(['COORDENADOR', 'ADMINISTRADOR'] as const)(
+it('ADMINISTRADOR consulta perfis como o Pároco', async () => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
+  const api = TestBed.inject(MockPerfisApi);
+  await expect(firstValueFrom(api.pessoas())).resolves.toHaveLength(pessoas.length);
+  await expect(firstValueFrom(api.pastorais())).resolves.toBeDefined();
+});
+it.each(['COORDENADOR'] as const)(
   '%s não consulta nem altera perfis',
   async (perfil) => {
     stub.currentUser.update((user) => ({ ...user!, perfis: [perfil] }));

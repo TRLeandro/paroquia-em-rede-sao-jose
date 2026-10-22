@@ -62,9 +62,9 @@ npm run build
 
 Acesso administrativo: `/login`. Recuperação: `/recuperar-senha`. O link enviado
 por e-mail abre `/definir-senha?uid=...&token=...` para criar ou redefinir a senha,
-com confirmação, validação pela API e retorno ao login. Somente o Pároco
-acessa `/perfis`, promove pessoas ativas e retira o perfil de coordenadores,
-conforme UC2.1/RN-13. Admin mantém acesso à homologação, mas não à gestão de perfis.
+com confirmação, validação pela API e retorno ao login. O Pároco e o
+Administrador acessam `/perfis`, promovem pessoas ativas e retiram o perfil de
+coordenadores, conforme UC2.1/RN-13. O Administrador não aparece como promovível.
 Pessoas sem conta precisam de e-mail para receber o link de criação de senha.
 Uma pastoral pode ter vários coordenadores; outros perfis são preservados ao
 retirar a coordenação. Retirar o último Coordenador ativo da pastoral exige

@@ -45,7 +45,7 @@ export class AlterarPerfilComponent {
     this.submitted.set(true);
     this.error.set('');
     if (!hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES)) {
-      this.error.set('Apenas o Pároco pode alterar perfis de acesso.');
+      this.error.set('Apenas o Pároco ou o Administrador podem alterar perfis de acesso.');
       return;
     }
     if (this.form.invalid) {
