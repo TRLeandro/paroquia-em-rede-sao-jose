@@ -1,0 +1,22 @@
+@if (toastService.toasts().length > 0) {
+  <div class="toast-container" role="region" aria-live="polite" aria-label="Notificações do sistema">
+    @for (toast of toastService.toasts(); track toast.id) {
+      <div class="toast-item" [ngClass]="'toast-' + toast.type">
+        <span class="icon" [ngClass]="{
+          'i-check text-green': toast.type === 'success',
+          'i-alert text-red': toast.type === 'error',
+          'i-info text-navy': toast.type === 'info'
+        }" aria-hidden="true"></span>
+        <div class="toast-content">{{ toast.message }}</div>
+        <button
+          type="button"
+          class="toast-close"
+          (click)="toastService.dismiss(toast.id)"
+          aria-label="Fechar notificação"
+        >
+          <span class="icon i-x" aria-hidden="true"></span>
+        </button>
+      </div>
+    }
+  </div>
+}
