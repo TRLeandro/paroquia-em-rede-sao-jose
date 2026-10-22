@@ -5,7 +5,7 @@ import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
 import { MockAuthApi, mockError } from '../../core/auth/mock-auth.api';
 import { pastorais } from '../../core/auth/mock-data';
 import { PerfisApi } from './perfis.api';
-import { AlterarPerfil, isCoordinator } from './perfis.models';
+import { AlterarPerfil, isCoordinator, isEligible } from './perfis.models';
 @Injectable({ providedIn: 'root' })
 export class MockPerfisApi implements PerfisApi {
   private readonly store = inject(MockAuthApi);
@@ -35,10 +35,10 @@ export class MockPerfisApi implements PerfisApi {
       if (pessoa.usuario?.id === this.auth.currentUser()?.id)
         return mockError(403, 'Você não pode alterar o próprio perfil.');
       if (data.acao === 'PROMOVER') {
-        if (!pessoa.ativo || isCoordinator(pessoa))
-          return mockError(400, 'Pessoa inativa ou já Coordenador.');
-        if (!pastorais.some((pastoral) => pastoral.id === data.pastoral_id))
-          return mockError(400, 'Selecione uma pastoral válida.');
+        if (!isEligible(pessoa))
+          return mockError(400, 'Pessoa inativa, Administrador ou já Coordenador.');
+        const pastoral = pastorais.find((pastoral) => pastoral.id === data.pastoral_id);
+        if (!pastoral) return mockError(400, 'Selecione uma pastoral válida.');
         if (!pessoa.usuario) {
           if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))
             return mockError(400, 'Informe um e-mail válido.');
@@ -54,10 +54,12 @@ export class MockPerfisApi implements PerfisApi {
             email: data.email,
             perfis: ['COORDENADOR'],
             pastoral_id: data.pastoral_id,
+            pastoral_nome: pastoral.nome,
           };
         } else {
           pessoa.usuario.perfis.push('COORDENADOR');
           pessoa.usuario.pastoral_id = data.pastoral_id;
+          pessoa.usuario.pastoral_nome = pastoral.nome;
         }
       } else {
         if (!isCoordinator(pessoa)) return mockError(400, 'Esta pessoa não é Coordenador.');
@@ -65,6 +67,7 @@ export class MockPerfisApi implements PerfisApi {
           (perfil) => perfil !== 'COORDENADOR',
         );
         pessoa.usuario!.pastoral_id = null;
+        pessoa.usuario!.pastoral_nome = null;
         if (!pessoa.usuario!.perfis.length) pessoa.usuario = null;
       }
       return of({

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { MockAuthApi } from '../../core/auth/mock-auth.api';
 import { authStub } from '../../../testing/auth-stub';
-import { pessoas, SENHA } from '../../core/auth/mock-data';
+import { pessoas, usuarios, SENHA } from '../../core/auth/mock-data';
 import { HttpPerfisApi } from './perfis.api';
 import { MockPerfisApi } from './mock-perfis.api';
 import { isEligible, isLastCoordinator } from './perfis.models';
@@ -46,9 +46,12 @@ it('permite vários coordenadores na mesma pastoral e cria conta com id independ
 });
 it('rebaixa retirando apenas coordenação e apaga conta sem outros perfis', async () => {
   const api = TestBed.inject(MockPerfisApi);
-  await firstValueFrom(api.change(102, { acao: 'PROMOVER', pastoral_id: 2 }));
-  const result = await firstValueFrom(api.change(102, { acao: 'REBAIXAR' }));
-  expect(result.perfis).toEqual(['ADMINISTRADOR']);
+  stub.currentUser.set(usuarios[1]);
+  await firstValueFrom(api.change(101, { acao: 'PROMOVER', pastoral_id: 2 }));
+  expect((await firstValueFrom(api.pessoas()))[0].usuario?.pastoral_nome).toBe('Acólitos');
+  const result = await firstValueFrom(api.change(101, { acao: 'REBAIXAR' }));
+  expect(result.perfis).toEqual(['PAROCO']);
+  expect((await firstValueFrom(api.pessoas()))[0].usuario?.pastoral_nome).toBeNull();
   expect(result.pastoral_id).toBeNull();
   await firstValueFrom(api.change(103, { acao: 'REBAIXAR' }));
   expect((await firstValueFrom(api.pessoas())).find((p) => p.id === 103)?.usuario).toBeNull();
@@ -71,16 +74,13 @@ it('ADMINISTRADOR consulta perfis como o Pároco', async () => {
   await expect(firstValueFrom(api.pessoas())).resolves.toHaveLength(pessoas.length);
   await expect(firstValueFrom(api.pastorais())).resolves.toBeDefined();
 });
-it.each(['COORDENADOR'] as const)(
-  '%s não consulta nem altera perfis',
-  async (perfil) => {
-    stub.currentUser.update((user) => ({ ...user!, perfis: [perfil] }));
-    const api = TestBed.inject(MockPerfisApi);
-    await expect(firstValueFrom(api.pessoas())).rejects.toBeDefined();
-    await expect(firstValueFrom(api.pastorais())).rejects.toBeDefined();
-    await expect(firstValueFrom(api.change(103, { acao: 'REBAIXAR' }))).rejects.toBeDefined();
-  },
-);
+it.each(['COORDENADOR'] as const)('%s não consulta nem altera perfis', async (perfil) => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: [perfil] }));
+  const api = TestBed.inject(MockPerfisApi);
+  await expect(firstValueFrom(api.pessoas())).rejects.toBeDefined();
+  await expect(firstValueFrom(api.pastorais())).rejects.toBeDefined();
+  await expect(firstValueFrom(api.change(103, { acao: 'REBAIXAR' }))).rejects.toBeDefined();
+});
 it('detecta a retirada do último coordenador ativo da mesma pastoral', () => {
   const list = structuredClone(pessoas);
   expect(isLastCoordinator(list[2], list)).toBe(true);
@@ -138,4 +138,22 @@ it('conta promovida no mock não recebe senha pronta', async () => {
       TestBed.inject(MockAuthApi).login({ email: 'maria@paroquia.org', password: SENHA }),
     ),
   ).rejects.toBeDefined();
+});
+
+it('recusa promoção de Administrador sem alterar sua conta', async () => {
+  const api = TestBed.inject(MockPerfisApi);
+  await expect(
+    firstValueFrom(api.change(102, { acao: 'PROMOVER', pastoral_id: 1 })),
+  ).rejects.toMatchObject({ status: 400 });
+  expect((await firstValueFrom(api.pessoas()))[1].usuario).toEqual(usuarios[1]);
+});
+it('promoção informa a pastoral no usuário retornado pelo mock de autenticação', async () => {
+  stub.currentUser.set(usuarios[1]);
+  await firstValueFrom(
+    TestBed.inject(MockPerfisApi).change(101, { acao: 'PROMOVER', pastoral_id: 2 }),
+  );
+  const auth = TestBed.inject(MockAuthApi);
+  const session = await firstValueFrom(auth.login({ email: usuarios[0].email, password: SENHA }));
+  expect(session.user.pastoral_nome).toBe('Acólitos');
+  expect((await firstValueFrom(auth.me(session.access))).pastoral_nome).toBe('Acólitos');
 });
