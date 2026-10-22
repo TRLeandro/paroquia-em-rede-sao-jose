@@ -4,17 +4,28 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import Membro, Pastoral, Responsavel, StatusAprovacao, Usuario
+from .models import Membro, Pastoral, Pessoa, Responsavel, StatusAprovacao, Usuario
 from .utils import calcular_idade
 
 
 class UsuarioLogadoSerializer(serializers.ModelSerializer):
     nome_completo = serializers.CharField(source="pessoa.nome_completo", read_only=True)
     pastoral_id = serializers.IntegerField(read_only=True, allow_null=True)
+    pastoral_nome = serializers.CharField(source="pastoral.nome", read_only=True, allow_null=True)
 
     class Meta:
         model = Usuario
-        fields = ["id", "nome_completo", "email", "perfis", "pastoral_id"]
+        fields = ["id", "nome_completo", "email", "perfis", "pastoral_id", "pastoral_nome"]
+
+
+class PessoaPerfilSerializer(serializers.ModelSerializer):
+    """Item da tela de Perfis de acesso: a pessoa e o login dela (``null`` se não tiver)."""
+
+    usuario = UsuarioLogadoSerializer(read_only=True, allow_null=True)
+
+    class Meta:
+        model = Pessoa
+        fields = ["id", "nome_completo", "ativo", "usuario"]
 
 
 class LoginSerializer(TokenObtainPairSerializer):
