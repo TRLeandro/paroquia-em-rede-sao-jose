@@ -198,7 +198,7 @@ A especificação funcional a seguir consolida o levantamento de contexto, as en
 | **U.C 5.3** | Status de Escalas | O sistema deve permitir que escalas com o status *'rascunho'* recebam a disponibilidade dos membros. Ao passar para *'publicada'*, os membros não podem mais responder ao formulário de disponibilidade e as missas já cadastradas não sofrem alterações, apenas missas cadastradas esporadicamente |
 | **U.C 5.4** | Homologar Escala | O sistema deve permitir que o pároco aprove a escala validada pelo coordenador, mudando o status para *'publicada'* |
 | **U.C 5.5** | Visualizar Escalas | O sistema deve permitir que todos os usuários visualizem a escala; membros e responsáveis visualizam também os dias em que estão escalados |
-| **U.C 5.6** | Excluir Escalas | O sistema deve permitir que somente o pároco e coordenadores excluam escalas |
+| **U.C 5.6** | Excluir Escalas | O sistema deve permitir que somente o pároco, coordenadores e admins excluam escalas |
 
 ### RF 6 - Gerenciar Disponibilidades
 | Identificador | Nome do Caso de Uso | Descrição |
