@@ -14,7 +14,7 @@ from .interfaces import carregar
 
 # ------------------------------------------------------------------ valores das issues
 ADMIN, PADRE, COORDENADOR = "ADMINISTRADOR", "PAROCO", "COORDENADOR"   # S1-BE-02 (enum Perfil do diagrama)
-PENDENTE, ATIVO, INATIVO, REJEITADO = "PENDENTE", "ATIVO", "INATIVO", "REJEITADO"  # S1-BE-03
+PENDENTE, APROVADO, RECUSADO = "PENDENTE", "APROVADO", "RECUSADO"  # enum StatusAprovacao do diagrama
 CAL_RASCUNHO, CAL_PENDENTE, CAL_PUBLICADO, CAL_CANCELADO = (               # S2-BE-01
     "RASCUNHO", "PENDENTE_APROVACAO", "PUBLICADO", "CANCELADO")
 ESC_RASCUNHO, ESC_PENDENTE, ESC_PUBLICADA, ESC_CANCELADA = (               # S3-BE-03
@@ -53,21 +53,25 @@ def usuario(email, perfil, pastoral=None, nome=None):
     )
 
 
-def responsavel(nome="Ana Souza", telefone="+5563999990002", grau_parentesco="MÃE"):
-    return M("ResponsavelLegal").objects.create(nome=nome, telefone=telefone, grau_parentesco=grau_parentesco)
-
-
-def membro(nome, pastoral, status=ATIVO, telefone="+5563999990001", nascimento=date(2000, 1, 1), resp=None, **extra):
-    return M("Membro").objects.create(
-        nome=nome, data_nascimento=nascimento, telefone=telefone, pastoral=pastoral,
-        status=status, consentimento_lgpd=True, responsavel=resp, **extra,
+def responsavel(nome="Ana Souza", telefone="+5563999990002", nascimento=date(1985, 1, 1)):
+    return M("Responsavel").objects.create(
+        nome_completo=nome, telefone=telefone, data_nascimento=nascimento, data_consentimento_lgpd=timezone.now(),
     )
 
 
-def menor(nome, pastoral, status=ATIVO, telefone="+5563999990011", resp=None):
+def membro(nome, pastoral, status=APROVADO, ativo=True, telefone="+5563999990001", nascimento=date(2000, 1, 1),
+           resp=None, **extra):
+    return M("Membro").objects.create(
+        nome_completo=nome, data_nascimento=nascimento, telefone=telefone, pastoral=pastoral,
+        status_aprovacao=status, ativo=ativo, data_consentimento_lgpd=timezone.now(), responsavel=resp, **extra,
+    )
+
+
+def menor(nome, pastoral, status=APROVADO, ativo=True, telefone="+5563999990011", resp=None):
     hoje = date.today()
     nasc = date(hoje.year - 12, 1, 1)
-    return membro(nome, pastoral, status=status, telefone=telefone, nascimento=nasc, resp=resp or responsavel())
+    return membro(nome, pastoral, status=status, ativo=ativo, telefone=telefone, nascimento=nasc,
+                  resp=resp or responsavel())
 
 
 # ------------------------------------------------------------------ calendário e missas

@@ -1,11 +1,39 @@
+import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
+import { MANAGER_ROLES, PROFILE_MANAGER_ROLES } from './core/auth/permissions';
 import { Routes } from '@angular/router';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
 
 export const routes: Routes = [
   {
+    path: 'login',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/login/login').then((m) => m.LoginComponent),
+  },
+  {
+    path: 'recuperar-senha',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/recuperar-senha/recuperar-senha').then(
+        (m) => m.RecuperarSenhaComponent,
+      ),
+  },
+  {
+    path: 'definir-senha',
+    loadComponent: () =>
+      import('./features/auth/definir-senha/definir-senha').then((m) => m.DefinirSenhaComponent),
+  },
+  {
     path: '',
     component: AdminLayoutComponent,
+    canActivate: [authGuard],
+    canActivateChild: [authGuard],
     children: [
+      {
+        path: 'perfis',
+        canActivate: [roleGuard],
+        data: { breadcrumb: 'Perfis de acesso', roles: PROFILE_MANAGER_ROLES },
+        loadComponent: () => import('./features/perfis/perfis').then((m) => m.PerfisComponent),
+      },
       {
         path: '',
         redirectTo: 'dashboard',
@@ -52,9 +80,10 @@ export const routes: Routes = [
       },
       {
         path: 'homologacao',
+        canActivate: [roleGuard],
         loadComponent: () =>
           import('./features/homologacao/homologacao').then((m) => m.HomologacaoComponent),
-        data: { breadcrumb: 'Homologação' },
+        data: { breadcrumb: 'Homologação', roles: MANAGER_ROLES },
       },
       {
         path: 'configuracoes',

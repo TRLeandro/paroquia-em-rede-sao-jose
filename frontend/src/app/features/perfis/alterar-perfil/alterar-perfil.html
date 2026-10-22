@@ -1,0 +1,80 @@
+<h2 mat-dialog-title>{{ demote ? 'Retirar perfil de Coordenador' : 'Promover a Coordenador' }}</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="saving()" novalidate>
+  <mat-dialog-content>
+    <p class="description">{{ data.user.nome_completo }}</p>
+    @if (error()) {
+      <p class="message" role="alert">{{ error() }}</p>
+    }
+    @if (!demote) {
+      <label for="pastoral-id">Pastoral de destino</label>
+      <select
+        id="pastoral-id"
+        formControlName="pastoralId"
+        [attr.aria-invalid]="submitted() && form.controls.pastoralId.invalid"
+        [attr.aria-describedby]="
+          submitted() && form.controls.pastoralId.invalid ? 'pastoral-error' : null
+        "
+      >
+        <option [ngValue]="null">Selecione a pastoral</option>
+        @for (pastoral of data.pastorais; track pastoral.id) {
+          <option [ngValue]="pastoral.id">{{ pastoral.nome }}</option>
+        }
+      </select>
+      @if (submitted() && form.controls.pastoralId.invalid) {
+        <p id="pastoral-error" class="field-error">Selecione a pastoral de destino.</p>
+      }
+      <p>Uma pastoral pode ter vários coordenadores. Os acessos existentes serão mantidos.</p>
+      @if (needsEmail) {
+        <label for="profile-email">E-mail do novo acesso</label>
+        <input
+          id="profile-email"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
+          [attr.aria-invalid]="submitted() && form.controls.email.invalid"
+          [attr.aria-describedby]="
+            submitted() && form.controls.email.invalid ? 'profile-email-error' : null
+          "
+        />
+        @if (submitted() && form.controls.email.invalid) {
+          <p id="profile-email-error" class="field-error">Informe um e-mail válido.</p>
+        }
+        <p>A pessoa receberá por e-mail um link para criar a senha.</p>
+      }
+    } @else {
+      @if (lastCoordinator) {
+        <div class="warning" role="alert">
+          <p id="last-coordinator-warning">
+            Esta pastoral ficará sem Coordenador ativo até que um novo seja promovido. Deseja
+            continuar?
+          </p>
+          <label class="confirmation" for="confirm-last-coordinator">
+            <input
+              id="confirm-last-coordinator"
+              type="checkbox"
+              formControlName="confirmLastCoordinator"
+              aria-describedby="last-coordinator-warning"
+              [attr.aria-invalid]="submitted() && form.controls.confirmLastCoordinator.invalid"
+            />
+            Confirmo o rebaixamento mesmo sem outro Coordenador ativo.
+          </label>
+          @if (submitted() && form.controls.confirmLastCoordinator.invalid) {
+            <p class="field-error">Confirme que deseja continuar ou cancele a operação.</p>
+          }
+        </div>
+      }
+      <p>
+        O perfil de Coordenador será retirado. Os outros perfis serão mantidos; se não houver outro
+        perfil, a conta de acesso será removida. O cadastro da pessoa será preservado.
+      </p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button class="secondary" type="button" (click)="cancel()" [disabled]="saving()">
+      Cancelar
+    </button>
+    <button type="submit" [class.danger]="demote" [disabled]="saving()">
+      {{ saving() ? 'Salvando…' : demote ? 'Confirmar rebaixamento' : 'Confirmar promoção' }}
+    </button>
+  </mat-dialog-actions>
+</form>

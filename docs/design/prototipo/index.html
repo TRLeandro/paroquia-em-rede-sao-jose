@@ -512,7 +512,7 @@
           <button class="btn btn-primary" onClick="{{ goMemberFormNew }}"><span class="ic i-user-plus"></span>Cadastrar membro</button>
         </div>
 
-        <div class="note n-gold" style="margin-bottom:16px;align-items:center"><span class="ic i-clock"></span><div style="flex:1"><b class="num">3 cadastros</b> aguardando homologação do pároco.</div><a href="#" style="font-weight:500;color:var(--gold-ink)">Ver pendentes</a></div>
+        <div class="note n-gold" style="margin-bottom:16px;align-items:center"><span class="ic i-clock"></span><div style="flex:1"><b class="num">3 cadastros</b> aguardando homologação do pároco ou do administrador.</div><a href="#" style="font-weight:500;color:var(--gold-ink)">Ver pendentes</a></div>
 
         <div class="panel">
           <div style="display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);flex-wrap:wrap">
@@ -538,6 +538,7 @@
                 <div>
                   <sc-if value="{{ m.active }}"><span class="badge b-green"><span class="dot"></span>Ativo</span></sc-if>
                   <sc-if value="{{ m.pending }}"><button class="btn btn-gold btn-sm" onClick="{{ m.openApprove }}"><span class="ic sm i-clock"></span>Homologar</button></sc-if>
+                  <sc-if value="{{ m.pendingCoord }}"><span class="badge b-gold"><span class="dot"></span>Pendente</span></sc-if>
                   <sc-if value="{{ m.inactive }}"><span class="badge b-muted"><span class="dot"></span>Inativo</span></sc-if>
                 </div>
                 <div class="actions">
@@ -598,9 +599,10 @@
                   </select>
                 </div>
                 <div>
-                  <label class="label">Telefone / WhatsApp</label>
-                  <input class="input num" value="{{ fTel }}" onChange="{{ setTel }}" placeholder="(63) 9____-____">
-                  <div class="hint">Recebe o link de disponibilidade e as convocações.</div>
+                  <label class="label">Telefone / WhatsApp<span class="req">{{ telReq }}</span></label>
+                  <input class="input num {{ errTelCls }}" value="{{ fTel }}" onChange="{{ setTel }}" placeholder="(63) 9____-____">
+                  <sc-if value="{{ errTel }}"><div class="field-err"><span class="ic sm i-alert"></span>Obrigatório para maiores de idade.</div></sc-if>
+                  <div class="hint">{{ telHint }}</div>
                 </div>
               </div>
             </div>
@@ -618,10 +620,8 @@
                   <input class="input" value="{{ fResp }}" onChange="{{ setResp }}" placeholder="Ex.: Carlos Oliveira">
                 </div>
                 <div>
-                  <label class="label">Vínculo</label>
-                  <select class="input" value="{{ fVinculo }}" onChange="{{ setVinculo }}">
-                    <option>Mãe</option><option>Pai</option><option>Avô / Avó</option><option>Tutor legal</option>
-                  </select>
+                  <label class="label">Data de nascimento do responsável</label>
+                  <input class="input num" value="{{ fRespNasc }}" onChange="{{ setRespNasc }}" placeholder="dd/mm/aaaa">
                 </div>
                 <div>
                   <label class="label">Telefone do responsável<span class="req">{{ respReq }}</span></label>
@@ -632,21 +632,9 @@
             </div>
 
             <div class="section">
-              <div class="section-aside"><h2 class="h3">Consentimento LGPD</h2><p class="small" style="margin:0">Sem o termo assinado o cadastro não é registrado.</p></div>
+              <div class="section-aside"><h2 class="h3">Consentimento LGPD</h2><p class="small" style="margin:0">Feito pelo próprio membro.</p></div>
               <div>
-                <div style="background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;font-size:13.5px;color:var(--ink-2);line-height:1.6;margin-bottom:14px;max-width:70ch">
-                  Autorizo o Santuário N. Sra. de Fátima a tratar os dados pessoais informados (nome, data de nascimento e telefones) exclusivamente para a organização das escalas litúrgicas e o envio de avisos por WhatsApp, com acesso restrito ao pároco, coordenação da pastoral e administração do sistema.
-                </div>
-                <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
-                  <input class="checkbox" type="checkbox" checked="{{ fConsent }}" onChange="{{ setConsent }}">
-                  <span style="font-size:14px;font-weight:500;color:var(--ink)">O termo foi lido e assinado pelo membro e/ou responsável legal<span class="req">*</span></span>
-                </label>
-                <sc-if value="{{ errConsent }}"><div class="field-err"><span class="ic sm i-alert"></span>Confirme o termo de consentimento para continuar.</div></sc-if>
-                <div style="margin-top:14px;border:1px dashed var(--line-2);border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;gap:12px">
-                  <span class="ic lg i-file" style="color:var(--muted)"></span>
-                  <div style="min-width:0;flex:1"><div class="mono" style="color:var(--ink-2)">termo-consentimento-{{ fSlug }}.pdf</div><div class="xs">PDF ou foto do termo assinado, até 5 MB</div></div>
-                  <button class="btn btn-secondary btn-sm"><span class="ic sm i-upload"></span>Anexar</button>
-                </div>
+                <div class="note n-navy" style="max-width:70ch"><span class="ic i-info"></span><div>O membro (ou o responsável legal, se menor de idade) lê e aceita o termo de consentimento no primeiro Magic Link que receber. Até lá, ele não responde disponibilidade nem é escalado.</div></div>
               </div>
             </div>
 
@@ -707,8 +695,8 @@
                 <div class="divider"></div>
                 <div style="display:flex;align-items:center;gap:12px">
                   <span class="ic lg i-file" style="color:var(--muted)"></span>
-                  <div style="flex:1;min-width:0"><div style="font-weight:500">Termo de consentimento</div><div class="xs">Assinado em 12/03/2024 · <span class="mono">termo-consentimento-lucas-oliveira.pdf</span></div></div>
-                  <button class="btn btn-secondary btn-sm">Abrir</button>
+                  <div style="flex:1;min-width:0"><div style="font-weight:500">Consentimento LGPD</div><div class="xs">Termo aceito pelo responsável legal em 12/03/2024</div></div>
+                  <button class="btn btn-secondary btn-sm">Ver termo</button>
                 </div>
               </div>
             </div>
@@ -758,7 +746,7 @@
         <div class="note n-gold" style="margin-bottom:20px;align-items:center">
           <span class="ic i-clock"></span>
           <div style="flex:1"><b>3 cadastros aguardando homologação.</b> Novos coroinhas e acólitos só entram nas escalas depois da aprovação do pároco.</div>
-          <button class="btn btn-gold btn-sm" onClick="{{ goApproveParoco }}">Homologar agora</button>
+          <sc-if value="{{ isParoco }}"><button class="btn btn-gold btn-sm" onClick="{{ goApproveParoco }}">Homologar agora</button></sc-if>
         </div>
 
         <div class="panel" style="margin-bottom:20px">
@@ -1073,11 +1061,11 @@
                   </sc-for>
                 </dl>
                 <div class="divider"></div>
-                <div class="h3" style="margin-bottom:10px">Termo de consentimento</div>
+                <div class="h3" style="margin-bottom:10px">Consentimento LGPD</div>
                 <div style="display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--surface-2)">
                   <div style="width:36px;height:46px;border-radius:4px;background:var(--surface);border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;color:var(--red);font-size:11px;font-weight:700;flex:0 0 36px">PDF</div>
                   <div style="min-width:0;flex:1"><div class="mono" style="color:var(--ink)">{{ apDocName }}</div><div class="xs" style="margin-top:2px">{{ apDocInfo }}</div></div>
-                  <button class="btn btn-secondary btn-sm"><span class="ic sm i-eye"></span>Abrir</button>
+                  <button class="btn btn-secondary btn-sm"><span class="ic sm i-eye"></span>Ver termo</button>
                 </div>
               </div>
             </div>
@@ -1087,16 +1075,14 @@
                 <h2 class="h2" style="margin-bottom:6px">Sua decisão</h2>
                 <sc-if value="{{ approveIdle }}">
                   <div>
-                    <p class="small" style="margin:0 0 18px;line-height:1.55">Ao aprovar, o responsável recebe as boas-vindas no WhatsApp e o membro entra no banco de voluntários. Recusar exige uma justificativa.</p>
+                    <p class="small" style="margin:0 0 18px;line-height:1.55">Ao aprovar, o responsável recebe as boas-vindas no WhatsApp e o membro entra no banco de voluntários. Ao recusar, o coordenador é avisado.</p>
                     <button class="btn btn-primary btn-lg btn-block" onClick="{{ doApprove }}"><span class="ic i-check"></span>Aprovar cadastro</button>
                     <button class="btn btn-danger-soft btn-block" onClick="{{ startReject }}" style="margin-top:8px;height:40px">Recusar</button>
                   </div>
                 </sc-if>
                 <sc-if value="{{ approveRejecting }}">
                   <div style="margin-top:12px">
-                    <label class="label">Justificativa da recusa<span class="req">*</span></label>
-                    <textarea class="input {{ errRejectCls }}" value="{{ rejectReason }}" onChange="{{ setRejectReason }}" placeholder="Ex.: formação ainda não concluída; retomar em novembro."></textarea>
-                    <sc-if value="{{ errReject }}"><div class="field-err"><span class="ic sm i-alert"></span>Escreva a justificativa. Ela vai para o histórico e para o coordenador.</div></sc-if>
+                    <p class="small" style="margin:0;line-height:1.55">Confirmar a recusa deste cadastro? O coordenador da pastoral será avisado.</p>
                     <div style="display:flex;gap:8px;margin-top:14px">
                       <button class="btn btn-secondary" onClick="{{ cancelReject }}" style="flex:1">Voltar</button>
                       <button class="btn btn-danger" onClick="{{ doReject }}" style="flex:1.4">Confirmar recusa</button>
@@ -1111,7 +1097,7 @@
                 </sc-if>
                 <sc-if value="{{ approveRejected }}">
                   <div style="margin-top:12px">
-                    <div class="note n-red"><span class="ic i-x"></span><div><b>Cadastro recusado.</b> A justificativa foi registrada e o coordenador foi avisado.</div></div>
+                    <div class="note n-red"><span class="ic i-x"></span><div><b>Cadastro recusado.</b> O coordenador da pastoral foi avisado.</div></div>
                     <button class="btn btn-primary btn-block" onClick="{{ nextPending }}" style="margin-top:12px">Próxima pendência<span class="ic sm i-chevron-right"></span></button>
                   </div>
                 </sc-if>
@@ -1122,18 +1108,10 @@
                   </div>
                 </sc-if>
               </div>
-              <div class="xs" style="display:flex;gap:8px;align-items:flex-start;padding:0 4px"><span class="ic sm i-lock" style="margin-top:2px"></span>Homologar é exclusivo do pároco. Coordenadores só enviam a proposta.</div>
+              <div class="xs" style="display:flex;gap:8px;align-items:flex-start;padding:0 4px"><span class="ic sm i-lock" style="margin-top:2px"></span>Homologar é exclusivo do pároco e do administrador. Coordenadores só enviam a proposta.</div>
             </div>
           </div>
         </div>
-        </sc-if>
-        <sc-if value="{{ notParoco }}">
-          <div class="empty">
-            <div class="empty-ic"><span class="ic lg i-lock"></span></div>
-            <h1 class="h2" style="font-size:18px">Só o pároco homologa cadastros</h1>
-            <p class="small" style="margin:8px 0 20px;line-height:1.6">Com o perfil <b>{{ role }}</b> você envia cadastros para análise, mas a aprovação final é do pároco.</p>
-            <button class="btn btn-primary" onClick="{{ setRoleParoco }}">Simular perfil Pároco</button>
-          </div>
         </sc-if>
       </div>
       </sc-if>
@@ -1199,7 +1177,7 @@
         <div class="page-hd">
           <div>
             <h1 class="h1">Perfis de acesso</h1>
-            <p class="sub">Quem coordena cada pastoral. Promover e rebaixar é exclusivo do pároco.</p>
+            <p class="sub">Quem coordena cada pastoral. O pároco e o administrador gerenciam os perfis.</p>
           </div>
         </div>
         <sc-if value="{{ isParoco }}">
@@ -1219,7 +1197,7 @@
               <div class="panel-ft"><div class="xs">Rebaixar revoga o acesso na hora. O histórico de escalações é mantido.</div></div>
             </div>
             <div class="panel">
-              <div class="panel-hd"><div><h2 class="h2">Podem ser promovidos</h2><div class="xs">Maiores de idade e já homologados</div></div><span class="badge b-neutral num">{{ elegCount }}</span></div>
+              <div class="panel-hd"><div><h2 class="h2">Podem ser promovidos</h2><div class="xs">Pessoas ativas que ainda não são coordenadoras</div></div><span class="badge b-neutral num">{{ elegCount }}</span></div>
               <sc-for list="{{ elegiveis }}" as="c" hint-placeholder-count="3">
                 <div class="tr" style="grid-template-columns:minmax(0,1fr) auto">
                   <div class="who"><div class="avatar gold">{{ c.initials }}</div><div style="min-width:0"><div class="who-n">{{ c.name }}</div><div class="who-s">{{ c.info }}</div></div></div>
@@ -1229,14 +1207,6 @@
             </div>
           </div>
         </div>
-        </sc-if>
-        <sc-if value="{{ notParoco }}">
-          <div class="empty">
-            <div class="empty-ic"><span class="ic lg i-lock"></span></div>
-            <h1 class="h2" style="font-size:18px">Só o pároco gerencia perfis</h1>
-            <p class="small" style="margin:8px 0 20px;line-height:1.6">Seu perfil atual é <b>{{ role }}</b>. Peça ao pároco para promover ou rebaixar coordenadores.</p>
-            <button class="btn btn-primary" onClick="{{ setRoleParoco }}">Simular perfil Pároco</button>
-          </div>
         </sc-if>
       </div>
       </sc-if>
@@ -1457,7 +1427,7 @@ class Component extends DCLogic {
     userMenuOpen: false,
     loginEmail: 'coordenacao@santuariofatima.org', loginPass: '', loginError: false,
     fNome: '', fNasc: '', fTel: '', fPastoral: 'Pastoral dos Coroinhas',
-    fResp: '', fVinculo: 'Mãe', fRespTel: '', fConsent: false,
+    fResp: '', fRespNasc: '', fRespTel: '', fConsent: false,
     submitted: false, formSaved: false, formMode: 'new',
     approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false,
     approveQueue: [
@@ -1469,7 +1439,7 @@ class Component extends DCLogic {
           { label: 'Responsável legal', value: 'Roberto Fontana (pai)' },
           { label: 'Telefone do responsável', value: '(63) 99877-1234' },
           { label: 'Formação concluída', value: 'Sim — turma de agosto/2026' }
-        ], docName: 'termo-consentimento-beatrice-fontana.pdf', docInfo: 'Assinado pelo responsável legal (Roberto Fontana) · 17/09/2026 · 240 KB' },
+        ], docName: 'termo-consentimento-lgpd.pdf', docInfo: 'Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link, após a aprovação' },
       { name: 'Pedro Henrique Prado', initials: 'PP', cadastro: 'Cadastrado por Mateus Viana (Coordenador) em 15/09/2026',
         fields: [
           { label: 'Nome completo', value: 'Pedro Henrique Prado' },
@@ -1478,7 +1448,7 @@ class Component extends DCLogic {
           { label: 'Responsável legal', value: 'Juliana Prado (mãe)' },
           { label: 'Telefone do responsável', value: '(63) 99123-4477' },
           { label: 'Formação concluída', value: 'Sim — turma de agosto/2026' }
-        ], docName: 'termo-consentimento-pedro-henrique.pdf', docInfo: 'Assinada pela responsável legal (Juliana Prado) · 14/09/2026 · 198 KB' },
+        ], docName: 'termo-consentimento-lgpd.pdf', docInfo: 'Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link, após a aprovação' },
       { name: 'Mateus Vieira Campos', initials: 'MC', cadastro: 'Cadastrado por Tiago Rocha (Coordenador) em 10/09/2026',
         fields: [
           { label: 'Nome completo', value: 'Mateus Vieira Campos' },
@@ -1487,7 +1457,7 @@ class Component extends DCLogic {
           { label: 'Responsável legal', value: 'Maior de idade — contato próprio' },
           { label: 'Telefone', value: '(63) 99100-4455' },
           { label: 'Formação concluída', value: 'Sim — concluiu formação de acólito' }
-        ], docName: 'termo-consentimento-mateus-vieira.pdf', docInfo: 'Assinado pelo próprio (maior de idade) · 09/09/2026 · 212 KB' }
+        ], docName: 'termo-consentimento-lgpd.pdf', docInfo: 'Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link, após a aprovação' }
     ],
     avisoOpen: false, avisoTo: '', avisoPhone: '', avisoVia: 'A partir da lista de membros', avisoText: '', avisoSent: false, avisoTried: false,
     lmData: '27/09/2026', lmHora: '16:00', lmTitulo: 'Missa Exequial — Sra. Therezinha Lopes', lmPostos: 4,
@@ -1519,10 +1489,12 @@ class Component extends DCLogic {
   telaDaUrl() { return Component.TELAS[decodeURIComponent(location.hash.slice(1))]; }
   componentDidMount() {
     const t = this.telaDaUrl();
-    if (t && t !== this.state.screen) this.setState({ screen: t });
-    this._onHash = () => { const t = this.telaDaUrl() || 'launcher'; if (t !== this.state.screen) this.setState({ screen: t }); };
+    if (t && t !== this.state.screen) this.irPara(t);
+    this._onHash = () => { const t = this.telaDaUrl() || 'launcher'; if (t !== this.state.screen) this.irPara(t); };
     window.addEventListener('hashchange', this._onHash);
   }
+  // Perfis e Homologação só existem para Pároco/Admin: o link direto abre como Pároco.
+  irPara(t) { this.setState(['roles', 'approve'].indexOf(t) >= 0 && this.state.role === 'Coordenador' ? { screen: t, role: 'Pároco' } : { screen: t }); }
   componentWillUnmount() { window.removeEventListener('hashchange', this._onHash); }
   componentDidUpdate() {
     const slug = Object.keys(Component.TELAS).find(k => Component.TELAS[k] === this.state.screen);
@@ -1568,11 +1540,12 @@ class Component extends DCLogic {
     const isMenor = idade === null ? true : idade < 18;
     const errNome = s.submitted && s.fNome.trim().length < 3;
     const errRespTel = s.submitted && isMenor && s.fRespTel.trim().length < 8;
-    const errConsent = s.submitted && !s.fConsent;
+    const errTel = s.submitted && !isMenor && s.fTel.trim().length < 8;
+    const errConsent = false;
     const errorList = [];
     if (errNome) errorList.push({ text: 'Nome completo é obrigatório.' });
+    if (errTel) errorList.push({ text: 'Telefone do membro é obrigatório para maiores de idade.' });
     if (errRespTel) errorList.push({ text: 'Telefone do responsável legal é obrigatório para membros menores de idade.' });
-    if (errConsent) errorList.push({ text: 'Confirme o termo de consentimento LGPD assinado.' });
 
     const members = [
       { name: 'Gabriel Santos', code: '#CR-014', age: '11 anos', funcao: 'Coroinha', tempo: '1 ano e 4 meses', tel: '(63) 99233-8877' },
@@ -1581,10 +1554,10 @@ class Component extends DCLogic {
       { name: 'Beatrice Fontana Neto', code: '#CR-031', age: '11 anos', funcao: 'Coroinha', tempo: 'Recém-admitida', tel: '(63) 99877-1234', pending: true },
       { name: 'Matheus Rezende', code: '#CR-005', age: '12 anos', funcao: 'Coroinha', tempo: '6 meses', tel: '(63) 98700-5512', inactive: true }
     ].map(m => Object.assign({}, m, {
-      initials: this.init(m.name), pending: !!m.pending, inactive: !!m.inactive, active: !m.pending && !m.inactive,
+      initials: this.init(m.name), pending: !!m.pending && s.role !== 'Coordenador', pendingCoord: !!m.pending && s.role === 'Coordenador', inactive: !!m.inactive, active: !m.pending && !m.inactive,
       rowCls: m.inactive ? 'muted' : '', avatarCls: m.pending ? 'gold' : '',
       openDetail: () => this.setState({ screen: 'detail' }),
-      openEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: m.name, fNasc: '14/06/2017', fTel: m.tel, fResp: 'Carlos Oliveira', fRespTel: '(63) 98455-0091', fConsent: true }),
+      openEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: m.name, fNasc: '14/06/2017', fTel: m.tel, fResp: 'Carlos Oliveira', fRespNasc: '03/02/1984', fRespTel: '(63) 98455-0091', fConsent: true }),
       openAviso: () => this.setState({ avisoOpen: true, avisoTo: m.name, avisoPhone: m.tel, avisoVia: 'A partir da lista de membros', avisoText: '', avisoSent: false, avisoTried: false }),
       openApprove: () => this.setState({ screen: 'approve', role: 'Pároco', approveState: 'idle', approveIdx: 0 })
     }));
@@ -1598,7 +1571,8 @@ class Component extends DCLogic {
       { label: 'Relatórios', icon: 'i-chart', target: 'relatorios', group: ['relatorios'] },
       { label: 'Perfis de acesso', icon: 'i-shield', target: 'roles', group: ['roles'] }
     ];
-    const nav = navDef.map(n => {
+    // Perfis de acesso não aparece para quem não pode gerenciá-los.
+    const nav = navDef.filter(n => n.target !== 'roles' || s.role !== 'Coordenador').map(n => {
       const isActive = n.group.indexOf(sc) >= 0;
       return { label: n.label, icon: n.icon, cls: isActive ? 'on' : '', open: () => this.setState({ screen: n.target }) };
     });
@@ -1650,15 +1624,15 @@ class Component extends DCLogic {
     const groups = [
       { kicker: 'Prioridade alta', tone: 'b-red', items: [
         { rf: 'RF 6.1 · 6.4', device: 'Mobile', title: 'Formulário público de disponibilidade', desc: 'Magic Link do WhatsApp, grid do mês, prazo de 5 dias e resposta editável.', who: 'Membro / Responsável legal', open: this.go('dispo') },
-        { rf: 'RF 1.1 · 1.3', device: 'Desktop', title: 'Cadastro / edição de membro', desc: 'Dados, responsável legal condicional, consentimento LGPD e validação.', who: 'Coordenador / Admin', open: () => this.setState({ screen: 'form', formMode: 'new', submitted: false, formSaved: false, fNome: '', fNasc: '', fTel: '', fResp: '', fRespTel: '', fConsent: false }) },
+        { rf: 'RF 1.1 · 1.3', device: 'Desktop', title: 'Cadastro / edição de membro', desc: 'Dados, responsável legal condicional e validação. O aceite LGPD é do próprio membro, pelo Magic Link.', who: 'Coordenador / Admin', open: () => this.setState({ screen: 'form', formMode: 'new', submitted: false, formSaved: false, fNome: '', fNasc: '', fTel: '', fResp: '', fRespTel: '', fConsent: false }) },
         { rf: 'RF 7.2', device: 'Mobile', title: 'Confirmação de ciência', desc: 'Convocação individual com botão único de confirmação.', who: 'Membro / Responsável legal', open: this.go('ciencia') },
         { rf: 'RNF 1.3', device: 'Desktop', title: 'Perfil individual do membro', desc: 'Dados completos, histórico de serviço e log de acessos auditável.', who: 'Pároco / Coordenador / Admin', open: this.go('detail') }
       ] },
       { kicker: 'Prioridade média', tone: 'b-gold', items: [
-        { rf: 'RF 1.2', device: 'Desktop', title: 'Homologar cadastro pendente', desc: 'Dados do candidato, termo anexado e recusa com justificativa.', who: 'Pároco', open: () => this.setState({ screen: 'approve', approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false }) },
+        { rf: 'RF 1.2', device: 'Desktop', title: 'Homologar cadastro pendente', desc: 'Dados do candidato, consentimento LGPD e recusa com confirmação.', who: 'Pároco / Admin', open: () => this.setState({ screen: 'approve', approveState: 'idle', approveIdx: 0, rejectReason: '', rejectTried: false }) },
         { rf: 'RF 4.2 · 4.6', device: 'Desktop', title: 'Missa de última hora', desc: 'Celebração esporádica e convocação direta por WhatsApp.', who: 'Pároco / Admin', open: this.go('lastminute') },
         { rf: 'RF 5.5', device: 'Mobile', title: 'Escala pública do membro', desc: 'Dias em que está escalado, sem login — inclui estado vazio.', who: 'Membro / Responsável legal', open: this.go('escala') },
-        { rf: 'RF 2.1 · 2.2', device: 'Desktop', title: 'Gerenciar perfis de acesso', desc: 'Promover membro a coordenador e rebaixar coordenador.', who: 'Pároco', open: this.go('roles') }
+        { rf: 'RF 2.1 · 2.2', device: 'Desktop', title: 'Gerenciar perfis de acesso', desc: 'Promover membro a coordenador e rebaixar coordenador.', who: 'Pároco / Admin', open: () => this.setState({ screen: 'roles', role: 'Pároco' }) }
       ] },
       { kicker: 'Prioridade baixa', tone: 'b-neutral', items: [
         { rf: 'RF 1.6', device: 'Desktop', title: 'Aviso individual a membro', desc: 'Modal com modelos rápidos aberto na lista de membros.', who: 'Coordenador / Admin', open: () => this.setState({ screen: 'members', avisoOpen: true, avisoTo: 'Lucas Oliveira', avisoPhone: '(63) 98411-2233', avisoVia: 'A partir da lista de membros', avisoText: '', avisoSent: false, avisoTried: false }) },
@@ -1714,7 +1688,7 @@ class Component extends DCLogic {
     const escOthers = [{ name: 'Rodrigo Valente', info: 'Cerimoniário · 3 escalas' }, { name: 'Ana Beatriz Costa', info: 'Acólita · 2 escalas' }, { name: 'Gabriel Souza', info: 'Coroinha · 3 escalas' }].filter(v => used.indexOf(v.name) < 0).map(v => Object.assign({}, v, { ini: initials(v.name), add: addTo(v.name) }));
     const dowFull = { Dom: 'Domingo', Seg: 'Segunda', Ter: 'Terça', Qua: 'Quarta', Qui: 'Quinta', Sex: 'Sexta', Sáb: 'Sábado' };
     const escStatusMap = { montagem: ['Em montagem', 'b-navy'], parocho: ['Aguardando o pároco', 'b-gold'], publicada: ['Publicada', 'b-green'] };
-    const isPar = s.role === 'Pároco';
+    const isPar = s.role !== 'Coordenador'; // Pároco ou Admin
     let escAdvanceLabel = 'Enviar ao pároco', escAdvanceDisabled = escVagas > 0, escNote = '', escNoteCls = 'n-navy';
     if (s.escStatus === 'montagem' && escVagas > 0) escNote = 'Preencha as ' + escVagas + ' vaga(s) em aberto antes de enviar a escala ao pároco.';
     if (s.escStatus === 'parocho') { escAdvanceLabel = 'Aprovar e publicar'; escAdvanceDisabled = !isPar; escNote = isPar ? 'A coordenação enviou a escala. Ao aprovar, cada servidor recebe a convocação no WhatsApp.' : 'Escala enviada. Aguardando a aprovação do pároco.'; escNoteCls = 'n-gold'; }
@@ -1766,8 +1740,8 @@ class Component extends DCLogic {
       escDeclared, escOthers,
       calCells, calTotal: oct.length, calPostos: oct.reduce((a, m) => a + m.postos, 0),
       calStatusLabel: calStatusMap[s.calStatus][0], calStatusCls: calStatusMap[s.calStatus][1],
-      calPublishDisabled: !isPar || s.calStatus === 'ok', calPublishHint: isPar ? '' : 'Só o pároco homologa o calendário',
-      calPublishNote: s.calStatus === 'ok' ? 'Calendário homologado. O formulário de disponibilidade de outubro usa estas celebrações.' : (!isPar ? 'Coordenadores editam o calendário; a homologação é do pároco.' : ''),
+      calPublishDisabled: !isPar || s.calStatus === 'ok', calPublishHint: isPar ? '' : 'Só o pároco ou o administrador homologa o calendário',
+      calPublishNote: s.calStatus === 'ok' ? 'Calendário homologado. O formulário de disponibilidade de outubro usa estas celebrações.' : (!isPar ? 'Coordenadores editam o calendário; a homologação é do pároco ou do administrador.' : ''),
       calPublishNoteCls: s.calStatus === 'ok' ? 'n-green' : 'n-navy',
       calPublish: () => this.setState({ calStatus: 'ok' }),
       calFormTitle: s.calSel ? 'Editar celebração' : 'Nova celebração',
@@ -1830,7 +1804,7 @@ class Component extends DCLogic {
       launcherGroups: groups, navItems: nav, navDelivered, members,
       segParoco: s.role === 'Pároco' ? 'on' : '', segCoord: s.role === 'Coordenador' ? 'on' : '', segAdmin: s.role === 'Admin' ? 'on' : '',
       loginErrCls: s.loginError ? 'err' : '',
-      errNomeCls: errNome ? 'err' : '', errRespTelCls: errRespTel ? 'err' : '',
+      errNomeCls: errNome ? 'err' : '', errRespTelCls: errRespTel ? 'err' : '', errTelCls: errTel ? 'err' : '',
       respHint: isMenor ? 'Membro menor de idade: nome e telefone do responsável são exigidos.' : 'Maior de idade: preencha só se houver um contato de referência.',
       apDots: s.approveQueue.map((q, i) => ({ cls: i <= Math.min(s.approveIdx, s.approveQueue.length - 1) ? 'f' : '' })),
       apFirst: apCurrent.name.split(' ')[0],
@@ -1844,33 +1818,34 @@ class Component extends DCLogic {
       userName: s.role === 'Pároco' ? 'Pe. Antônio' : s.role === 'Admin' ? 'Suporte UNITINS' : 'Mateus Viana',
       userRoleLabel: s.role === 'Pároco' ? 'Pároco Ativo' : s.role === 'Admin' ? 'Admin de Sistema' : 'Coordenador · Coroinhas',
       userInitials: s.role === 'Pároco' ? 'PA' : s.role === 'Admin' ? 'SU' : 'MV',
-      isParoco: s.role === 'Pároco', notParoco: s.role !== 'Pároco',
+      isParoco: s.role !== 'Coordenador', notParoco: s.role === 'Coordenador', // Pároco ou Admin
       setRoleParoco: () => this.setState({ role: 'Pároco' }),
-      setRoleCoord: () => this.setState({ role: 'Coordenador' }),
+      setRoleCoord: () => this.setState({ role: 'Coordenador', screen: ['roles', 'approve'].indexOf(s.screen) >= 0 ? 'dashboard' : s.screen }),
       setRoleAdmin: () => this.setState({ role: 'Admin' }),
       setPastoral: e => this.setState({ pastoral: e.target.value }),
       goLauncher: this.go('launcher'), goMembers: this.go('members'), goEscala: this.go('escala'),
       goCiencia: this.go('ciencia'), goDispo: this.go('dispo'),
-      goMemberFormNew: () => this.setState({ screen: 'form', formMode: 'new', submitted: false, formSaved: false, fNome: '', fNasc: '', fTel: '', fResp: '', fRespTel: '', fConsent: false }),
-      goMemberFormEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: 'Lucas Oliveira Prado', fNasc: '14/06/2017', fTel: '(63) 98411-2233', fResp: 'Carlos Oliveira', fRespTel: '(63) 98455-0091', fConsent: true }),
+      goMemberFormNew: () => this.setState({ screen: 'form', formMode: 'new', submitted: false, formSaved: false, fNome: '', fNasc: '', fTel: '', fResp: '', fRespNasc: '', fRespTel: '', fConsent: false }),
+      goMemberFormEdit: () => this.setState({ screen: 'form', formMode: 'edit', submitted: false, formSaved: false, fNome: 'Lucas Oliveira Prado', fNasc: '14/06/2017', fTel: '(63) 98411-2233', fResp: 'Carlos Oliveira', fRespNasc: '03/02/1984', fRespTel: '(63) 98455-0091', fConsent: true }),
       loginEmail: s.loginEmail, loginPass: s.loginPass, loginError: s.loginError,
       setLoginEmail: e => this.setState({ loginEmail: e.target.value }),
       setLoginPass: e => this.setState({ loginPass: e.target.value, loginError: false }),
       doLogin: () => { if (!s.loginPass) this.setState({ loginError: true }); else this.setState({ screen: 'members', loginError: false }); },
       formTitle: s.formMode === 'edit' ? 'Editar dados do membro' : 'Cadastrar novo membro',
       formBreadcrumb: s.formMode === 'edit' ? 'Editar membro' : 'Novo cadastro',
-      fNome: s.fNome, fNasc: s.fNasc, fTel: s.fTel, fPastoral: s.fPastoral, fResp: s.fResp, fVinculo: s.fVinculo, fRespTel: s.fRespTel, fConsent: s.fConsent,
+      fNome: s.fNome, fNasc: s.fNasc, fTel: s.fTel, fPastoral: s.fPastoral, fResp: s.fResp, fRespNasc: s.fRespNasc, fRespTel: s.fRespTel, fConsent: s.fConsent,
       setNome: e => this.setState({ fNome: e.target.value }), setNasc: e => this.setState({ fNasc: e.target.value }),
       setTel: e => this.setState({ fTel: e.target.value }), setFPastoral: e => this.setState({ fPastoral: e.target.value }),
-      setResp: e => this.setState({ fResp: e.target.value }), setVinculo: e => this.setState({ fVinculo: e.target.value }),
+      setResp: e => this.setState({ fResp: e.target.value }), setRespNasc: e => this.setState({ fRespNasc: e.target.value }),
       setRespTel: e => this.setState({ fRespTel: e.target.value }), setConsent: e => this.setState({ fConsent: e.target.checked }),
-      isMenor, isMaior: !isMenor, respReq: isMenor ? '*' : '',
+      isMenor, isMaior: !isMenor, respReq: isMenor ? '*' : '', telReq: isMenor ? '' : '*', errTel,
+      telHint: isMenor ? 'Opcional para menores: os avisos vão para o responsável.' : 'Recebe o link de disponibilidade e as convocações.',
       idadeHint: idade === null ? 'Define a obrigatoriedade do responsável legal' : idade + ' anos — ' + (isMenor ? 'menor sob tutela' : 'maior de idade'),
       fSlug: s.fNome.trim() ? s.fNome.trim().toLowerCase().replace(/\s+/g, '-') : 'novo-membro',
       errNome, errRespTel, errConsent, errorList, errorCount: errorList.length,
       hasErrors: errorList.length > 0, formSaved: s.formSaved,
       submitForm: () => {
-        const ok = this.state.fNome.trim().length >= 3 && this.state.fConsent && (!isMenor || this.state.fRespTel.trim().length >= 8);
+        const ok = this.state.fNome.trim().length >= 3 && (isMenor ? this.state.fRespTel.trim().length >= 8 : this.state.fTel.trim().length >= 8);
         this.setState({ submitted: true, formSaved: ok });
       },
       detailFields: [
@@ -1904,7 +1879,7 @@ class Component extends DCLogic {
       doApprove: () => this.setState({ approveState: 'done' }),
       startReject: () => this.setState({ approveState: 'rejecting', rejectTried: false }),
       cancelReject: () => this.setState({ approveState: 'idle' }),
-      doReject: () => { if (!this.state.rejectReason.trim()) this.setState({ rejectTried: true }); else this.setState({ approveState: 'rejected' }); },
+      doReject: () => this.setState({ approveState: 'rejected' }),
       nextPending: () => this.setState(st => {
         const next = st.approveIdx + 1;
         if (next >= st.approveQueue.length) return { approveState: 'queueDone', approveIdx: next };

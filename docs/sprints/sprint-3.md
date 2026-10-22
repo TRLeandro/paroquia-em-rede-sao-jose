@@ -184,7 +184,7 @@
       ```
   - `PATCH /api/escalas/{id}/submeter/` (Coordenador envia para o Pároco)
     - Response (200): `{"id": 7, "status": "PENDENTE_HOMOLOGACAO"}`
-  - `PATCH /api/escalas/{id}/homologar/` (Exclusivo Pároco)
+  - `PATCH /api/escalas/{id}/homologar/` (Pároco ou Admin)
     - Request: `{"acao": "PUBLICAR"}`
     - Response (200): `{"id": 7, "status": "PUBLICADA", "homologado_em": "2026-10-18T18:00:00Z"}`
   - `GET /api/escalas/{id}/`
@@ -200,7 +200,7 @@
 - **Critérios de Aceite:**
   - Membros com menos participações anteriores são priorizados.
   - Em caso de empate de histórico, o membro que respondeu primeiro pelo WhatsApp ganha a vaga.
-  - Apenas o Pároco consegue homologar a escala para o status `PUBLICADA`.
+  - Apenas o Pároco ou o Admin consegue homologar a escala para o status `PUBLICADA`.
 
 ---
 

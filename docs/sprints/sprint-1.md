@@ -63,7 +63,9 @@
 - **Contrato de API:**
   - `POST /api/auth/login/`
     - Request: `{"email": "coord@paroquia.org", "password": "senha"}`
-    - Response (200): `{"access": "<jwt_access>", "refresh": "<jwt_refresh>", "user": {"id": 1, "nome_completo": "João Coordenador", "email": "coord@paroquia.org", "perfis": ["COORDENADOR"], "pastoral_id": 1}}`
+    - Response (200): `{"access": "<jwt_access>", "refresh": "<jwt_refresh>", "user": {"id": 1, "nome_completo": "João Coordenador", "email": "coord@paroquia.org", "perfis": ["COORDENADOR"], "pastoral_id": 1, "pastoral_nome": "Coroinhas"}}`
+  - `GET /api/auth/me/` (qualquer usuário autenticado)
+    - Response (200): `{"id": 1, "nome_completo": "João Coordenador", "email": "coord@paroquia.org", "perfis": ["COORDENADOR"], "pastoral_id": 1, "pastoral_nome": "Coroinhas"}` (perfis atuais do banco, não as claims do token)
   - `POST /api/auth/refresh/`
     - Request: `{"refresh": "<jwt_refresh>"}` $\rightarrow$ Response (200): `{"access": "<new_jwt_access>"}`
   - `POST /api/auth/recuperar-senha/`
@@ -72,6 +74,9 @@
   - `POST /api/auth/definir-senha/`
     - Request: `{"uid": "<uid>", "token": "<token>", "password": "nova-senha"}` $\rightarrow$ Response (200): `{"detail": "Senha definida com sucesso."}`
     - Link inválido, expirado ou já usado: 400. Serve para a recuperação de senha e para o novo Coordenador criar a primeira senha.
+  - `GET /api/pessoas/` (Exclusivo Pároco/Admin; tela de Perfis de acesso)
+    - Response (200): `[{"id": 5, "nome_completo": "Maria Silva", "ativo": true, "usuario": null}, ...]` (`usuario` no formato do `/auth/me/` ou `null`)
+    - Lista os Membros e quem tem login. O Responsável legal sem login não aparece: ele vem no detalhe do membro (`GET /api/membros/{id}/`).
   - `PATCH /api/pessoas/{id}/alterar-perfil/` (Exclusivo Pároco/Admin; `{id}` é o id da Pessoa)
     - Promover: `{"acao": "PROMOVER", "pastoral_id": 1, "email": "maria@paroquia.org"}` (`email` só é exigido quando a pessoa ainda não tem login; nesse caso o sistema cria o login sem senha e envia o link para a pessoa criar a senha).
     - Rebaixar: `{"acao": "REBAIXAR"}` (retira `COORDENADOR` e a pastoral; se não sobrar perfil, o login é apagado).
@@ -83,16 +88,22 @@
   - [ ] Implementar permissões personalizadas DRF: `IsPadreOrAdmin`, `IsCoordenadorOfPastoral`.
   - [ ] Criar endpoint de alteração de perfil com bloqueio para que ninguém altere o próprio perfil e para que o coordenador não altere o perfil de outrem.
   - [ ] Criar endpoint de definição de senha pelo link enviado por e-mail.
+  - [ ] Incluir `pastoral_nome` em `/api/auth/me/` e no `user` do login.
+  - [ ] Criar `GET /api/pessoas/` para a tela de Perfis de acesso.
+  - [ ] Recusar a promoção de quem tem perfil `ADMINISTRADOR` (o Admin não participa das pastorais).
   - [ ] Testes unitários de geração e renovação de tokens JWT e verificação de privilégios.
 - **Regras:**
   - Uma pessoa coordena no máximo uma pastoral; uma pastoral pode ter mais de um coordenador (ex.: um casal).
   - Menor de idade pode ser promovido a Coordenador.
   - Não é guardado histórico das alterações de perfil.
+  - O Admin não participa das pastorais: não pode ser promovido a Coordenador.
 - **Critérios de Aceite:**
   - Login inválido retorna 401 com mensagem descritiva.
   - Tentativa de Coordenador promover outro usuário retorna 403 Forbidden.
   - Apenas o Pároco ou Admin consegue promover/rebaixar coordenadores.
   - Coordenador rebaixado (sem outro perfil) não consegue mais fazer login.
+  - Promover um Administrador a Coordenador retorna 400.
+  - `GET /api/pessoas/` responde para Pároco e Admin; Coordenador recebe 403.
 
 ---
 
@@ -121,10 +132,10 @@
   - [ ] Criar `authGuard` e `roleGuard` para restringir rotas do Pároco versus Coordenador.
   - [ ] Desenvolver tela de Login responsiva e tela simples de "Esqueci minha senha".
   - [ ] Criar tela `/definir-senha` (lê `uid` e `token` da URL e chama `POST /api/auth/definir-senha/`), usada pelo link de recuperação e pelo novo Coordenador.
-  - [ ] Modal/Ação na gestão de usuários para o Pároco alterar o perfil de um usuário (Promover/Rebaixar).
+  - [ ] Modal/Ação na gestão de usuários para o Pároco ou o Admin alterar o perfil de um usuário (Promover/Rebaixar).
 - **Critérios de Aceite:**
   - Usuário não autenticado é redirecionado para `/login`.
-  - Coordenador não visualiza botões exclusivos do Pároco (ex: promover perfil).
+  - Coordenador não visualiza ações exclusivas do Pároco e do Admin (ex: promover perfil).
   - Estado de login persiste no reload da página (localStorage).
 
 ---
@@ -142,7 +153,7 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
 ### Issue #S1-BE-03: [Backend] CRUD de Membros, Responsáveis Legais, Termo LGPD e Fluxo de Homologação Pastoral
 - **Responsável:** Equipe Backend
 - **Casos de Uso:** U.C 1.1 (Cadastrar), U.C 1.2 (Aprovar), U.C 1.3 (Editar), U.C 1.5 (Desativar)
-- **Contexto:** Gestão de voluntários das pastorais (Coroinhas e Acólitos). Regra de negócio essencial: membros menores de 18 anos exigem nome, telefone, CPF/documento do responsável legal e consentimento formal LGPD. Novos membros iniciam com status `PENDENTE` e só podem ser escalados após homologação pelo Pároco.
+- **Contexto:** Gestão de voluntários das pastorais (Coroinhas e Acólitos). Regra de negócio essencial: membros maiores de 18 anos exigem o próprio telefone; menores exigem um responsável legal (nome, telefone e data de nascimento), e o telefone do membro passa a ser opcional. O cadastro não trata de LGPD: `data_consentimento_lgpd` nasce vazia e é preenchida quando o próprio membro (ou o responsável) aceita o termo no Magic Link (#S4-BE-04). Novos membros iniciam com `status_aprovacao` `PENDENTE` e só podem ser escalados após homologação pelo Pároco. Estar ativo ou desativado é o campo `ativo` de `Pessoa`, separado da aprovação.
 - **Contrato de API:**
   - `POST /api/membros/` (Coordenador da pastoral ou Admin)
     - Request:
@@ -152,33 +163,31 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
         "data_nascimento": "2012-05-15",
         "telefone": "+5563999990001",
         "pastoral_id": 1,
-        "is_menor": true,
         "responsavel": {
           "nome": "Ana Souza",
-          "grau_parentesco": "MÃE",
-          "telefone": "+5563999990002"
-        },
-        "consentimento_lgpd": true
+          "telefone": "+5563999990002",
+          "data_nascimento": "1985-03-10"
+        }
       }
       ```
-    - Response (201): `{"id": 10, "nome": "Pedro Henrique", "status": "PENDENTE", "pastoral": {"id": 1, "nome": "Coroinhas"}}`
+    - Response (201): `{"id": 10, "nome": "Pedro Henrique", "status_aprovacao": "PENDENTE", "ativo": true, "data_consentimento_lgpd": null, "pastoral": {"id": 1, "nome": "Coroinhas"}}`
   - `GET /api/membros/{id}/`
   - `PUT /api/membros/{id}/`
-  - `PATCH /api/membros/{id}/homologar/` (Exclusivo Pároco)
-    - Request: `{"acao": "APROVAR"} | {"acao": "REPROVAR", "motivo": "Falta realizar formação litúrgica"}`
-    - Response (200): `{"id": 10, "status": "ATIVO", "homologado_por": "Pe. Geraldo", "homologado_em": "2026-10-01T10:00:00Z"}`
-  - `PATCH /api/membros/{id}/desativar/` (Coordenador ou Pároco)
-    - Request: `{"motivo": "Mudança de cidade"}`
-    - Response (200): `{"id": 10, "status": "INATIVO"}`
+  - `PATCH /api/membros/{id}/homologar/` (Pároco ou Admin)
+    - Request: `{"acao": "APROVAR"} | {"acao": "RECUSAR"}`
+    - Response (200): `{"id": 10, "status_aprovacao": "APROVADO"}`
+  - `PATCH /api/membros/{id}/desativar/` (Pároco ou Admin; só membro aprovado e ativo)
+    - Request: sem corpo
+    - Response (200): `{"id": 10, "ativo": false}`
 - **Checklist de Tarefas:**
-  - [ ] Implementar modelos `Pessoa`, `Membro` e `ResponsavelLegal`.
-  - [ ] Regra de validação no Serializer: se membro menor de 18 anos, os dados do responsável e `consentimento_lgpd=True` são obrigatórios.
-  - [ ] Implementar máquina de status de Membro: `PENDENTE`, `ATIVO`, `INATIVO`, `REJEITADO`.
+  - [ ] Implementar modelos `Pessoa`, `Membro` e `Responsavel` (os dois herdam de `Pessoa`), conforme o diagrama de classes.
+  - [ ] Regra de validação no Serializer: maior de 18 anos exige o telefone do membro; menor exige os dados do responsável (com telefone), e o telefone do membro é opcional.
+  - [ ] Implementar `status_aprovacao` de Membro: `PENDENTE`, `APROVADO`, `RECUSADO`.
   - [ ] Endpoint de homologação pastoral protegido por `IsPadreOrAdmin`.
-  - [ ] Endpoint de desativação com registro de motivo.
+  - [ ] Endpoint de desativação lógica (`ativo = false`).
   - [ ] Testes automatizados validando cadastro de menor sem responsável (deve falhar 400) e aprovação por coordenador (deve falhar 403).
 - **Critérios de Aceite:**
-  - Membro recém-cadastrado entra com status `PENDENTE`.
+  - Membro recém-cadastrado entra com `status_aprovacao` `PENDENTE`.
   - Tentativa de aprovação por coordenador retorna 403.
   - Desativação mantém histórico e não exclui fisicamente o registro.
 
@@ -187,35 +196,34 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
 ### Issue #S1-FE-03: [Frontend] Telas de Cadastro e Edição de Membro (Menores com Responsável/LGPD) e Fila de Homologação
 - **Responsável:** Equipe Frontend
 - **Casos de Uso:** U.C 1.1, U.C 1.2, U.C 1.3, U.C 1.5
-- **Contexto:** Formulário reativo e dinâmico de cadastro de membro. Ao informar uma data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal com aceite explícito do termo LGPD. Tela dedicada ao Pároco para visualização e aprovação de membros pendentes.
+- **Contexto:** Formulário reativo e dinâmico de cadastro de membro. Ao informar uma data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal e torna o telefone do membro opcional (para adulto, o telefone do membro é obrigatório). O formulário não tem nada de LGPD: o próprio membro (ou o responsável) aceita o termo no Magic Link (#S4-FE-04). Tela dedicada ao Pároco para visualização e aprovação de membros pendentes.
 - **Contrato Consumido (DTO TypeScript):**
   ```typescript
   export interface MembroDTO {
     id?: number;
     nome: string;
     data_nascimento: string;
-    telefone: string;
+    telefone?: string;                       // obrigatório para adulto; opcional para menor
     pastoral_id: number;
-    is_menor: boolean;
     responsavel?: {
       nome: string;
-      grau_parentesco: string;
       telefone: string;
+      data_nascimento: string;
     };
-    consentimento_lgpd: boolean;
-    status?: 'PENDENTE' | 'ATIVO' | 'INATIVO' | 'REJEITADO';
+    data_consentimento_lgpd?: string | null;  // só na resposta; vazio até o aceite no Magic Link
+    status_aprovacao?: 'PENDENTE' | 'APROVADO' | 'RECUSADO';
+    ativo?: boolean;
   }
   ```
 - **Checklist de Tarefas:**
   - [ ] Criar `MembroService` com métodos CRUD e homologação (com mock para desenvolvimento imediato).
   - [ ] Construir formulário reativo com cálculo automático de maioridade pela data de nascimento.
   - [ ] Implementar validação e máscara para telefones (WhatsApp com DDD).
-  - [ ] Implementar checkbox de consentimento LGPD com link/modal do termo resumido.
-  - [ ] Construir aba/card de "Pendentes de Homologação" para o Pároco com botões rápidos de "Aprovar" e "Recusar com Justificativa".
+  - [ ] Construir aba/card de "Pendentes de Homologação" para o Pároco com botões rápidos de "Aprovar" e "Recusar".
   - [ ] Modal de confirmação para ação de desativação do membro.
 - **Critérios de Aceite:**
   - Se a idade for menor que 18 anos, os campos do responsável tornam-se visíveis e obrigatórios.
-  - Botão de envio desabilitado se o termo LGPD não estiver marcado para menores.
+  - Telefone do membro obrigatório para adulto e opcional para menor (aí o do responsável é obrigatório).
   - O Pároco consegue aprovar ou recusar um membro pendente em um clique.
 
 ---
@@ -225,7 +233,7 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
 - **Casos de Uso:** U.C 1.4 (Visualizar Usuários), U.C 1.6 (Enviar Aviso a Membro), RNF 1.3
 - **Contexto:** Fornecer rota de listagem de voluntários com separação por pastoral (Coroinhas / Acólitos) e visibilidade restrita (o coordenador só enxerga membros da sua pastoral; o pároco enxerga todas). Fornecer endpoint para envio de aviso individual via WhatsApp ao membro/responsável.
 - **Contrato de API:**
-  - `GET /api/membros/?pastoral_id=1&status=ATIVO&search=Maria`
+  - `GET /api/membros/?pastoral_id=1&status_aprovacao=APROVADO&ativo=true&search=Maria`
     - Response (200):
       ```json
       {
@@ -237,7 +245,8 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
             "idade": 14,
             "telefone": "+5563999990001",
             "pastoral": "Coroinhas",
-            "status": "ATIVO",
+            "status_aprovacao": "APROVADO",
+            "ativo": true,
             "responsavel": {
               "nome": "Carla Eduarda",
               "telefone": "+5563999990002"
@@ -250,7 +259,7 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
     - Request: `{"mensagem": "Lembrete: reunião de formação amanhã às 19h no salão paroquial."}`
     - Response (200): `{"status": "ENVIADO", "destinatario": "+5563999990002", "enviado_para_responsavel": true}`
 - **Checklist de Tarefas:**
-  - [ ] Implementar `MembroViewSet` com filtros (`django-filter` ou parâmetros manuais): `pastoral_id`, `status`, `search` (nome).
+  - [ ] Implementar `MembroViewSet` com filtros (`django-filter` ou parâmetros manuais): `pastoral_id`, `status_aprovacao`, `ativo`, `search` (nome).
   - [ ] Adicionar cálculo dinâmico da idade na serialização.
   - [ ] Implementar isolamento no queryset: se usuário for `COORDENADOR`, filtrar obrigatoriamente por `request.user.pastoral_id`.
   - [ ] Implementar action `enviar-aviso`: se o membro for menor, direcionar mensagem ao telefone do responsável legal. Registrar em log/console (ou enfileirar para serviço WhatsApp).
@@ -263,10 +272,10 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
 ### Issue #S1-FE-04: [Frontend] Painel Administrativo de Membros por Pastoral com Filtros, Ações Rápidas e Modal de Aviso
 - **Responsável:** Equipe Frontend
 - **Casos de Uso:** U.C 1.4, U.C 1.6, RNF 3.2
-- **Contexto:** Tabela moderna e ergonômica exibindo membros separados por abas (Coroinhas / Acólitos) com badges de status, telefone com link direto para WhatsApp Web e botões de ação rápida (Visualizar, Editar, Desativar, Enviar Aviso).
+- **Contexto:** Tabela moderna e ergonômica exibindo membros separados por abas (Coroinhas / Acólitos) com badges de status, telefone com link direto para WhatsApp Web e botões de ação rápida (Visualizar, Editar, Desativar, Enviar Aviso). O botão Desativar aparece só para Pároco e Admin.
 - **Checklist de Tarefas:**
   - [ ] Criar componente de abas para alternar entre "Coroinhas" e "Acólitos" (Pároco vê ambas; Coordenador vê apenas a sua pastoral pré-selecionada).
-  - [ ] Implementar barra de busca rápida (por nome) e filtro por status (Todos, Ativos, Pendentes, Inativos).
+  - [ ] Implementar barra de busca rápida (por nome) e filtros por aprovação (Pendentes, Aprovados, Recusados) e por situação (Ativos, Inativos).
   - [ ] Criar tabela com colunas: Nome, Idade, Contato (Membro/Responsável), Status e Ações.
   - [ ] Implementar Modal de Envio de Aviso com textarea, contador de caracteres e botão de envio com feedback de carregamento.
   - [ ] Implementar visualização responsiva em cards para telas móveis (Smartphones).

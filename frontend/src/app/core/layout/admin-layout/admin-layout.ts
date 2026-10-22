@@ -1,3 +1,5 @@
+import { inject } from '@angular/core';
+import { AuthService } from '../../auth/auth.service';
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { NavbarComponent } from '../navbar/navbar';
@@ -18,4 +20,6 @@ import { BreadcrumbComponent } from '../breadcrumb/breadcrumb';
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.css',
 })
-export class AdminLayoutComponent {}
+export class AdminLayoutComponent {
+  readonly auth = inject(AuthService);
+}

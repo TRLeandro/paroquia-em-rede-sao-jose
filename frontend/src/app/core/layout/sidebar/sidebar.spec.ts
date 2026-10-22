@@ -1,3 +1,5 @@
+import { authStub } from '../../../../testing/auth-stub';
+import { AuthService } from '../../auth/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SidebarComponent, DESKTOP_QUERY } from './sidebar';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
@@ -23,6 +25,7 @@ describe('SidebarComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SidebarComponent],
       providers: [
+        { provide: AuthService, useValue: authStub() },
         provideRouter([]),
         LayoutService,
         { provide: BreakpointObserver, useValue: { observe: () => viewport.asObservable() } },
@@ -48,7 +51,7 @@ describe('SidebarComponent', () => {
   it('renders future screens as unavailable without navigation links', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const unavailable = compiled.querySelectorAll('[aria-disabled="true"]');
-    expect(unavailable.length).toBe(4);
+    expect(unavailable.length).toBe(3);
     unavailable.forEach((item) => {
       expect(item.hasAttribute('href')).toBe(false);
       expect(item.querySelector('a')).toBeNull();

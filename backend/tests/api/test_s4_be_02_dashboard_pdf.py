@@ -37,7 +37,7 @@ class ComMesFechado(BaseAPITest):
         self.ana = f.membro("Ana", self.cor, telefone="+5563999990001")
         self.bia = f.membro("Bia", self.cor, telefone="+5563999990002")
         self.caio = f.membro("Caio", self.cor, telefone="+5563999990003")
-        f.membro("Davi", self.cor, status=f.INATIVO, telefone="+5563999990004")
+        f.membro("Davi", self.cor, ativo=False, telefone="+5563999990004")
         for missa, membros in ((self.m1, (self.ana, self.bia)), (self.m2, (self.ana,)), (self.m3, (self.ana,))):
             for m in membros:
                 f.escalacao(missa, m)

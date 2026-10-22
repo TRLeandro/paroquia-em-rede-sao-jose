@@ -109,8 +109,8 @@ class EscalarForcaTest(ComMissa):
 
     @issue("uc1.2-rn-03")
     def test_membro_pendente_ou_inativo(self):
-        for status in (f.PENDENTE, f.INATIVO):
-            m = f.membro(f"M {status}", self.cor, status=status)
+        for status, ativo in ((f.PENDENTE, True), (f.APROVADO, False)):
+            m = f.membro(f"M {status} {ativo}", self.cor, status=status, ativo=ativo)
             self.assertStatus(self.escalar(self.coord, m), 400)
 
     def test_sem_login(self):

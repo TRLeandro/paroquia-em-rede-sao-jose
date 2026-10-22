@@ -2,7 +2,8 @@
 #
 # Etapas:
 #   1. testes : Executa os testes unitários com Vitest (@angular/cli) sem modo watch.
-#   2. build  : Executa o build de produção (ng build) verificando tipos e orçamentos.
+#   2. build  : Verifica tipos/orçamentos de produção.
+#   3. E2E    : Chromium com mock e com HTTP interceptado no build de produção.
 
 name: frontend
 
@@ -44,3 +45,22 @@ jobs:
 
       - name: Build de produção
         run: npm run build
+
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E com mock
+        run: npm run test:e2e:mock
+
+      - name: E2E com HTTP no build de produção
+        run: npm run test:e2e:http
+
+      - name: Relatórios e traces de navegador
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-e2e
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7

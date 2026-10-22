@@ -4,3 +4,7 @@
   icon="settings"
   sprintIssue="Sprint 1 (#S1-BE-02) e Sprint 2"
 />
+
+@if (canManage()) {
+  <a routerLink="/perfis" class="button-primary mt-5">Perfis de acesso</a>
+}

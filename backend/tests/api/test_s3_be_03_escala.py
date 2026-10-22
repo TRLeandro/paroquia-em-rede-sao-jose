@@ -4,14 +4,14 @@ Contrato:
   POST  /api/escalas/                     {calendario_id, pastoral_id} -> 201 {id, mes_ano, status: RASCUNHO}
   POST  /api/escalas/{id}/gerar-previa/   -> 200 {mensagem, total_missas, total_vagas, vagas_preenchidas, missas_incompletas}
   PATCH /api/escalas/{id}/submeter/       -> 200 {id, status: PENDENTE_HOMOLOGACAO}
-  PATCH /api/escalas/{id}/homologar/      (Exclusivo Pároco) {acao: PUBLICAR} -> 200 {id, status: PUBLICADA, homologado_em}
+  PATCH /api/escalas/{id}/homologar/      (Pároco ou Admin) {acao: PUBLICAR} -> 200 {id, status: PUBLICADA, homologado_em}
   GET   /api/escalas/{id}/
 Algoritmo (checklist): por missa, disponíveis da pastoral ordenados por
   (contagem_historico_escalacoes ASC, data_envio_disponibilidade ASC), até o limite de vagas.
 Critérios de aceite:
   - Membros com menos participações anteriores são priorizados.
   - Em caso de empate de histórico, o membro que respondeu primeiro ganha a vaga.
-  - Apenas o Pároco consegue homologar a escala para o status PUBLICADA.
+  - Apenas o Pároco ou o Admin consegue homologar a escala para o status PUBLICADA.
 A ordenação pura está em tests/unit/test_alocacao.py.
 """
 
@@ -20,7 +20,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from .. import fabricas as f
-from ..base import BaseAPITest, conflito, issue
+from ..base import BaseAPITest, issue
 from ..interfaces import carregar
 
 
@@ -145,7 +145,7 @@ class GerarPreviaTest(ComCalendario):
     @issue("uc1.2-rn-03", "uc1.5-rn-09")
     def test_ignora_pendentes_e_inativos(self):
         self.responder(f.membro("Pend", self.cor, status=f.PENDENTE), [self.m1], 1)
-        self.responder(f.membro("Inat", self.cor, status=f.INATIVO), [self.m1], 2)
+        self.responder(f.membro("Inat", self.cor, ativo=False), [self.m1], 2)
         self.responder(f.membro("Ativo", self.cor), [self.m1], 3)
         self.cliente(self.coord).post(self.url)
         self.assertEqual(self.escalados(self.m1), {"Ativo"})
@@ -186,14 +186,13 @@ class HomologarEscalaTest(ComCalendario):
         self.assertEqual(r.data["status"], f.ESC_PUBLICADA)
 
     def test_coordenador_nao_publica(self):
-        """Critério: apenas o Pároco homologa a escala para PUBLICADA."""
+        """Critério: apenas o Pároco ou o Admin homologa a escala para PUBLICADA."""
         self.submeter()
         self.assertProibido(self.homologar(self.coord))
         self.escala.refresh_from_db()
         self.assertEqual(self.escala.status, f.ESC_PENDENTE)
 
     @issue("uc5.4-rn-02")
-    @conflito("Critério S3-BE-03: 'Apenas o Pároco homologa'; UC5.4-RN-02: 'Pároco e Administrador'.")
     def test_admin_publica(self):
         self.submeter()
         self.assertStatus(self.homologar(self.admin), 200)

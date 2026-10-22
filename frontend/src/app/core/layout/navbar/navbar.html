@@ -1,41 +1,27 @@
 <header class="topbar">
   <select class="pastoral-select" aria-label="Pastoral">
-    <option>Pastoral dos Coroinhas</option>
-    <option>Acólitos &amp; Cerimoniários</option>
+    @if (user()?.pastoral_id != null) {
+      <option>{{ pastoralName() || 'Pastoral não informada' }}</option>
+    } @else {
+      <option>Todas as pastorais</option>
+    }
   </select>
-
   <div class="user-actions">
     <button class="notification-button" type="button" aria-label="Notificações" disabled>
       <span class="icon i-bell" aria-hidden="true"></span>
     </button>
     <span class="divider" aria-hidden="true"></span>
     <button class="user-button" [matMenuTriggerFor]="userMenu" aria-label="Menu do usuário">
-      <span class="avatar" aria-hidden="true">
-        {{ papelAtual() === 'Pároco' ? 'PA' : 'MV' }}
-      </span>
-      <span class="user-details">
-        <span class="user-name">
-          {{ papelAtual() === 'Pároco' ? 'Pe. Antônio' : 'Mateus Viana' }}
-        </span>
-        <span class="user-role">{{ papelAtual() }}</span>
-      </span>
+      <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+      <span class="user-details"
+        ><span class="user-name">{{ user()?.nome_completo }}</span
+        ><span class="user-role">{{ role() }}</span></span
+      >
       <span class="icon i-chevron-down" aria-hidden="true"></span>
     </button>
     <mat-menu #userMenu="matMenu" xPosition="before">
-      <div class="menu-header px-4 py-2 text-xs font-semibold text-muted uppercase">
-        Simular perfil
-      </div>
-      <button mat-menu-item (click)="alternarParaParoco()">
-        <span class="icon sm i-check mr-2" [class.invisible]="papelAtual() !== 'Pároco'"></span>
-        Pároco (homologa cadastros)
-      </button>
-      <button mat-menu-item (click)="alternarParaCoordenador()">
-        <span class="icon sm i-check mr-2" [class.invisible]="papelAtual() !== 'Coordenador'"></span>
-        Coordenador (cadastra voluntários)
-      </button>
-      <mat-divider></mat-divider>
-      <a mat-menu-item routerLink="/configuracoes">Meu perfil</a>
       <a mat-menu-item routerLink="/configuracoes">Configurações</a>
+      <button mat-menu-item type="button" (click)="auth.logout()">Sair</button>
     </mat-menu>
   </div>
 </header>

@@ -1,16 +1,19 @@
 """#S1-BE-03 — CRUD de Membros, Responsáveis Legais, Termo LGPD e Fluxo de Homologação Pastoral.
 
-Contrato:
-  POST  /api/membros/                 (Coordenador da pastoral ou Admin) -> 201 {id, nome, status, pastoral{id, nome}}
+Contrato (alinhado ao diagrama de classes):
+  POST  /api/membros/                 (Coordenador da pastoral ou Admin)
+        {nome, data_nascimento, telefone, pastoral_id, responsavel{nome, telefone, data_nascimento}}
+        -> 201 {id, nome, status_aprovacao, ativo, data_consentimento_lgpd, pastoral{id, nome}}
   GET   /api/membros/{id}/
   PUT   /api/membros/{id}/
-  PATCH /api/membros/{id}/homologar/  (Pároco ou Admin) {acao: APROVAR | REPROVAR, motivo}
-                                       -> {id, status, homologado_por, homologado_em}
-  PATCH /api/membros/{id}/desativar/  (Pároco ou Admin) {motivo} -> {id, status: INATIVO}
+  PATCH /api/membros/{id}/homologar/  (Pároco ou Admin) {acao: APROVAR | RECUSAR} -> {id, status_aprovacao}
+  PATCH /api/membros/{id}/desativar/  (Pároco ou Admin) -> {id, ativo: false}
 Critérios de aceite:
-  - Membro recém-cadastrado entra com status PENDENTE.
+  - Membro recém-cadastrado entra com status_aprovacao PENDENTE.
   - Tentativa de aprovação por coordenador retorna 403.
   - Desativação mantém histórico e não exclui fisicamente o registro.
+  - Telefone: adulto exige o do membro; menor exige o do responsável (o do membro é opcional).
+  - O cadastro não trata de LGPD: data_consentimento_lgpd nasce vazia (o membro aceita no Magic Link, #S4-BE-04).
 Checklist (testes pedidos): cadastro de menor sem responsável -> 400; aprovação por coordenador -> 403.
 """
 
@@ -21,7 +24,6 @@ from ..base import BaseAPITest, issue
 
 ADULTO = {
     "nome": "Carlos Souza", "data_nascimento": "1999-02-10", "telefone": "+5563999990001",
-    "is_menor": False, "consentimento_lgpd": True,
 }
 
 
@@ -29,9 +31,8 @@ def dados_menor(pastoral_id, **extra):
     nasc = date(date.today().year - 13, 5, 15).isoformat()
     base = {
         "nome": "Pedro Henrique", "data_nascimento": nasc, "telefone": "+5563999990001",
-        "pastoral_id": pastoral_id, "is_menor": True,
-        "responsavel": {"nome": "Ana Souza", "grau_parentesco": "MÃE", "telefone": "+5563999990002"},
-        "consentimento_lgpd": True,
+        "pastoral_id": pastoral_id,
+        "responsavel": {"nome": "Ana Souza", "telefone": "+5563999990002", "data_nascimento": "1985-03-10"},
     }
     base.update(extra)
     return base
@@ -42,17 +43,20 @@ class CadastrarMembroTest(BaseAPITest):
     def test_coordenador_cadastra_menor_com_responsavel(self):
         r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.cor.pk), format="json")
         self.assertStatus(r, 201)
-        self.assertCampos(r.data, "id", "nome", "status", "pastoral")
+        self.assertCampos(r.data, "id", "nome", "status_aprovacao", "ativo", "pastoral")
         self.assertEqual(r.data["pastoral"]["id"], self.cor.pk)
 
     def test_recem_cadastrado_entra_pendente(self):
         """Critério: membro recém-cadastrado entra com status PENDENTE."""
         r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.cor.pk), format="json")
-        self.assertEqual(r.data["status"], f.PENDENTE)
+        self.assertEqual(r.data["status_aprovacao"], f.PENDENTE)
+        self.assertTrue(r.data["ativo"])
 
     def test_status_enviado_pelo_cliente_e_ignorado(self):
-        r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.cor.pk, status=f.ATIVO), format="json")
-        self.assertEqual(r.data["status"], f.PENDENTE)
+        r = self.cliente(self.coord).post(
+            "/api/membros/", dados_menor(self.cor.pk, status_aprovacao=f.APROVADO), format="json",
+        )
+        self.assertEqual(r.data["status_aprovacao"], f.PENDENTE)
 
     def test_admin_cadastra(self):
         r = self.cliente(self.admin).post("/api/membros/", {**ADULTO, "pastoral_id": self.aco.pk}, format="json")
@@ -73,13 +77,32 @@ class CadastrarMembroTest(BaseAPITest):
         self.assertStatus(r, 400)
 
     def test_menor_sem_telefone_do_responsavel_400(self):
-        dados = dados_menor(self.cor.pk, responsavel={"nome": "Ana", "grau_parentesco": "MÃE", "telefone": ""})
+        dados = dados_menor(self.cor.pk, responsavel={"nome": "Ana", "telefone": "", "data_nascimento": "1985-03-10"})
         self.assertStatus(self.cliente(self.coord).post("/api/membros/", dados, format="json"), 400)
 
-    def test_menor_sem_consentimento_lgpd_400(self):
-        r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.cor.pk, consentimento_lgpd=False),
-                                          format="json")
+    def test_responsavel_sem_data_de_nascimento_400(self):
+        dados = dados_menor(self.cor.pk, responsavel={"nome": "Ana", "telefone": "+5563999990002"})
+        self.assertStatus(self.cliente(self.coord).post("/api/membros/", dados, format="json"), 400)
+
+    def test_cadastro_nasce_sem_consentimento(self):
+        """O Coordenador não aceita o termo pelo membro: a data só é gravada no Magic Link (#S4-BE-04)."""
+        r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.cor.pk), format="json")
+        self.assertStatus(r, 201)
+        self.assertIsNone(r.data["data_consentimento_lgpd"])
+        membro = f.M("Membro").objects.get(pk=r.data["id"])
+        self.assertIsNone(membro.data_consentimento_lgpd)
+        self.assertIsNone(membro.responsavel.data_consentimento_lgpd)
+
+    def test_adulto_sem_telefone_400(self):
+        dados = {**ADULTO, "telefone": "", "pastoral_id": self.cor.pk}
+        r = self.cliente(self.coord).post("/api/membros/", dados, format="json")
         self.assertStatus(r, 400)
+        self.assertIn("telefone", r.data)
+
+    def test_menor_sem_telefone_do_membro_e_permitido(self):
+        """Para menor, o telefone obrigatório é o do responsável; o do membro é opcional."""
+        r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.cor.pk, telefone=""), format="json")
+        self.assertStatus(r, 201)
 
     def test_campos_obrigatorios_400(self):
         r = self.cliente(self.coord).post("/api/membros/", {}, format="json")
@@ -120,11 +143,21 @@ class EditarMembroTest(BaseAPITest):
         self.m.refresh_from_db()
         self.assertEqual(self.m.nome, "Carlos S. Lima")
 
+    def test_put_adulto_sem_telefone_400(self):
+        dados = {**ADULTO, "telefone": "", "pastoral_id": self.cor.pk}
+        self.assertStatus(self.cliente(self.coord).put(self.url, dados, format="json"), 400)
+
     def test_put_invalido_nao_salva(self):
         r = self.cliente(self.coord).put(self.url, {**ADULTO, "nome": "", "pastoral_id": self.cor.pk}, format="json")
         self.assertStatus(r, 400)
         self.m.refresh_from_db()
         self.assertEqual(self.m.nome, "Carlos Souza")
+
+    def test_padre_visualiza_mas_nao_edita(self):
+        """UC 1.3: edição é de Admin e Coordenador; o Pároco só visualiza (UC 1.4)."""
+        self.assertStatus(self.cliente(self.padre).get(self.url), 200)
+        r = self.cliente(self.padre).put(self.url, {**ADULTO, "pastoral_id": self.cor.pk}, format="json")
+        self.assertProibido(r)
 
     @issue("uc1.3-rn-04")
     def test_coordenador_de_outra_pastoral_nao_edita(self):
@@ -142,20 +175,13 @@ class HomologarMembroTest(BaseAPITest):
     def test_padre_aprova(self):
         r = self.cliente(self.padre).patch(self.url, {"acao": "APROVAR"}, format="json")
         self.assertStatus(r, 200)
-        self.assertCampos(r.data, "id", "status", "homologado_por", "homologado_em")
-        self.assertEqual(r.data["status"], f.ATIVO)
-        self.assertEqual(r.data["homologado_por"], "Pe. Geraldo")
-        self.assertTrue(r.data["homologado_em"])
+        self.assertCampos(r.data, "id", "status_aprovacao")
+        self.assertEqual(r.data["status_aprovacao"], f.APROVADO)
 
-    def test_padre_reprova_com_motivo(self):
-        r = self.cliente(self.padre).patch(self.url, {"acao": "REPROVAR", "motivo": "Falta formação litúrgica"},
-                                           format="json")
+    def test_padre_recusa(self):
+        r = self.cliente(self.padre).patch(self.url, {"acao": "RECUSAR"}, format="json")
         self.assertStatus(r, 200)
-        self.assertEqual(r.data["status"], f.REJEITADO)
-
-    def test_reprovar_sem_motivo_400(self):
-        r = self.cliente(self.padre).patch(self.url, {"acao": "REPROVAR"}, format="json")
-        self.assertStatus(r, 400)
+        self.assertEqual(r.data["status_aprovacao"], f.RECUSADO)
 
     def test_acao_invalida_400(self):
         self.assertStatus(self.cliente(self.padre).patch(self.url, {"acao": "TALVEZ"}, format="json"), 400)
@@ -164,14 +190,15 @@ class HomologarMembroTest(BaseAPITest):
         """Critério: tentativa de aprovação por coordenador retorna 403."""
         self.assertProibido(self.cliente(self.coord).patch(self.url, {"acao": "APROVAR"}, format="json"))
         self.m.refresh_from_db()
-        self.assertEqual(self.m.status, f.PENDENTE)
+        self.assertEqual(self.m.status_aprovacao, f.PENDENTE)
 
     def test_admin_aprova(self):
         self.assertStatus(self.cliente(self.admin).patch(self.url, {"acao": "APROVAR"}, format="json"), 200)
 
     def test_so_homologa_quem_esta_pendente(self):
-        ativo = f.membro("Já ativo", self.cor)
-        r = self.cliente(self.padre).patch(f"/api/membros/{ativo.pk}/homologar/", {"acao": "APROVAR"}, format="json")
+        aprovado = f.membro("Já aprovado", self.cor)
+        r = self.cliente(self.padre).patch(f"/api/membros/{aprovado.pk}/homologar/", {"acao": "APROVAR"},
+                                           format="json")
         self.assertStatus(r, 400, 409)
 
 
@@ -183,33 +210,34 @@ class DesativarMembroTest(BaseAPITest):
         self.url = f"/api/membros/{self.m.pk}/desativar/"
 
     def test_coordenador_nao_desativa(self):
-        r = self.cliente(self.coord).patch(self.url, {"motivo": "Mudança de cidade"}, format="json")
-        self.assertProibido(r)
+        self.assertProibido(self.cliente(self.coord).patch(self.url))
         self.m.refresh_from_db()
-        self.assertEqual(self.m.status, f.ATIVO)
+        self.assertTrue(self.m.ativo)
 
     def test_padre_desativa(self):
-        self.assertStatus(self.cliente(self.padre).patch(self.url, {"motivo": "Afastado"}, format="json"), 200)
-
-    def test_desativar_sem_motivo_400(self):
-        self.assertStatus(self.cliente(self.admin).patch(self.url, {}, format="json"), 400)
-        self.m.refresh_from_db()
-        self.assertEqual(self.m.status, f.ATIVO)
+        self.assertStatus(self.cliente(self.padre).patch(self.url), 200)
 
     def test_admin_desativa(self):
-        self.assertStatus(
-            self.cliente(self.admin).patch(self.url, {"motivo": "Afastado"}, format="json"),
-            200,
-        )
+        r = self.cliente(self.admin).patch(self.url)
+        self.assertStatus(r, 200)
+        self.assertCampos(r.data, "id", "ativo")
+        self.assertFalse(r.data["ativo"])
+
+    def test_so_desativa_aprovado_e_ativo(self):
+        pendente = f.membro("Pendente", self.cor, status=f.PENDENTE)
+        inativo = f.membro("Já inativo", self.cor, ativo=False)
+        for m in (pendente, inativo):
+            self.assertStatus(self.cliente(self.admin).patch(f"/api/membros/{m.pk}/desativar/"), 400)
 
     @issue("uc1.5-rn-08")
     def test_desativacao_nao_exclui_fisicamente(self):
         """Critério: desativação mantém histórico e não exclui fisicamente o registro."""
-        self.cliente(self.admin).patch(self.url, {"motivo": "Mudança de cidade"}, format="json")
+        self.cliente(self.admin).patch(self.url)
         self.assertTrue(f.M("Membro").objects.filter(pk=self.m.pk).exists())
         r = self.cliente(self.admin).get(f"/api/membros/{self.m.pk}/")
         self.assertStatus(r, 200)
-        self.assertEqual(r.data["status"], f.INATIVO)
+        self.assertFalse(r.data["ativo"])
+        self.assertEqual(r.data["status_aprovacao"], f.APROVADO)
 
     @issue("uc1.5-rn-08")
     def test_delete_nao_apaga_o_registro(self):
@@ -218,5 +246,4 @@ class DesativarMembroTest(BaseAPITest):
 
     @issue("uc1.5-rn-10")
     def test_coordenador_de_outra_pastoral_nao_desativa(self):
-        r = self.cliente(self.coord_aco).patch(self.url, {"motivo": "x"}, format="json")
-        self.assertProibido(r)
+        self.assertProibido(self.cliente(self.coord_aco).patch(self.url))

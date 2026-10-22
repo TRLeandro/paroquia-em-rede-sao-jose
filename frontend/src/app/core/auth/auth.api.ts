@@ -1,0 +1,64 @@
+import { inject, Injectable, InjectionToken } from '@angular/core';
+import { HttpClient, HttpContext, HttpContextToken, HttpHeaders } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import {
+  AuthResponse,
+  AuthUser,
+  Credentials,
+  DetailResponse,
+  PasswordDefinition,
+  RefreshResponse,
+} from './auth.models';
+export const BYPASS_AUTH = new HttpContextToken<boolean>(() => false);
+export interface AuthApi {
+  login(credentials: Credentials): Observable<AuthResponse>;
+  refresh(refresh: string): Observable<RefreshResponse>;
+  me(access: string): Observable<AuthUser>;
+  recover(email: string): Observable<DetailResponse>;
+  definePassword(definition: PasswordDefinition): Observable<DetailResponse>;
+}
+export const AUTH_MODE = new InjectionToken<'mock' | 'http'>('AUTH_MODE', {
+  factory: () => environment.authMode,
+});
+export const AUTH_API = new InjectionToken<AuthApi>('AUTH_API', {
+  factory: () => inject(HttpAuthApi),
+});
+@Injectable({ providedIn: 'root' })
+export class HttpAuthApi implements AuthApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = environment.apiUrl;
+  private options() {
+    return { context: new HttpContext().set(BYPASS_AUTH, true) };
+  }
+  login(credentials: Credentials) {
+    return this.http.post<AuthResponse>(`${this.base}/auth/login/`, credentials, this.options());
+  }
+  refresh(refresh: string) {
+    return this.http.post<RefreshResponse>(
+      `${this.base}/auth/refresh/`,
+      { refresh },
+      this.options(),
+    );
+  }
+  recover(email: string) {
+    return this.http.post<DetailResponse>(
+      `${this.base}/auth/recuperar-senha/`,
+      { email },
+      this.options(),
+    );
+  }
+  me(access: string) {
+    return this.http.get<AuthUser>(`${this.base}/auth/me/`, {
+      ...this.options(),
+      headers: new HttpHeaders({ Authorization: `Bearer ${access}` }),
+    });
+  }
+  definePassword(definition: PasswordDefinition) {
+    return this.http.post<DetailResponse>(
+      `${this.base}/auth/definir-senha/`,
+      definition,
+      this.options(),
+    );
+  }
+}
