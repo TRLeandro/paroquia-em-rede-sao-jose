@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { authStub } from '../../../testing/auth-stub';
 import { deferred } from '../../../testing/helpers';
-import { pessoas, pastorais } from '../../../testing/fixtures';
+import { pessoas, pastorais } from '../../core/auth/mock-data';
 import { PERFIS_API, PerfisApi } from './perfis.api';
 import { PessoaPerfil, PerfilAlterado } from './perfis.models';
 import { PerfisComponent } from './perfis';

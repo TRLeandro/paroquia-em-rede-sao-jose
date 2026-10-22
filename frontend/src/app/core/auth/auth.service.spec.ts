@@ -7,7 +7,7 @@ import { AUTH_API, AUTH_MODE, AuthApi } from './auth.api';
 import { AuthService, SESSION_STORAGE } from './auth.service';
 import { MockAuthApi } from './mock-auth.api';
 import { AuthResponse, AuthUser } from './auth.models';
-import { token, usuarios, SENHA } from '../../../testing/fixtures';
+import { token, usuarios, SENHA } from './mock-data';
 import { controlClock, deferred, isolatedStorage } from '../../../testing/helpers';
 const user: AuthUser = { ...usuarios[0], perfis: [...usuarios[0].perfis] };
 const response = (): AuthResponse => ({

@@ -1,5 +1,5 @@
-import { AuthUser } from '../app/core/auth/auth.models';
-import { PessoaPerfil } from '../app/features/perfis/perfis.models';
+import { AuthUser } from './auth.models';
+import { PessoaPerfil } from '../../features/perfis/perfis.models';
 export const SENHA = 'Senha-Forte-2026';
 export const pastorais = [
   { id: 1, nome: 'Coroinhas' },

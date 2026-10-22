@@ -13,7 +13,7 @@ import { AUTH_API, AUTH_MODE, AuthApi } from './auth.api';
 import { AuthService, SESSION_STORAGE } from './auth.service';
 import { jwtInterceptor } from './jwt.interceptor';
 import { AuthUser } from './auth.models';
-import { token, usuarios } from '../../../testing/fixtures';
+import { token, usuarios } from './mock-data';
 import { deferred, isolatedStorage } from '../../../testing/helpers';
 let http: HttpTestingController;
 let client: HttpClient;

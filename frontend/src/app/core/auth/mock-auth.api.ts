@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { defer, of } from 'rxjs';
 import { AuthApi } from './auth.api';
 import { AuthUser, Credentials, PasswordDefinition, tokenExpiry } from './auth.models';
-import { SENHA, token, pessoas } from '../../../testing/fixtures';
+import { SENHA, token, pessoas } from './mock-data';
 export function mockError(status: number, detail: string): never {
   throw new HttpErrorResponse({ status, error: { detail } });
 }

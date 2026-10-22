@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { controlClock, deferred, isolatedStorage } from './helpers';
-import { token } from './fixtures';
+import { token } from '../app/core/auth/mock-data';
 
 afterEach(() => {
   vi.useRealTimers();

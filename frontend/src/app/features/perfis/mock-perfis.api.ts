@@ -3,7 +3,7 @@ import { defer, of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
 import { MockAuthApi, mockError } from '../../core/auth/mock-auth.api';
-import { pastorais } from '../../../testing/fixtures';
+import { pastorais } from '../../core/auth/mock-data';
 import { PerfisApi } from './perfis.api';
 import { AlterarPerfil, isCoordinator } from './perfis.models';
 @Injectable({ providedIn: 'root' })

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { MockAuthApi } from '../../core/auth/mock-auth.api';
 import { authStub } from '../../../testing/auth-stub';
-import { pessoas, SENHA } from '../../../testing/fixtures';
+import { pessoas, SENHA } from '../../core/auth/mock-data';
 import { HttpPerfisApi } from './perfis.api';
 import { MockPerfisApi } from './mock-perfis.api';
 import { isEligible, isLastCoordinator } from './perfis.models';

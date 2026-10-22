@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AUTH_API, AUTH_MODE } from './auth.api';
 import { AuthService, SESSION_STORAGE } from './auth.service';
 import { isolatedStorage } from '../../../testing/helpers';
-import { token, usuarios } from '../../../testing/fixtures';
+import { token, usuarios } from './mock-data';
 
 // O navegador enfileira eventos de storage apenas para as outras abas.
 let activeTab: string;

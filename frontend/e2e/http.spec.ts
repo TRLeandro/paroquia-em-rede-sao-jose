@@ -1,5 +1,5 @@
 import { expect, test, Page } from '@playwright/test';
-import { usuarios, pessoas, pastorais } from '../src/testing/fixtures';
+import { usuarios, pessoas, pastorais } from '../src/app/core/auth/mock-data';
 function jwt(seconds: number, id = 1) {
   return `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + seconds, user_id: id })).toString('base64url')}.http-test`;
 }
