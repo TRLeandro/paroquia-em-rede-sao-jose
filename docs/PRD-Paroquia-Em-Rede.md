@@ -169,8 +169,8 @@ A especificação funcional a seguir consolida o levantamento de contexto, as en
 ### RF 2 - Gerenciar Perfis de Acesso
 | Identificador | Nome do Caso de Uso | Descrição |
 | :--- | :--- | :--- |
-| **U.C 2.1** | Promover Perfil | O sistema deve permitir que o pároco promova usuários comuns a coordenadores |
-| **U.C 2.2** | Rebaixar Perfil | O sistema deve permitir que o pároco rebaixe coordenadores a usuários comuns |
+| **U.C 2.1** | Promover Perfil | O sistema deve permitir que o pároco ou o administrador promova usuários comuns a coordenadores (o administrador não pode ser promovido) |
+| **U.C 2.2** | Rebaixar Perfil | O sistema deve permitir que o pároco ou o administrador rebaixe coordenadores a usuários comuns |
 
 ### RF 3 - Gerenciar Calendário de Celebrações
 | Identificador | Nome do Caso de Uso | Descrição |

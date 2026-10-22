@@ -1,5 +1,6 @@
 from django.contrib.auth.tokens import default_token_generator
 from django.db import transaction
+from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404
 from django.utils.encoding import force_str
@@ -7,7 +8,7 @@ from django.utils.http import urlsafe_base64_decode
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -29,7 +30,9 @@ from .serializers import (
     MembroListagemSerializer,
     MembroSerializer,
     PastoralSerializer,
+    PessoaPerfilSerializer,
     RecuperarSenhaSerializer,
+    UsuarioLogadoSerializer,
     validar_senha,
 )
 from .services import whatsapp
@@ -43,6 +46,16 @@ class LoginView(TokenObtainPairView):
     """POST /api/auth/login/ -> {access, refresh, user}."""
 
     serializer_class = LoginSerializer
+
+
+class UsuarioLogadoView(APIView):
+    """GET /api/auth/me/ -> identidade e perfis atuais do usuário autenticado."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: UsuarioLogadoSerializer})
+    def get(self, request):
+        return Response(UsuarioLogadoSerializer(request.user).data)
 
 
 class RecuperarSenhaView(APIView):
@@ -102,6 +115,23 @@ class DefinirSenhaView(APIView):
         return usuario
 
 
+class PessoaListView(APIView):
+    """GET /api/pessoas/ (Pároco/Admin) -> pessoas da tela de Perfis de acesso.
+
+    Lista os Membros e quem tem login. O Responsável legal sem login não aparece
+    sozinho: ele vem no detalhe do membro (GET /api/membros/{id}/).
+    """
+
+    permission_classes = [IsPadreOrAdmin]
+
+    @extend_schema(responses={200: PessoaPerfilSerializer(many=True)})
+    def get(self, request):
+        pessoas = Pessoa.objects.filter(
+            Q(membro__isnull=False) | Q(usuario__isnull=False),
+        ).select_related("usuario__pastoral")
+        return Response(PessoaPerfilSerializer(pessoas, many=True).data)
+
+
 class AlterarPerfilView(APIView):
     """PATCH /api/pessoas/{id}/alterar-perfil/ (exclusivo Pároco/Admin).
 
@@ -148,6 +178,8 @@ class AlterarPerfilView(APIView):
     def _promover(self, pessoa, usuario, dados):
         if not pessoa.ativo:
             raise ValidationError({"detail": "Pessoa inativa não pode ser promovida."})
+        if usuario is not None and Perfil.ADMINISTRADOR in usuario.perfis:
+            raise ValidationError({"detail": "O Administrador não participa das pastorais e não pode ser Coordenador."})
         pastoral = dados["pastoral"]
 
         if usuario is None:

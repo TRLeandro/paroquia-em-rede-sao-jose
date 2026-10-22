@@ -19,8 +19,8 @@
 
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
-| **1** | O Pároco localiza o membro na lista de membros e clica em "Promover a Coordenador". | O sistema exibe um modal solicitando a pastoral de destino (Coroinhas ou Acólitos) e, se a pessoa ainda não tiver acesso ao sistema, o e-mail dela. |
-| **2** | O Pároco seleciona a pastoral e clica em "Confirmar Promoção". | O sistema valida se a pessoa já coordena alguma pastoral. |
+| **1** | O Pároco (ou o Administrador) localiza a pessoa na tela de Perfis de acesso e clica em "Promover a Coordenador". | O sistema exibe um modal solicitando a pastoral de destino (Coroinhas ou Acólitos) e, se a pessoa ainda não tiver acesso ao sistema, o e-mail dela. |
+| **2** | O Pároco (ou o Administrador) seleciona a pastoral e clica em "Confirmar Promoção". | O sistema valida se a pessoa já coordena alguma pastoral e se ela não é Administrador. |
 | **3** | — | O sistema acrescenta o perfil "Coordenador" e a pastoral no banco de dados. Se a pessoa não tinha login, o sistema o cria sem senha e envia por e-mail o link para ela criar a senha. |
 | **4** | — | O sistema enfileira o disparo assíncrono de mensagem de notificação via WhatsApp ao usuário promovido. |
 | **5** | — | O sistema exibe mensagem de sucesso: *"Membro promovido a Coordenador com sucesso!"* e atualiza a listagem. |
@@ -31,7 +31,7 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| ***a** | **Cancelamento da Operação**<br>*(Pode ocorrer a qualquer momento)* | 1. O Pároco clica em "Cancelar".<br>2. O sistema fecha o modal sem alterar o perfil do membro.<br>3. O caso de uso é encerrado. |
+| ***a** | **Cancelamento da Operação**<br>*(Pode ocorrer a qualquer momento)* | 1. O Pároco (ou o Administrador) clica em "Cancelar".<br>2. O sistema fecha o modal sem alterar o perfil do membro.<br>3. O caso de uso é encerrado. |
 
 ---
 
@@ -40,6 +40,7 @@
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
 | **2a** | **Pessoa já coordena uma pastoral**<br>*(passo 2)* | 1. O sistema identifica que a pessoa já possui o perfil "Coordenador".<br>2. O sistema bloqueia a promoção e exibe: *"Esta pessoa já coordena uma pastoral."*<br>3. O caso de uso é encerrado sem alterações. |
+| **2b** | **Pessoa é Administrador**<br>*(passo 2)* | 1. O sistema identifica que a pessoa possui o perfil "Administrador".<br>2. O sistema bloqueia a promoção e exibe: *"O Administrador não participa das pastorais e não pode ser Coordenador."*<br>3. O caso de uso é encerrado sem alterações. |
 | **3a** | **Falha de comunicação com o banco de dados**<br>*(passo 3)* | 1. O sistema registra o log de erro.<br>2. O sistema exibe: *"Erro interno ao promover o membro. Tente novamente mais tarde."*<br>3. O caso de uso termina em falha sem persistir dados. |
 
 ---
