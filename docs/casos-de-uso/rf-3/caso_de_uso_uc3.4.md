@@ -8,9 +8,9 @@
 | :--- | :--- |
 | **Identificador** | UC3.4 |
 | **Nome** | Excluir Calendário de Celebrações |
-| **Ator Principal** | Pároco |
+| **Ator Principal** | Pároco ou Administrador |
 | **Atores Secundários / Interessados** | Coordenador e Admin |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco.<br>2. A celebração a ser excluída deve estar previamente cadastrada (UC 3.1). |
+| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco ou Administrador.<br>2. A celebração a ser excluída deve estar previamente cadastrada (UC 3.1). |
 | **Pós-condições (Sucesso)** | 1. A celebração é removida (ou cancelada) do calendário do mês.<br>2. O histórico de celebrações passadas permanece intacto para fins de relatório. |
 
 ---
@@ -48,7 +48,7 @@
 | Código | Tipo | Descrição |
 | :---: | :---: | :--- |
 | **RN-23** | Regra de Negócio | Celebrações com escala publicada não podem ser diretamente excluídas; devem ser canceladas, preservando o histórico para fins de relatório. |
-| **RN-24** | Regra de Negócio | Apenas o Pároco possui permissão para excluir ou cancelar celebrações do calendário. |
+| **RN-24** | Regra de Negócio | Apenas o Pároco e o Administrador possuem permissão para excluir ou cancelar celebrações do calendário. |
 
 ---
 

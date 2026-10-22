@@ -140,13 +140,13 @@ Telas de autenticação, armazenamento seguro de token JWT no navegador, interce
 - [ ] Criar `AuthService` com métodos `login()`, `refreshToken()`, `logout()`, `currentUser$`.
 - [ ] Criar mock inicial no `AuthService` para login imediato antes da API estar pronta.
 - [ ] Criar `jwtInterceptor` para anexar o token `Bearer` e tratar erros 401.
-- [ ] Criar `authGuard` e `roleGuard` para restringir rotas do Pároco versus Coordenador.
+- [ ] Criar `authGuard` e `roleGuard` para restringir rotas do Pároco/Admin versus Coordenador.
 - [ ] Desenvolver tela de Login responsiva e tela de recuperação de senha.
-- [ ] Modal/Ação na gestão de usuários para o Pároco alterar o perfil de um usuário.
+- [ ] Modal/Ação na gestão de usuários para o Pároco ou o Admin alterar o perfil de um usuário.
 
 ### Critérios de Aceite
 - Usuário não autenticado é redirecionado para `/login`.
-- Coordenador não visualiza botões exclusivos do Pároco.
+- Coordenador não visualiza ações exclusivas do Pároco e do Admin (o menu Perfis de acesso não aparece para ele).
 - Estado de login persiste no reload da página (localStorage)."""
     },
     {
@@ -191,7 +191,7 @@ Formulário dinâmico de cadastro de voluntário. Ao informar data de nascimento
 - [ ] Criar `MembroService` com métodos CRUD e homologação (com mock).
 - [ ] Formulário reativo com cálculo de maioridade pela data de nascimento.
 - [ ] Máscara para telefones (WhatsApp).
-- [ ] Fila de "Pendentes de Homologação" para o Pároco com botões "Aprovar" e "Recusar".
+- [ ] Fila de "Pendentes de Homologação" para o Pároco e o Admin com botões "Aprovar" e "Recusar".
 
 ### Critérios de Aceite
 - Menor de idade obriga o preenchimento do responsável; adulto obriga o telefone do membro.
@@ -258,18 +258,18 @@ Ciclo do Calendário de Celebrações do mês. O Coordenador propõe a grade do 
 ### Contrato de API
 - `POST /api/calendarios/` (Body: `{"ano": 2026, "mes": 11, "descricao": "..."}`)
 - `GET /api/calendarios/?ano=2026`
-- `PUT /api/calendarios/{id}/` e `DELETE /api/calendarios/{id}/` (Exclusivo Pároco)
-- `PATCH /api/calendarios/{id}/homologar/` (Exclusivo Pároco)
+- `PUT /api/calendarios/{id}/` e `DELETE /api/calendarios/{id}/` (Pároco ou Admin)
+- `PATCH /api/calendarios/{id}/homologar/` (Pároco ou Admin)
 
 ### Checklist de Tarefas
 - [ ] Implementar modelo `CalendarioLiturgico` com unicidade em `(ano, mes)`.
 - [ ] Máquina de status: `RASCUNHO`, `PENDENTE_APROVACAO`, `PUBLICADO`, `CANCELADO`.
-- [ ] Restrições RBAC: homologação e exclusão exclusivas do Pároco.
+- [ ] Restrições RBAC: homologação e exclusão exclusivas do Pároco e do Admin.
 - [ ] Testes de validação de datas e integridade.
 
 ### Critérios de Aceite
 - Não permite duplicar calendário para o mesmo mês/ano.
-- Apenas o Pároco homologa e publica o calendário oficial."""
+- Apenas o Pároco ou o Admin homologa e publica o calendário oficial."""
     },
     {
         "sprint_index": 1,
@@ -286,11 +286,11 @@ Visualização dos calendários litúrgicos mensais com badges de status, fluxo 
 - [ ] Listagem de calendários com cards anuais/mensais.
 - [ ] Formulário de abertura de novo mês.
 - [ ] Ação para Coordenador: "Submeter para o Pároco".
-- [ ] Ação para o Pároco: "Homologar Calendário Oficial".
+- [ ] Ação para o Pároco e o Admin: "Homologar Calendário Oficial".
 
 ### Critérios de Aceite
 - Coordenador não visualiza botão de homologação.
-- Pároco consegue aprovar com modal de confirmação."""
+- Pároco ou Admin consegue aprovar com modal de confirmação."""
     },
     {
         "sprint_index": 1,
@@ -350,7 +350,7 @@ Criação de missas avulsas/esporádicas (casamentos, sétimo dia, solenidades f
 ### Contrato de API
 - `POST /api/missas/` (Com flag `esporadica: true`)
 - `PUT /api/missas/{id}/` e `DELETE /api/missas/{id}/`
-- `POST /api/missas/{id}/convocar-ultima-hora/` (Exclusivo Pároco)
+- `POST /api/missas/{id}/convocar-ultima-hora/` (Pároco ou Admin)
 
 ### Checklist de Tarefas
 - [ ] Suporte a missas esporádicas no modelo `Missa`.
@@ -370,7 +370,7 @@ Criação de missas avulsas/esporádicas (casamentos, sétimo dia, solenidades f
 RF 4: U.C 4.2, U.C 4.3, U.C 4.5, U.C 4.6
 
 ### Contexto
-Modal/Formulário para adicionar missa fora da grade e interface para o Pároco selecionar e convocar rapidamente membros em celebrações urgentes.
+Modal/Formulário para adicionar missa fora da grade e interface para o Pároco ou o Admin selecionar e convocar rapidamente membros em celebrações urgentes.
 
 ### Checklist de Tarefas
 - [ ] Modal de criação de missa manual.
@@ -380,7 +380,7 @@ Modal/Formulário para adicionar missa fora da grade e interface para o Pároco 
 
 ### Critérios de Aceite
 - Validação de campos obrigatórios e datas futuras.
-- Pároco envia convocações de última hora com feedback imediato."""
+- Pároco ou Admin envia convocações de última hora com feedback imediato."""
     },
 
     # ------------------ SPRINT 3 ------------------
@@ -489,7 +489,7 @@ Motor de alocação automática ao fim da coleta de disponibilidades. Ordena dis
 - `POST /api/escalas/` (Criação do rascunho)
 - `POST /api/escalas/{id}/gerar-previa/` (Execução do algoritmo)
 - `PATCH /api/escalas/{id}/submeter/` (Envio ao Pároco)
-- `PATCH /api/escalas/{id}/homologar/` (Exclusivo Pároco: PUBLICAR)
+- `PATCH /api/escalas/{id}/homologar/` (Pároco ou Admin: PUBLICAR)
 
 ### Checklist de Tarefas
 - [ ] Implementar modelo `EscalaMes` com ciclo de status.
@@ -500,7 +500,7 @@ Motor de alocação automática ao fim da coleta de disponibilidades. Ordena dis
 ### Critérios de Aceite
 - Membros com menos escalas têm prioridade na alocação.
 - Desempate FIFO prioriza quem respondeu antes no WhatsApp.
-- Escala só é publicada após homologação do Pároco."""
+- Escala só é publicada após homologação do Pároco ou do Admin."""
     },
     {
         "sprint_index": 2,
@@ -517,7 +517,7 @@ Visualizador completo da escala mensal. Coordenador revisa o resultado do algori
 - [ ] Visualizador de escala mensal em formato de tabela e cartões.
 - [ ] Destaque para celebrações com vagas não preenchidas.
 - [ ] Botão do Coordenador: "Submeter para Homologação".
-- [ ] Botão do Pároco: "Homologar e Publicar Escala Oficial".
+- [ ] Botão do Pároco e do Admin: "Homologar e Publicar Escala Oficial".
 
 ### Critérios de Aceite
 - Coordenador não publica diretamente.
@@ -587,7 +587,7 @@ Métricas de gestão para o Pároco e Coordenadores: total de voluntários por p
 ### Checklist de Tarefas
 - [ ] Queries de agregação no Django para cálculo de rankings e lacunas.
 - [ ] Endpoint de exportação de PDF formatado para folha A4.
-- [ ] Permissões de relatório (coordenador vê pastoral própria, pároco vê global).
+- [ ] Permissões de relatório (coordenador vê pastoral própria, pároco e admin veem global).
 - [ ] Testes de cálculo e performance.
 
 ### Critérios de Aceite

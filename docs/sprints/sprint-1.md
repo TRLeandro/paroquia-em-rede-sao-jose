@@ -121,10 +121,10 @@
   - [ ] Criar `authGuard` e `roleGuard` para restringir rotas do Pároco versus Coordenador.
   - [ ] Desenvolver tela de Login responsiva e tela simples de "Esqueci minha senha".
   - [ ] Criar tela `/definir-senha` (lê `uid` e `token` da URL e chama `POST /api/auth/definir-senha/`), usada pelo link de recuperação e pelo novo Coordenador.
-  - [ ] Modal/Ação na gestão de usuários para o Pároco alterar o perfil de um usuário (Promover/Rebaixar).
+  - [ ] Modal/Ação na gestão de usuários para o Pároco ou o Admin alterar o perfil de um usuário (Promover/Rebaixar).
 - **Critérios de Aceite:**
   - Usuário não autenticado é redirecionado para `/login`.
-  - Coordenador não visualiza botões exclusivos do Pároco (ex: promover perfil).
+  - Coordenador não visualiza ações exclusivas do Pároco e do Admin (ex: promover perfil).
   - Estado de login persiste no reload da página (localStorage).
 
 ---
@@ -162,7 +162,7 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
     - Response (201): `{"id": 10, "nome": "Pedro Henrique", "status_aprovacao": "PENDENTE", "ativo": true, "data_consentimento_lgpd": null, "pastoral": {"id": 1, "nome": "Coroinhas"}}`
   - `GET /api/membros/{id}/`
   - `PUT /api/membros/{id}/`
-  - `PATCH /api/membros/{id}/homologar/` (Exclusivo Pároco)
+  - `PATCH /api/membros/{id}/homologar/` (Pároco ou Admin)
     - Request: `{"acao": "APROVAR"} | {"acao": "RECUSAR"}`
     - Response (200): `{"id": 10, "status_aprovacao": "APROVADO"}`
   - `PATCH /api/membros/{id}/desativar/` (Pároco ou Admin; só membro aprovado e ativo)

@@ -33,19 +33,19 @@
     - Response (200): `{"results": [{"id": 3, "ano": 2026, "mes": 11, "status": "RASCUNHO", "total_missas": 0}]}`
   - `GET /api/calendarios/{id}/`
   - `PUT /api/calendarios/{id}/` (Edição enquanto em rascunho)
-  - `DELETE /api/calendarios/{id}/` (Exclusivo Pároco)
-  - `PATCH /api/calendarios/{id}/homologar/` (Exclusivo Pároco)
+  - `DELETE /api/calendarios/{id}/` (Pároco ou Admin)
+  - `PATCH /api/calendarios/{id}/homologar/` (Pároco ou Admin)
     - Request: `{"acao": "APROVAR"}`
     - Response (200): `{"id": 3, "status": "PUBLICADO", "aprovado_por": "Pe. Geraldo", "aprovado_em": "2026-10-06T14:30:00Z"}`
 - **Checklist de Tarefas:**
   - [ ] Implementar modelo `CalendarioLiturgico` (`ano`, `mes`, `descricao`, `status`: RASCUNHO, PENDENTE_APROVACAO, PUBLICADO, CANCELADO).
   - [ ] Garantir restrição de unicidade por par `(ano, mes)`.
   - [ ] Restringir ação de homologação estritamente para `IsPadreOrAdmin`.
-  - [ ] Restringir exclusão de calendário apenas para o Pároco.
+  - [ ] Restringir exclusão de calendário ao Pároco e ao Admin.
   - [ ] Testes automatizados cobrindo tentativas de exclusão por coordenadores e idempotência de aprovação.
 - **Critérios de Aceite:**
   - Não permite criar dois calendários para o mesmo mês/ano.
-  - Apenas o Pároco consegue homologar e publicar o calendário.
+  - Apenas o Pároco ou o Admin consegue homologar e publicar o calendário.
 
 ---
 
@@ -171,7 +171,7 @@
       ```
     - Response (201): `{"id": 150, "titulo": "Missa de Sétimo Dia", "esporadica": true}`
   - `PUT /api/missas/{id}/` e `DELETE /api/missas/{id}/`
-  - `POST /api/missas/{id}/convocar-ultima-hora/` (Exclusivo Pároco)
+  - `POST /api/missas/{id}/convocar-ultima-hora/` (Pároco ou Admin)
     - Request:
       ```json
       {

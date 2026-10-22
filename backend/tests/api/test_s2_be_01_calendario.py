@@ -5,16 +5,16 @@ Contrato:
   GET    /api/calendarios/?ano=2026        -> {results[{id, ano, mes, status, total_missas}]}
   GET    /api/calendarios/{id}/
   PUT    /api/calendarios/{id}/            (edição enquanto em rascunho)
-  DELETE /api/calendarios/{id}/            (Exclusivo Pároco)
-  PATCH  /api/calendarios/{id}/homologar/  (Exclusivo Pároco) {acao: APROVAR} -> {id, status: PUBLICADO, aprovado_por, aprovado_em}
+  DELETE /api/calendarios/{id}/            (Pároco ou Admin)
+  PATCH  /api/calendarios/{id}/homologar/  (Pároco ou Admin) {acao: APROVAR} -> {id, status: PUBLICADO, aprovado_por, aprovado_em}
 Critérios de aceite:
   - Não permite criar dois calendários para o mesmo mês/ano.
-  - Apenas o Pároco consegue homologar e publicar o calendário.
+  - Apenas o Pároco ou o Admin consegue homologar e publicar o calendário.
 Checklist (testes pedidos): exclusão por coordenadores e idempotência de aprovação.
 """
 
 from .. import fabricas as f
-from ..base import BaseAPITest, conflito, issue, itens, lacuna
+from ..base import BaseAPITest, issue, itens, lacuna
 
 NOVO = {"ano": 2026, "mes": 11, "descricao": "Mês de Finados e Solenidade de Cristo Rei"}
 
@@ -111,13 +111,11 @@ class HomologarCalendarioTest(BaseAPITest):
         self.assertEqual(r.data["aprovado_por"], "Pe. Geraldo")
 
     def test_coordenador_nao_homologa(self):
-        """Critério: apenas o Pároco consegue homologar e publicar o calendário."""
+        """Critério: apenas o Pároco ou o Admin consegue homologar e publicar o calendário."""
         self.assertProibido(self.cliente(self.coord).patch(self.url, {"acao": "APROVAR"}, format="json"))
         self.cal.refresh_from_db()
         self.assertEqual(self.cal.status, f.CAL_PENDENTE)
 
-    @conflito("Critério S2-BE-01 diz 'Apenas o Pároco homologa'; o checklist da mesma issue diz "
-              "'restringir homologação para IsPadreOrAdmin'.")
     def test_admin_homologa(self):
         self.assertStatus(self.cliente(self.admin).patch(self.url, {"acao": "APROVAR"}, format="json"), 200)
 

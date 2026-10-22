@@ -29,7 +29,7 @@ from django.test import TestCase
 from rest_framework_simplejwt.tokens import AccessToken
 
 from .. import fabricas as f
-from ..base import BaseAPITest, conflito, issue
+from ..base import BaseAPITest, issue
 from ..interfaces import carregar
 
 
@@ -307,7 +307,6 @@ class AlterarPerfilTest(BaseAPITest):
 
     # ------------------------------------------------------------ permissões
     @issue("uc2.1-rn-13")
-    @conflito("S1-BE-02 diz 'Apenas o Pároco ou Admin promove'; UC2.1-RN-13 diz 'Apenas o Pároco'.")
     def test_admin_promove(self):
         self.assertStatus(self.promover(self.maria.pk, autor=self.admin, email="maria@paroquia.org"), 200)
 
