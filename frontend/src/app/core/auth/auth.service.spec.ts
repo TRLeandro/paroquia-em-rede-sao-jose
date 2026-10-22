@@ -243,6 +243,7 @@ it('persiste somente tokens e usuário mínimo mesmo com campos extras na respos
     'id',
     'nome_completo',
     'pastoral_id',
+    'pastoral_nome',
     'perfis',
   ]);
 });
@@ -264,4 +265,34 @@ it('aceita o contrato Django com múltiplos perfis e mantém as permissões apó
   TestBed.resetTestingModule();
   const restored = setup('http');
   expect(await firstValueFrom(restored.ensureSession())).toEqual(multi);
+});
+
+it('preserva pastoral_nome do login, atualiza na restauração e no refresh', async () => {
+  const coordinator = structuredClone(usuarios[2]);
+  vi.mocked(api.login).mockReturnValue(of({ ...response(), user: coordinator }));
+  const auth = setup();
+  await firstValueFrom(auth.login({ email: coordinator.email, password: SENHA }));
+  expect(auth.currentUser()?.pastoral_nome).toBe('Coroinhas');
+  expect(JSON.parse(storage.getItem(auth.storageKey)!).user.pastoral_nome).toBe('Coroinhas');
+  TestBed.resetTestingModule();
+  const restored = setup();
+  vi.mocked(api.me).mockReturnValue(of({ ...coordinator, pastoral_nome: 'Coroinhas São José' }));
+  await firstValueFrom(restored.ensureSession());
+  expect(restored.currentUser()?.pastoral_nome).toBe('Coroinhas São José');
+  vi.mocked(api.me).mockReturnValue(
+    of({ ...coordinator, pastoral_id: 2, pastoral_nome: 'Acólitos' }),
+  );
+  await firstValueFrom(restored.refreshToken());
+  expect(restored.currentUser()?.pastoral_nome).toBe('Acólitos');
+  expect(JSON.parse(storage.getItem(restored.storageKey)!).user.pastoral_nome).toBe('Acólitos');
+});
+it('aceita sessão e API antigas sem pastoral_nome durante a transição', async () => {
+  const legacy = { ...usuarios[2] };
+  delete legacy.pastoral_nome;
+  storage.setItem('paroquia.auth.v1.mock', JSON.stringify({ ...response(), user: legacy }));
+  vi.mocked(api.me).mockReturnValue(of(legacy));
+  const auth = setup();
+  await firstValueFrom(auth.ensureSession());
+  expect(auth.currentUser()?.pastoral_id).toBe(1);
+  expect(auth.currentUser()?.pastoral_nome).toBeNull();
 });

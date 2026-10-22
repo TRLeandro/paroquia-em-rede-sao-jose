@@ -69,6 +69,8 @@ async function backend(page: Page) {
           email: body.email,
           perfis: ['COORDENADOR'],
           pastoral_id: body.pastoral_id,
+          pastoral_nome:
+            pastorais.find((pastoral) => pastoral.id === body.pastoral_id)?.nome ?? null,
         };
       } else pessoa.usuario = null;
       return send(200, {
@@ -88,6 +90,21 @@ async function login(page: Page, destination = '/dashboard') {
   await page.getByLabel('Senha', { exact: true }).fill('senha-http');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 }
+test('navbar usa pastoral_nome do login e atualiza a partir de /auth/me/ no reload', async ({
+  page,
+}) => {
+  const state = await backend(page);
+  state.user = structuredClone(usuarios[2]);
+  await login(page);
+  await expect(page.getByLabel('Pastoral')).toHaveText('Coroinhas');
+  await expect(page.locator('.user-role')).toHaveText('Coordenador · Coroinhas');
+  state.user.pastoral_id = 2;
+  state.user.pastoral_nome = 'Acólitos';
+  await page.reload();
+  await expect(page.getByLabel('Pastoral')).toHaveText('Acólitos');
+  await expect(page.locator('.user-role')).toHaveText('Coordenador · Acólitos');
+  expect(state.requests.some((request) => request.path === '/api/auth/me/')).toBe(true);
+});
 test('produção usa HTTP no login e nas alterações de perfil', async ({ page }) => {
   const state = await backend(page);
   await login(page, '/perfis');

@@ -12,6 +12,7 @@ export const usuarios: AuthUser[] = [
     email: 'padre@paroquia.org',
     perfis: ['PAROCO'],
     pastoral_id: null,
+    pastoral_nome: null,
   },
   {
     id: 2,
@@ -19,6 +20,7 @@ export const usuarios: AuthUser[] = [
     email: 'admin@paroquia.org',
     perfis: ['ADMINISTRADOR'],
     pastoral_id: null,
+    pastoral_nome: null,
   },
   {
     id: 3,
@@ -26,6 +28,7 @@ export const usuarios: AuthUser[] = [
     email: 'coord@paroquia.org',
     perfis: ['COORDENADOR'],
     pastoral_id: 1,
+    pastoral_nome: 'Coroinhas',
   },
 ];
 export const pessoas: PessoaPerfil[] = [

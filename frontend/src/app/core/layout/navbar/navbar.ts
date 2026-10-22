@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 export class NavbarComponent {
   readonly auth = inject(AuthService);
   readonly user = this.auth.currentUser;
+  readonly pastoralName = computed(() => this.user()?.pastoral_nome?.trim() || '');
   readonly initials = computed(() =>
     (this.user()?.nome_completo ?? '')
       .split(' ')
@@ -25,11 +26,12 @@ export class NavbarComponent {
   readonly role = computed(
     () =>
       this.user()
-        ?.perfis.map(
-          (perfil) =>
-            ({ PAROCO: 'Pároco', ADMINISTRADOR: 'Administrador', COORDENADOR: 'Coordenador' })[
-              perfil
-            ],
+        ?.perfis.map((perfil) =>
+          perfil === 'COORDENADOR' && this.pastoralName()
+            ? `Coordenador · ${this.pastoralName()}`
+            : { PAROCO: 'Pároco', ADMINISTRADOR: 'Administrador', COORDENADOR: 'Coordenador' }[
+                perfil
+              ],
         )
         .join(' / ') ?? '',
   );

@@ -5,6 +5,8 @@ export interface AuthUser {
   email: string;
   perfis: PerfilAdministrativo[];
   pastoral_id: number | null;
+  // Opcional para aceitar sessões e respostas de versões anteriores.
+  pastoral_nome?: string | null;
 }
 export interface AuthResponse {
   access: string;
@@ -38,7 +40,8 @@ export function validUser(value: unknown): value is AuthUser {
     Array.isArray(user.perfis) &&
     user.perfis.length > 0 &&
     user.perfis.every((perfil) => ['ADMINISTRADOR', 'PAROCO', 'COORDENADOR'].includes(perfil)) &&
-    (user.pastoral_id === null || Number.isInteger(user.pastoral_id))
+    (user.pastoral_id === null || Number.isInteger(user.pastoral_id)) &&
+    (user.pastoral_nome == null || typeof user.pastoral_nome === 'string')
   );
 }
 export function tokenExpiry(token: string): number {

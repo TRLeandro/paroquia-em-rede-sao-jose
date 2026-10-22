@@ -170,11 +170,18 @@ export class AuthService {
       tokenExpiry(response.refresh) <= Date.now()
     )
       throw new HttpErrorResponse({ status: 401, error: { detail: 'Sessão inválida.' } });
-    const { id, nome_completo, email, perfis, pastoral_id } = response.user;
+    const { id, nome_completo, email, perfis, pastoral_id, pastoral_nome } = response.user;
     this.session = {
       access: response.access,
       refresh: response.refresh,
-      user: { id, nome_completo, email, perfis: [...perfis], pastoral_id },
+      user: {
+        id,
+        nome_completo,
+        email,
+        perfis: [...perfis],
+        pastoral_id,
+        pastoral_nome: pastoral_nome ?? null,
+      },
     };
     this.publish(this.session.user);
     this.notice.set('');

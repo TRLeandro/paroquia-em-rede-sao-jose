@@ -1,7 +1,7 @@
 <header class="topbar">
   <select class="pastoral-select" aria-label="Pastoral">
-    @if (user()?.pastoral_id) {
-      <option>Pastoral #{{ user()?.pastoral_id }}</option>
+    @if (user()?.pastoral_id != null) {
+      <option>{{ pastoralName() || 'Pastoral não informada' }}</option>
     } @else {
       <option>Todas as pastorais</option>
     }
