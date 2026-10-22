@@ -52,7 +52,13 @@ npm run build
 
 ## Autenticação e perfis — S1-FE-02
 
-`npm start` usa o adaptador mock explicitamente. Contas fictícias:
+`npm start` usa a API real do Django para autenticação e gestão de perfis.
+Inicie o backend na porta 8000 com o banco configurado e as migrações aplicadas
+(ver [README do projeto](../README.md)); entre com uma conta desse banco.
+
+Para trabalhar sem backend, use `npm start -- --configuration mock`.
+Somente essa configuração carrega os adaptadores e dados fictícios de
+`src/app/core/auth/mock-data.ts`. Contas do mock:
 
 | Perfil      | E-mail             | Senha de desenvolvimento |
 | ----------- | ------------------ | ------------------------ |
@@ -72,7 +78,7 @@ confirmação adicional; cancelar preserva os dados. Ninguém altera o próprio 
 durante a execução; recarregar reinicia os dados fictícios. Nenhum e-mail real é
 enviado, e novas contas do mock continuam sem senha utilizável.
 
-`npm run build` e `npm start -- --configuration production` usam HTTP. O build
+`npm start`, `npm run build` e `npm start -- --configuration production` usam HTTP. O build
 de produção exclui os providers e dados do mock; falhas HTTP não ativam mock.
 A URL base é `environment.apiUrl`, atualmente `/api`. O proxy de desenvolvimento
 aponta para Django. A hospedagem de produção deve encaminhar `/api` ao backend
@@ -91,7 +97,11 @@ Guards e botões ocultos não substituem autorização do servidor.
 O [contrato de integração](../docs/contracts/frontend-auth.md) descreve os
 campos dos endpoints existentes no Django. `/auth/me/` valida a sessão e fornece
 a identidade e os perfis atuais para restauração e refresh, rejeitando contas
-removidas e pessoas inativas. `/pastorais/` já existe; falta `/pessoas/` no backend.
+removidas e pessoas inativas. `/pastorais/` e `/pessoas/` estão implementados.
+O login e `/auth/me/` retornam `pastoral_nome`; a navbar mostra o nome da pastoral
+e `Coordenador · Coroinhas`, por exemplo. O campo é preservado na sessão e
+atualizado na restauração e no refresh. Versões anteriores sem esse campo
+continuam aceitas; com vínculo sem nome, o seletor exibe “Pastoral não informada”.
 A tela trata a ausência da listagem com mensagem de indisponibilidade e nova
 tentativa, sem exibir listas vazias ou permitir alterações com dados antigos.
 `/membros/` não oferece a identidade e os perfis necessários para substituir
@@ -104,9 +114,9 @@ erros de link inválido/expirado e de senha são exibidos com opção de nova re
 O mock não emite nem aceita links de definição de senha; esse fluxo é validado
 na suíte HTTP e nos testes de backend.
 
-A integração real ainda depende de disponibilizar a listagem de pessoas.
-Também permanecem no servidor: a restrição de alteração
-de perfis a Pároco, motivo de rebaixamento, notificações WhatsApp e suspensão de
+A API real restringe a gestão de perfis a Pároco ou Administrador e recusa
+promover um Administrador. Permanecem pendentes no servidor: motivo de
+rebaixamento, notificações WhatsApp e suspensão de
 escalas sem Coordenador. O frontend não apresenta esses itens como concluídos;
 o [contrato de integração](../docs/contracts/frontend-auth.md) detalha os limites.
 
@@ -121,13 +131,14 @@ npm run test:e2e
 
 `test:e2e` faz o build de produção e executa as duas suítes:
 
-- `npm run test:e2e:mock`: navegador em desenvolvimento na porta 4200, com contas
+- `npm run test:e2e:mock`: navegador na configuração `mock`, porta 4200, com contas
   fictícias, responsividade, teclado, foco, promoção e rebaixamento.
 - `npm run test:e2e:http`: navegador no build de produção na porta 4201, com API
   interceptada pelo Playwright. Requer `npm run build` se executado isoladamente.
 
 Os testes Vitest ficam junto dos serviços/componentes. `src/testing` concentra
-fixtures e utilitários isolados para relógio, storage e respostas pendentes.
+utilitários isolados para relógio, storage e respostas pendentes. Os specs usam
+os mesmos dados de `core/auth/mock-data.ts`; o código do app não importa `src/testing`.
 Os testes HTTP verificam ausência de requisições inesperadas. Relatórios HTML
 ficam em `playwright-report/{mock,http}`; capturas e traces de falha ficam em
 `test-results/{mock,http}`. A CI executa as mesmas verificações e publica os
@@ -146,18 +157,19 @@ locais. O caminho não é usado na configuração padrão da CI.
 3. Solicitar recuperação para e-mail conhecido e desconhecido: a confirmação
    deve ser a mesma. Abrir o link recebido, confirmar a nova senha e entrar com
    ela. Conferir também link incompleto, expirado e senha recusada pelo servidor.
-4. Como Pároco, promover Maria para Coroinhas informando seu e-mail:
+4. Como Pároco ou Administrador, promover Maria para Coroinhas informando seu e-mail:
    Mateus deve continuar coordenador. Retirar a coordenação de Maria deve manter
    sua Pessoa e remover a conta quando não houver outros perfis.
-5. Promover uma pessoa com conta administrativa existente e depois retirar a
+5. Como Administrador, promover o Pároco com conta existente e depois retirar a
    coordenação: seu perfil original deve continuar presente. Cancelar o diálogo
    deve preservar os dados.
    Retirar Mateus quando ele for o único Coordenador ativo deve exigir confirmação
-   adicional. Como Admin ou Coordenador, `/perfis` deve retornar ao painel sem
+   adicional. Como Coordenador, `/perfis` deve retornar ao painel sem
    oferecer atalhos ou ações de promoção/rebaixamento.
 6. Conferir login/recuperação/definição de senha em 360, 390, 480, 768 e 1440px;
    conferir perfis em desktop e celular, teclado e restauração de foco dos diálogos.
-7. Rodar a suíte HTTP para renovar token, encerrar refresh inválido e confirmar
+7. Como Coordenador, conferir o nome da pastoral no topo após login e reload.
+8. Rodar a suíte HTTP para renovar token, encerrar refresh inválido e confirmar
    que falha da API aparece como erro, sem login simulado.
 
 ## Development server

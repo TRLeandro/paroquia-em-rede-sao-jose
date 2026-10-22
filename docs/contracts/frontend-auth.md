@@ -3,15 +3,19 @@
 Os contratos existentes seguem `backend/administrativo/serializers.py`, `models.py`
 e `urls.py`. Os adaptadores HTTP, mocks e testes do frontend usam esses campos
 e valores. A identidade atual em `/auth/me/` é necessária para restauração
-e refresh da sessão. A listagem de pessoas abaixo fica para implementação
-futura do backend; as pendências de integração estão descritas ao final.
+e refresh da sessão. A listagem de pessoas e o nome da pastoral foram
+entregues na S1-BE-02; os limites restantes estão descritos ao final.
 
 ## Identidade e permissões
 
-`AuthUser` é `{id,nome_completo,email,perfis,pastoral_id}`. `id` identifica
+`AuthUser` é `{id,nome_completo,email,perfis,pastoral_id,pastoral_nome}`. `id` identifica
 **Usuario**; `perfis` é um array não vazio de `PAROCO`, `ADMINISTRADOR` e/ou
 `COORDENADOR`. A permissão é concedida se qualquer perfil do usuário permitir
 a ação. `pastoral_id` identifica a pastoral coordenada ou é `null`.
+`pastoral_nome` é o nome dessa pastoral ou `null`. O frontend preserva o nome
+do login e atualiza pelo `/auth/me/` na restauração e no refresh. Para compatibilidade
+com sessões e versões antigas da API, aceita a ausência do campo; o seletor
+mostra “Pastoral não informada” quando há vínculo sem nome.
 
 Pessoa e conta são entidades distintas. Pessoas sem conta têm `usuario: null`;
 não existe perfil de login `MEMBRO`. Identificadores de Pessoa e Usuario não
@@ -28,23 +32,15 @@ são intercambiáveis.
 | POST `/api/auth/definir-senha/`                  | `{uid,token,password}`                                        | `{detail}`; link inválido ou senha recusada retorna 400                               |
 | GET `/api/pastorais/`                            | Bearer access                                                 | Array de `{id,nome,data_cadastro,data_atualizacao,version}`; a tela usa `id` e `nome` |
 | PATCH `/api/pessoas/{pessoa_id}/alterar-perfil/` | `{acao:"PROMOVER",pastoral_id,email?}` ou `{acao:"REBAIXAR"}` | `{id,nome_completo,perfis,pastoral_id}`; `id` é o da Pessoa                           |
+| GET `/api/pessoas/` | Bearer access de Pároco ou Administrador | Array de `{id,nome_completo,ativo,usuario}`; `usuario` é `AuthUser` ou `null`; `id` é o da Pessoa |
 
-## Endpoints pendentes no backend
-
-O frontend está preparado para consumir a extensão abaixo. Ela ainda não
-existe no backend desta branch e é simulada pelos mocks e testes HTTP.
-
-| Método e rota       | Autorização esperada    | Resposta esperada                                                                                 |
-| ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
-| GET `/api/pessoas/` | Bearer access de Pároco | Array de `{id,nome_completo,ativo,usuario}`; `usuario` é `AuthUser` ou `null`; `id` é o da Pessoa |
-
-A listagem de pessoas é um array sem paginação neste contrato proposto. Uma futura
-paginação precisa alterar coordenadamente servidor, adaptador e testes.
+A listagem de pessoas é um array sem paginação. Uma futura paginação precisa
+alterar coordenadamente servidor, adaptador e testes.
 
 A restauração e o refresh dependem de `/auth/me/` antes de autorizar a sessão.
 O endpoint exige access válido e consulta a conta atual; conta removida ou Pessoa
 inativa retorna 401, mesmo que o token tenha sido emitido anteriormente.
-A tela de gestão de perfis depende da listagem de pessoas pendente. A listagem
+A tela de gestão de perfis consome a listagem de pessoas. A listagem
 existente de membros não a substitui: não informa a conta, os perfis ou o vínculo
 de coordenação. Respostas 404/501 na carga exibem indisponibilidade, sem mostrar
 listas vazias ou permitir ações com dados antigos. É possível tentar novamente.
@@ -102,12 +98,11 @@ remota do refresh nem notificações WhatsApp.
 
 ## Pendências de integração que exigem backend
 
-O frontend pode ser validado com mocks e respostas HTTP simuladas, mas a issue
-não está homologada integralmente com a API real enquanto houver estes bloqueios:
+`GET /api/pessoas/`, `pastoral_nome` no login e em `/auth/me/`, e a recusa (400)
+da promoção de `ADMINISTRADOR` estão implementados no backend. Desenvolvimento
+e produção usam HTTP; o mock é ativado somente pela configuração `mock`.
+Ainda dependem de trabalho no servidor:
 
-- Falta `GET /api/pessoas/` no formato documentado. `/api/pastorais/` já existe.
-- O backend deve recusar promover quem tem perfil `ADMINISTRADOR` (RN-13). O
-  frontend não oferece a ação, mas isso não impede chamadas diretas à API.
 - O motivo opcional do rebaixamento e a notificação assíncrona de promoção e
   rebaixamento via WhatsApp não estão implementados no contrato/fluxo servidor.
   O cliente não simula envio real nem persiste o motivo apenas no navegador.
@@ -131,5 +126,5 @@ Os testes HTTP interceptam as chamadas e verificam o contrato esperado;
 não comprovam integração completa com a API real. Os testes de backend em
 `tests.api.test_s1_be_02_auth_perfis` cobrem `/auth/me/` com JWT real, renovação,
 perfis atualizados e rejeição de contas desativadas/removidas, além dos links de
-senha. A homologação completa da gestão de perfis depende das pendências acima,
-incluindo identidades Pessoa/Usuario distintas.
+senha. Os testes preservam a distinção entre identidades Pessoa/Usuario.
+As regras de negócio adicionais listadas acima permanecem fora desse contrato.
