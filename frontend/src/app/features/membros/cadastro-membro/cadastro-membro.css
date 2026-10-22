@@ -3,30 +3,6 @@
   margin: 0 auto;
 }
 
-/* Breadcrumbs */
-.crumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--color-muted);
-  margin-bottom: 12px;
-}
-
-.crumb-link {
-  color: var(--color-navy);
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.crumb-link:hover {
-  text-decoration: underline;
-}
-
-.crumb-current {
-  color: var(--color-ink-2);
-}
-
 /* Page Header */
 .page-hd {
   margin-bottom: 24px;

@@ -19,11 +19,13 @@ export const routes: Routes = [
       },
       {
         path: 'membros',
+        data: { breadcrumb: 'Membros' },
         children: [
           {
             path: '',
             loadComponent: () => import('./features/membros/membros').then((m) => m.MembrosComponent),
-            data: { breadcrumb: 'Membros' },
+            // Herdaria 'Membros' do pai e repetiria o item no breadcrumb
+            data: { breadcrumb: null },
           },
           {
             path: 'novo',

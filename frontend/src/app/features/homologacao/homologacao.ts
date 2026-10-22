@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Membro } from '../../core/models/membro.model';
 import { AuthSimulatorService } from '../../core/services/auth-simulator.service';
 import { MembroService } from '../../core/services/membro.service';
@@ -12,7 +12,7 @@ type EstadoDecisao = 'idle' | 'recusando' | 'aprovado' | 'recusado';
 @Component({
   selector: 'app-homologacao',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LgpdModalComponent],
+  imports: [CommonModule, FormsModule, LgpdModalComponent],
   templateUrl: './homologacao.html',
   styleUrl: './homologacao.css',
 })

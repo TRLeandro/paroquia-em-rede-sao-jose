@@ -15,12 +15,6 @@
     </div>
   } @else {
     <!-- Tela do Pároco: Homologação -->
-    <div class="crumb">
-      <a routerLink="/membros" class="crumb-link">Membros</a>
-      <span class="icon sm i-chevron-right" aria-hidden="true"></span>
-      <span class="crumb-current">Homologação</span>
-    </div>
-
     <div class="page-hd">
       <div>
         <h1 class="page-title">Homologar cadastro</h1>
@@ -110,13 +104,13 @@
                 <div class="kv-item">
                   <dt class="kv-label">Telefone de contato</dt>
                   <dd class="kv-value num">
-                    {{ m.responsavel?.telefone || m.telefone || '(63) 99877-1234' }}
+                    {{ m.responsavel?.telefone || m.telefone || 'Não informado' }}
                   </dd>
                 </div>
                 <div class="kv-item">
                   <dt class="kv-label">Formação concluída</dt>
                   <dd class="kv-value">
-                    {{ m.formacaoConcluida || 'Sim — formação inicial paroquial' }}
+                    {{ m.formacaoConcluida || 'Não informado' }}
                   </dd>
                 </div>
               </dl>

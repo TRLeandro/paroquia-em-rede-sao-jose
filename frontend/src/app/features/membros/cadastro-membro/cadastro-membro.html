@@ -1,11 +1,4 @@
 <div class="page-container">
-  <!-- Breadcrumb -->
-  <div class="crumb">
-    <a routerLink="/membros" class="crumb-link">Membros</a>
-    <span class="icon sm i-chevron-right" aria-hidden="true"></span>
-    <span class="crumb-current">{{ modoEdicao ? 'Editar membro' : 'Novo membro' }}</span>
-  </div>
-
   <!-- Page Header -->
   <div class="page-hd">
     <div>
@@ -138,6 +131,7 @@
             class="section-responsavel-wrapper"
             [class.visivel]="isMenor()"
             [attr.aria-hidden]="!isMenor()"
+            [attr.inert]="isMenor() ? null : ''"
           >
             <div class="section-responsavel-inner">
               <div class="section section-responsavel">

@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Membro, PastoralTipo, VinculoResponsavel } from '../../../core/models/membro.model';
 import { AuthSimulatorService } from '../../../core/services/auth-simulator.service';
 import { MembroService } from '../../../core/services/membro.service';
@@ -15,7 +15,6 @@ import { PhoneMaskDirective } from '../../../shared/directives/phone-mask.direct
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    RouterLink,
     PhoneMaskDirective,
     DateMaskDirective,
     LgpdModalComponent,
