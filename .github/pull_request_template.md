@@ -2,16 +2,23 @@
 
 <!-- Resumo da mudança. -->
 
-Closes #
+<!-- Vincule a issue quando houver. Use Closes #numero somente se este PR a concluir. -->
 
 ## Como testar
 
-<!-- Passos para o revisor conferir. -->
+<!-- Comandos executados, resultados e passos para o revisor conferir.
+Informe limitações ou verificações não executadas. Em docs, valide links e diff. -->
+
+## Contratos, dados e segurança
+
+<!-- Se aplicável: mudanças de API/permissões, migrations, impacto sobre dados e
+compatibilidade. Caso contrário, escreva "Não se aplica". Não inclua segredos ou
+dados reais. Orientações: AGENTS.md e SECURITY.md. -->
 
 ## Checklist
 
 - [ ] Commits no padrão `tipo(escopo): resumo`
-- [ ] Testes passando localmente
+- [ ] Validações adequadas à mudança executadas e resultados descritos acima
 
 **Se mexe em tela do frontend**
 - [ ] Segue o protótipo (`docs/design/README.md` tem o link de cada tela)
