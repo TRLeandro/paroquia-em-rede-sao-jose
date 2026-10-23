@@ -3,6 +3,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -14,7 +15,16 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .emails import enviar_boas_vindas_coordenador, enviar_recuperacao_de_senha
-from .models import Membro, Pastoral, Perfil, Pessoa, StatusAprovacao, Usuario
+from .models import (
+    CalendarioLiturgico,
+    Membro,
+    Pastoral,
+    Perfil,
+    Pessoa,
+    StatusAprovacao,
+    StatusCalendario,
+    Usuario,
+)
 from .permissions import (
     IsAdminOrCoordenadorOfPastoral,
     IsPadreOrAdmin,
@@ -23,6 +33,7 @@ from .permissions import (
 )
 from .serializers import (
     AlterarPerfilSerializer,
+    CalendarioLiturgicoSerializer,
     DefinirSenhaSerializer,
     EnviarAvisoSerializer,
     HomologarMembroSerializer,
@@ -113,6 +124,119 @@ class DefinirSenhaView(APIView):
         if usuario is None or not default_token_generator.check_token(usuario, token):
             return None
         return usuario
+
+
+class CalendarioListCreateView(APIView):
+    """Lista e cria calendários litúrgicos mensais."""
+
+    permission_classes = [IsPastoralManager]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsPastoralManager()]
+        return [IsAuthenticated()]
+
+    @extend_schema(responses={200: inline_serializer("CalendariosListados", {
+        "count": serializers.IntegerField(),
+        "results": CalendarioLiturgicoSerializer(many=True),
+    })})
+    def get(self, request):
+        calendarios = CalendarioLiturgico.objects.select_related(
+            "criado_por__pessoa", "aprovado_por__pessoa",
+        )
+        ano = request.query_params.get("ano")
+        if ano:
+            calendarios = calendarios.filter(ano=ano)
+        resultados = CalendarioLiturgicoSerializer(calendarios, many=True).data
+        return Response({"count": len(resultados), "results": resultados})
+
+    @extend_schema(request=CalendarioLiturgicoSerializer, responses={201: CalendarioLiturgicoSerializer})
+    def post(self, request):
+        serializer = CalendarioLiturgicoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        calendario = serializer.save(criado_por=request.user)
+        return Response(CalendarioLiturgicoSerializer(calendario).data, status=status.HTTP_201_CREATED)
+
+
+class CalendarioDetailView(APIView):
+    """Consulta, edita ou exclui um calendário litúrgico."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.request.method == "PUT":
+            return [IsPastoralManager()]
+        return [IsAuthenticated()]
+
+    @staticmethod
+    def get_object(pk):
+        return get_object_or_404(CalendarioLiturgico, pk=pk)
+
+    @extend_schema(responses={200: CalendarioLiturgicoSerializer})
+    def get(self, request, pk):
+        calendario = self.get_object(pk)
+        return Response(CalendarioLiturgicoSerializer(calendario).data)
+
+    @extend_schema(request=CalendarioLiturgicoSerializer, responses={200: CalendarioLiturgicoSerializer})
+    def put(self, request, pk):
+        calendario = self.get_object(pk)
+        if calendario.status != StatusCalendario.RASCUNHO:
+            raise ValidationError({"detail": "Somente calendários em rascunho podem ser editados."})
+        serializer = CalendarioLiturgicoSerializer(calendario, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        calendario = serializer.save()
+        return Response(CalendarioLiturgicoSerializer(calendario).data)
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, pk):
+        if not any(perfil in request.user.perfis for perfil in (Perfil.PAROCO, Perfil.ADMINISTRADOR)):
+            raise PermissionDenied("Apenas o Pároco ou o Administrador pode excluir o calendário.")
+        self.get_object(pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class HomologarCalendarioView(APIView):
+    """Homologa e publica um calendário para Pároco ou Administrador."""
+
+    permission_classes = [IsPadreOrAdmin]
+
+    @extend_schema(
+        request=inline_serializer(
+            "HomologarCalendarioRequest",
+            {"acao": serializers.ChoiceField(choices=["APROVAR"])},
+        ),
+        responses={200: inline_serializer("CalendarioHomologado", {
+            "id": serializers.IntegerField(),
+            "status": serializers.CharField(),
+            "aprovado_por": serializers.CharField(allow_null=True),
+            "aprovado_em": serializers.DateTimeField(allow_null=True),
+        })},
+    )
+    def patch(self, request, pk):
+        calendario = self.get_object(pk)
+        acao = request.data.get("acao")
+        if acao != "APROVAR":
+            raise ValidationError({"acao": "Ação inválida. Use APROVAR."})
+
+        if calendario.status != StatusCalendario.PUBLICADO:
+            if calendario.status == StatusCalendario.CANCELADO:
+                raise ValidationError({"detail": "Calendário cancelado não pode ser homologado."})
+            calendario.status = StatusCalendario.PUBLICADO
+            calendario.aprovado_por = request.user
+            calendario.aprovado_em = timezone.now()
+            calendario.save(update_fields=[
+                "status", "aprovado_por", "aprovado_em", "data_atualizacao",
+            ])
+        return Response({
+            "id": calendario.pk,
+            "status": calendario.status,
+            "aprovado_por": calendario.aprovado_por.pessoa.nome_completo if calendario.aprovado_por else None,
+            "aprovado_em": calendario.aprovado_em,
+        })
+
+    @staticmethod
+    def get_object(pk):
+        return get_object_or_404(CalendarioLiturgico, pk=pk)
 
 
 class PessoaListView(APIView):

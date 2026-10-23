@@ -3,10 +3,13 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
     AlterarPerfilView,
+    CalendarioDetailView,
+    CalendarioListCreateView,
     DefinirSenhaView,
     DesativarMembroView,
     EnviarAvisoMembroView,
     HomologarMembroView,
+    HomologarCalendarioView,
     LoginView,
     MembroCriacaoView,
     MembroView,
@@ -27,6 +30,9 @@ urlpatterns = [
     path("pessoas/<int:pk>/alterar-perfil/", AlterarPerfilView.as_view(), name="pessoa-alterar-perfil"),
     path("pastorais/", PastoralListCreateView.as_view(), name="pastoral-lista-criacao"),
     path("pastorais/<int:pk>/", PastoralDetailView.as_view(), name="pastoral-detalhe"),
+    path("calendarios/", CalendarioListCreateView.as_view(), name="calendario-lista-criacao"),
+    path("calendarios/<int:pk>/", CalendarioDetailView.as_view(), name="calendario-detalhe"),
+    path("calendarios/<int:pk>/homologar/", HomologarCalendarioView.as_view(), name="calendario-homologar"),
     path("membros/", MembroCriacaoView.as_view(), name="membro-criacao"),
     path("membros/<int:pk>/", MembroView.as_view(), name="membro-detalhe"),
     path("membros/<int:pk>/homologar/", HomologarMembroView.as_view(), name="membro-homologar"),
