@@ -45,3 +45,7 @@ yarn-error.log*
 
 # ===== Docker =====
 docker-compose.override.yml
+
+# Ferramentas e evidências de revisão exclusivas desta máquina
+/.local-review/
+/review-pr-*.md
