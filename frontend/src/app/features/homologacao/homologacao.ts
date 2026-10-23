@@ -5,14 +5,13 @@ import { Router } from '@angular/router';
 import { Membro } from '../../core/models/membro.model';
 import { AuthSimulatorService } from '../../core/services/auth-simulator.service';
 import { MembroService } from '../../core/services/membro.service';
-import { LgpdModalComponent } from '../../shared/components/lgpd-modal/lgpd-modal';
 
 type EstadoDecisao = 'idle' | 'recusando' | 'aprovado' | 'recusado';
 
 @Component({
   selector: 'app-homologacao',
   standalone: true,
-  imports: [CommonModule, FormsModule, LgpdModalComponent],
+  imports: [CommonModule, FormsModule],
   templateUrl: './homologacao.html',
   styleUrl: './homologacao.css',
 })
@@ -27,22 +26,38 @@ export class HomologacaoComponent {
   readonly filaPendentes = this.membroService.pendentes;
   readonly totalPendentes = computed(() => this.filaPendentes().length);
 
-  readonly indiceAtual = signal(0);
+  readonly totalDecididosNaSessao = signal(0);
+  readonly membroDecidido = signal<Membro | null>(null);
   readonly estadoDecisao = signal<EstadoDecisao>('idle');
-  readonly justificativaRecusa = signal('');
-  readonly erroJustificativa = signal(false);
-
-  // Modal para visualização do termo
-  readonly modalTermoAberto = signal(false);
 
   readonly membroAtual = computed<Membro | null>(() => {
     const fila = this.filaPendentes();
-    if (fila.length === 0) return null;
-    const idx = Math.min(this.indiceAtual(), fila.length - 1);
-    return fila[idx] || null;
+    return fila.length > 0 ? fila[0] : null;
+  });
+
+  // Durante a exibição do feedback de decisão ('aprovado' | 'recusado'), mantemos o voluntário decidido no painel
+  readonly membroExibido = computed<Membro | null>(() => {
+    const estado = this.estadoDecisao();
+    if ((estado === 'aprovado' || estado === 'recusado') && this.membroDecidido()) {
+      return this.membroDecidido();
+    }
+    return this.membroAtual();
   });
 
   readonly filaVazia = computed(() => this.filaPendentes().length === 0);
+
+  // Contador da sessão (decididos + pendentes)
+  readonly totalFilaSessao = computed(() => this.totalDecididosNaSessao() + this.filaPendentes().length);
+
+  readonly numeroPendenciaAtual = computed(() => {
+    const total = this.totalFilaSessao();
+    if (total === 0) return 0;
+    return Math.min(this.totalDecididosNaSessao() + 1, total);
+  });
+
+  readonly indicesBolinhas = computed(() =>
+    Array.from({ length: this.totalFilaSessao() }, (_, i) => i)
+  );
 
   simularParoco(): void {
     this.authService.alternarParaParoco();
@@ -58,53 +73,40 @@ export class HomologacaoComponent {
       .toUpperCase();
   }
 
-  abrirTermo(): void {
-    this.modalTermoAberto.set(true);
-  }
-
-  fecharTermo(): void {
-    this.modalTermoAberto.set(false);
-  }
-
   // 1-Clique: Aprovação pastoral
   aprovarCadastro(): void {
     const membro = this.membroAtual();
     if (!membro) return;
 
+    this.membroDecidido.set(membro);
     this.membroService.homologar(membro.id).subscribe(() => {
       this.estadoDecisao.set('aprovado');
     });
   }
 
   iniciarRecusa(): void {
-    this.justificativaRecusa.set('');
-    this.erroJustificativa.set(false);
     this.estadoDecisao.set('recusando');
   }
 
   cancelarRecusa(): void {
     this.estadoDecisao.set('idle');
-    this.justificativaRecusa.set('');
-    this.erroJustificativa.set(false);
   }
 
+  // Recusa pastoral direta com 1 clique de confirmação (sem justificativa textual)
   confirmarRecusa(): void {
     const membro = this.membroAtual();
     if (!membro) return;
 
-    this.membroService.recusar(membro.id, this.justificativaRecusa() || 'Recusado pelo Pároco').subscribe(() => {
+    this.membroDecidido.set(membro);
+    this.membroService.recusar(membro.id).subscribe(() => {
       this.estadoDecisao.set('recusado');
     });
   }
 
   proximaPendencia(): void {
+    this.totalDecididosNaSessao.update((n) => n + 1);
+    this.membroDecidido.set(null);
     this.estadoDecisao.set('idle');
-    this.justificativaRecusa.set('');
-    this.erroJustificativa.set(false);
-    // O membro já foi removido de pendentes pelo service, o computed reajustará o próximo
-    if (this.indiceAtual() >= this.filaPendentes().length) {
-      this.indiceAtual.set(0);
-    }
   }
 
   voltarParaMembros(): void {

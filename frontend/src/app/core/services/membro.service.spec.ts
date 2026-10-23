@@ -61,7 +61,9 @@ describe('MembroService', () => {
     const justificativa = 'Faltou comprovação de formação.';
 
     const recusado = await firstValueFrom(service.recusar(pendente.id, justificativa));
-    expect(recusado?.situacao).toBe('inativo');
+    expect(recusado?.situacao).toBe('recusado');
+    expect(recusado?.status_aprovacao).toBe('RECUSADO');
+    expect(recusado?.ativo).toBe(false);
     expect(recusado?.motivoRecusa).toBe(justificativa);
   });
 

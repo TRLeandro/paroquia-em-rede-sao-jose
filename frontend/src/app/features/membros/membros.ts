@@ -33,6 +33,7 @@ export class MembrosComponent {
   readonly feedbackMensagem = signal<string | null>(null);
 
   readonly papelAtual = this.authService.papelAtual;
+  readonly isParoco = computed(() => this.authService.isParoco());
 
   // Listas computadas
   readonly membrosTodos = this.membroService.membros;
@@ -68,7 +69,7 @@ export class MembrosComponent {
       (m) =>
         m.nome.toLowerCase().includes(busca) ||
         (m.codigo && m.codigo.toLowerCase().includes(busca)) ||
-        m.funcao.toLowerCase().includes(busca)
+        (m.funcao && m.funcao.toLowerCase().includes(busca))
     );
   });
 
@@ -87,8 +88,6 @@ export class MembrosComponent {
   }
 
   irParaHomologacao(): void {
-    // Garante que o perfil do pároco seja ativado para homologar com 1 clique
-    this.authService.alternarParaParoco();
     this.router.navigate(['/homologacao']);
   }
 

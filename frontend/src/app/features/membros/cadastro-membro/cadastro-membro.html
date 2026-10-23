@@ -11,7 +11,7 @@
     <!-- Coluna Principal -->
     <div class="form-main">
       <!-- Banner de Erros Consolidado -->
-      @if (submetido() && formMembro.invalid) {
+      @if ((submetido() || formMembro.touched) && formMembro.invalid) {
         <div class="note note-red mb-4" role="alert">
           <span class="icon lg i-alert"></span>
           <div>
@@ -41,16 +41,16 @@
                   type="text"
                   formControlName="nome"
                   class="input"
-                  [class.input-err]="submetido() && formMembro.get('nome')?.invalid"
+                  [class.input-err]="(submetido() || formMembro.get('nome')?.touched) && formMembro.get('nome')?.invalid"
                   placeholder="Ex.: Lucas Oliveira Prado"
                 />
-                @if (submetido() && formMembro.get('nome')?.hasError('required')) {
+                @if ((submetido() || formMembro.get('nome')?.touched) && formMembro.get('nome')?.hasError('required')) {
                   <div class="field-err">
                     <span class="icon sm i-alert"></span>
                     Informe o nome completo do membro.
                   </div>
                 }
-                @if (submetido() && formMembro.get('nome')?.hasError('minlength')) {
+                @if ((submetido() || formMembro.get('nome')?.touched) && formMembro.get('nome')?.hasError('minlength')) {
                   <div class="field-err">
                     <span class="icon sm i-alert"></span>
                     O nome deve ter pelo menos 3 caracteres.
@@ -67,7 +67,7 @@
                   appDateMask
                   maxlength="10"
                   class="input num"
-                  [class.input-err]="submetido() && formMembro.get('dataNascimento')?.invalid"
+                  [class.input-err]="(submetido() || formMembro.get('dataNascimento')?.touched) && formMembro.get('dataNascimento')?.invalid"
                   placeholder="dd/mm/aaaa"
                 />
                 <div class="hint">
@@ -79,10 +79,16 @@
                     Informe para calcular a maioridade automaticamente.
                   }
                 </div>
-                @if (submetido() && formMembro.get('dataNascimento')?.invalid) {
+                @if ((submetido() || formMembro.get('dataNascimento')?.touched) && formMembro.get('dataNascimento')?.invalid) {
                   <div class="field-err">
                     <span class="icon sm i-alert"></span>
-                    Informe uma data de nascimento válida.
+                    @if (formMembro.get('dataNascimento')?.hasError('dataFutura')) {
+                      A data de nascimento não pode estar no futuro.
+                    } @else if (formMembro.get('dataNascimento')?.hasError('dataInexistente')) {
+                      Data de nascimento inexistente no calendário.
+                    } @else {
+                      Informe uma data de nascimento válida (dd/mm/aaaa).
+                    }
                   </div>
                 }
               </div>
@@ -106,7 +112,7 @@
                   formControlName="telefone"
                   appPhoneMask
                   class="input num"
-                  [class.input-err]="submetido() && formMembro.get('telefone')?.invalid"
+                  [class.input-err]="(submetido() || formMembro.get('telefone')?.touched) && formMembro.get('telefone')?.invalid"
                   placeholder="(63) 98411-2233"
                 />
                 <div class="hint">
@@ -116,10 +122,10 @@
                     Recebe o link de disponibilidade e as convocações litúrgicas.
                   }
                 </div>
-                @if (submetido() && formMembro.get('telefone')?.invalid) {
+                @if ((submetido() || formMembro.get('telefone')?.touched) && formMembro.get('telefone')?.invalid) {
                   <div class="field-err">
                     <span class="icon sm i-alert"></span>
-                    Telefone / WhatsApp é obrigatório.
+                    Telefone / WhatsApp é obrigatório para maiores de idade.
                   </div>
                 }
               </div>
@@ -138,7 +144,7 @@
                 <div class="section-aside">
                   <h2 class="section-title">Responsável legal</h2>
                   <p class="section-desc">
-                    Obrigatório para membros menores de 18 anos conforme a LGPD e o ECA.
+                    Obrigatório para membros menores de 18 anos conforme as normas pastorais.
                   </p>
                   <div class="mt-2">
                     <span class="badge badge-gold">Obrigatório</span>
@@ -155,10 +161,10 @@
                       type="text"
                       formControlName="nomeResponsavel"
                       class="input"
-                      [class.input-err]="submetido() && formMembro.get('nomeResponsavel')?.invalid"
+                      [class.input-err]="(submetido() || formMembro.get('nomeResponsavel')?.touched) && formMembro.get('nomeResponsavel')?.invalid"
                       placeholder="Ex.: Carlos Oliveira"
                     />
-                    @if (submetido() && formMembro.get('nomeResponsavel')?.invalid) {
+                    @if ((submetido() || formMembro.get('nomeResponsavel')?.touched) && formMembro.get('nomeResponsavel')?.invalid) {
                       <div class="field-err">
                         <span class="icon sm i-alert"></span>
                         Nome do responsável é obrigatório para menores.
@@ -167,12 +173,31 @@
                   </div>
 
                   <div>
-                    <label for="campo-resp-vinculo" class="form-label">Vínculo de parentesco</label>
-                    <select id="campo-resp-vinculo" formControlName="vinculoResponsavel" class="input">
-                      @for (v of vinculos; track v) {
-                        <option [value]="v">{{ v }}</option>
-                      }
-                    </select>
+                    <label for="campo-resp-data-nasc" class="form-label">
+                      Data de nascimento do responsável <span class="req">*</span>
+                    </label>
+                    <input
+                      id="campo-resp-data-nasc"
+                      type="text"
+                      formControlName="dataNascimentoResponsavel"
+                      appDateMask
+                      maxlength="10"
+                      class="input num"
+                      [class.input-err]="(submetido() || formMembro.get('dataNascimentoResponsavel')?.touched) && formMembro.get('dataNascimentoResponsavel')?.invalid"
+                      placeholder="dd/mm/aaaa"
+                    />
+                    @if ((submetido() || formMembro.get('dataNascimentoResponsavel')?.touched) && formMembro.get('dataNascimentoResponsavel')?.invalid) {
+                      <div class="field-err">
+                        <span class="icon sm i-alert"></span>
+                        @if (formMembro.get('dataNascimentoResponsavel')?.hasError('dataFutura')) {
+                          A data do responsável não pode estar no futuro.
+                        } @else if (formMembro.get('dataNascimentoResponsavel')?.hasError('dataInexistente')) {
+                          Data inexistente no calendário.
+                        } @else {
+                          Data de nascimento do responsável é obrigatória para menores.
+                        }
+                      </div>
+                    }
                   </div>
 
                   <div class="col-span-full">
@@ -185,11 +210,11 @@
                       formControlName="telefoneResponsavel"
                       appPhoneMask
                       class="input num"
-                      [class.input-err]="submetido() && formMembro.get('telefoneResponsavel')?.invalid"
+                      [class.input-err]="(submetido() || formMembro.get('telefoneResponsavel')?.touched) && formMembro.get('telefoneResponsavel')?.invalid"
                       placeholder="(63) 98455-0091"
                     />
                     <div class="hint">Responsável recebe os avisos pastorais e pedidos de autorização.</div>
-                    @if (submetido() && formMembro.get('telefoneResponsavel')?.invalid) {
+                    @if ((submetido() || formMembro.get('telefoneResponsavel')?.touched) && formMembro.get('telefoneResponsavel')?.invalid) {
                       <div class="field-err">
                         <span class="icon sm i-alert"></span>
                         Telefone do responsável legal é obrigatório para menores.
@@ -213,8 +238,8 @@
             <button type="button" class="btn btn-secondary" (click)="voltar()">Cancelar</button>
             <button
               type="submit"
-              class="btn btn-primary"
-              [disabled]="salvoComSucesso()"
+              class="btn btn-primary btn-salvar"
+              [disabled]="formMembro.invalid || salvoComSucesso()"
             >
               <span class="icon sm i-check"></span>
               {{ modoEdicao ? 'Salvar alterações' : 'Salvar e enviar ao pároco' }}

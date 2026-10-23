@@ -127,15 +127,25 @@
                     <span class="badge-dot"></span> Ativo
                   </span>
                 } @else if (m.situacao === 'pendente') {
-                  <button
-                    type="button"
-                    class="btn btn-gold btn-sm"
-                    (click)="irParaHomologacao()"
-                    title="Homologar na fila do pároco"
-                  >
-                    <span class="icon sm i-clock"></span>
-                    Homologar
-                  </button>
+                  @if (isParoco()) {
+                    <button
+                      type="button"
+                      class="btn btn-gold btn-sm"
+                      (click)="irParaHomologacao()"
+                      title="Homologar na fila do pároco"
+                    >
+                      <span class="icon sm i-clock"></span>
+                      Homologar
+                    </button>
+                  } @else {
+                    <span class="badge badge-gold">
+                      <span class="badge-dot"></span> Pendente
+                    </span>
+                  }
+                } @else if (m.situacao === 'recusado') {
+                  <span class="badge badge-muted">
+                    <span class="badge-dot"></span> Recusado
+                  </span>
                 } @else {
                   <span class="badge badge-muted">
                     <span class="badge-dot"></span> Inativo
@@ -155,26 +165,28 @@
                     <span class="icon sm i-pencil"></span>
                   </a>
 
-                  @if (m.situacao === 'inativo') {
-                    <button
-                      type="button"
-                      class="icon-btn"
-                      (click)="reativarMembro(m)"
-                      title="Reativar membro"
-                      aria-label="Reativar membro"
-                    >
-                      <span class="icon sm i-check"></span>
-                    </button>
-                  } @else {
-                    <button
-                      type="button"
-                      class="icon-btn icon-btn-danger"
-                      (click)="abrirModalDesativar(m)"
-                      title="Desativar membro"
-                      aria-label="Desativar membro"
-                    >
-                      <span class="icon sm i-x"></span>
-                    </button>
+                  @if (isParoco()) {
+                    @if (m.situacao === 'inativo') {
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        (click)="reativarMembro(m)"
+                        title="Reativar membro"
+                        aria-label="Reativar membro"
+                      >
+                        <span class="icon sm i-check"></span>
+                      </button>
+                    } @else if (m.situacao === 'ativo') {
+                      <button
+                        type="button"
+                        class="icon-btn icon-btn-danger"
+                        (click)="abrirModalDesativar(m)"
+                        title="Desativar membro"
+                        aria-label="Desativar membro"
+                      >
+                        <span class="icon sm i-x"></span>
+                      </button>
+                    }
                   }
                 </div>
               </td>

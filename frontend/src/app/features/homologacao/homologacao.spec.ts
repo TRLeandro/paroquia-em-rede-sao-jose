@@ -44,32 +44,93 @@ describe('HomologacaoComponent', () => {
     );
   });
 
-  it('deve aprovar cadastro com 1 clique e atualizar para estado aprovado', () => {
-    const pendentesAntes = membroService.pendentes().length;
-    expect(pendentesAntes).toBeGreaterThan(0);
+  it('ao aprovar, deve exibir no card o nome exato de quem foi aprovado e avançar contador na próxima pendência', () => {
+    const pendentesIniciais = component.filaPendentes();
+    expect(pendentesIniciais.length).toBeGreaterThan(1);
 
-    const membroAtual = component.membroAtual();
-    expect(membroAtual).toBeTruthy();
+    const primeiroMembro = pendentesIniciais[0];
+    const segundoMembro = pendentesIniciais[1];
 
+    expect(component.numeroPendenciaAtual()).toBe(1);
+    expect(component.membroExibido()?.nome).toBe(primeiroMembro.nome);
+
+    // Aprova o primeiro membro
     component.aprovarCadastro();
     fixture.detectChanges();
 
     expect(component.estadoDecisao()).toBe('aprovado');
+    // Card e membro exibido DEVEM manter o primeiro membro (Beatrice) e NÃO trocar precocemente
+    expect(component.membroDecidido()?.nome).toBe(primeiroMembro.nome);
+    expect(component.membroExibido()?.nome).toBe(primeiroMembro.nome);
+
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.note-green')?.textContent).toContain('Cadastro homologado');
+    const noteSucesso = compiled.querySelector('.note-green');
+    expect(noteSucesso?.textContent).toContain('Cadastro homologado');
+    expect(noteSucesso?.textContent).toContain(primeiroMembro.nome);
+    expect(noteSucesso?.textContent).not.toContain(segundoMembro.nome);
+
+    // Clica em próxima pendência
+    component.proximaPendencia();
+    fixture.detectChanges();
+
+    expect(component.estadoDecisao()).toBe('idle');
+    expect(component.membroDecidido()).toBeNull();
+    // Agora sim o membro em exibição é o segundo, e o contador avança para 2
+    expect(component.membroExibido()?.nome).toBe(segundoMembro.nome);
+    expect(component.numeroPendenciaAtual()).toBe(2);
+    expect(component.totalDecididosNaSessao()).toBe(1);
+  });
+
+  it('ao aprovar o último pendente, deve exibir a confirmação antes de ir para a fila concluída', () => {
+    // Esvazia os pendentes até sobrar apenas 1
+    while (component.filaPendentes().length > 1) {
+      component.aprovarCadastro();
+      component.proximaPendencia();
+      fixture.detectChanges();
+    }
+
+    expect(component.filaPendentes().length).toBe(1);
+    const ultimoMembro = component.filaPendentes()[0];
+
+    // Aprova o último
+    component.aprovarCadastro();
+    fixture.detectChanges();
+
+    // A fila agora está vazia de pendentes no serviço...
+    expect(component.filaVazia()).toBe(true);
+    // ...MAS o estadoDecisao é 'aprovado', logo NÃO pula para "Fila concluída" ainda!
+    expect(component.estadoDecisao()).toBe('aprovado');
+    expect(component.membroExibido()?.nome).toBe(ultimoMembro.nome);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.empty-queue')).toBeNull();
+    const noteSucesso = compiled.querySelector('.note-green');
+    expect(noteSucesso).toBeTruthy();
+    expect(noteSucesso?.textContent).toContain(ultimoMembro.nome);
+
+    // Ao avançar para concluir, aí sim a fila concluída é mostrada
+    component.proximaPendencia();
+    fixture.detectChanges();
+
+    expect(component.estadoDecisao()).toBe('idle');
+    expect(compiled.querySelector('.empty-queue')).toBeTruthy();
+    expect(compiled.querySelector('.empty-queue')?.textContent).toContain(
+      'Fila de homologação concluída'
+    );
   });
 
   it('deve recusar cadastro com confirmação sem exigir justificativa', () => {
+    const membro = component.membroAtual();
+    expect(membro).toBeTruthy();
+
     component.iniciarRecusa();
     expect(component.estadoDecisao()).toBe('recusando');
 
     component.confirmarRecusa();
-    expect(component.estadoDecisao()).toBe('recusado');
-  });
+    fixture.detectChanges();
 
-  it('deve avançar para a próxima pendência', () => {
-    component.proximaPendencia();
-    expect(component.estadoDecisao()).toBe('idle');
-    expect(component.justificativaRecusa()).toBe('');
+    expect(component.estadoDecisao()).toBe('recusado');
+    expect(component.membroDecidido()?.nome).toBe(membro?.nome);
+    expect(membroService.membros().find((m) => m.id === membro?.id)?.situacao).toBe('recusado');
   });
 });

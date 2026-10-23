@@ -2,11 +2,12 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Membro, PastoralTipo, VinculoResponsavel } from '../../../core/models/membro.model';
+import { Membro, PastoralTipo } from '../../../core/models/membro.model';
 import { AuthSimulatorService } from '../../../core/services/auth-simulator.service';
 import { MembroService } from '../../../core/services/membro.service';
 import { DateMaskDirective } from '../../../shared/directives/date-mask.directive';
 import { PhoneMaskDirective } from '../../../shared/directives/phone-mask.directive';
+import { dataNascimentoValidator } from '../../../shared/validators/date.validator';
 
 @Component({
   selector: 'app-cadastro-membro',
@@ -48,13 +49,6 @@ export class CadastroMembroComponent implements OnInit {
     'Acólitos & Cerimoniários',
   ];
 
-  readonly vinculos: VinculoResponsavel[] = [
-    'Mãe',
-    'Pai',
-    'Avô / Avó',
-    'Tutor legal',
-  ];
-
   ngOnInit(): void {
     this.inicializarFormulario();
 
@@ -71,12 +65,12 @@ export class CadastroMembroComponent implements OnInit {
   private inicializarFormulario(): void {
     this.formMembro = this.fb.group({
       nome: ['', [Validators.required, Validators.minLength(3)]],
-      dataNascimento: ['', [Validators.required]],
+      dataNascimento: ['', [Validators.required, dataNascimentoValidator]],
       pastoral: ['Pastoral dos Coroinhas' as PastoralTipo, [Validators.required]],
       telefone: [''],
       // Responsável Legal (dinâmico)
       nomeResponsavel: [''],
-      vinculoResponsavel: ['Mãe' as VinculoResponsavel],
+      dataNascimentoResponsavel: [''],
       telefoneResponsavel: [''],
     });
 
@@ -97,7 +91,7 @@ export class CadastroMembroComponent implements OnInit {
 
   private atualizarValidadoresResponsavel(menorDeIdade: boolean): void {
     const ctrlNomeResp = this.formMembro.get('nomeResponsavel');
-    const ctrlVinculoResp = this.formMembro.get('vinculoResponsavel');
+    const ctrlDataNascResp = this.formMembro.get('dataNascimentoResponsavel');
     const ctrlTelResp = this.formMembro.get('telefoneResponsavel');
     const ctrlTelefone = this.formMembro.get('telefone');
 
@@ -107,21 +101,21 @@ export class CadastroMembroComponent implements OnInit {
 
       // Responsável legal é obrigatório
       ctrlNomeResp?.setValidators([Validators.required, Validators.minLength(3)]);
-      ctrlVinculoResp?.setValidators([Validators.required]);
+      ctrlDataNascResp?.setValidators([Validators.required, dataNascimentoValidator]);
       ctrlTelResp?.setValidators([Validators.required, Validators.minLength(14)]); // (XX) XXXXX-XXXX
     } else {
       // Para maiores de 18 anos: telefone próprio é obrigatório
       ctrlTelefone?.setValidators([Validators.required, Validators.minLength(14)]);
 
-      // Responsável legal não é obrigatório para maiores
+      // Responsável legal não é obrigatório para maiores (mas dados preenchidos são preservados)
       ctrlNomeResp?.clearValidators();
-      ctrlVinculoResp?.clearValidators();
+      ctrlDataNascResp?.clearValidators();
       ctrlTelResp?.clearValidators();
     }
 
     ctrlTelefone?.updateValueAndValidity({ emitEvent: false });
     ctrlNomeResp?.updateValueAndValidity({ emitEvent: false });
-    ctrlVinculoResp?.updateValueAndValidity({ emitEvent: false });
+    ctrlDataNascResp?.updateValueAndValidity({ emitEvent: false });
     ctrlTelResp?.updateValueAndValidity({ emitEvent: false });
   }
 
@@ -138,7 +132,8 @@ export class CadastroMembroComponent implements OnInit {
         pastoral: membro.pastoral,
         telefone: membro.telefone,
         nomeResponsavel: membro.responsavel?.nome || '',
-        vinculoResponsavel: membro.responsavel?.vinculo || 'Mãe',
+        dataNascimentoResponsavel:
+          membro.responsavel?.dataNascimento || membro.responsavel?.data_nascimento || '',
         telefoneResponsavel: membro.responsavel?.telefone || '',
       });
 
@@ -154,19 +149,38 @@ export class CadastroMembroComponent implements OnInit {
     if (f.get('nome')?.invalid) {
       erros.push('Nome completo é obrigatório (mínimo de 3 caracteres).');
     }
-    if (f.get('dataNascimento')?.invalid) {
-      erros.push('Data de nascimento é obrigatória e deve ser válida.');
+
+    const cDataNasc = f.get('dataNascimento');
+    if (cDataNasc?.invalid) {
+      if (cDataNasc.hasError('dataFutura')) {
+        erros.push('Data de nascimento não pode estar no futuro.');
+      } else if (cDataNasc.hasError('dataInexistente')) {
+        erros.push('Data de nascimento inexistente no calendário.');
+      } else {
+        erros.push('Data de nascimento é obrigatória e deve ser válida (dd/mm/aaaa).');
+      }
     }
+
     if (this.isMenor()) {
       if (f.get('nomeResponsavel')?.invalid) {
         erros.push('Nome do responsável legal é obrigatório para menores de 18 anos.');
+      }
+      const cDataResp = f.get('dataNascimentoResponsavel');
+      if (cDataResp?.invalid) {
+        if (cDataResp.hasError('dataFutura')) {
+          erros.push('Data do responsável não pode estar no futuro.');
+        } else if (cDataResp.hasError('dataInexistente')) {
+          erros.push('Data do responsável inexistente no calendário.');
+        } else {
+          erros.push('Data de nascimento do responsável legal é obrigatória (dd/mm/aaaa).');
+        }
       }
       if (f.get('telefoneResponsavel')?.invalid) {
         erros.push('Telefone/WhatsApp do responsável legal é obrigatório para menores.');
       }
     } else {
       if (f.get('telefone')?.invalid) {
-        erros.push('Telefone/WhatsApp é obrigatório.');
+        erros.push('Telefone/WhatsApp é obrigatório para maiores de 18 anos.');
       }
     }
 
@@ -184,23 +198,28 @@ export class CadastroMembroComponent implements OnInit {
     const formVal = this.formMembro.value;
     const funcaoPadrao = formVal.pastoral === 'Pastoral dos Coroinhas' ? 'Coroinha' : 'Acólito';
 
+    // B7: Se o responsável foi informado, preserva-o mesmo em caso de adulto
+    const temResponsavel = Boolean(formVal.nomeResponsavel?.trim());
+    const responsavelObj = temResponsavel
+      ? {
+          nome: formVal.nomeResponsavel.trim(),
+          telefone: formVal.telefoneResponsavel || '',
+          dataNascimento: formVal.dataNascimentoResponsavel || '',
+        }
+      : undefined;
+
     const dadosMembro: Partial<Membro> = {
       nome: formVal.nome.trim(),
       dataNascimento: formVal.dataNascimento,
       pastoral: formVal.pastoral,
       telefone: formVal.telefone,
       funcao: funcaoPadrao,
-      responsavel: this.isMenor() && formVal.nomeResponsavel
-        ? {
-            nome: formVal.nomeResponsavel.trim(),
-            vinculo: formVal.vinculoResponsavel,
-            telefone: formVal.telefoneResponsavel,
-          }
-        : undefined,
+      responsavel: responsavelObj,
       termoConsentimento: {
         aceito: false,
         nomeDocumento: 'termo-consentimento-lgpd.pdf',
-        infoDocumento: 'Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link, após a aprovação',
+        infoDocumento:
+          'Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link, após a aprovação',
       },
     };
 

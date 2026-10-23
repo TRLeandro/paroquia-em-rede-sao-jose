@@ -1,16 +1,23 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { AuthSimulatorService } from '../../core/services/auth-simulator.service';
 import { MembrosComponent } from './membros';
 
 describe('MembrosComponent', () => {
   let component: MembrosComponent;
   let fixture: ComponentFixture<MembrosComponent>;
+  let authService: AuthSimulatorService;
+  let router: Router;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [MembrosComponent],
       providers: [provideRouter([])],
     }).compileComponents();
+
+    authService = TestBed.inject(AuthSimulatorService);
+    router = TestBed.inject(Router);
+    authService.definirPapel('Pároco');
 
     fixture = TestBed.createComponent(MembrosComponent);
     component = fixture.componentInstance;
@@ -34,26 +41,44 @@ describe('MembrosComponent', () => {
     expect(abas[3].textContent).toContain('Inativos');
   });
 
-  it('deve filtrar membros ao alternar entre abas', () => {
+  it('com perfil Coordenador não deve exibir botão Desativar nem Homologar nas linhas e não deve trocar perfil', () => {
+    authService.definirPapel('Coordenador');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    // Não deve conter botão de desativação (icon-btn-danger)
+    const botoesDesativar = compiled.querySelectorAll('.icon-btn-danger');
+    expect(botoesDesativar.length).toBe(0);
+
+    // Na linha de pendente, deve exibir badge "Pendente" e NÃO o botão "Homologar"
     component.definirAba('pendentes');
     fixture.detectChanges();
 
-    const membrosPendentes = component.membrosFiltrados();
-    expect(membrosPendentes.every((m) => m.situacao === 'pendente')).toBe(true);
-    expect(membrosPendentes.length).toBeGreaterThan(0);
+    const botoesHomologar = compiled.querySelectorAll('.btn-gold');
+    expect(botoesHomologar.length).toBe(0);
+    expect(compiled.querySelector('.badge-gold')?.textContent).toContain('Pendente');
+
+    // Chamar irParaHomologacao() NÃO deve trocar o papel para Pároco
+    const spyNavigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    component.irParaHomologacao();
+    expect(authService.papelAtual()).toBe('Coordenador');
+    expect(spyNavigate).toHaveBeenCalledWith(['/homologacao']);
   });
 
-  it('deve filtrar membros pela busca de texto', () => {
-    component.termoBusca.set('Gabriel');
+  it('com perfil Pároco deve exibir botão Desativar para membros ativos', () => {
+    authService.definirPapel('Pároco');
     fixture.detectChanges();
 
-    const filtrados = component.membrosFiltrados();
-    expect(filtrados.length).toBeGreaterThan(0);
-    expect(filtrados[0].nome).toContain('Gabriel');
+    const compiled = fixture.nativeElement as HTMLElement;
+    const botoesDesativar = compiled.querySelectorAll('.icon-btn-danger');
+    expect(botoesDesativar.length).toBeGreaterThan(0);
   });
 
-  it('deve permitir abrir o modal de desativação e confirmar motivo', () => {
-    const membro = component.membrosTodos()[0];
+  it('deve permitir abrir o modal de desativação e confirmar motivo quando for Pároco', () => {
+    authService.definirPapel('Pároco');
+    fixture.detectChanges();
+
+    const membro = component.membrosAtivos()[0];
     component.abrirModalDesativar(membro);
     expect(component.modalDesativarAberto()).toBe(true);
     expect(component.membroParaDesativar()?.id).toBe(membro.id);

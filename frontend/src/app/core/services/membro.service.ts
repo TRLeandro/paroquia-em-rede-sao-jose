@@ -18,15 +18,12 @@ export class MembroService {
       tempoServico: '1 ano e 4 meses',
       codigo: '#CR-014',
       situacao: 'ativo',
+      status_aprovacao: 'APROVADO',
+      ativo: true,
       responsavel: {
         nome: 'Ana Silva Santos',
-        vinculo: 'Mãe',
+        dataNascimento: '10/04/1982',
         telefone: '(63) 99233-8877',
-      },
-      termoConsentimento: {
-        aceito: true,
-        dataAceite: '14/05/2025',
-        nomeDocumento: 'termo-consentimento-gabriel-santos.pdf',
       },
       dataCadastro: '14/05/2025',
     },
@@ -41,15 +38,12 @@ export class MembroService {
       tempoServico: '2 anos',
       codigo: '#CR-008',
       situacao: 'ativo',
+      status_aprovacao: 'APROVADO',
+      ativo: true,
       responsavel: {
         nome: 'Carlos Oliveira',
-        vinculo: 'Pai',
+        dataNascimento: '25/09/1980',
         telefone: '(63) 98455-0091',
-      },
-      termoConsentimento: {
-        aceito: true,
-        dataAceite: '12/03/2024',
-        nomeDocumento: 'termo-consentimento-lucas-oliveira.pdf',
       },
       dataCadastro: '12/03/2024',
     },
@@ -64,15 +58,12 @@ export class MembroService {
       tempoServico: '3 anos e 1 mês',
       codigo: '#CR-002',
       situacao: 'ativo',
+      status_aprovacao: 'APROVADO',
+      ativo: true,
       responsavel: {
         nome: 'Helena Nogueira',
-        vinculo: 'Mãe',
+        dataNascimento: '12/12/1983',
         telefone: '(63) 99100-4455',
-      },
-      termoConsentimento: {
-        aceito: true,
-        dataAceite: '10/08/2023',
-        nomeDocumento: 'termo-consentimento-maria-clara.pdf',
       },
       dataCadastro: '10/08/2023',
     },
@@ -87,17 +78,12 @@ export class MembroService {
       tempoServico: 'Recém-admitida',
       codigo: '#CR-031',
       situacao: 'pendente',
+      status_aprovacao: 'PENDENTE',
+      ativo: false,
       responsavel: {
         nome: 'Roberto Fontana',
-        vinculo: 'Pai',
+        dataNascimento: '17/03/1981',
         telefone: '(63) 99877-1234',
-      },
-      termoConsentimento: {
-        aceito: true,
-        dataAceite: '17/09/2026',
-        nomeDocumento: 'termo-consentimento-beatrice-fontana.pdf',
-        infoDocumento: 'Assinado pelo responsável legal (Roberto Fontana) · 17/09/2026 · 240 KB',
-        tamanhoDocumento: '240 KB',
       },
       dataCadastro: '18/09/2026',
       cadastradoPor: 'Mateus Viana (Coordenador)',
@@ -114,17 +100,12 @@ export class MembroService {
       tempoServico: 'Recém-admitido',
       codigo: '#CR-032',
       situacao: 'pendente',
+      status_aprovacao: 'PENDENTE',
+      ativo: false,
       responsavel: {
         nome: 'Juliana Prado',
-        vinculo: 'Mãe',
+        dataNascimento: '22/07/1985',
         telefone: '(63) 99123-4477',
-      },
-      termoConsentimento: {
-        aceito: true,
-        dataAceite: '14/09/2026',
-        nomeDocumento: 'termo-consentimento-pedro-henrique.pdf',
-        infoDocumento: 'Assinada pela responsável legal (Juliana Prado) · 14/09/2026 · 198 KB',
-        tamanhoDocumento: '198 KB',
       },
       dataCadastro: '15/09/2026',
       cadastradoPor: 'Mateus Viana (Coordenador)',
@@ -141,13 +122,8 @@ export class MembroService {
       tempoServico: 'Recém-admitido',
       codigo: '#AC-018',
       situacao: 'pendente',
-      termoConsentimento: {
-        aceito: true,
-        dataAceite: '09/09/2026',
-        nomeDocumento: 'termo-consentimento-mateus-vieira.pdf',
-        infoDocumento: 'Assinado pelo próprio (maior de idade) · 09/09/2026 · 212 KB',
-        tamanhoDocumento: '212 KB',
-      },
+      status_aprovacao: 'PENDENTE',
+      ativo: false,
       dataCadastro: '10/09/2026',
       cadastradoPor: 'Tiago Rocha (Coordenador)',
       formacaoConcluida: 'Sim — concluiu formação de acólito',
@@ -163,15 +139,12 @@ export class MembroService {
       tempoServico: '6 meses',
       codigo: '#CR-005',
       situacao: 'inativo',
+      status_aprovacao: 'APROVADO',
+      ativo: false,
       responsavel: {
         nome: 'Cláudia Rezende',
-        vinculo: 'Mãe',
+        dataNascimento: '01/02/1979',
         telefone: '(63) 98700-5512',
-      },
-      termoConsentimento: {
-        aceito: true,
-        dataAceite: '01/02/2025',
-        nomeDocumento: 'termo-consentimento-matheus-rezende.pdf',
       },
       dataCadastro: '01/02/2025',
       motivoInativacao: 'Mudança de paróquia',
@@ -216,6 +189,8 @@ export class MembroService {
       idade,
       codigo,
       situacao: 'pendente', // Novos cadastros vão para homologação do pároco
+      status_aprovacao: 'PENDENTE',
+      ativo: false,
       dataCadastro: dados.dataCadastro || new Date().toLocaleDateString('pt-BR'),
       cadastradoPor: dados.cadastradoPor || 'Coordenador',
     };
@@ -254,6 +229,8 @@ export class MembroService {
           homologado = {
             ...m,
             situacao: 'ativo',
+            status_aprovacao: 'APROVADO',
+            ativo: true,
             tempoServico: m.tempoServico || 'Recém-admitido',
           };
           return homologado;
@@ -264,14 +241,16 @@ export class MembroService {
     return of(homologado);
   }
 
-  recusar(id: string, justificativa: string): Observable<Membro | undefined> {
+  recusar(id: string, justificativa?: string): Observable<Membro | undefined> {
     let recusado: Membro | undefined;
     this.membrosSignal.update((lista) =>
       lista.map((m) => {
         if (m.id === id) {
           recusado = {
             ...m,
-            situacao: 'inativo',
+            situacao: 'recusado',
+            status_aprovacao: 'RECUSADO',
+            ativo: false,
             motivoRecusa: justificativa,
           };
           return recusado;
@@ -290,6 +269,7 @@ export class MembroService {
           desativado = {
             ...m,
             situacao: 'inativo',
+            ativo: false,
             motivoInativacao: motivo,
           };
           return desativado;
@@ -308,6 +288,8 @@ export class MembroService {
           reativado = {
             ...m,
             situacao: 'pendente', // Volta para homologação do pároco
+            status_aprovacao: 'PENDENTE',
+            ativo: false,
             motivoInativacao: undefined,
           };
           return reativado;
@@ -320,9 +302,10 @@ export class MembroService {
 
   /**
    * Calcula a idade com base na data de nascimento (suporta dd/mm/aaaa e yyyy-mm-dd).
+   * Retorna null se a data for inválida, inexistente no calendário ou futura.
    */
   calcularIdade(dataNascimento: string | null | undefined): number | null {
-    if (!dataNascimento) return null;
+    if (!dataNascimento || typeof dataNascimento !== 'string') return null;
 
     let ano = 0;
     let mes = 0;
@@ -346,19 +329,28 @@ export class MembroService {
         dia = parseInt(match[3], 10);
       }
     } else {
-      const anoMatch = dataNascimento.match(/(\d{4})/);
-      if (anoMatch) {
-        ano = parseInt(anoMatch[1], 10);
-        const agora = new Date();
-        return agora.getFullYear() - ano;
-      }
       return null;
     }
 
     if (ano < 1900 || ano > 2099) return null;
 
     const dataNasc = new Date(ano, mes, dia);
-    const hoje = new Date(); // ano base do sistema
+    // Verifica se dia, mês e ano existem no calendário (evita que 31/02 vire 03/03)
+    if (
+      dataNasc.getFullYear() !== ano ||
+      dataNasc.getMonth() !== mes ||
+      dataNasc.getDate() !== dia
+    ) {
+      return null;
+    }
+
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const compNasc = new Date(ano, mes, dia);
+    compNasc.setHours(0, 0, 0, 0);
+
+    // Rejeita datas futuras
+    if (compNasc > hoje) return null;
 
     let idade = hoje.getFullYear() - dataNasc.getFullYear();
     const m = hoje.getMonth() - dataNasc.getMonth();

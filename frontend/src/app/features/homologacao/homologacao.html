@@ -21,17 +21,17 @@
         <p class="page-subtitle">Novos voluntários só entram nas escalas depois da sua aprovação.</p>
       </div>
 
-      @if (!filaVazia()) {
+      @if (totalFilaSessao() > 0 && !(filaVazia() && estadoDecisao() === 'idle')) {
         <div class="queue-counter">
           <span class="queue-text">
-            Pendência <b class="num text-ink">{{ indiceAtual() + 1 }}</b> de <span class="num">{{ totalPendentes() }}</span>
+            Pendência <b class="num text-ink">{{ numeroPendenciaAtual() }}</b> de <span class="num">{{ totalFilaSessao() }}</span>
           </span>
           <div class="progress-bars" aria-hidden="true">
-            @for (p of filaPendentes(); track p.id; let i = $index) {
+            @for (i of indicesBolinhas(); track i) {
               <span
                 class="bar-dot"
-                [class.bar-dot-active]="i === indiceAtual()"
-                [class.bar-dot-passed]="i < indiceAtual()"
+                [class.bar-dot-active]="i === totalDecididosNaSessao()"
+                [class.bar-dot-passed]="i < totalDecididosNaSessao()"
               ></span>
             }
           </div>
@@ -39,7 +39,7 @@
       }
     </div>
 
-    @if (filaVazia()) {
+    @if (filaVazia() && estadoDecisao() === 'idle') {
       <!-- Fila Concluída / Sem Pendências -->
       <div class="panel panel-padded text-center empty-queue">
         <div class="note note-navy max-w-md mx-auto">
@@ -53,7 +53,7 @@
           Voltar para membros
         </button>
       </div>
-    } @else if (membroAtual(); as m) {
+    } @else if (membroExibido(); as m) {
       <div class="homolog-layout">
         <!-- Coluna Esquerda: Dados Completos do Voluntário -->
         <div class="homolog-main">
@@ -65,9 +65,19 @@
               <div class="voluntario-header-info">
                 <div class="voluntario-title-row">
                   <h2 class="voluntario-name">{{ m.nome }}</h2>
-                  <span class="badge badge-gold">
-                    <span class="badge-dot"></span> Aguardando homologação
-                  </span>
+                  @if (estadoDecisao() === 'aprovado') {
+                    <span class="badge badge-green">
+                      <span class="badge-dot"></span> Aprovado
+                    </span>
+                  } @else if (estadoDecisao() === 'recusado') {
+                    <span class="badge badge-muted">
+                      <span class="badge-dot"></span> Recusado
+                    </span>
+                  } @else {
+                    <span class="badge badge-gold">
+                      <span class="badge-dot"></span> Aguardando homologação
+                    </span>
+                  }
                 </div>
                 <div class="voluntario-sub-info">
                   Cadastrado por {{ m.cadastradoPor || 'Coordenação da Pastoral' }} em {{ m.dataCadastro }}
@@ -95,7 +105,10 @@
                   <dt class="kv-label">Responsável legal</dt>
                   <dd class="kv-value">
                     @if (m.responsavel) {
-                      {{ m.responsavel.nome }} ({{ m.responsavel.vinculo }})
+                      {{ m.responsavel.nome }}
+                      @if (m.responsavel.dataNascimento || m.responsavel.data_nascimento) {
+                        <span class="text-muted"> (Nasc.: {{ m.responsavel.dataNascimento || m.responsavel.data_nascimento }})</span>
+                      }
                     } @else {
                       <span class="text-muted">Maior de idade — contato próprio</span>
                     }
@@ -114,25 +127,6 @@
                   </dd>
                 </div>
               </dl>
-
-              <hr class="divider" />
-
-              <div class="doc-section">
-                <h3 class="doc-title">Termo de consentimento LGPD</h3>
-                <div class="doc-card">
-                  <div class="doc-badge-pdf">PDF</div>
-                  <div class="doc-meta">
-                    <div class="doc-name">{{ m.termoConsentimento.nomeDocumento || 'termo-consentimento-lgpd.pdf' }}</div>
-                    <div class="doc-desc">
-                      {{ m.termoConsentimento.infoDocumento || 'Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link, após a aprovação' }}
-                    </div>
-                  </div>
-                  <button type="button" class="btn btn-secondary btn-sm" (click)="abrirTermo()">
-                    <span class="icon sm i-eye"></span>
-                    Visualizar
-                  </button>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -146,7 +140,7 @@
             @if (estadoDecisao() === 'idle') {
               <div>
                 <p class="decision-text">
-                  Ao aprovar, o responsável recebe as boas-vindas no WhatsApp e o membro entra no banco de voluntários. Recusar exige uma justificativa.
+                  Ao aprovar, o voluntário entra no banco de membros e as boas-vindas são enviadas ao WhatsApp.
                 </p>
                 <button
                   type="button"
@@ -171,7 +165,7 @@
             @if (estadoDecisao() === 'recusando') {
               <div class="mt-2">
                 <p class="small text-muted mb-3" style="line-height: 1.55;">
-                  Confirmar a recusa deste cadastro? O coordenador da pastoral será avisado.
+                  Tem certeza que deseja recusar o cadastro de <b>{{ m.nome }}</b>? A coordenação da pastoral será notificada.
                 </p>
 
                 <div class="action-row mt-3">
@@ -202,20 +196,20 @@
                   class="btn btn-primary btn-block mt-3"
                   (click)="proximaPendencia()"
                 >
-                  Próxima pendência
+                  {{ filaPendentes().length === 0 ? 'Concluir fila' : 'Próxima pendência' }}
                   <span class="icon sm i-chevron-right"></span>
                 </button>
               </div>
             }
 
-            <!-- Estado 4: Recusado com Registro -->
+            <!-- Estado 4: Recusado com Confirmação -->
             @if (estadoDecisao() === 'recusado') {
               <div class="mt-2">
                 <div class="note note-red">
                   <span class="icon lg i-x"></span>
                   <div>
                     <b>Cadastro recusado.</b>
-                    <p class="mt-1">A justificativa foi registrada e a coordenação da pastoral foi notificada.</p>
+                    <p class="mt-1">O cadastro de {{ m.nome }} foi recusado e a coordenação da pastoral foi notificada.</p>
                   </div>
                 </div>
                 <button
@@ -223,7 +217,7 @@
                   class="btn btn-primary btn-block mt-3"
                   (click)="proximaPendencia()"
                 >
-                  Próxima pendência
+                  {{ filaPendentes().length === 0 ? 'Concluir fila' : 'Próxima pendência' }}
                   <span class="icon sm i-chevron-right"></span>
                 </button>
               </div>
@@ -239,10 +233,3 @@
     }
   }
 </div>
-
-<!-- Modal LGPD para Leitura do Termo Anexado -->
-<app-lgpd-modal
-  [aberto]="modalTermoAberto()"
-  (fechar)="fecharTermo()"
-  (confirmar)="fecharTermo()"
-/>
