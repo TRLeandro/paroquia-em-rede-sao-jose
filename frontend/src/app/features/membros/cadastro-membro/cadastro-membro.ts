@@ -6,7 +6,6 @@ import { Membro, PastoralTipo, VinculoResponsavel } from '../../../core/models/m
 import { AuthSimulatorService } from '../../../core/services/auth-simulator.service';
 import { MembroService } from '../../../core/services/membro.service';
 import { DateMaskDirective } from '../../../shared/directives/date-mask.directive';
-import { LgpdModalComponent } from '../../../shared/components/lgpd-modal/lgpd-modal';
 import { PhoneMaskDirective } from '../../../shared/directives/phone-mask.directive';
 
 @Component({
@@ -17,7 +16,6 @@ import { PhoneMaskDirective } from '../../../shared/directives/phone-mask.direct
     ReactiveFormsModule,
     PhoneMaskDirective,
     DateMaskDirective,
-    LgpdModalComponent,
   ],
   templateUrl: './cadastro-membro.html',
   styleUrl: './cadastro-membro.css',
@@ -35,11 +33,6 @@ export class CadastroMembroComponent implements OnInit {
   formMembro!: FormGroup;
   submetido = signal(false);
   salvoComSucesso = signal(false);
-  modalLgpdAberto = signal(false);
-
-  // Anexo de documento
-  nomeArquivoAnexado = signal<string>('termo-consentimento.pdf');
-  arquivoSelecionado = signal<boolean>(false);
 
   // Sinais computados para idade e menoridade
   readonly idadeCalculada = signal<number | null>(null);
@@ -85,8 +78,6 @@ export class CadastroMembroComponent implements OnInit {
       nomeResponsavel: [''],
       vinculoResponsavel: ['Mãe' as VinculoResponsavel],
       telefoneResponsavel: [''],
-      // Consentimento LGPD
-      termoConsentimento: [false, [Validators.requiredTrue]],
     });
 
     // Monitora data de nascimento para calcular maioridade
@@ -149,13 +140,7 @@ export class CadastroMembroComponent implements OnInit {
         nomeResponsavel: membro.responsavel?.nome || '',
         vinculoResponsavel: membro.responsavel?.vinculo || 'Mãe',
         telefoneResponsavel: membro.responsavel?.telefone || '',
-        termoConsentimento: membro.termoConsentimento.aceito,
       });
-
-      if (membro.termoConsentimento.nomeDocumento) {
-        this.nomeArquivoAnexado.set(membro.termoConsentimento.nomeDocumento);
-        this.arquivoSelecionado.set(true);
-      }
 
       this.atualizarCalculoMaioridade(membro.dataNascimento);
     });
@@ -184,33 +169,8 @@ export class CadastroMembroComponent implements OnInit {
         erros.push('Telefone/WhatsApp é obrigatório.');
       }
     }
-    if (f.get('termoConsentimento')?.invalid) {
-      erros.push('É obrigatório confirmar a leitura e assinatura do termo LGPD.');
-    }
 
     return erros;
-  }
-
-  onSimularUpload(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) {
-      const file = input.files[0];
-      this.nomeArquivoAnexado.set(file.name);
-      this.arquivoSelecionado.set(true);
-    }
-  }
-
-  abrirModalLgpd(): void {
-    this.modalLgpdAberto.set(true);
-  }
-
-  fecharModalLgpd(): void {
-    this.modalLgpdAberto.set(false);
-  }
-
-  confirmarLgpdPeloModal(): void {
-    this.formMembro.get('termoConsentimento')?.setValue(true);
-    this.modalLgpdAberto.set(false);
   }
 
   onSubmit(): void {
@@ -238,9 +198,9 @@ export class CadastroMembroComponent implements OnInit {
           }
         : undefined,
       termoConsentimento: {
-        aceito: true,
-        dataAceite: new Date().toLocaleDateString('pt-BR'),
-        nomeDocumento: this.nomeArquivoAnexado(),
+        aceito: false,
+        nomeDocumento: 'termo-consentimento-lgpd.pdf',
+        infoDocumento: 'Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link, após a aprovação',
       },
     };
 

@@ -89,16 +89,10 @@ export class HomologacaoComponent {
   }
 
   confirmarRecusa(): void {
-    const motivo = this.justificativaRecusa().trim();
-    if (!motivo) {
-      this.erroJustificativa.set(true);
-      return;
-    }
-
     const membro = this.membroAtual();
     if (!membro) return;
 
-    this.membroService.recusar(membro.id, motivo).subscribe(() => {
+    this.membroService.recusar(membro.id, this.justificativaRecusa() || 'Recusado pelo Pároco').subscribe(() => {
       this.estadoDecisao.set('recusado');
     });
   }

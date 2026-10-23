@@ -55,7 +55,7 @@ describe('CadastroMembroComponent', () => {
     expect(labelTelefone.textContent).toContain('*');
   });
 
-  it('deve exigir dados do responsável e termo LGPD quando for menor de idade', () => {
+  it('deve exigir dados do responsável quando for menor de idade', () => {
     // Data de nascimento de 12 anos atrás
     const anoAtual = new Date().getFullYear();
     const dataMenor = `10/05/${anoAtual - 12}`;
@@ -69,7 +69,6 @@ describe('CadastroMembroComponent', () => {
     // Preenche apenas os dados do membro, sem o responsável
     component.formMembro.patchValue({
       nome: 'Menor Teste Silva',
-      termoConsentimento: false,
     });
 
     component.onSubmit();
@@ -78,7 +77,6 @@ describe('CadastroMembroComponent', () => {
     expect(component.formMembro.invalid).toBe(true);
     const erros = component.obterListaErros();
     expect(erros.some((e) => e.includes('responsável legal'))).toBe(true);
-    expect(erros.some((e) => e.includes('LGPD'))).toBe(true);
   });
 
   it('não deve exigir responsável legal quando for maior de 18 anos, mas deve exigir telefone próprio', () => {
@@ -94,7 +92,6 @@ describe('CadastroMembroComponent', () => {
     // Preenche dados do maior sem telefone e sem responsável
     component.formMembro.patchValue({
       nome: 'Maior Teste Silva',
-      termoConsentimento: true,
       telefone: '',
     });
 
@@ -122,7 +119,6 @@ describe('CadastroMembroComponent', () => {
       nomeResponsavel: 'Ana Souza',
       vinculoResponsavel: 'Mãe',
       telefoneResponsavel: '(63) 98765-4321',
-      termoConsentimento: true,
     });
     fixture.detectChanges();
 
@@ -143,7 +139,6 @@ describe('CadastroMembroComponent', () => {
       nomeResponsavel: 'Marcos Prado',
       vinculoResponsavel: 'Pai',
       telefoneResponsavel: '(63) 99999-1111',
-      termoConsentimento: true,
     });
 
     component.onSubmit();
@@ -151,14 +146,5 @@ describe('CadastroMembroComponent', () => {
 
     expect(component.formMembro.valid).toBe(true);
     expect(component.salvoComSucesso()).toBe(true);
-  });
-
-  it('deve interagir com o modal de consentimento LGPD', () => {
-    component.abrirModalLgpd();
-    expect(component.modalLgpdAberto()).toBe(true);
-
-    component.confirmarLgpdPeloModal();
-    expect(component.modalLgpdAberto()).toBe(false);
-    expect(component.formMembro.get('termoConsentimento')?.value).toBe(true);
   });
 });

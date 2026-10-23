@@ -201,57 +201,6 @@
             </div>
           </div>
 
-          <!-- Seção 3: Consentimento LGPD -->
-          <div class="section">
-            <div class="section-aside">
-              <h2 class="section-title">Consentimento LGPD</h2>
-              <p class="section-desc">Sem o termo assinado o cadastro não pode ser homologado.</p>
-            </div>
-
-            <div class="section-fields">
-              <div class="lgpd-box">
-                <p class="lgpd-text">
-                  Autorizo o Santuário N. Sra. de Fátima a tratar os dados pessoais informados (nome, data de nascimento e telefones) exclusivamente para a organização das escalas litúrgicas e o envio de avisos por WhatsApp, com acesso restrito ao pároco, coordenação da pastoral e administração do sistema.
-                </p>
-                <button type="button" class="btn-link" (click)="abrirModalLgpd()">
-                  <span class="icon sm i-lock"></span>
-                  Ler termo integral de privacidade e consentimento
-                </button>
-              </div>
-
-              <label class="checkbox-label">
-                <input
-                  type="checkbox"
-                  formControlName="termoConsentimento"
-                  class="checkbox-input"
-                />
-                <span class="checkbox-text">
-                  O termo foi lido e assinado pelo membro e/ou responsável legal <span class="req">*</span>
-                </span>
-              </label>
-              @if (submetido() && formMembro.get('termoConsentimento')?.invalid) {
-                <div class="field-err">
-                  <span class="icon sm i-alert"></span>
-                  Confirme o aceite do termo de consentimento LGPD para continuar.
-                </div>
-              }
-
-              <!-- Upload Simulado do Termo -->
-              <div class="upload-box">
-                <span class="icon lg i-file upload-icon"></span>
-                <div class="upload-info">
-                  <div class="upload-filename">{{ nomeArquivoAnexado() }}</div>
-                  <div class="upload-hint">PDF ou foto do termo assinado, até 5 MB</div>
-                </div>
-                <label class="btn btn-secondary btn-sm upload-btn">
-                  <span class="icon sm i-upload"></span>
-                  {{ arquivoSelecionado() ? 'Substituir' : 'Anexar' }}
-                  <input type="file" accept=".pdf,image/*" (change)="onSimularUpload($event)" class="sr-only" />
-                </label>
-              </div>
-            </div>
-          </div>
-
           <!-- Rodapé de Ações do Formulário -->
           <div class="panel-ft">
             @if (salvoComSucesso()) {
@@ -322,10 +271,3 @@
     </aside>
   </div>
 </div>
-
-<!-- Modal LGPD -->
-<app-lgpd-modal
-  [aberto]="modalLgpdAberto()"
-  (fechar)="fecharModalLgpd()"
-  (confirmar)="confirmarLgpdPeloModal()"
-/>

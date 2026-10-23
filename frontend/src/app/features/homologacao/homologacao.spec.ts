@@ -59,17 +59,10 @@ describe('HomologacaoComponent', () => {
     expect(compiled.querySelector('.note-green')?.textContent).toContain('Cadastro homologado');
   });
 
-  it('deve exigir justificativa ao recusar cadastro', () => {
+  it('deve recusar cadastro com confirmação sem exigir justificativa', () => {
     component.iniciarRecusa();
     expect(component.estadoDecisao()).toBe('recusando');
 
-    // Tentar confirmar sem justificativa
-    component.justificativaRecusa.set('');
-    component.confirmarRecusa();
-    expect(component.erroJustificativa()).toBe(true);
-
-    // Confirmar com justificativa
-    component.justificativaRecusa.set('Formação incompleta.');
     component.confirmarRecusa();
     expect(component.estadoDecisao()).toBe('recusado');
   });

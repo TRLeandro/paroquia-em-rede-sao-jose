@@ -122,9 +122,9 @@
                 <div class="doc-card">
                   <div class="doc-badge-pdf">PDF</div>
                   <div class="doc-meta">
-                    <div class="doc-name">{{ m.termoConsentimento.nomeDocumento || 'termo-consentimento-assinado.pdf' }}</div>
+                    <div class="doc-name">{{ m.termoConsentimento.nomeDocumento || 'termo-consentimento-lgpd.pdf' }}</div>
                     <div class="doc-desc">
-                      {{ m.termoConsentimento.infoDocumento || 'Assinado pelo responsável legal · ' + m.dataCadastro + ' · 240 KB' }}
+                      {{ m.termoConsentimento.infoDocumento || 'Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link, após a aprovação' }}
                     </div>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" (click)="abrirTermo()">
@@ -167,25 +167,12 @@
               </div>
             }
 
-            <!-- Estado 2: Justificativa de Recusa -->
+            <!-- Estado 2: Confirmação de Recusa -->
             @if (estadoDecisao() === 'recusando') {
               <div class="mt-2">
-                <label for="campo-justificativa" class="form-label">
-                  Justificativa da recusa <span class="req">*</span>
-                </label>
-                <textarea
-                  id="campo-justificativa"
-                  class="input textarea-field"
-                  [ngModel]="justificativaRecusa()"
-                  (ngModelChange)="justificativaRecusa.set($event)"
-                  placeholder="Ex.: formação pastoral ainda não concluída; retomar contato em novembro."
-                ></textarea>
-                @if (erroJustificativa()) {
-                  <div class="field-err">
-                    <span class="icon sm i-alert"></span>
-                    Escreva a justificativa. Ela vai para o histórico e para a coordenação.
-                  </div>
-                }
+                <p class="small text-muted mb-3" style="line-height: 1.55;">
+                  Confirmar a recusa deste cadastro? O coordenador da pastoral será avisado.
+                </p>
 
                 <div class="action-row mt-3">
                   <button type="button" class="btn btn-secondary flex-1" (click)="cancelarRecusa()">
