@@ -2,6 +2,11 @@
 
 ### [UC3.2] - [Editar Calendário de Celebrações]
 
+> Escopo da API mensal (#S2-BE-01): Coordenador, Pároco e Admin podem editar
+> `ano`, `mes` e `descricao` do calendário somente em `RASCUNHO`. Os fluxos
+> abaixo descrevem a edição de celebrações individuais, cujo contrato é separado.
+> A homologação e a exclusão do calendário continuam exclusivas do Pároco/Admin.
+
 #### Informações Gerais
 
 | Item | Detalhes |

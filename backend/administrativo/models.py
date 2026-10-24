@@ -228,3 +228,69 @@ class Usuario(DefaultEntity, AbstractBaseUser, PermissionsMixin):
 
     def tem_perfil(self, *perfis):
         return any(p in self.perfis for p in perfis)
+
+
+class StatusCalendario(models.TextChoices):
+    RASCUNHO = "RASCUNHO", "Rascunho"
+    PENDENTE_APROVACAO = "PENDENTE_APROVACAO", "Pendente aprovação"
+    PUBLICADO = "PUBLICADO", "Publicado"
+    CANCELADO = "CANCELADO", "Cancelado"
+
+
+class CalendarioLiturgico(DefaultEntity):
+    ano = models.PositiveSmallIntegerField("ano")
+    mes = models.PositiveSmallIntegerField("mês")
+    descricao = models.TextField("descrição", blank=True, default="")
+    status = models.CharField(
+        "status",
+        max_length=20,
+        choices=StatusCalendario.choices,
+        default=StatusCalendario.RASCUNHO,
+    )
+    criado_por = models.ForeignKey(
+        Usuario,
+        verbose_name="criado por",
+        on_delete=models.SET_NULL,
+        related_name="calendarios_criados",
+        null=True,
+        blank=True,
+    )
+    aprovado_por = models.ForeignKey(
+        Usuario,
+        verbose_name="aprovado por",
+        on_delete=models.SET_NULL,
+        related_name="calendarios_aprovados",
+        null=True,
+        blank=True,
+    )
+    aprovado_em = models.DateTimeField("aprovado em", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "calendário litúrgico"
+        verbose_name_plural = "calendários litúrgicos"
+        ordering = ["ano", "mes"]
+        constraints = [
+            models.UniqueConstraint(fields=["ano", "mes"], name="uniq_calendario_ano_mes"),
+            models.CheckConstraint(
+                condition=Q(mes__gte=1) & Q(mes__lte=12),
+                name="calendario_mes_valido",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.mes:02d}/{self.ano}"
+
+
+class Missa(models.Model):
+    calendario = models.ForeignKey(CalendarioLiturgico, on_delete=models.CASCADE, related_name="missas")
+    data_hora = models.DateTimeField("data e hora")
+    titulo = models.CharField("título", max_length=150, default="Missa")
+    vagas_coroinhas = models.PositiveIntegerField("vagas coroinhas", default=0)
+    vagas_acolitos = models.PositiveIntegerField("vagas acólitos", default=0)
+    esporadica = models.BooleanField("esporádica", default=False)
+    is_solene = models.BooleanField("é solene", default=False)
+
+    class Meta:
+        verbose_name = "missa"
+        verbose_name_plural = "missas"
+        ordering = ["data_hora"]

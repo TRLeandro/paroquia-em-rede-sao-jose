@@ -4,7 +4,7 @@ Contrato:
   POST   /api/calendarios/                 (Coordenador ou Pároco) {ano, mes, descricao} -> 201 {id, ano, mes, status: RASCUNHO, criado_por}
   GET    /api/calendarios/?ano=2026        -> {results[{id, ano, mes, status, total_missas}]}
   GET    /api/calendarios/{id}/
-  PUT    /api/calendarios/{id}/            (edição enquanto em rascunho)
+  PUT    /api/calendarios/{id}/            (Coordenador, Pároco ou Admin; somente em RASCUNHO)
   DELETE /api/calendarios/{id}/            (Pároco ou Admin)
   PATCH  /api/calendarios/{id}/homologar/  (Pároco ou Admin) {acao: APROVAR} -> {id, status: PUBLICADO, aprovado_por, aprovado_em}
 Critérios de aceite:
@@ -59,6 +59,19 @@ class ListarCalendarioTest(BaseAPITest):
         self.assertCampos(dados[0], "id", "ano", "mes", "status", "total_missas")
         self.assertEqual(dados[0]["total_missas"], 1)
 
+    def test_lista_sem_filtro_de_ano(self):
+        calendarios = [f.calendario(2026, 11), f.calendario(2027, 1)]
+        r = self.cliente(self.coord).get("/api/calendarios/")
+        self.assertStatus(r, 200)
+        self.assertEqual({c["id"] for c in itens(r)}, {c.pk for c in calendarios})
+
+    def test_filtro_ano_invalido(self):
+        for ano in ("abc", "2026.5", ""):
+            with self.subTest(ano=ano):
+                r = self.cliente(self.coord).get("/api/calendarios/", {"ano": ano})
+                self.assertStatus(r, 400)
+                self.assertIn("ano", r.data)
+
     def test_detalhe(self):
         cal = f.calendario()
         r = self.cliente(self.padre).get(f"/api/calendarios/{cal.pk}/")
@@ -70,16 +83,35 @@ class ListarCalendarioTest(BaseAPITest):
 class EditarCalendarioTest(BaseAPITest):
     def test_edita_em_rascunho(self):
         cal = f.calendario()
-        r = self.cliente(self.coord).put(f"/api/calendarios/{cal.pk}/", {**NOVO, "descricao": "Nova"}, format="json")
-        self.assertStatus(r, 200)
-        cal.refresh_from_db()
-        self.assertEqual(cal.descricao, "Nova")
+        for usuario in (self.coord, self.padre, self.admin):
+            with self.subTest(perfis=usuario.perfis):
+                descricao = f"Editado por {usuario.email}"
+                r = self.cliente(usuario).put(
+                    f"/api/calendarios/{cal.pk}/", {**NOVO, "descricao": descricao}, format="json",
+                )
+                self.assertStatus(r, 200)
+                cal.refresh_from_db()
+                self.assertEqual(cal.descricao, descricao)
 
-    def test_nao_edita_publicado(self):
-        """Contrato: PUT só 'enquanto em rascunho'."""
-        cal = f.calendario(status=f.CAL_PUBLICADO)
-        r = self.cliente(self.coord).put(f"/api/calendarios/{cal.pk}/", {**NOVO, "descricao": "X"}, format="json")
-        self.assertStatus(r, 400, 403, 409)
+    def test_nao_edita_fora_do_rascunho(self):
+        cal = f.calendario()
+        for estado in (f.CAL_PENDENTE, f.CAL_PUBLICADO, f.CAL_CANCELADO):
+            cal.status = estado
+            cal.save()
+            for usuario in (self.coord, self.padre, self.admin):
+                with self.subTest(status=estado, perfis=usuario.perfis):
+                    r = self.cliente(usuario).put(
+                        f"/api/calendarios/{cal.pk}/", {**NOVO, "descricao": "X"}, format="json",
+                    )
+                    self.assertStatus(r, 400)
+                    cal.refresh_from_db()
+                    self.assertEqual(cal.status, estado)
+                    self.assertNotEqual(cal.descricao, "X")
+
+    def test_edicao_sem_login(self):
+        cal = f.calendario()
+        r = self.cliente().put(f"/api/calendarios/{cal.pk}/", NOVO, format="json")
+        self.assertNaoAutenticado(r)
 
 
 @issue("s2-be-01", "uc3.4", "api")
