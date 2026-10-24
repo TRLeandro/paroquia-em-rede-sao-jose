@@ -95,6 +95,15 @@ describe('MembroService HTTP', () => {
       expect(service.pendentes()).toEqual(before);
     },
   );
+  it.each([400, 403, 500])('aviso propaga erro %s sem simular envio', async (status) => {
+    const result = firstValueFrom(service.enviarAviso(1, { mensagem: 'Teste' }));
+    const rejected = expect(result).rejects.toMatchObject({ status });
+    const req = http.expectOne('/api/membros/1/enviar-aviso/');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ mensagem: 'Teste' });
+    req.flush({}, { status, statusText: 'Erro' });
+    await rejected;
+  });
   it('não apresenta dados antigos quando nova listagem falha', async () => {
     await listar();
     const result = firstValueFrom(service.listar());

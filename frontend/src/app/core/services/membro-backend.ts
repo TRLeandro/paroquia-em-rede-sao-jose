@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  EnviarAvisoPayload,
+  EnviarAvisoResponse,
   DecisaoMembro,
   DesativacaoMembro,
   MembroDetalhe,
@@ -11,6 +13,7 @@ import {
 } from '../models/membro.model';
 
 export interface MembroBackend {
+  enviarAviso(id: number, payload: EnviarAvisoPayload): Observable<EnviarAvisoResponse>;
   listar(): Observable<MembroResumo[]>;
   obter(id: number): Observable<MembroDetalhe>;
   cadastrar(dados: MembroEscrita): Observable<MembroDetalhe>;
@@ -23,6 +26,9 @@ export interface MembroBackend {
 export class HttpMembroBackend implements MembroBackend {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/membros/`;
+  enviarAviso(id: number, payload: EnviarAvisoPayload) {
+    return this.http.post<EnviarAvisoResponse>(`${this.url}${id}/enviar-aviso/`, payload);
+  }
   listar() {
     return this.http
       .get<{ count: number; results: MembroResumo[] }>(this.url)

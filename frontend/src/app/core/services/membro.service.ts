@@ -1,7 +1,7 @@
 import { computed, effect, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { tap } from 'rxjs';
 import { AuthService, SessionChangedError } from '../auth/auth.service';
-import { MembroEscrita, MembroResumo } from '../models/membro.model';
+import { EnviarAvisoPayload, MembroEscrita, MembroResumo } from '../models/membro.model';
 import { createMembroBackend, MembroBackend } from './membro-backend';
 import { idade } from './membro-data';
 
@@ -82,6 +82,10 @@ export class MembroService {
         this.state.update((ms) => ms.map((m) => (m.id === id ? { ...m, ativo: r.ativo } : m)));
       }),
     );
+  }
+  enviarAviso(id: number, payload: EnviarAvisoPayload) {
+    const version = this.auth.sessionVersion;
+    return this.backend.enviarAviso(id, payload).pipe(tap(() => this.check(version)));
   }
   calcularIdade(value: string | null | undefined) {
     return value ? idade(value) : null;

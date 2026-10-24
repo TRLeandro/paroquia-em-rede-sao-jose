@@ -28,7 +28,7 @@ export interface MembroDetalhe extends MembroDTO {
 export interface MembroResumo {
   id: number;
   nome: string;
-  idade: number;
+  idade: number | null;
   telefone: string;
   pastoral: string;
   status_aprovacao: StatusAprovacao;
@@ -47,4 +47,22 @@ export interface DecisaoMembro {
 export interface DesativacaoMembro {
   id: number;
   ativo: boolean;
+}
+
+// O catálogo associa o ID da pastoral ao nome recebido no resumo da API.
+export type MembroItem = MembroResumo & {
+  pastoral_id?: number;
+};
+export interface PastoralItem {
+  id: number;
+  nome: string;
+  descricao?: string;
+}
+export interface EnviarAvisoPayload {
+  mensagem: string;
+}
+export interface EnviarAvisoResponse {
+  status: string;
+  destinatario: string;
+  enviado_para_responsavel: boolean;
 }

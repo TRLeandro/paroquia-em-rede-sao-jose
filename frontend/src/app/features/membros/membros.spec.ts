@@ -1,95 +1,199 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { BehaviorSubject, throwError } from 'rxjs';
 import { authMembros, providersMembros } from '../../../testing/membros';
+import { MembroService } from '../../core/services/membro.service';
+import { ToastService } from '../../shared/services/toast.service';
 import { MembrosComponent } from './membros';
 
-describe('MembrosComponent', () => {
+describe('MembrosComponent integrado', () => {
   let component: MembrosComponent;
   let fixture: ComponentFixture<MembrosComponent>;
   let auth: ReturnType<typeof authMembros>;
-  let router: Router;
-
+  let service: MembroService;
+  let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   beforeEach(async () => {
     auth = authMembros();
+    params = new BehaviorSubject(convertToParamMap({}));
     await TestBed.configureTestingModule({
       imports: [MembrosComponent],
-      providers: [provideRouter([]), ...providersMembros(auth)],
+      providers: [
+        provideRouter([]),
+        ...providersMembros(auth),
+        { provide: ActivatedRoute, useValue: { queryParamMap: params } },
+      ],
     }).compileComponents();
-
-    router = TestBed.inject(Router);
     fixture = TestBed.createComponent(MembrosComponent);
     component = fixture.componentInstance;
+    service = TestBed.inject(MembroService);
     fixture.detectChanges();
   });
-
-  it('deve criar o componente e exibir o título Membros', () => {
-    expect(component).toBeTruthy();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.page-title')?.textContent).toContain('Membros');
-    expect(compiled.querySelector('a[href="/membros/novo"]')?.textContent).toContain('Novo membro');
+  it('preserva a rota de novo membro e usa pastorais do catálogo', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('a[href="/membros/novo"]')).toBeTruthy();
+    expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
+    expect(component.todosMembros()).toHaveLength(5);
   });
-
-  it('deve renderizar as 4 abas com contadores', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const abas = compiled.querySelectorAll('.tab');
-    expect(abas.length).toBe(4);
-    expect(abas[0].textContent).toContain('Todos');
-    expect(abas[1].textContent).toContain('Ativos');
-    expect(abas[2].textContent).toContain('Pendentes');
-    expect(abas[3].textContent).toContain('Inativos');
+  it('filtra o resumo HTTP sem depender de pastoral_id ausente nem IDs fixos', () => {
+    component.pastorais.set([{ id: 42, nome: 'Coroinhas' }]);
+    component.selecionarPastoral(42);
+    expect(component.membrosFiltrados()).toHaveLength(4);
+    expect(component.membrosFiltrados().every((m) => m.pastoral === 'Coroinhas')).toBe(true);
+    component.filtrarStatusAprovacao('PENDENTE');
+    expect(component.membrosFiltrados()).toHaveLength(2);
+    component.filtrarAtivo(false);
+    expect(component.membrosFiltrados()).toHaveLength(0);
   });
-
-  it('com perfil Coordenador não deve exibir botão Desativar nem Homologar nas linhas e não deve trocar perfil', () => {
+  it('restaura e limpa os filtros ao navegar pelo histórico da URL', () => {
+    params.next(
+      convertToParamMap({
+        status_aprovacao: 'PENDENTE',
+        ativo: 'true',
+        search: 'Pedro',
+        pastoral_id: '1',
+      }),
+    );
+    expect(component.membrosFiltrados()).toHaveLength(1);
+    params.next(convertToParamMap({}));
+    expect(component.statusAprovacaoFilter()).toBe('');
+    expect(component.ativoFilter()).toBeNull();
+    expect(component.selectedPastoralId()).toBeNull();
+    expect(component.searchQuery()).toBe('');
+    expect(component.membrosFiltrados()).toHaveLength(5);
+  });
+  it('oculta desativação para Coordenador e edição para Pároco', () => {
     auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
     fixture.detectChanges();
-    component.carregar();
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    // Não deve conter botão de desativação (icon-btn-danger)
-    const botoesDesativar = compiled.querySelectorAll('.icon-btn-danger');
-    expect(botoesDesativar.length).toBe(0);
-
-    // Na linha de pendente, deve exibir badge "Pendente" e NÃO o botão "Homologar"
-    component.definirAba('pendentes');
-    fixture.detectChanges();
-
-    const botoesHomologar = compiled.querySelectorAll('.btn-gold');
-    expect(botoesHomologar.length).toBe(0);
-    expect(compiled.querySelector('.badge-gold')?.textContent).toContain('Pendente');
-
-    // Chamar irParaHomologacao() NÃO deve trocar o papel para Pároco
-    const spyNavigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    component.irParaHomologacao();
-    expect(auth.currentUser()?.perfis).toEqual(['COORDENADOR']);
-    expect(spyNavigate).not.toHaveBeenCalled();
-  });
-
-  it('com perfil Pároco deve exibir botão Desativar para membros ativos', () => {
+    expect(fixture.nativeElement.querySelectorAll('.action-btn-danger')).toHaveLength(0);
     auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
     fixture.detectChanges();
-    component.carregar();
+    expect(fixture.nativeElement.querySelectorAll('a[aria-label="Editar membro"]')).toHaveLength(0);
+    component.carregarMembros();
     fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    const botoesDesativar = compiled.querySelectorAll('.icon-btn-danger');
-    expect(botoesDesativar.length).toBeGreaterThan(0);
+    expect(fixture.nativeElement.querySelectorAll('.action-btn-danger').length).toBeGreaterThan(0);
   });
-
-  it('deve permitir abrir o modal de desativação e confirmar a desativação quando for Pároco', () => {
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
-    fixture.detectChanges();
-    component.carregar();
-    fixture.detectChanges();
-
-    const membro = component.membrosAtivos()[0];
-    component.abrirModalDesativar(membro);
-    expect(component.modalDesativarAberto()).toBe(true);
-    expect(component.membroParaDesativar()?.id).toBe(membro.id);
-
+  it('encaminha edição ao formulário existente', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.abrirEditarMembro(component.todosMembros()[0]);
+    expect(navigate).toHaveBeenCalledWith(['/membros', 1, 'editar']);
+  });
+  it('mantém cards mobile e contador de caracteres do aviso', () => {
+    expect(fixture.nativeElement.querySelectorAll('.member-mobile-card')).toHaveLength(5);
+    component.abrirModalAviso(component.todosMembros()[0]);
+    component.aplicarTemplateAviso(component.templatesAviso[0]);
+    expect(component.caracteresRestantes()).toBe(300 - component.avisoTexto().length);
+    component.avisoTexto.set(' ');
+    component.enviarAviso();
+    expect(component.avisoTentouEnviar()).toBe(true);
+  });
+  it('usa o responsável no mock explícito e mostra sucesso após a resposta', () => {
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'success');
+    component.abrirModalAviso(component.todosMembros().find((m) => m.id === 2)!);
+    component.avisoTexto.set('Aviso de teste');
+    component.enviarAviso();
+    expect(component.isAvisoOpen()).toBe(false);
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('responsável de Beatrice'));
+  });
+  it('preserva modal de aviso e não anuncia sucesso quando a API falha', () => {
+    vi.spyOn(service, 'enviarAviso').mockReturnValue(throwError(() => ({ status: 403 })));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'success');
+    component.abrirModalAviso(component.todosMembros()[0]);
+    component.avisoTexto.set('Aviso de teste');
+    component.enviarAviso();
+    expect(component.isAvisoOpen()).toBe(true);
+    expect(toast).not.toHaveBeenCalled();
+  });
+  it('não desativa localmente quando a API rejeita a operação', () => {
+    vi.spyOn(service, 'desativar').mockReturnValue(throwError(() => ({ status: 500 })));
+    const membro = component.todosMembros()[0];
+    component.abrirConfirmarDesativar(membro);
     component.confirmarDesativacao();
-
-    expect(component.modalDesativarAberto()).toBe(false);
-    expect(component.feedbackMensagem()).toContain('desativado com sucesso');
+    expect(component.isConfirmarDesativarOpen()).toBe(true);
+    expect(component.todosMembros()[0].ativo).toBe(true);
+  });
+  it('preserva desativação de aprovado e ativo da develop', () => {
+    component.abrirConfirmarDesativar(component.todosMembros()[1]);
+    expect(component.isConfirmarDesativarOpen()).toBe(false);
+    component.abrirConfirmarDesativar(component.todosMembros()[0]);
+    component.confirmarDesativacao();
+    expect(component.isConfirmarDesativarOpen()).toBe(false);
+    expect(component.todosMembros()[0].ativo).toBe(false);
+  });
+  it('Coordenador vê só sua pastoral e não pode selecionar outra nem pela URL', () => {
+    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
+    component.carregarMembros();
+    params.next(convertToParamMap({ pastoral_id: '2' }));
+    fixture.detectChanges();
+    expect(component.pastoraisVisiveis().map((p) => p.id)).toEqual([1]);
+    expect(component.selectedPastoralId()).toBe(1);
+    expect(component.membrosFiltrados().every((m) => m.pastoral_id === 1)).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('[role="tab"]')).toHaveLength(1);
+    component.selecionarPastoral(2);
+    expect(component.selectedPastoralId()).toBe(1);
+  });
+  it('Pároco com perfil Coordenador mantém visão global e só envia na própria pastoral', () => {
+    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO', 'COORDENADOR'] });
+    component.carregarMembros();
+    fixture.detectChanges();
+    expect(component.pastoraisVisiveis()).toHaveLength(2);
+    expect(component.authService.podeAvisar(component.todosMembros()[0])).toBe(true);
+    expect(
+      component.authService.podeAvisar(component.todosMembros().find((m) => m.id === 5)!),
+    ).toBe(false);
+  });
+  it('Pároco sem perfil adicional não vê aviso e a chamada direta não envia', () => {
+    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
+    component.carregarMembros();
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelectorAll('.action-btn-aviso, .mobile-action-aviso'),
+    ).toHaveLength(0);
+    const send = vi.spyOn(service, 'enviarAviso');
+    component.abrirModalAviso(component.todosMembros()[0]);
+    component.avisoTexto.set('Teste');
+    component.enviarAviso();
+    expect(component.isAvisoOpen()).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('abre perfil dedicado e abrevia nomes sem alterar busca por nome completo', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.abrirVisualizarPerfil(component.todosMembros()[0]);
+    expect(navigate).toHaveBeenCalledWith(['/membros', 1]);
+    expect(component.abreviarNome('Lucas Oliveira Prado')).toBe('Lucas O. P.');
+    expect(component.abreviarNome('Ana')).toBe('Ana');
+    expect(fixture.nativeElement.textContent).not.toContain('Responsável Teste');
+    expect(fixture.nativeElement.textContent).not.toContain('Não informado Não informado');
+  });
+  it.each([null, { nome: 'Responsável', telefone: '123' }])(
+    'não usa telefone próprio do menor sem contato válido do responsável: %s',
+    (responsavel) => {
+      const membro = { ...component.todosMembros()[1], telefone: '63999990001', responsavel };
+      component.abrirModalAviso(membro);
+      component.avisoTexto.set('Mensagem preservada');
+      fixture.detectChanges();
+      expect(component.telefoneDestinoValido()).toBe(false);
+      const send = vi.spyOn(service, 'enviarAviso');
+      component.enviarAviso();
+      expect(send).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('a[href="/membros/2/editar"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('.modal-footer .btn-primary').disabled).toBe(true);
+    },
+  );
+  it.each([
+    [400, 'telefone'],
+    [403, 'permissão'],
+    [0, 'conexão'],
+    [500, 'indisponível'],
+  ])('explica falha %s dentro do modal sem perder a mensagem', (status, texto) => {
+    vi.spyOn(service, 'enviarAviso').mockReturnValue(throwError(() => ({ status })));
+    component.abrirModalAviso(component.todosMembros()[0]);
+    component.avisoTexto.set('Mensagem preservada');
+    component.enviarAviso();
+    fixture.detectChanges();
+    expect(component.avisoErro()).toContain(texto);
+    expect(component.avisoTexto()).toBe('Mensagem preservada');
+    expect(fixture.nativeElement.querySelector('.modal-body [role="alert"]').textContent).toContain(
+      texto,
+    );
   });
 });

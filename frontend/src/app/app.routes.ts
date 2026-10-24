@@ -1,5 +1,10 @@
 import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
-import { MANAGER_ROLES, MEMBER_EDITOR_ROLES, PROFILE_MANAGER_ROLES } from './core/auth/permissions';
+import {
+  ADMINISTRATIVE_ROLES,
+  MANAGER_ROLES,
+  MEMBER_EDITOR_ROLES,
+  PROFILE_MANAGER_ROLES,
+} from './core/auth/permissions';
 import { Routes } from '@angular/router';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
 
@@ -73,6 +78,15 @@ export const routes: Routes = [
               ),
             canActivate: [roleGuard],
             data: { breadcrumb: 'Editar membro', roles: MEMBER_EDITOR_ROLES },
+          },
+          {
+            path: ':id',
+            loadComponent: () =>
+              import('./features/membros/perfil-membro/perfil-membro').then(
+                (m) => m.PerfilMembroComponent,
+              ),
+            canActivate: [roleGuard],
+            data: { breadcrumb: 'Perfil do membro', roles: ADMINISTRATIVE_ROLES },
           },
         ],
       },

@@ -4,7 +4,12 @@ import { AuthService } from '../auth/auth.service';
 import { hasRole, MANAGER_ROLES } from '../auth/permissions';
 import { mockError } from '../auth/mock-auth.api';
 import { pastorais } from '../auth/mock-data';
-import { MembroDetalhe, MembroEscrita, MembroResumo } from '../models/membro.model';
+import {
+  EnviarAvisoPayload,
+  MembroDetalhe,
+  MembroEscrita,
+  MembroResumo,
+} from '../models/membro.model';
 import { MembroBackend } from './membro-backend';
 import { idade, nascimentoISO } from './membro-data';
 
@@ -119,6 +124,17 @@ export class MockMembroBackend implements MembroBackend {
         !nascimentoISO(d.responsavel.data_nascimento))
     )
       mockError(400, 'Responsável incompleto.');
+  }
+  enviarAviso(id: number, payload: EnviarAvisoPayload) {
+    return defer(() => {
+      const m = this.find(id);
+      this.canWrite(m.pastoral_id);
+      if (!payload.mensagem.trim()) mockError(400, 'Mensagem obrigatória.');
+      const menor = idade(m.data_nascimento)! < 18;
+      const telefone = menor ? m.responsavel?.telefone : m.telefone;
+      if (!telefone) mockError(400, 'Sem telefone cadastrado.');
+      return of({ status: 'ENVIADO', destinatario: telefone!, enviado_para_responsavel: menor });
+    });
   }
   listar() {
     return defer(() => {

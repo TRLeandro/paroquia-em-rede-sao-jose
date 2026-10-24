@@ -30,7 +30,9 @@ for (const width of [360, 480, 1024, 1440]) {
       page.getByText('Enviado ao pároco para homologação', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Voltar para membros' }).click();
-    const row = page.getByRole('row').filter({ hasText: 'Menor Teste' });
+    const row = page
+      .locator('.tr-membro:visible, .member-mobile-card:visible')
+      .filter({ hasText: 'Menor T.' });
     await expect(row).toContainText('Pendente');
     await expect(row.getByRole('button', { name: 'Homologar', exact: true })).toHaveCount(0);
     await row.getByRole('link', { name: 'Editar membro' }).click();
@@ -88,7 +90,7 @@ test('coordenador não tem ações de homologação/desativação; Admin desativ
   await page.getByRole('button', { name: 'Desativar membro', exact: true }).first().click();
   await expect(page.getByRole('dialog')).not.toContainText('Motivo');
   await page.getByRole('button', { name: 'Confirmar desativação' }).click();
-  await expect(page.getByRole('alert')).toContainText('desativado com sucesso');
+  await expect(page.locator('.toast-success')).toContainText('desativado com sucesso');
 });
 
 for (const width of [360, 480, 1440]) {
@@ -108,3 +110,85 @@ for (const width of [360, 480, 1440]) {
     );
   });
 }
+
+for (const width of [360, 1440]) {
+  test(`painel integrado: abas, filtros e aviso em ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await login(page, 'admin@paroquia.org');
+    await page.goto('/membros');
+    const items = page.locator('.tr-membro:visible, .member-mobile-card:visible');
+    await expect(items).toHaveCount(5);
+    await page.getByRole('tab', { name: /Coroinhas/ }).click();
+    await expect(items).toHaveCount(4);
+    await page.getByLabel('Aprovação:', { exact: true }).selectOption('PENDENTE');
+    await expect(items).toHaveCount(2);
+    await expect(page).toHaveURL(/status_aprovacao=PENDENTE/);
+    await page.getByLabel('Buscar membros por nome', { exact: true }).fill('Beatrice');
+    await expect(items).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: info.outputPath('painel-membros.png'), fullPage: true });
+    await items.locator('.action-btn-aviso, .mobile-action-aviso').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Responsável Teste');
+    await dialog.getByRole('button', { name: 'Lembrete de escala', exact: true }).click();
+    await expect(dialog.locator('.char-counter')).not.toHaveText('0 / 300 caracteres');
+    await page.screenshot({ path: info.outputPath('modal-aviso.png'), fullPage: true });
+    await dialog.getByRole('button', { name: 'Enviar pelo WhatsApp', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.toast-success')).toContainText('responsável de Beatrice');
+  });
+}
+
+for (const width of [360, 480, 1440]) {
+  test(`perfil dedicado: dados e aviso em ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await login(page, 'admin@paroquia.org');
+    await page.goto('/membros');
+    const item = page
+      .locator('.tr-membro:visible, .member-mobile-card:visible')
+      .filter({ hasText: 'Beatrice T.' });
+    await expect(item).not.toContainText('Beatrice Teste');
+    await expect(item).not.toContainText('Responsável Teste');
+    await item.getByRole('button', { name: 'Visualizar perfil de membro', exact: true }).click();
+    await expect(page).toHaveURL(/membros\/2$/);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect(page.getByRole('heading', { name: 'Beatrice Teste', exact: true })).toBeVisible();
+    await expect(page.locator('.responsavel')).toContainText('Responsável Teste');
+    await expect(page.getByRole('link', { name: 'Editar membro', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: info.outputPath('perfil.png'), fullPage: true });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Beatrice Teste', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Enviar aviso', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Responsável Teste');
+    await dialog.getByLabel('Mensagem:', { exact: true }).fill('Aviso de teste');
+    await page.screenshot({ path: info.outputPath('aviso-perfil.png'), fullPage: true });
+    await dialog.getByRole('button', { name: 'Enviar pelo WhatsApp', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.toast-success')).toContainText('responsável de Beatrice');
+    await expect(page.getByRole('heading', { name: 'Beatrice Teste', exact: true })).toBeVisible();
+  });
+}
+test('abas do Coordenador resistem à URL; perfil do Pároco não oferece aviso', async ({ page }) => {
+  await login(page, 'coord@paroquia.org');
+  await page.goto('/membros?pastoral_id=2');
+  await expect(page.getByRole('tab')).toHaveCount(1);
+  await expect(page.getByRole('tab', { name: /Coroinhas/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page).toHaveURL(/pastoral_id=1/);
+  await page.goto('/membros/5');
+  await expect(page.getByRole('alert')).toContainText('permissão');
+  await page.getByRole('button', { name: 'Menu do usuário' }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await login(page, 'padre@paroquia.org');
+  await page.goto('/membros/1');
+  await expect(page.getByRole('button', { name: 'Enviar aviso', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Desativar membro', exact: true })).toBeVisible();
+});
