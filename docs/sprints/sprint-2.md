@@ -30,9 +30,12 @@
     - Request: `{"ano": 2026, "mes": 11, "descricao": "Mês de Finados e Solenidade de Cristo Rei"}`
     - Response (201): `{"id": 3, "ano": 2026, "mes": 11, "status": "RASCUNHO", "criado_por": "Coordenador"}`
   - `GET /api/calendarios/?ano=2026`
+    - `ano` é opcional e deve ser inteiro; valor inválido retorna 400 com erro no campo `ano`. Sem o parâmetro, lista sem filtro de ano.
     - Response (200): `{"results": [{"id": 3, "ano": 2026, "mes": 11, "status": "RASCUNHO", "total_missas": 0}]}`
   - `GET /api/calendarios/{id}/`
-  - `PUT /api/calendarios/{id}/` (Edição enquanto em rascunho)
+  - `PUT /api/calendarios/{id}/` (Coordenador, Pároco ou Admin; somente em `RASCUNHO`)
+    - Atualiza `ano`, `mes` e `descricao` do calendário mensal; a edição de celebrações tem contrato próprio.
+    - Calendários pendentes, publicados ou cancelados não podem ser editados por nenhum perfil.
   - `DELETE /api/calendarios/{id}/` (Pároco ou Admin)
   - `PATCH /api/calendarios/{id}/homologar/` (Pároco ou Admin)
     - Request: `{"acao": "APROVAR"}`

@@ -1,0 +1,68 @@
+export type StatusAprovacao = 'PENDENTE' | 'APROVADO' | 'RECUSADO';
+
+export interface ResponsavelLegal {
+  nome: string;
+  telefone: string;
+  data_nascimento: string;
+}
+
+export interface MembroDTO {
+  id?: number;
+  nome: string;
+  data_nascimento: string;
+  telefone?: string;
+  pastoral_id: number;
+  responsavel?: ResponsavelLegal | null;
+  data_consentimento_lgpd?: string | null;
+  status_aprovacao?: StatusAprovacao;
+  ativo?: boolean;
+}
+
+// A API retorna a pastoral aninhada no detalhe, mas recebe pastoral_id na escrita.
+export interface MembroDetalhe extends MembroDTO {
+  id: number;
+  pastoral: { id: number; nome: string };
+}
+
+// GET /membros/ retorna um resumo, sem nascimento nem ID da pastoral.
+export interface MembroResumo {
+  id: number;
+  nome: string;
+  idade: number | null;
+  telefone: string;
+  pastoral: string;
+  status_aprovacao: StatusAprovacao;
+  ativo: boolean;
+  responsavel: Pick<ResponsavelLegal, 'nome' | 'telefone'> | null;
+}
+
+export type MembroEscrita = Pick<
+  MembroDTO,
+  'nome' | 'data_nascimento' | 'telefone' | 'pastoral_id' | 'responsavel'
+>;
+export interface DecisaoMembro {
+  id: number;
+  status_aprovacao: StatusAprovacao;
+}
+export interface DesativacaoMembro {
+  id: number;
+  ativo: boolean;
+}
+
+// O catálogo associa o ID da pastoral ao nome recebido no resumo da API.
+export type MembroItem = MembroResumo & {
+  pastoral_id?: number;
+};
+export interface PastoralItem {
+  id: number;
+  nome: string;
+  descricao?: string;
+}
+export interface EnviarAvisoPayload {
+  mensagem: string;
+}
+export interface EnviarAvisoResponse {
+  status: string;
+  destinatario: string;
+  enviado_para_responsavel: boolean;
+}

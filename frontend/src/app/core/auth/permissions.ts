@@ -4,6 +4,10 @@ export const ADMINISTRATIVE_ROLES: readonly PerfilAdministrativo[] = [
   'ADMINISTRADOR',
   'COORDENADOR',
 ];
+export const MEMBER_EDITOR_ROLES: readonly PerfilAdministrativo[] = [
+  'ADMINISTRADOR',
+  'COORDENADOR',
+];
 export const MANAGER_ROLES: readonly PerfilAdministrativo[] = ['PAROCO', 'ADMINISTRADOR'];
 export const PROFILE_MANAGER_ROLES: readonly PerfilAdministrativo[] = MANAGER_ROLES;
 export const ROUTE_ROLES: Readonly<Record<string, readonly PerfilAdministrativo[]>> = {
@@ -21,7 +25,12 @@ export function hasRole(
   return !!user && user.perfis.some((perfil) => roles.includes(perfil));
 }
 export function canAccessRoute(route: string, user: AuthUser | null): boolean {
-  return hasRole(user, ROUTE_ROLES[route] ?? []);
+  const roles = /^\/membros\/(?:novo|[1-9]\d*\/editar)$/.test(route)
+    ? MEMBER_EDITOR_ROLES
+    : /^\/membros\/[1-9]\d*$/.test(route)
+      ? ADMINISTRATIVE_ROLES
+      : (ROUTE_ROLES[route] ?? []);
+  return hasRole(user, roles);
 }
 export function safeReturnUrl(value: string | null, user: AuthUser | null): string {
   if (!value || !value.startsWith('/') || value.startsWith('//')) return '/dashboard';

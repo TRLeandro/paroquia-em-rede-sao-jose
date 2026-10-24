@@ -16,7 +16,11 @@ for (const width of [360, 390, 480, 1440]) {
     await modal.getByRole('button', { name: 'Cancelar' }).click();
     await expect(promote).toBeFocused();
     await promote.click();
-    await modal.getByRole('button', { name: 'Confirmar promoção' }).focus();
+    // O Material aplica o foco inicial após a animação de abertura.
+    await expect(modal.getByLabel('Pastoral de destino')).toBeFocused();
+    const confirm = modal.getByRole('button', { name: 'Confirmar promoção' });
+    await confirm.focus();
+    await expect(confirm).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(modal.getByLabel('Pastoral de destino')).toBeFocused();
     await modal.getByLabel('Pastoral de destino').selectOption({ label: 'Coroinhas' });

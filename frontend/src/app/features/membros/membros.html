@@ -1,6 +1,494 @@
-<app-page-placeholder
-  title="Gestão de Membros por Pastoral"
-  description="Cadastro completo de coroinhas e acólitos, vinculação de responsáveis legais e consentimento LGPD para menores de idade, filtros avançados e ações rápidas."
-  icon="groups"
-  sprintIssue="Issue #S1-FE-03 e #S1-FE-04"
-/>
+<div class="membros-container">
+  <!-- Cabeçalho da Página -->
+  <header class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+      <h1 class="text-headline font-semibold text-ink m-0">Gestão de Membros</h1>
+      <p class="text-body text-muted mt-1 mb-0">Gestão administrativa dos membros por pastoral.</p>
+    </div>
+    <div class="flex items-center gap-3">
+      @if (authService.canEditar()) {
+        <a routerLink="/membros/novo" class="btn-primary">Novo membro</a>
+      }
+      <div class="perfil-pill" [title]="'Perfil ativo no sistema: ' + authService.roleLabel()">
+        <span class="text-xs text-muted">Acesso:</span>
+        <span class="text-xs font-semibold text-navy">{{ authService.roleLabel() }}</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner de Homologações Pendentes -->
+  @if (pendentesHomologacaoCount() > 0 && statusAprovacaoFilter() !== 'PENDENTE') {
+    <div class="note-banner note-gold mb-5" role="alert">
+      <span class="icon i-clock" aria-hidden="true"></span>
+      <div class="flex-1">
+        <strong>{{ pendentesHomologacaoCount() }} cadastro(s)</strong> aguardando homologação do
+        pároco.
+      </div>
+      <button
+        type="button"
+        class="text-xs font-semibold text-gold-ink hover:underline cursor-pointer bg-transparent border-0"
+        (click)="filtrarStatusAprovacao('PENDENTE')"
+      >
+        Filtrar pendentes
+      </button>
+    </div>
+  }
+
+  @if (erro()) {
+    <div role="alert" class="note-banner note-red">
+      {{ erro() }}
+      <button type="button" class="btn-secondary" (click)="carregarMembros()">
+        Tentar novamente
+      </button>
+    </div>
+  }
+  @if (isLoading()) {
+    <p role="status">Carregando membros…</p>
+  }
+  @if (!isLoading() && !erro()) {
+    <!-- Painel Principal de Membros -->
+    <div class="panel">
+      <!-- Abas por Pastoral (Coroinhas / Acólitos) -->
+      <div class="pastorais-tabs-bar">
+        <div class="tabs-nav" role="tablist" aria-label="Filtrar por pastoral">
+          @for (pastoral of pastoraisVisiveis(); track pastoral.id) {
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="selectedPastoralId() === pastoral.id"
+              [attr.aria-selected]="selectedPastoralId() === pastoral.id"
+              (click)="selecionarPastoral(pastoral.id)"
+            >
+              {{ pastoral.nome }} <span class="tab-badge">{{ contarPastoral(pastoral.nome) }}</span>
+            </button>
+          }
+
+          @if (authService.visaoGlobal()) {
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="selectedPastoralId() === null"
+              [attr.aria-selected]="selectedPastoralId() === null"
+              (click)="selecionarPastoral(null)"
+            >
+              Todas
+              <span class="tab-badge" [class.tab-badge-active]="selectedPastoralId() === null">
+                {{ todosMembros().length }}
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Barra de Filtros e Busca Rápida -->
+      <div class="filters-bar">
+        <!-- Busca rápida por nome -->
+        <div class="search-input-wrapper">
+          <span class="icon i-search search-icon" aria-hidden="true"></span>
+          <input
+            type="text"
+            class="search-input"
+            placeholder="Buscar por nome"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="onSearchInput($event)"
+            aria-label="Buscar membros por nome"
+          />
+          @if (searchQuery()) {
+            <button
+              type="button"
+              class="clear-search-btn"
+              (click)="onSearchInput('')"
+              aria-label="Limpar busca"
+            >
+              <span class="icon i-x" aria-hidden="true"></span>
+            </button>
+          }
+        </div>
+
+        <!-- Filtro de Aprovação (?status_aprovacao=) -->
+        <div class="filter-select-group">
+          <label for="filtro-aprovacao" class="filter-label">Aprovação:</label>
+          <select
+            id="filtro-aprovacao"
+            class="filter-select"
+            [ngModel]="statusAprovacaoFilter()"
+            (ngModelChange)="filtrarStatusAprovacao($event)"
+          >
+            <option value="">Todas</option>
+            <option value="PENDENTE">Pendentes</option>
+            <option value="APROVADO">Aprovados</option>
+            <option value="RECUSADO">Recusados</option>
+          </select>
+        </div>
+
+        <!-- Filtro de Situação (?ativo=) -->
+        <div class="filter-select-group">
+          <label for="filtro-situacao" class="filter-label">Situação:</label>
+          <select
+            id="filtro-situacao"
+            class="filter-select"
+            [ngModel]="ativoFilter()"
+            (ngModelChange)="filtrarAtivo($event)"
+          >
+            <option [ngValue]="null">Todas</option>
+            <option [ngValue]="true">Ativos</option>
+            <option [ngValue]="false">Inativos</option>
+          </select>
+        </div>
+
+        <!-- Limpar Filtros -->
+        @if (searchQuery() || statusAprovacaoFilter() || ativoFilter() !== null) {
+          <button
+            type="button"
+            class="btn-reset-filters"
+            (click)="limparFiltros()"
+            title="Limpar todos os filtros"
+          >
+            <span class="icon i-x" aria-hidden="true"></span>
+            Limpar filtros
+          </button>
+        }
+      </div>
+
+      <!-- Tabela Moderna para Desktop (>= 768px) -->
+      <div class="desktop-table-container">
+        <table class="membros-table" role="table" aria-label="Lista de membros da pastoral">
+          <thead>
+            <tr role="row">
+              <th scope="col" class="th-nome">Nome</th>
+              <th scope="col" class="th-idade">Idade</th>
+              <th scope="col" class="th-contato">Contato (LGPD)</th>
+              <th scope="col" class="th-status">Aprovação / Situação</th>
+              <th scope="col" class="th-acoes text-right">Ações Rápidas</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (membro of membrosFiltrados(); track membro.id) {
+              <tr role="row" class="tr-membro" [class.row-inativo]="!membro.ativo">
+                <!-- Nome, Código e Avatar -->
+                <td class="td-nome">
+                  <div class="who-cell">
+                    <div class="avatar-circle" aria-hidden="true">
+                      {{ obterIniciais(membro.nome) }}
+                    </div>
+                    <div class="who-details">
+                      <button
+                        type="button"
+                        class="who-name-btn text-left"
+                        (click)="abrirVisualizarPerfil(membro)"
+                        title="Visualizar perfil completo"
+                      >
+                        {{ abreviarNome(membro.nome) }}
+                      </button>
+                      <div class="who-meta">
+                        <span class="who-funcao">{{ membro.pastoral }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Idade -->
+                <td class="td-idade">
+                  <span class="num-tabular font-medium">
+                    @if (membro.idade !== null) {
+                      {{ membro.idade }} anos
+                    } @else {
+                      —
+                    }
+                  </span>
+                  @if (isMenor(membro.idade)) {
+                    <span class="badge-menor" title="Menor sob tutela de responsável">Menor</span>
+                  }
+                </td>
+
+                <!-- Contato mascarado / Responsável -->
+                <td class="td-contato">
+                  <div class="contato-wrapper">
+                    <div class="tel-pessoal num-tabular">
+                      <span class="icon i-phone sm-icon text-muted" aria-hidden="true"></span>
+                      {{ mascararTelefone(membro.telefone) }}
+                    </div>
+                    @if (isMenor(membro.idade) && membro.responsavel) {
+                      <div class="resp-info" title="Responsável legal obrigatório para menores">
+                        <span class="resp-label">Resp:</span>
+                        <span class="resp-nome">{{ abreviarNome(membro.responsavel.nome) }}</span>
+                        <span class="resp-tel num-tabular"
+                          >({{ mascararTelefone(membro.responsavel.telefone) }})</span
+                        >
+                      </div>
+                    }
+                  </div>
+                </td>
+
+                <!-- Status de Aprovação e Situação Ativa -->
+                <td class="td-status">
+                  <div class="status-tags-group">
+                    <!-- Emblema de Aprovação -->
+                    @if (membro.status_aprovacao === 'APROVADO') {
+                      <span class="badge badge-green" title="Cadastro homologado pelo pároco">
+                        <span class="status-dot dot-green" aria-hidden="true"></span>
+                        Aprovado
+                      </span>
+                    } @else if (membro.status_aprovacao === 'PENDENTE') {
+                      <span class="badge badge-gold" title="Aguardando homologação do pároco">
+                        <span class="icon i-clock sm-icon" aria-hidden="true"></span>
+                        Pendente
+                      </span>
+                    } @else if (membro.status_aprovacao === 'RECUSADO') {
+                      <span class="badge badge-red" title="Cadastro recusado pelo pároco">
+                        <span class="status-dot dot-red" aria-hidden="true"></span>
+                        Recusado
+                      </span>
+                    }
+
+                    <!-- Emblema de Situação (Ativo / Inativo) -->
+                    @if (membro.ativo) {
+                      <span class="badge badge-subtle-green" title="Membro ativo no sistema"
+                        >Ativo</span
+                      >
+                    } @else {
+                      <span class="badge badge-muted" title="Membro desativado">Inativo</span>
+                    }
+                  </div>
+                </td>
+
+                <!-- Ações Rápidas -->
+                <td class="td-acoes text-right">
+                  <div class="actions-group justify-end">
+                    <!-- Visualizar Perfil -->
+                    <button
+                      type="button"
+                      class="action-icon-btn"
+                      title="Visualizar perfil (UC 1.4)"
+                      aria-label="Visualizar perfil de membro"
+                      (click)="abrirVisualizarPerfil(membro)"
+                    >
+                      <span class="icon i-eye" aria-hidden="true"></span>
+                    </button>
+
+                    <!-- Editar Dados -->
+                    @if (authService.podeEditarMembro(membro)) {
+                      <a
+                        type="button"
+                        class="action-icon-btn"
+                        title="Editar dados (UC 1.3)"
+                        aria-label="Editar membro"
+                        [routerLink]="['/membros', membro.id, 'editar']"
+                      >
+                        <span class="icon i-pencil" aria-hidden="true"></span>
+                      </a>
+                    }
+
+                    <!-- Enviar Aviso Individual -->
+                    @if (authService.podeAvisar(membro)) {
+                      <button
+                        type="button"
+                        class="action-icon-btn action-btn-aviso"
+                        title="Enviar aviso individual no WhatsApp (UC 1.6)"
+                        aria-label="Enviar aviso ao membro"
+                        (click)="abrirModalAviso(membro)"
+                      >
+                        <span class="icon i-message" aria-hidden="true"></span>
+                      </button>
+                    }
+
+                    <!-- Desativar (Aparece APENAS para Pároco e Admin) -->
+                    @if (authService.canDesativar()) {
+                      @if (membro.ativo && membro.status_aprovacao === 'APROVADO') {
+                        <button
+                          type="button"
+                          class="action-icon-btn action-btn-danger"
+                          title="Desativar membro (exclusivo Pároco e Admin)"
+                          aria-label="Desativar membro"
+                          (click)="abrirConfirmarDesativar(membro)"
+                        >
+                          <span class="icon i-user-minus" aria-hidden="true"></span>
+                        </button>
+                      }
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="py-12 text-center text-muted">
+                  <div class="empty-state">
+                    <span class="icon i-users text-3xl mb-2 text-muted" aria-hidden="true"></span>
+                    <p class="font-medium text-ink mb-1">Nenhum membro encontrado</p>
+                    <p class="text-xs text-muted max-w-xs mx-auto">
+                      Tente ajustar os filtros de aprovação, situação ou termo de busca.
+                    </p>
+                    <button
+                      type="button"
+                      class="btn-secondary btn-sm mt-3"
+                      (click)="limparFiltros()"
+                    >
+                      Limpar filtros
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Visualização Adaptada para Mobile em CARDS (< 768px) -->
+      <div class="mobile-cards-list">
+        @for (membro of membrosFiltrados(); track membro.id) {
+          <article class="member-mobile-card" [class.card-inativo]="!membro.ativo">
+            <!-- Cabeçalho do Card -->
+            <div class="card-header">
+              <div class="who-cell">
+                <div class="avatar-circle" aria-hidden="true">
+                  {{ obterIniciais(membro.nome) }}
+                </div>
+                <div class="who-details">
+                  <h3 class="card-member-name" (click)="abrirVisualizarPerfil(membro)">
+                    {{ abreviarNome(membro.nome) }}
+                  </h3>
+                  <div class="who-meta">
+                    <span class="who-funcao">{{ membro.pastoral }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Badges -->
+              <div class="card-status-badges">
+                @if (membro.status_aprovacao === 'APROVADO') {
+                  <span class="badge badge-green">
+                    <span class="status-dot dot-green" aria-hidden="true"></span>
+                    Aprovado
+                  </span>
+                } @else if (membro.status_aprovacao === 'PENDENTE') {
+                  <span class="badge badge-gold">
+                    <span class="icon i-clock sm-icon" aria-hidden="true"></span>
+                    Pendente
+                  </span>
+                } @else {
+                  <span class="badge badge-red">Recusado</span>
+                }
+
+                @if (membro.ativo) {
+                  <span class="badge badge-subtle-green">Ativo</span>
+                } @else {
+                  <span class="badge badge-muted">Inativo</span>
+                }
+              </div>
+            </div>
+
+            <!-- Corpo de Informações do Card -->
+            <div class="card-body">
+              <div class="card-info-row">
+                <span class="card-info-label">Idade:</span>
+                <span class="card-info-val num-tabular">
+                  @if (membro.idade !== null) {
+                    {{ membro.idade }} anos
+                    @if (isMenor(membro.idade)) {
+                      <span class="badge-menor">Menor</span>
+                    }
+                  } @else {
+                    —
+                  }
+                </span>
+              </div>
+
+              <div class="card-info-row">
+                <span class="card-info-label">Contato:</span>
+                <span class="card-info-val num-tabular">
+                  {{ mascararTelefone(membro.telefone) }}
+                </span>
+              </div>
+
+              @if (isMenor(membro.idade) && membro.responsavel) {
+                <div class="card-info-row card-resp-row">
+                  <span class="card-info-label">Responsável:</span>
+                  <span class="card-info-val">
+                    {{ abreviarNome(membro.responsavel.nome) }} ({{
+                      mascararTelefone(membro.responsavel.telefone)
+                    }})
+                  </span>
+                </div>
+              }
+            </div>
+
+            <!-- Rodapé de Ações Rápidas do Card Mobile -->
+            <div class="card-actions-footer">
+              <button
+                type="button"
+                class="mobile-action-btn"
+                (click)="abrirVisualizarPerfil(membro)"
+                aria-label="Visualizar perfil de membro"
+              >
+                <span class="icon i-eye" aria-hidden="true"></span>
+                <span>Ver</span>
+              </button>
+
+              @if (authService.podeEditarMembro(membro)) {
+                <a
+                  type="button"
+                  class="mobile-action-btn"
+                  [routerLink]="['/membros', membro.id, 'editar']"
+                  aria-label="Editar membro"
+                >
+                  <span class="icon i-pencil" aria-hidden="true"></span>
+                  <span>Editar</span>
+                </a>
+              }
+
+              @if (authService.podeAvisar(membro)) {
+                <button
+                  type="button"
+                  class="mobile-action-btn mobile-action-aviso"
+                  (click)="abrirModalAviso(membro)"
+                  aria-label="Enviar aviso no WhatsApp"
+                >
+                  <span class="icon i-message" aria-hidden="true"></span>
+                  <span>Aviso</span>
+                </button>
+              }
+
+              <!-- Desativar aparece APENAS para Pároco e Admin -->
+              @if (
+                authService.canDesativar() && membro.ativo && membro.status_aprovacao === 'APROVADO'
+              ) {
+                <button
+                  type="button"
+                  class="mobile-action-btn mobile-action-danger"
+                  (click)="abrirConfirmarDesativar(membro)"
+                  aria-label="Desativar membro"
+                >
+                  <span class="icon i-user-minus" aria-hidden="true"></span>
+                  <span>Desativar</span>
+                </button>
+              }
+            </div>
+          </article>
+        } @empty {
+          <div class="empty-state py-8 text-center text-muted">
+            <span class="icon i-users text-3xl mb-2 text-muted" aria-hidden="true"></span>
+            <p class="font-medium text-ink mb-1">Nenhum membro encontrado</p>
+            <button type="button" class="btn-secondary btn-sm mt-2" (click)="limparFiltros()">
+              Limpar filtros
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- Rodapé do Painel com Contagem -->
+      <div class="panel-footer">
+        <div class="text-xs text-muted">
+          Exibindo <strong class="num-tabular text-ink">{{ totalFiltradoCount() }}</strong> de
+          <span class="num-tabular">{{ todosMembros().length }}</span> membros
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- ============================================================== -->
+<!-- MODAL DE ENVIO DE AVISO INDIVIDUAL (UC 1.6)                    -->
+
+<app-membro-dialogos [acoes]="this" />

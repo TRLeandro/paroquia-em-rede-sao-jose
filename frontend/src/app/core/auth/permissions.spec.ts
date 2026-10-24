@@ -96,3 +96,15 @@ it('visitante abre telas públicas; usuário logado vai para o painel', async ()
   await harness.navigateByUrl('/recuperar-senha');
   expect(router.url).toBe('/recuperar-senha');
 });
+
+it('retoma cadastro/edição depois do login somente com perfil permitido', () => {
+  const coord: AuthUser = { ...stub.currentUser()!, perfis: ['COORDENADOR'] };
+  const padre: AuthUser = { ...coord, perfis: ['PAROCO'] };
+  const admin: AuthUser = { ...coord, perfis: ['PAROCO', 'ADMINISTRADOR'] };
+  for (const url of ['/membros/novo', '/membros/123/editar?origem=lista']) {
+    expect(safeReturnUrl(url, coord)).toBe(url);
+    expect(safeReturnUrl(url, admin)).toBe(url);
+    expect(safeReturnUrl(url, padre)).toBe('/dashboard');
+  }
+  expect(safeReturnUrl('/membros/0/editar', coord)).toBe('/dashboard');
+});

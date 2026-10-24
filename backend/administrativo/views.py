@@ -33,6 +33,7 @@ from .permissions import (
 )
 from .serializers import (
     AlterarPerfilSerializer,
+    CalendarioFiltroSerializer,
     CalendarioLiturgicoSerializer,
     DefinirSenhaSerializer,
     EnviarAvisoSerializer,
@@ -136,7 +137,7 @@ class CalendarioListCreateView(APIView):
             return [IsPastoralManager()]
         return [IsAuthenticated()]
 
-    @extend_schema(responses={200: inline_serializer("CalendariosListados", {
+    @extend_schema(parameters=[CalendarioFiltroSerializer], responses={200: inline_serializer("CalendariosListados", {
         "count": serializers.IntegerField(),
         "results": CalendarioLiturgicoSerializer(many=True),
     })})
@@ -144,8 +145,10 @@ class CalendarioListCreateView(APIView):
         calendarios = CalendarioLiturgico.objects.select_related(
             "criado_por__pessoa", "aprovado_por__pessoa",
         )
-        ano = request.query_params.get("ano")
-        if ano:
+        filtros = CalendarioFiltroSerializer(data=request.query_params.dict())
+        filtros.is_valid(raise_exception=True)
+        ano = filtros.validated_data.get("ano")
+        if ano is not None:
             calendarios = calendarios.filter(ano=ano)
         resultados = CalendarioLiturgicoSerializer(calendarios, many=True).data
         return Response({"count": len(resultados), "results": resultados})

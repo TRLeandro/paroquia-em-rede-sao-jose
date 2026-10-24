@@ -1,0 +1,105 @@
+<a routerLink="/membros" class="voltar">← Voltar para membros</a>
+@if (carregando()) {
+  <p role="status">Carregando perfil…</p>
+}
+@if (erro()) {
+  <div class="note-banner note-red" role="alert">
+    {{ erro() }}
+    <button type="button" class="btn-secondary" (click)="tentarNovamente()">
+      Tentar novamente
+    </button>
+  </div>
+}
+@if (perfil(); as membro) {
+  <header class="perfil-header">
+    <div class="identidade">
+      <span class="avatar" aria-hidden="true">{{ obterIniciais(membro.nome) }}</span>
+      <div>
+        <h1>{{ membro.nome }}</h1>
+        <p>{{ membro.pastoral.nome }}</p>
+      </div>
+    </div>
+    @if (resumo(); as dados) {
+      <div class="acoes">
+        @if (authService.canDesativar() && dados.ativo && dados.status_aprovacao === 'APROVADO') {
+          <button type="button" class="btn-danger" (click)="abrirConfirmarDesativar(dados)">
+            Desativar membro
+          </button>
+        }
+        @if (authService.podeEditarMembro(dados)) {
+          <a class="btn-secondary" [routerLink]="['/membros', membro.id, 'editar']"
+            >Editar membro</a
+          >
+        }
+        @if (authService.podeAvisar(dados)) {
+          <button type="button" class="btn-primary" (click)="abrirModalAviso(dados)">
+            Enviar aviso
+          </button>
+        }
+      </div>
+    }
+  </header>
+  <section class="panel" aria-labelledby="dados-title">
+    <div class="panel-header"><h2 id="dados-title">Dados cadastrais</h2></div>
+    <dl class="dados">
+      <div>
+        <dt>Nome completo</dt>
+        <dd>{{ membro.nome }}</dd>
+      </div>
+      <div>
+        <dt>Data de nascimento</dt>
+        <dd>{{ membro.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }}</dd>
+      </div>
+      <div>
+        <dt>Telefone / WhatsApp</dt>
+        <dd>{{ membro.telefone || 'Não informado' }}</dd>
+      </div>
+      <div>
+        <dt>Pastoral</dt>
+        <dd>{{ membro.pastoral.nome }}</dd>
+      </div>
+      <div>
+        <dt>Aprovação</dt>
+        <dd>
+          {{
+            membro.status_aprovacao === 'APROVADO'
+              ? 'Aprovado'
+              : membro.status_aprovacao === 'PENDENTE'
+                ? 'Pendente'
+                : membro.status_aprovacao === 'RECUSADO'
+                  ? 'Recusado'
+                  : 'Não informado'
+          }}
+        </dd>
+      </div>
+      <div>
+        <dt>Situação</dt>
+        <dd>
+          {{
+            membro.ativo === true ? 'Ativo' : membro.ativo === false ? 'Inativo' : 'Não informado'
+          }}
+        </dd>
+      </div>
+    </dl>
+    @if (membro.responsavel; as responsavel) {
+      <div class="responsavel">
+        <h2>Responsável legal</h2>
+        <dl class="dados">
+          <div>
+            <dt>Nome completo</dt>
+            <dd>{{ responsavel.nome }}</dd>
+          </div>
+          <div>
+            <dt>Telefone / WhatsApp</dt>
+            <dd>{{ responsavel.telefone }}</dd>
+          </div>
+          <div>
+            <dt>Data de nascimento</dt>
+            <dd>{{ responsavel.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }}</dd>
+          </div>
+        </dl>
+      </div>
+    }
+  </section>
+}
+<app-membro-dialogos [acoes]="this" />

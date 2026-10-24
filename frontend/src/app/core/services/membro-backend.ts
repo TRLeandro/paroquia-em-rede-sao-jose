@@ -1,0 +1,60 @@
+import { inject, Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { map, Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import {
+  EnviarAvisoPayload,
+  EnviarAvisoResponse,
+  DecisaoMembro,
+  DesativacaoMembro,
+  MembroDetalhe,
+  MembroEscrita,
+  MembroResumo,
+} from '../models/membro.model';
+
+export interface MembroBackend {
+  enviarAviso(id: number, payload: EnviarAvisoPayload): Observable<EnviarAvisoResponse>;
+  listar(): Observable<MembroResumo[]>;
+  obter(id: number): Observable<MembroDetalhe>;
+  cadastrar(dados: MembroEscrita): Observable<MembroDetalhe>;
+  atualizar(id: number, dados: MembroEscrita): Observable<MembroDetalhe>;
+  decidir(id: number, acao: 'APROVAR' | 'RECUSAR'): Observable<DecisaoMembro>;
+  desativar(id: number): Observable<DesativacaoMembro>;
+}
+
+@Injectable({ providedIn: 'root' })
+export class HttpMembroBackend implements MembroBackend {
+  private readonly http = inject(HttpClient);
+  private readonly url = `${environment.apiUrl}/membros/`;
+  enviarAviso(id: number, payload: EnviarAvisoPayload) {
+    return this.http.post<EnviarAvisoResponse>(`${this.url}${id}/enviar-aviso/`, payload);
+  }
+  listar() {
+    return this.http
+      .get<{ count: number; results: MembroResumo[] }>(this.url)
+      .pipe(map((r) => r.results));
+  }
+  private detalhe(m: MembroDetalhe): MembroDetalhe {
+    return { ...m, pastoral_id: m.pastoral.id };
+  }
+  obter(id: number) {
+    return this.http.get<MembroDetalhe>(`${this.url}${id}/`).pipe(map((m) => this.detalhe(m)));
+  }
+  cadastrar(dados: MembroEscrita) {
+    return this.http.post<MembroDetalhe>(this.url, dados).pipe(map((m) => this.detalhe(m)));
+  }
+  atualizar(id: number, dados: MembroEscrita) {
+    return this.http
+      .put<MembroDetalhe>(`${this.url}${id}/`, dados)
+      .pipe(map((m) => this.detalhe(m)));
+  }
+  decidir(id: number, acao: 'APROVAR' | 'RECUSAR') {
+    return this.http.patch<DecisaoMembro>(`${this.url}${id}/homologar/`, { acao });
+  }
+  desativar(id: number) {
+    return this.http.patch<DesativacaoMembro>(`${this.url}${id}/desativar/`, null);
+  }
+}
+export function createMembroBackend(): MembroBackend {
+  return inject(HttpMembroBackend);
+}

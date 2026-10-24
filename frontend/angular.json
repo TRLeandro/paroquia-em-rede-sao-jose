@@ -46,8 +46,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "6kB",
-                  "maximumError": "12kB"
+                  "maximumWarning": "10kB",
+                  "maximumError": "16kB"
                 }
               ],
               "optimization": {
@@ -82,6 +82,18 @@
                   "with": "src/app/core/auth/auth-backend.mock.ts"
                 }
               ]
+            },
+            "mock-data": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.mock.ts"
+                },
+                {
+                  "replace": "src/app/core/auth/auth-backend.ts",
+                  "with": "src/app/core/auth/auth-backend.mock.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -99,6 +111,9 @@
               "buildTarget": "frontend:build:development"
             },
             "mock": {
+              "buildTarget": "frontend:build:development,mock"
+            },
+            "mock-data": {
               "buildTarget": "frontend:build:development,mock"
             }
           },

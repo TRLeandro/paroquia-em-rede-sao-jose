@@ -63,6 +63,10 @@ class PastoralSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "data_cadastro", "data_atualizacao", "version"]
 
 
+class CalendarioFiltroSerializer(serializers.Serializer):
+    ano = serializers.IntegerField(required=False)
+
+
 class CalendarioLiturgicoSerializer(serializers.ModelSerializer):
     criado_por = serializers.CharField(source="criado_por.pessoa.nome_completo", read_only=True, allow_null=True)
     aprovado_por = serializers.CharField(source="aprovado_por.pessoa.nome_completo", read_only=True, allow_null=True)

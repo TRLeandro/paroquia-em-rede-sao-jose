@@ -1,3 +1,4 @@
+import type { MembroDetalhe } from '../src/app/core/models/membro.model';
 import { expect, test, Page } from '@playwright/test';
 import { usuarios, pessoas, pastorais } from '../src/app/core/auth/mock-data';
 function jwt(seconds: number, id = 1) {
@@ -5,6 +6,29 @@ function jwt(seconds: number, id = 1) {
 }
 async function backend(page: Page) {
   const state = {
+    membros: [
+      {
+        id: 71,
+        nome: 'Cadastro HTTP',
+        data_nascimento: '2015-05-10',
+        telefone: '',
+        pastoral_id: 1,
+        pastoral: { id: 1, nome: 'Coroinhas' },
+        responsavel: {
+          nome: 'Responsável HTTP',
+          telefone: '63999990000',
+          data_nascimento: '1980-01-01',
+        },
+        status_aprovacao: 'PENDENTE',
+        ativo: true,
+        data_consentimento_lgpd: null,
+      },
+    ] as MembroDetalhe[],
+    membrosStatus: 200,
+    detalheStatus: 200,
+    avisoStatus: 200,
+    salvarMembroStatus: 200,
+    decidirStatus: 200,
     user: structuredClone(usuarios[0]),
     pessoas: structuredClone(pessoas),
     access: jwt(900),
@@ -59,6 +83,76 @@ async function backend(page: Page) {
         state.pessoasStatus === 200 ? state.pessoas : { detail: 'Indisponível.' },
       );
     if (path === '/api/pastorais/') return send(200, pastorais);
+    if (path === '/api/membros/') {
+      if (request.method() === 'GET')
+        return send(
+          state.membrosStatus,
+          state.membrosStatus === 200
+            ? {
+                count: state.membros.length,
+                results: state.membros.map((m) => ({
+                  id: m.id,
+                  nome: m.nome,
+                  idade: 11,
+                  telefone: m.telefone,
+                  pastoral: m.pastoral.nome,
+                  status_aprovacao: m.status_aprovacao,
+                  ativo: m.ativo,
+                  responsavel: m.responsavel
+                    ? { nome: m.responsavel.nome, telefone: m.responsavel.telefone }
+                    : null,
+                })),
+              }
+            : { detail: 'Indisponível' },
+        );
+      if (state.salvarMembroStatus !== 200)
+        return send(state.salvarMembroStatus, { detail: 'Cadastro recusado' });
+      const m = {
+        ...body,
+        id: 72,
+        pastoral: { id: body.pastoral_id, nome: 'Coroinhas' },
+        status_aprovacao: 'PENDENTE',
+        ativo: true,
+        data_consentimento_lgpd: null,
+      };
+      state.membros.push(m);
+      return send(201, m);
+    }
+    const avisoMatch = path.match(/^\/api\/membros\/(\d+)\/enviar-aviso\/$/);
+    if (avisoMatch) {
+      const m = state.membros.find((m) => m.id === Number(avisoMatch[1]));
+      if (!m) return send(404, { detail: 'Não encontrado' });
+      if (state.avisoStatus !== 200) return send(state.avisoStatus, { detail: 'Envio recusado' });
+      return send(200, {
+        status: 'ENVIADO',
+        destinatario: m.responsavel?.telefone,
+        enviado_para_responsavel: true,
+      });
+    }
+    const membroMatch = path.match(/^\/api\/membros\/(\d+)\/(homologar\/|desativar\/)?$/);
+    if (membroMatch) {
+      const m = state.membros.find((m) => m.id === Number(membroMatch[1]));
+      if (!m) return send(404, { detail: 'Não encontrado' });
+      if (membroMatch[2] === 'homologar/') {
+        if (state.decidirStatus !== 200)
+          return send(state.decidirStatus, { detail: 'Decisão recusada' });
+        m.status_aprovacao = body.acao === 'APROVAR' ? 'APROVADO' : 'RECUSADO';
+        return send(200, { id: m.id, status_aprovacao: m.status_aprovacao });
+      }
+      if (membroMatch[2] === 'desativar/') {
+        m.ativo = false;
+        return send(200, { id: m.id, ativo: false });
+      }
+      if (request.method() === 'PUT') {
+        if (state.salvarMembroStatus !== 200)
+          return send(state.salvarMembroStatus, { detail: 'Cadastro recusado' });
+        Object.assign(m, body);
+      }
+      if (request.method() === 'GET' && state.detalheStatus !== 200)
+        return send(state.detalheStatus, { detail: 'Sem acesso ao detalhe' });
+      const { pastoral_id, ...response } = m;
+      return send(200, response);
+    }
     const match = path.match(/^\/api\/pessoas\/(\d+)\/alterar-perfil\/$/);
     if (match) {
       const pessoa = state.pessoas.find((p) => p.id === Number(match[1]))!;
@@ -305,4 +399,164 @@ test('link expirado oferece nova recuperação sem simular sucesso', async ({ pa
   await expect(page.getByRole('alert')).toContainText('Link inválido ou expirado');
   await page.getByRole('link', { name: 'Solicitar novo link' }).click();
   await expect(page).toHaveURL(/\/recuperar-senha$/);
+});
+
+test('membros HTTP: erro não vira lista vazia e cadastro envia DTO sem aceite LGPD', async ({
+  page,
+}) => {
+  const state = await backend(page);
+  state.user = structuredClone(usuarios[2]);
+  state.membrosStatus = 500;
+  await login(page);
+  await page.goto('/membros');
+  await expect(page.getByRole('alert')).toContainText('Não foi possível carregar');
+  await expect(page.getByText('Nenhum membro encontrado com os filtros selecionados.')).toHaveCount(
+    0,
+  );
+  state.membrosStatus = 200;
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(
+    page
+      .locator('.tr-membro:visible, .member-mobile-card:visible')
+      .filter({ hasText: 'Cadastro H.' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Homologar', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Novo membro' }).click();
+  await page.locator('#campo-nome').fill('Novo Menor HTTP');
+  await page.locator('#campo-data-nasc').fill('10/05/2015');
+  await page.locator('#campo-resp-nome').fill('Responsável HTTP');
+  await page.locator('#campo-resp-telefone').fill('63999990000');
+  await page.locator('#campo-resp-data-nasc').fill('01/01/1980');
+  state.salvarMembroStatus = 400;
+  await page.getByRole('button', { name: 'Salvar e enviar ao pároco' }).click();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível salvar');
+  await expect(page.locator('#campo-nome')).toHaveValue('Novo Menor HTTP');
+  state.salvarMembroStatus = 200;
+  await page.getByRole('button', { name: 'Salvar e enviar ao pároco' }).click();
+  await expect(page.getByText('Enviado ao pároco para homologação', { exact: true })).toBeVisible();
+  const post = state.requests
+    .filter((r) => r.path === '/api/membros/' && r.method === 'POST')
+    .at(-1)!;
+  expect(post.body).toEqual({
+    nome: 'Novo Menor HTTP',
+    data_nascimento: '2015-05-10',
+    telefone: '',
+    pastoral_id: 1,
+    responsavel: {
+      nome: 'Responsável HTTP',
+      telefone: '(63) 99999-0000',
+      data_nascimento: '1980-01-01',
+    },
+  });
+  expect(post.authorization).toBe(`Bearer ${state.access}`);
+});
+
+test('homologação HTTP: 403 preserva candidato, sucesso parcial confirma último e recusa não desativa', async ({
+  page,
+}) => {
+  const state = await backend(page);
+  state.user = structuredClone(usuarios[1]);
+  state.decidirStatus = 403;
+  await login(page);
+  await page.goto('/homologacao');
+  await page.getByRole('button', { name: 'Aprovar cadastro' }).click();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível registrar');
+  await expect(page.locator('.voluntario-name')).toHaveText('Cadastro HTTP');
+  await expect(page.locator('.note-green')).toHaveCount(0);
+  state.decidirStatus = 200;
+  await page.getByRole('button', { name: 'Recusar', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirmar recusa' }).click();
+  await expect(page.locator('.note-red')).toContainText('Cadastro HTTP');
+  expect(state.membros[0].ativo).toBe(true);
+  const patch = state.requests.find((r) => r.path === '/api/membros/71/homologar/')!;
+  expect(patch.body).toEqual({ acao: 'APROVAR' });
+  expect(
+    state.requests.filter((r) => r.path === '/api/membros/71/homologar/').at(-1)?.body,
+  ).toEqual({ acao: 'RECUSAR' });
+  await page.getByRole('button', { name: 'Concluir fila' }).click();
+  await expect(page.locator('.empty-queue')).toBeVisible();
+});
+
+test('edição HTTP preserva responsável e consentimento ao passar para adulto', async ({ page }) => {
+  const state = await backend(page);
+  state.user = structuredClone(usuarios[1]);
+  state.membros[0].data_consentimento_lgpd = '2026-01-01T12:00:00Z';
+  await login(page);
+  await page.goto('/membros/71/editar');
+  await expect(page.locator('#campo-nome')).toHaveValue('Cadastro HTTP');
+  await page.locator('#campo-data-nasc').fill('10/05/2000');
+  await expect(page.locator('#campo-resp-nome')).toBeVisible();
+  await page.locator('#campo-telefone').fill('63999990001');
+  await page.getByRole('button', { name: 'Salvar alterações' }).click();
+  await expect(page.getByText('Alterações salvas com sucesso!')).toBeVisible();
+  const put = state.requests.find((r) => r.method === 'PUT' && r.path === '/api/membros/71/')!;
+  expect(put.body.responsavel).toEqual({
+    nome: 'Responsável HTTP',
+    telefone: '(63) 99999-0000',
+    data_nascimento: '1980-01-01',
+  });
+  expect(put.body).not.toHaveProperty('data_consentimento_lgpd');
+  expect(put.body).not.toHaveProperty('termoConsentimento');
+  expect(state.membros[0].data_consentimento_lgpd).toBe('2026-01-01T12:00:00Z');
+});
+
+test('aviso no perfil HTTP preserva texto após 403 e confirma somente após sucesso', async ({
+  page,
+}) => {
+  const state = await backend(page);
+  state.user = structuredClone(usuarios[1]);
+  await login(page);
+  await page.goto('/membros/71');
+  await expect(page.getByRole('heading', { name: 'Cadastro HTTP', exact: true })).toBeVisible();
+  const get = state.requests.find((r) => r.method === 'GET' && r.path === '/api/membros/71/')!;
+  expect(get.authorization).toBe(`Bearer ${state.access}`);
+  await page.getByRole('button', { name: 'Enviar aviso', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Mensagem:', { exact: true }).fill('Texto que deve ser preservado');
+  state.avisoStatus = 403;
+  await dialog.getByRole('button', { name: 'Enviar pelo WhatsApp', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('permissão');
+  await expect(dialog.getByLabel('Mensagem:', { exact: true })).toHaveValue(
+    'Texto que deve ser preservado',
+  );
+  await expect(page.locator('.toast-success')).toHaveCount(0);
+  state.avisoStatus = 200;
+  await dialog.getByRole('button', { name: 'Enviar pelo WhatsApp', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.toast-success')).toContainText('responsável de Cadastro HTTP');
+  const post = state.requests.filter((r) => r.path === '/api/membros/71/enviar-aviso/').at(-1)!;
+  expect(post.body).toEqual({ mensagem: 'Texto que deve ser preservado' });
+  expect(post.authorization).toBe(`Bearer ${state.access}`);
+});
+test('perfil HTTP sem telefone do responsável bloqueia envio mesmo com telefone próprio', async ({
+  page,
+}) => {
+  const state = await backend(page);
+  state.user = structuredClone(usuarios[1]);
+  state.membros[0].telefone = '63999990001';
+  state.membros[0].responsavel!.telefone = '';
+  await login(page);
+  await page.goto('/membros/71');
+  await page.getByRole('button', { name: 'Enviar aviso', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('alert')).toContainText('sem telefone válido');
+  await expect(
+    dialog.getByRole('button', { name: 'Enviar pelo WhatsApp', exact: true }),
+  ).toBeDisabled();
+  await expect(dialog).not.toContainText('63999990001');
+  await expect(dialog.getByRole('link', { name: 'Editar cadastro' })).toHaveAttribute(
+    'href',
+    '/membros/71/editar',
+  );
+  expect(state.requests.filter((r) => r.path.endsWith('/enviar-aviso/'))).toHaveLength(0);
+});
+test('perfil HTTP nega acesso sem mostrar dados anteriores', async ({ page }) => {
+  const state = await backend(page);
+  state.user = structuredClone(usuarios[2]);
+  state.detalheStatus = 403;
+  await login(page);
+  await page.goto('/membros/71');
+  await expect(page.getByRole('alert')).toContainText('permissão');
+  await expect(page.getByRole('heading', { name: 'Cadastro HTTP', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Enviar aviso', exact: true })).toHaveCount(0);
 });

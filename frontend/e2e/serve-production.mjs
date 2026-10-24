@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 const root = resolve('dist/frontend/browser');
+const httpPort = Number(process.env['PLAYWRIGHT_HTTP_PORT'] ?? 4201);
 const types = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -12,7 +13,7 @@ const types = {
   '.jpg': 'image/jpeg',
 };
 createServer(async (request, response) => {
-  const url = new URL(request.url, 'http://127.0.0.1:4201');
+  const url = new URL(request.url, `http://127.0.0.1:${httpPort}`);
   if (url.pathname.startsWith('/api/')) {
     response.writeHead(503, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify({ detail: 'API indisponível neste servidor de testes.' }));
@@ -39,4 +40,4 @@ createServer(async (request, response) => {
     response.writeHead(500);
     response.end('Falha no servidor de testes. Execute npm run build.');
   }
-}).listen(4201, '127.0.0.1');
+}).listen(httpPort, '127.0.0.1');

@@ -154,6 +154,65 @@
     outline-offset: 2px;
     box-shadow: 0 0 0 2px white;
   }
+  .note-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    font-size: 13.5px;
+    line-height: 1.4;
+    border: 1px solid transparent;
+  }
+  .note-gold {
+    background: var(--color-gold-50);
+    border-color: var(--color-gold-200);
+    color: var(--color-gold-ink);
+  }
+  .note-blue {
+    background: var(--color-navy-50);
+    border-color: var(--color-navy-100);
+    color: var(--color-navy);
+  }
+  .note-red {
+    background: var(--color-red-50);
+    border-color: var(--color-red-200);
+    color: var(--color-red-h);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .badge-green {
+    background: var(--color-green-50);
+    color: var(--color-green);
+    border: 1px solid var(--color-green-200);
+  }
+  .badge-subtle-green {
+    background: var(--color-green-50);
+    color: var(--color-green);
+  }
+  .badge-gold {
+    background: var(--color-gold-50);
+    color: var(--color-gold-ink);
+    border: 1px solid var(--color-gold-200);
+  }
+  .badge-red {
+    background: var(--color-red-50);
+    color: var(--color-red);
+    border: 1px solid var(--color-red-200);
+  }
+  .badge-muted {
+    background: #f2f4f7;
+    color: var(--color-muted);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
