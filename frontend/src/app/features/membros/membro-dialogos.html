@@ -1,0 +1,212 @@
+@if (acoes().isAvisoOpen() && acoes().avisoMembro()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="aviso-modal-title">
+    <div
+      class="modal-dialog"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      (keydown.escape)="acoes().fecharModalAviso()"
+    >
+      <!-- Cabeçalho do Modal -->
+      <div class="modal-header">
+        <div>
+          <h2 id="aviso-modal-title" class="modal-title">
+            Enviar Aviso a {{ acoes().avisoMembro()?.nome }}
+          </h2>
+          <div class="modal-subtitle">
+            <span class="icon i-phone sm-icon text-muted" aria-hidden="true"></span>
+            WhatsApp:
+            <strong class="num-tabular">{{
+              acoes().obterTelefoneDestinoAviso(acoes().avisoMembro()!) || 'Não informado'
+            }}</strong>
+            @if (acoes().isMenor(acoes().avisoMembro()!.idade)) {
+              <span class="badge-menor ml-2">Responsável legal</span>
+            }
+          </div>
+        </div>
+        <button
+          type="button"
+          class="modal-close-btn"
+          (click)="acoes().fecharModalAviso()"
+          [disabled]="acoes().isEnviandoAviso()"
+          aria-label="Fechar modal de aviso"
+        >
+          <span class="icon i-x" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <!-- Corpo do Modal -->
+      <div class="modal-body">
+        @if (!acoes().telefoneDestinoValido()) {
+          <div class="note-banner note-red mb-4" role="alert">
+            <div>
+              O destinatário está sem telefone válido com DDD. Atualize o cadastro para enviar o
+              aviso.
+              @if (acoes().authService.podeEditarMembro(acoes().avisoMembro()!)) {
+                <a [routerLink]="['/membros', acoes().avisoMembro()!.id, 'editar']"
+                  >Editar cadastro</a
+                >
+              }
+            </div>
+          </div>
+        }
+        @if (acoes().avisoErro()) {
+          <div class="note-banner note-red mb-4" role="alert">{{ acoes().avisoErro() }}</div>
+        }
+        <!-- Aviso de Tutela de Menores se aplicável (RN-11) -->
+        @if (acoes().isMenor(acoes().avisoMembro()!.idade)) {
+          <div class="note-banner note-blue mb-4">
+            <span class="icon i-info" aria-hidden="true"></span>
+            <div class="text-xs">
+              Membro menor de idade: a mensagem será encaminhada diretamente ao WhatsApp do
+              responsável
+              <strong>{{ acoes().avisoMembro()?.responsavel?.nome }}</strong
+              >.
+            </div>
+          </div>
+        }
+
+        <!-- Modelos / Templates Pré-definidos -->
+        <div class="mb-4">
+          <label class="section-label">Modelos rápidos de mensagem:</label>
+          <div class="templates-chips-list">
+            @for (tpl of acoes().templatesAviso; track tpl.label) {
+              <button
+                type="button"
+                class="chip-template-btn"
+                (click)="acoes().aplicarTemplateAviso(tpl)"
+                [disabled]="acoes().isEnviandoAviso()"
+              >
+                {{ tpl.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Área de Texto com Contagem de Caracteres -->
+        <div class="mb-2">
+          <div class="flex justify-between items-center mb-1">
+            <label for="aviso-textarea" class="section-label">Mensagem:</label>
+            <span
+              class="char-counter num-tabular"
+              [class.char-counter-limit]="acoes().caracteresRestantes() < 30"
+            >
+              {{ acoes().avisoTexto().length }} / {{ acoes().maxCaracteresAviso }} caracteres
+            </span>
+          </div>
+
+          <textarea
+            id="aviso-textarea"
+            [disabled]="acoes().isEnviandoAviso()"
+            cdkFocusInitial
+            class="aviso-textarea"
+            [class.textarea-error]="acoes().avisoTentouEnviar() && !acoes().avisoTexto().trim()"
+            [maxlength]="acoes().maxCaracteresAviso"
+            rows="4"
+            placeholder="Escreva o comunicado individual que será enviado via WhatsApp..."
+            [ngModel]="acoes().avisoTexto()"
+            (ngModelChange)="acoes().avisoTexto.set($event); acoes().avisoTentouEnviar.set(false)"
+          ></textarea>
+
+          @if (acoes().avisoTentouEnviar() && !acoes().avisoTexto().trim()) {
+            <p class="field-error-msg">
+              <span class="icon i-alert sm-icon" aria-hidden="true"></span>
+              Por favor, informe o conteúdo do aviso antes de enviar.
+            </p>
+          }
+        </div>
+      </div>
+
+      <!-- Rodapé do Modal -->
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="acoes().fecharModalAviso()"
+          [disabled]="acoes().isEnviandoAviso()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          (click)="acoes().enviarAviso()"
+          [disabled]="
+            acoes().isEnviandoAviso() ||
+            !acoes().telefoneDestinoValido() ||
+            !acoes().authService.podeAvisar(acoes().avisoMembro()!)
+          "
+        >
+          @if (acoes().isEnviandoAviso()) {
+            <span class="icon i-clock animate-spin" aria-hidden="true"></span>
+            Enviando...
+          } @else {
+            <span class="icon i-send" aria-hidden="true"></span>
+            Enviar pelo WhatsApp
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ============================================================== -->
+<!-- MODAL DE CONFIRMAÇÃO DE DESATIVAÇÃO (UC 1.5)                   -->
+<!-- ============================================================== -->
+@if (acoes().isConfirmarDesativarOpen() && acoes().membroParaDesativar()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="desativar-title">
+    <div
+      class="modal-dialog modal-dialog-sm"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      (keydown.escape)="acoes().fecharConfirmarDesativar()"
+    >
+      <div class="modal-header">
+        <h2 id="desativar-title" class="modal-title text-red">Desativar Membro</h2>
+        <button
+          type="button"
+          class="modal-close-btn"
+          (click)="acoes().fecharConfirmarDesativar()"
+          aria-label="Fechar confirmação"
+        >
+          <span class="icon i-x" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="text-body text-ink mb-3">
+          Tem certeza de que deseja desativar o cadastro de
+          <strong>{{ acoes().membroParaDesativar()?.nome }}</strong
+          >?
+        </p>
+        <div class="note-banner note-red">
+          <span class="icon i-alert" aria-hidden="true"></span>
+          <div class="text-xs">
+            Ao desativar, o voluntário deixará de receber convocações para escalas e novos
+            formulários de disponibilidade. O histórico permanece registrado.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="acoes().fecharConfirmarDesativar()"
+          [disabled]="acoes().isDesativando()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-danger"
+          (click)="acoes().confirmarDesativacao()"
+          [disabled]="acoes().isDesativando()"
+        >
+          @if (acoes().isDesativando()) {
+            Desativando...
+          } @else {
+            Confirmar Desativação
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}

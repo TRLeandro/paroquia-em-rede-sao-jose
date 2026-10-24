@@ -8,9 +8,9 @@
 | :--- | :--- |
 | **Identificador** | UC4.6 |
 | **Nome** | Convocar para Missa de Última Hora |
-| **Ator Principal** | Pároco |
+| **Ator Principal** | Pároco ou Administrador |
 | **Atores Secundários / Interessados** | Coordenador, Membro e Responsável |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco.<br>2. A missa alvo deve ter sido cadastrada manualmente (UC 4.2), e não gerada automaticamente pelo sistema (UC 4.1).<br>3. O serviço de integração com a API de mensageria (WhatsApp) deve estar ativo. |
+| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco ou Administrador.<br>2. A missa alvo deve ter sido cadastrada manualmente (UC 4.2), e não gerada automaticamente pelo sistema (UC 4.1).<br>3. O serviço de integração com a API de mensageria (WhatsApp) deve estar ativo. |
 | **Pós-condições (Sucesso)** | 1. A convocação é disparada via WhatsApp aos membros ativos e disponíveis da pastoral da missa.<br>2. O primeiro membro a confirmar preenche a vaga em aberto.<br>3. O log da convocação é registrado no histórico de comunicações. |
 
 ---
@@ -50,10 +50,10 @@
 
 | Código | Tipo | Descrição |
 | :---: | :---: | :--- |
-| **RN-34** | Regra de Negócio | A convocação de última hora está disponível apenas para o Pároco e apenas para missas cadastradas manualmente (UC 4.2). |
+| **RN-34** | Regra de Negócio | A convocação de última hora está disponível apenas para o Pároco e o Administrador e apenas para missas cadastradas manualmente (UC 4.2). |
 | **RN-35** | Regra de Negócio | A confirmação de presença segue o critério de ordem de chegada: o primeiro membro a confirmar preenche a vaga. |
 | **RNF-2.1** | Requisito Não Funcional | O disparo da convocação deve ser executado através de fila assíncrona (Celery/Redis), sem bloquear a experiência do usuário na interface web. |
 
 ---
 
-A convocação de última hora funciona como mecanismo de contingência exclusivo do Pároco para missas cadastradas fora do padrão automático, garantindo o preenchimento das vagas diante de desistências ou imprevistos.
+A convocação de última hora funciona como mecanismo de contingência exclusivo do Pároco e do Administrador para missas cadastradas fora do padrão automático, garantindo o preenchimento das vagas diante de desistências ou imprevistos.

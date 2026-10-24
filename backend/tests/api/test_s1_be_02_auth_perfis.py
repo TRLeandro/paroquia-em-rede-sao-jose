@@ -3,31 +3,38 @@
 Modelo de dados: docs/diagramas/administrativo.plantuml (Pessoa 1 -- 0..1 Usuario, perfis: Set<Perfil>).
 
 Contrato:
-  POST  /api/auth/login/                   {email, password} -> {access, refresh, user{id, nome_completo, email, perfis, pastoral_id}}
+  POST  /api/auth/login/                   {email, password} -> {access, refresh, user} (user no formato do /me/)
+  GET   /api/auth/me/                      Bearer access -> {id, nome_completo, email, perfis, pastoral_id, pastoral_nome}
   POST  /api/auth/refresh/                 {refresh} -> {access}
   POST  /api/auth/recuperar-senha/         {email} -> {detail}
   POST  /api/auth/definir-senha/           {uid, token, password} -> {detail}
+  GET   /api/pessoas/                      (Pároco/Admin) -> [{id, nome_completo, ativo, usuario}] (usuario no formato do /me/ ou null)
   PATCH /api/pessoas/{id}/alterar-perfil/  {acao: PROMOVER|REBAIXAR, pastoral_id?, email?} -> {id, nome_completo, perfis, pastoral_id}
 Critérios de aceite:
   - Login inválido retorna 401 com mensagem descritiva.
   - Tentativa de Coordenador promover outro usuário retorna 403.
   - Apenas o Pároco ou Admin consegue promover/rebaixar coordenadores.
+  - Promover um Administrador a Coordenador retorna 400.
+  - GET /api/pessoas/ responde para Pároco e Admin; Coordenador recebe 403.
 Regras combinadas com a equipe:
   - Membro não tem login: rebaixar retira COORDENADOR e apaga o Usuario se ele ficar sem perfil.
   - Promover quem não tem login cria o Usuario e envia por e-mail o link para criar a senha.
   - Uma pessoa coordena no máximo uma pastoral; uma pastoral pode ter mais de um coordenador.
   - Menor de idade pode ser promovido.
+  - O Administrador não participa das pastorais: não pode ser promovido a Coordenador.
+  - /api/pessoas/ lista Membros e quem tem login; o Responsável legal vem no detalhe do membro.
 """
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from django.core import mail
 from django.db import transaction
 from django.test import TestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from .. import fabricas as f
-from ..base import BaseAPITest, conflito, issue
+from ..base import BaseAPITest, issue
 from ..interfaces import carregar
 
 
@@ -47,15 +54,17 @@ class LoginTest(BaseAPITest):
         r = self.login("coord@paroquia.org", f.SENHA)
         self.assertStatus(r, 200)
         self.assertCampos(r.data, "access", "refresh", "user")
-        self.assertCampos(r.data["user"], "id", "nome_completo", "email", "perfis", "pastoral_id")
+        self.assertCampos(r.data["user"], "id", "nome_completo", "email", "perfis", "pastoral_id", "pastoral_nome")
         self.assertEqual(r.data["user"]["perfis"], [f.COORDENADOR])
         self.assertEqual(r.data["user"]["pastoral_id"], self.cor.pk)
+        self.assertEqual(r.data["user"]["pastoral_nome"], "Coroinhas")
 
     def test_login_do_padre_sem_pastoral(self):
         r = self.login("padre@paroquia.org", f.SENHA)
         self.assertEqual(r.data["user"]["perfis"], [f.PADRE])
         self.assertEqual(r.data["user"]["nome_completo"], "Pe. Geraldo")
         self.assertIsNone(r.data["user"]["pastoral_id"])
+        self.assertIsNone(r.data["user"]["pastoral_nome"])
 
     def test_login_invalido_401_com_mensagem(self):
         """Critério: login inválido retorna 401 com mensagem descritiva."""
@@ -84,6 +93,122 @@ class LoginTest(BaseAPITest):
         c.credentials(HTTP_AUTHORIZATION="Bearer lixo")
         r = c.patch(f"/api/pessoas/{self.coord.pessoa_id}/alterar-perfil/", {"acao": "REBAIXAR"}, format="json")
         self.assertNaoAutenticado(r)
+
+
+@issue("s1-be-02", "api")
+class UsuarioLogadoTest(BaseAPITest):
+    def autenticado(self, email="coord@paroquia.org"):
+        cliente = self.cliente()
+        tokens = cliente.post("/api/auth/login/", {"email": email, "password": f.SENHA}, format="json").data
+        cliente.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        return cliente, tokens
+
+    def test_identidade_dos_tres_perfis(self):
+        for usuario in (self.padre, self.admin, self.coord):
+            with self.subTest(email=usuario.email):
+                cliente, _ = self.autenticado(usuario.email)
+                resposta = cliente.get("/api/auth/me/")
+                self.assertStatus(resposta, 200)
+                self.assertEqual(resposta.data, {
+                    "id": usuario.pk,
+                    "nome_completo": usuario.pessoa.nome_completo,
+                    "email": usuario.email,
+                    "perfis": usuario.perfis,
+                    "pastoral_id": usuario.pastoral_id,
+                    "pastoral_nome": usuario.pastoral.nome if usuario.pastoral else None,
+                })
+
+    def test_consulta_perfis_atuais_em_vez_das_claims_do_token(self):
+        cliente, _ = self.autenticado("padre@paroquia.org")
+        self.padre.refresh_from_db()
+        self.padre.perfis = [f.PADRE, f.COORDENADOR]
+        self.padre.pastoral = self.aco
+        self.padre.save()
+        resposta = cliente.get("/api/auth/me/")
+        self.assertStatus(resposta, 200)
+        self.assertEqual(resposta.data["perfis"], [f.PADRE, f.COORDENADOR])
+        self.assertEqual((resposta.data["pastoral_id"], resposta.data["pastoral_nome"]), (self.aco.pk, "Acólitos"))
+
+    def test_novo_access_do_refresh_restaura_identidade(self):
+        cliente, tokens = self.autenticado()
+        resposta = cliente.post("/api/auth/refresh/", {"refresh": tokens["refresh"]}, format="json")
+        self.assertStatus(resposta, 200)
+        cliente.credentials(HTTP_AUTHORIZATION=f"Bearer {resposta.data['access']}")
+        self.assertEqual(cliente.get("/api/auth/me/").data["id"], self.coord.pk)
+
+    def test_exige_access_valido(self):
+        self.assertNaoAutenticado(self.cliente().get("/api/auth/me/"))
+        expirado = AccessToken.for_user(self.coord)
+        expirado.set_exp(lifetime=timedelta(seconds=-1))
+        cliente = self.cliente()
+        for token in ("invalido", str(expirado)):
+            cliente.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+            self.assertNaoAutenticado(cliente.get("/api/auth/me/"))
+
+    def test_pessoa_desativada_perde_acesso_com_token_anterior(self):
+        cliente, _ = self.autenticado()
+        self.coord.pessoa.ativo = False
+        self.coord.pessoa.save()
+        self.assertNaoAutenticado(cliente.get("/api/auth/me/"))
+
+    def test_conta_removida_perde_acesso_com_token_anterior(self):
+        cliente, _ = self.autenticado()
+        self.coord.delete()
+        self.assertNaoAutenticado(cliente.get("/api/auth/me/"))
+
+
+@issue("s1-be-02", "api")
+class PessoasTest(BaseAPITest):
+    URL = "/api/pessoas/"
+
+    def setUp(self):
+        super().setUp()
+        self.resp = f.responsavel("Ana Souza")
+        self.joao = f.menor("João Pereira", self.cor, resp=self.resp)
+        self.inativo = f.membro("Pedro Santos", self.aco, ativo=False)
+
+    def listar(self, autor):
+        return self.cliente(autor).get(self.URL)
+
+    def por_id(self, resposta):
+        return {p["id"]: p for p in resposta.data}
+
+    def test_padre_e_admin_listam(self):
+        for autor in (self.padre, self.admin):
+            with self.subTest(autor=autor.email):
+                self.assertStatus(self.listar(autor), 200)
+
+    def test_coordenador_403(self):
+        """Critério: Coordenador recebe 403."""
+        self.assertProibido(self.listar(self.coord))
+
+    def test_sem_login(self):
+        self.assertNaoAutenticado(self.cliente().get(self.URL))
+
+    def test_formato_do_item(self):
+        pessoas = self.por_id(self.listar(self.padre))
+        self.assertEqual(pessoas[self.joao.pk], {
+            "id": self.joao.pk, "nome_completo": "João Pereira", "ativo": True, "usuario": None,
+        })
+        self.assertEqual(pessoas[self.coord.pessoa_id]["usuario"], {
+            "id": self.coord.pk,
+            "nome_completo": self.coord.pessoa.nome_completo,
+            "email": "coord@paroquia.org",
+            "perfis": [f.COORDENADOR],
+            "pastoral_id": self.cor.pk,
+            "pastoral_nome": "Coroinhas",
+        })
+
+    def test_lista_membros_e_quem_tem_login(self):
+        ids = set(self.por_id(self.listar(self.padre)))
+        logins = {u.pessoa_id for u in (self.padre, self.admin, self.coord, self.coord_aco)}
+        self.assertEqual(ids, logins | {self.joao.pk, self.inativo.pk})
+
+    def test_responsavel_sem_login_nao_aparece(self):
+        self.assertNotIn(self.resp.pk, self.por_id(self.listar(self.padre)))
+
+    def test_membro_inativo_aparece_como_inativo(self):
+        self.assertFalse(self.por_id(self.listar(self.padre))[self.inativo.pk]["ativo"])
 
 
 @issue("s1-be-02", "api")
@@ -211,11 +336,19 @@ class AlterarPerfilTest(BaseAPITest):
         self.assertStatus(self.promover(inativa.pk, email="inativa@paroquia.org"), 400)
 
     def test_promover_quem_ja_tem_login_mantem_os_outros_perfis(self):
-        r = self.promover(self.admin.pessoa_id)
+        vigario = f.usuario("vigario@paroquia.org", f.PADRE)
+        r = self.promover(vigario.pessoa_id)
         self.assertStatus(r, 200)
-        self.admin.refresh_from_db()
-        self.assertEqual(sorted(self.admin.perfis), sorted([f.ADMIN, f.COORDENADOR]))
+        vigario.refresh_from_db()
+        self.assertEqual(sorted(vigario.perfis), sorted([f.PADRE, f.COORDENADOR]))
         self.assertEqual(len(mail.outbox), 0, "quem já tem login não recebe link de senha")
+
+    @issue("uc2.1-rn-13")
+    def test_promover_administrador_400(self):
+        """Critério: promover um Administrador a Coordenador retorna 400."""
+        self.assertStatus(self.promover(self.admin.pessoa_id), 400)
+        self.admin.refresh_from_db()
+        self.assertEqual((self.admin.perfis, self.admin.pastoral_id), ([f.ADMIN], None))
 
     # ------------------------------------------------------------ rebaixar (UC 2.2)
     def test_rebaixar_apaga_o_login_e_mantem_a_pessoa(self):
@@ -233,18 +366,17 @@ class AlterarPerfilTest(BaseAPITest):
         self.assertStatus(r, 401)
 
     def test_rebaixar_quem_tem_outro_perfil_mantem_o_login(self):
-        duplo = f.usuario("duplo@paroquia.org", [f.ADMIN, f.COORDENADOR], pastoral=self.aco)
+        duplo = f.usuario("duplo@paroquia.org", [f.PADRE, f.COORDENADOR], pastoral=self.aco)
         r = self.rebaixar(duplo.pessoa_id)
         self.assertStatus(r, 200)
         duplo.refresh_from_db()
-        self.assertEqual((duplo.perfis, duplo.pastoral_id), ([f.ADMIN], None))
+        self.assertEqual((duplo.perfis, duplo.pastoral_id), ([f.PADRE], None))
 
     def test_rebaixar_quem_nao_e_coordenador_400(self):
         self.assertStatus(self.rebaixar(self.maria.pk), 400)
 
     # ------------------------------------------------------------ permissões
     @issue("uc2.1-rn-13")
-    @conflito("S1-BE-02 diz 'Apenas o Pároco ou Admin promove'; UC2.1-RN-13 diz 'Apenas o Pároco'.")
     def test_admin_promove(self):
         self.assertStatus(self.promover(self.maria.pk, autor=self.admin, email="maria@paroquia.org"), 200)
 

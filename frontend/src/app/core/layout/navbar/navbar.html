@@ -1,6 +1,10 @@
 <header class="topbar">
   <select class="pastoral-select" aria-label="Pastoral">
-    <option>Pastoral dos Coroinhas</option>
+    @if (user()?.pastoral_id != null) {
+      <option>{{ pastoralName() || 'Pastoral não informada' }}</option>
+    } @else {
+      <option>Todas as pastorais</option>
+    }
   </select>
   <div class="user-actions">
     <button class="notification-button" type="button" aria-label="Notificações" disabled>
@@ -8,29 +12,16 @@
     </button>
     <span class="divider" aria-hidden="true"></span>
     <button class="user-button" [matMenuTriggerFor]="userMenu" aria-label="Menu do usuário">
-      <span class="avatar" aria-hidden="true">{{ authService.userInitials() }}</span>
-      <span class="user-details">
-        <span class="user-name">{{ authService.userName() }}</span>
-        <span class="user-role">{{ authService.roleLabel() }}</span>
-      </span>
+      <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+      <span class="user-details"
+        ><span class="user-name">{{ user()?.nome_completo }}</span
+        ><span class="user-role">{{ role() }}</span></span
+      >
       <span class="icon i-chevron-down" aria-hidden="true"></span>
     </button>
     <mat-menu #userMenu="matMenu" xPosition="before">
-      <div class="px-3 py-2 text-xs font-semibold text-muted border-b border-line">
-        Simular Perfil:
-      </div>
-      <button mat-menu-item type="button" (click)="trocarPerfil('Pároco')">
-        <span>Pároco (Pe. Antônio)</span>
-      </button>
-      <button mat-menu-item type="button" (click)="trocarPerfil('Coordenador')">
-        <span>Coordenador (Mateus Viana)</span>
-      </button>
-      <button mat-menu-item type="button" (click)="trocarPerfil('Admin')">
-        <span>Admin (Suporte UNITINS)</span>
-      </button>
-      <div class="border-t border-line my-1"></div>
-      <a mat-menu-item routerLink="/configuracoes">Meu perfil</a>
       <a mat-menu-item routerLink="/configuracoes">Configurações</a>
+      <button mat-menu-item type="button" (click)="auth.logout()">Sair</button>
     </mat-menu>
   </div>
 </header>

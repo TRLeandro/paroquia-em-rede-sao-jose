@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { computed, inject } from '@angular/core';
+import { AuthService } from '../../auth/auth.service';
+import { Component } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
-import { AuthPerfilService, UserRole } from '../../services/auth-perfil.service';
 
 @Component({
   selector: 'app-navbar',
@@ -11,9 +12,27 @@ import { AuthPerfilService, UserRole } from '../../services/auth-perfil.service'
   styleUrl: './navbar.css',
 })
 export class NavbarComponent {
-  readonly authService = inject(AuthPerfilService);
-
-  trocarPerfil(perfil: UserRole): void {
-    this.authService.setRole(perfil);
-  }
+  readonly auth = inject(AuthService);
+  readonly user = this.auth.currentUser;
+  readonly pastoralName = computed(() => this.user()?.pastoral_nome?.trim() || '');
+  readonly initials = computed(() =>
+    (this.user()?.nome_completo ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((name) => name[0])
+      .join(''),
+  );
+  readonly role = computed(
+    () =>
+      this.user()
+        ?.perfis.map((perfil) =>
+          perfil === 'COORDENADOR' && this.pastoralName()
+            ? `Coordenador · ${this.pastoralName()}`
+            : { PAROCO: 'Pároco', ADMINISTRADOR: 'Administrador', COORDENADOR: 'Coordenador' }[
+                perfil
+              ],
+        )
+        .join(' / ') ?? '',
+  );
 }

@@ -1,3 +1,5 @@
+import { authStub } from '../../../../testing/auth-stub';
+import { AuthService } from '../../auth/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BottomNavComponent } from './bottom-nav';
 import { provideRouter } from '@angular/router';
@@ -11,7 +13,11 @@ describe('BottomNavComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [BottomNavComponent],
-      providers: [provideRouter([]), provideAnimationsAsync()],
+      providers: [
+        { provide: AuthService, useValue: authStub() },
+        provideRouter([]),
+        provideAnimationsAsync(),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(BottomNavComponent);

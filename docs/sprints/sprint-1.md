@@ -63,7 +63,9 @@
 - **Contrato de API:**
   - `POST /api/auth/login/`
     - Request: `{"email": "coord@paroquia.org", "password": "senha"}`
-    - Response (200): `{"access": "<jwt_access>", "refresh": "<jwt_refresh>", "user": {"id": 1, "nome_completo": "João Coordenador", "email": "coord@paroquia.org", "perfis": ["COORDENADOR"], "pastoral_id": 1}}`
+    - Response (200): `{"access": "<jwt_access>", "refresh": "<jwt_refresh>", "user": {"id": 1, "nome_completo": "João Coordenador", "email": "coord@paroquia.org", "perfis": ["COORDENADOR"], "pastoral_id": 1, "pastoral_nome": "Coroinhas"}}`
+  - `GET /api/auth/me/` (qualquer usuário autenticado)
+    - Response (200): `{"id": 1, "nome_completo": "João Coordenador", "email": "coord@paroquia.org", "perfis": ["COORDENADOR"], "pastoral_id": 1, "pastoral_nome": "Coroinhas"}` (perfis atuais do banco, não as claims do token)
   - `POST /api/auth/refresh/`
     - Request: `{"refresh": "<jwt_refresh>"}` $\rightarrow$ Response (200): `{"access": "<new_jwt_access>"}`
   - `POST /api/auth/recuperar-senha/`
@@ -72,6 +74,9 @@
   - `POST /api/auth/definir-senha/`
     - Request: `{"uid": "<uid>", "token": "<token>", "password": "nova-senha"}` $\rightarrow$ Response (200): `{"detail": "Senha definida com sucesso."}`
     - Link inválido, expirado ou já usado: 400. Serve para a recuperação de senha e para o novo Coordenador criar a primeira senha.
+  - `GET /api/pessoas/` (Exclusivo Pároco/Admin; tela de Perfis de acesso)
+    - Response (200): `[{"id": 5, "nome_completo": "Maria Silva", "ativo": true, "usuario": null}, ...]` (`usuario` no formato do `/auth/me/` ou `null`)
+    - Lista os Membros e quem tem login. O Responsável legal sem login não aparece: ele vem no detalhe do membro (`GET /api/membros/{id}/`).
   - `PATCH /api/pessoas/{id}/alterar-perfil/` (Exclusivo Pároco/Admin; `{id}` é o id da Pessoa)
     - Promover: `{"acao": "PROMOVER", "pastoral_id": 1, "email": "maria@paroquia.org"}` (`email` só é exigido quando a pessoa ainda não tem login; nesse caso o sistema cria o login sem senha e envia o link para a pessoa criar a senha).
     - Rebaixar: `{"acao": "REBAIXAR"}` (retira `COORDENADOR` e a pastoral; se não sobrar perfil, o login é apagado).
@@ -83,16 +88,22 @@
   - [ ] Implementar permissões personalizadas DRF: `IsPadreOrAdmin`, `IsCoordenadorOfPastoral`.
   - [ ] Criar endpoint de alteração de perfil com bloqueio para que ninguém altere o próprio perfil e para que o coordenador não altere o perfil de outrem.
   - [ ] Criar endpoint de definição de senha pelo link enviado por e-mail.
+  - [ ] Incluir `pastoral_nome` em `/api/auth/me/` e no `user` do login.
+  - [ ] Criar `GET /api/pessoas/` para a tela de Perfis de acesso.
+  - [ ] Recusar a promoção de quem tem perfil `ADMINISTRADOR` (o Admin não participa das pastorais).
   - [ ] Testes unitários de geração e renovação de tokens JWT e verificação de privilégios.
 - **Regras:**
   - Uma pessoa coordena no máximo uma pastoral; uma pastoral pode ter mais de um coordenador (ex.: um casal).
   - Menor de idade pode ser promovido a Coordenador.
   - Não é guardado histórico das alterações de perfil.
+  - O Admin não participa das pastorais: não pode ser promovido a Coordenador.
 - **Critérios de Aceite:**
   - Login inválido retorna 401 com mensagem descritiva.
   - Tentativa de Coordenador promover outro usuário retorna 403 Forbidden.
   - Apenas o Pároco ou Admin consegue promover/rebaixar coordenadores.
   - Coordenador rebaixado (sem outro perfil) não consegue mais fazer login.
+  - Promover um Administrador a Coordenador retorna 400.
+  - `GET /api/pessoas/` responde para Pároco e Admin; Coordenador recebe 403.
 
 ---
 
@@ -121,10 +132,10 @@
   - [ ] Criar `authGuard` e `roleGuard` para restringir rotas do Pároco versus Coordenador.
   - [ ] Desenvolver tela de Login responsiva e tela simples de "Esqueci minha senha".
   - [ ] Criar tela `/definir-senha` (lê `uid` e `token` da URL e chama `POST /api/auth/definir-senha/`), usada pelo link de recuperação e pelo novo Coordenador.
-  - [ ] Modal/Ação na gestão de usuários para o Pároco alterar o perfil de um usuário (Promover/Rebaixar).
+  - [ ] Modal/Ação na gestão de usuários para o Pároco ou o Admin alterar o perfil de um usuário (Promover/Rebaixar).
 - **Critérios de Aceite:**
   - Usuário não autenticado é redirecionado para `/login`.
-  - Coordenador não visualiza botões exclusivos do Pároco (ex: promover perfil).
+  - Coordenador não visualiza ações exclusivas do Pároco e do Admin (ex: promover perfil).
   - Estado de login persiste no reload da página (localStorage).
 
 ---
@@ -162,7 +173,7 @@ Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, P
     - Response (201): `{"id": 10, "nome": "Pedro Henrique", "status_aprovacao": "PENDENTE", "ativo": true, "data_consentimento_lgpd": null, "pastoral": {"id": 1, "nome": "Coroinhas"}}`
   - `GET /api/membros/{id}/`
   - `PUT /api/membros/{id}/`
-  - `PATCH /api/membros/{id}/homologar/` (Exclusivo Pároco)
+  - `PATCH /api/membros/{id}/homologar/` (Pároco ou Admin)
     - Request: `{"acao": "APROVAR"} | {"acao": "RECUSAR"}`
     - Response (200): `{"id": 10, "status_aprovacao": "APROVADO"}`
   - `PATCH /api/membros/{id}/desativar/` (Pároco ou Admin; só membro aprovado e ativo)

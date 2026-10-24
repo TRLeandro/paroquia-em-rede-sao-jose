@@ -93,6 +93,15 @@ python manage.py test tests                    # suíte inteira
 ```
 Mais detalhes em [`backend/tests/README.md`](backend/tests/README.md).
 
+## Contribuição, revisão e segurança
+
+As orientações para agentes e revisores estão em [`AGENTS.md`](AGENTS.md), com
+regras específicas em [`backend/AGENTS.md`](backend/AGENTS.md) e
+[`frontend/AGENTS.md`](frontend/AGENTS.md). Consulte
+[`docs/codex-review.md`](docs/codex-review.md) para configurar e usar a revisão
+de PRs do Codex e [`SECURITY.md`](SECURITY.md) para reporte de vulnerabilidades
+e contexto de segurança.
+
 ## 📅 Status do Projeto e Sprints
 O projeto está sendo desenvolvido como requisito prático da disciplina de **Projeto Integrador** no curso de Sistemas de Informação da **UNITINS — Universidade Estadual do Tocantins** (segundo semestre letivo de 2026).
 
