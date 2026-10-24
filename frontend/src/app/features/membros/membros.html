@@ -14,242 +14,246 @@
       <p class="page-subtitle">Coroinhas, acólitos e cerimoniários do Santuário.</p>
     </div>
     <div class="page-actions">
-      <a routerLink="/membros/novo" class="btn btn-primary">
-        <span class="icon sm i-user-plus"></span>
-        Novo membro
-      </a>
+      @if (podeEditar()) {
+        <a routerLink="/membros/novo" class="btn btn-primary">
+          <span class="icon sm i-user-plus"></span>
+          Novo membro
+        </a>
+      }
     </div>
   </div>
 
-  <!-- Painel Principal com Abas e Tabela -->
-  <div class="panel">
-    <!-- Barra Superior: Abas e Campo de Busca -->
-    <div class="panel-tb">
-      <div class="tabs" role="tablist">
-        <button
-          type="button"
-          class="tab"
-          [class.tab-on]="abaAtiva() === 'todos'"
-          (click)="definirAba('todos')"
-          role="tab"
-        >
-          Todos <span class="tab-count num">{{ totalTodos() }}</span>
-        </button>
-        <button
-          type="button"
-          class="tab"
-          [class.tab-on]="abaAtiva() === 'ativos'"
-          (click)="definirAba('ativos')"
-          role="tab"
-        >
-          Ativos <span class="tab-count num">{{ totalAtivos() }}</span>
-        </button>
-        <button
-          type="button"
-          class="tab"
-          [class.tab-on]="abaAtiva() === 'pendentes'"
-          (click)="definirAba('pendentes')"
-          role="tab"
-        >
-          Pendentes <span class="tab-count tab-count-gold num">{{ totalPendentes() }}</span>
-        </button>
-        <button
-          type="button"
-          class="tab"
-          [class.tab-on]="abaAtiva() === 'inativos'"
-          (click)="definirAba('inativos')"
-          role="tab"
-        >
-          Inativos <span class="tab-count num">{{ totalInativos() }}</span>
-        </button>
-      </div>
-
-      <div class="search-box">
-        <span class="icon sm i-search"></span>
-        <input
-          type="text"
-          class="search-input"
-          placeholder="Buscar por nome ou código"
-          [ngModel]="termoBusca()"
-          (ngModelChange)="termoBusca.set($event)"
-        />
-      </div>
+  @if (erro()) {
+    <div class="note note-red" role="alert">
+      {{ erro() }}
+      @if (!modalDesativarAberto()) {
+        <button class="btn btn-secondary" (click)="carregar()">Tentar novamente</button>
+      }
     </div>
+  }
+  @if (carregando()) {
+    <p role="status">Carregando membros…</p>
+  }
+  @if (!carregando() && (!erro() || modalDesativarAberto())) {
+    <!-- Painel Principal com Abas e Tabela -->
+    <div class="panel">
+      <!-- Barra Superior: Abas e Campo de Busca -->
+      <div class="panel-tb">
+        <div class="tabs" role="tablist">
+          <button
+            type="button"
+            class="tab"
+            [class.tab-on]="abaAtiva() === 'todos'"
+            (click)="definirAba('todos')"
+            role="tab"
+          >
+            Todos <span class="tab-count num">{{ totalTodos() }}</span>
+          </button>
+          <button
+            type="button"
+            class="tab"
+            [class.tab-on]="abaAtiva() === 'ativos'"
+            (click)="definirAba('ativos')"
+            role="tab"
+          >
+            Ativos <span class="tab-count num">{{ totalAtivos() }}</span>
+          </button>
+          <button
+            type="button"
+            class="tab"
+            [class.tab-on]="abaAtiva() === 'pendentes'"
+            (click)="definirAba('pendentes')"
+            role="tab"
+          >
+            Pendentes <span class="tab-count tab-count-gold num">{{ totalPendentes() }}</span>
+          </button>
+          <button
+            type="button"
+            class="tab"
+            [class.tab-on]="abaAtiva() === 'inativos'"
+            (click)="definirAba('inativos')"
+            role="tab"
+          >
+            Inativos <span class="tab-count num">{{ totalInativos() }}</span>
+          </button>
+        </div>
 
-    <!-- Tabela de Membros -->
-    <div class="table-container scroll">
-      <table class="data-table" role="table">
-        <thead>
-          <tr role="row">
-            <th scope="col">Membro</th>
-            <th scope="col">Idade</th>
-            <th scope="col">Função</th>
-            <th scope="col">Tempo de serviço</th>
-            <th scope="col">Situação</th>
-            <th scope="col" class="text-right">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (m of membrosFiltrados(); track m.id) {
-            <tr [class.row-muted]="m.situacao === 'inativo'" role="row">
-              <!-- Coluna 1: Membro / Avatar / Código -->
-              <td>
-                <div class="member-identity">
-                  <div
-                    class="avatar"
-                    [class.avatar-gold]="m.situacao === 'pendente'"
-                    [class.avatar-muted]="m.situacao === 'inativo'"
-                  >
-                    {{ obterIniciais(m.nome) }}
-                  </div>
-                  <div class="member-names">
-                    <div class="member-name">{{ m.nome }}</div>
-                    <div class="member-code num">{{ m.codigo }}</div>
-                  </div>
-                </div>
-              </td>
+        <div class="search-box">
+          <span class="icon sm i-search"></span>
+          <input
+            type="text"
+            class="search-input"
+            placeholder="Buscar por nome"
+            aria-label="Buscar por nome"
+            [ngModel]="termoBusca()"
+            (ngModelChange)="termoBusca.set($event)"
+          />
+        </div>
+      </div>
 
-              <!-- Coluna 2: Idade -->
-              <td class="num">
-                {{ m.idade !== undefined && m.idade !== null ? m.idade + ' anos' : '—' }}
-              </td>
-
-              <!-- Coluna 3: Função -->
-              <td>{{ m.funcao }}</td>
-
-              <!-- Coluna 4: Tempo de Serviço -->
-              <td>{{ m.tempoServico || 'Recém-admitido' }}</td>
-
-              <!-- Coluna 5: Situação / Ação de Homologar -->
-              <td>
-                @if (m.situacao === 'ativo') {
-                  <span class="badge badge-green">
-                    <span class="badge-dot"></span> Ativo
-                  </span>
-                } @else if (m.situacao === 'pendente') {
-                  @if (isParoco()) {
-                    <button
-                      type="button"
-                      class="btn btn-gold btn-sm"
-                      (click)="irParaHomologacao()"
-                      title="Homologar na fila do pároco"
+      <!-- Tabela de Membros -->
+      <div class="table-container scroll">
+        <table class="data-table" role="table">
+          <thead>
+            <tr role="row">
+              <th scope="col">Membro</th>
+              <th scope="col">Idade</th>
+              <th scope="col">Pastoral</th>
+              <th scope="col">Contato</th>
+              <th scope="col">Situação</th>
+              <th scope="col" class="text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of membrosFiltrados(); track m.id) {
+              <tr [class.row-muted]="!m.ativo" role="row">
+                <!-- Coluna 1: Membro / Avatar / Código -->
+                <td>
+                  <div class="member-identity">
+                    <div
+                      class="avatar"
+                      [class.avatar-gold]="m.status_aprovacao === 'PENDENTE'"
+                      [class.avatar-muted]="!m.ativo"
                     >
-                      <span class="icon sm i-clock"></span>
-                      Homologar
-                    </button>
-                  } @else {
-                    <span class="badge badge-gold">
-                      <span class="badge-dot"></span> Pendente
-                    </span>
-                  }
-                } @else if (m.situacao === 'recusado') {
-                  <span class="badge badge-muted">
-                    <span class="badge-dot"></span> Recusado
-                  </span>
-                } @else {
-                  <span class="badge badge-muted">
-                    <span class="badge-dot"></span> Inativo
-                  </span>
-                }
-              </td>
+                      {{ obterIniciais(m.nome) }}
+                    </div>
+                    <div class="member-names">
+                      <div class="member-name">{{ m.nome }}</div>
+                    </div>
+                  </div>
+                </td>
 
-              <!-- Coluna 6: Ações Rápidas -->
-              <td class="text-right">
-                <div class="action-buttons">
-                  <a
-                    [routerLink]="['/membros', m.id, 'editar']"
-                    class="icon-btn"
-                    title="Editar membro"
-                    aria-label="Editar membro"
-                  >
-                    <span class="icon sm i-pencil"></span>
-                  </a>
+                <!-- Coluna 2: Idade -->
+                <td class="num">
+                  {{ m.idade !== undefined && m.idade !== null ? m.idade + ' anos' : '—' }}
+                </td>
 
-                  @if (isParoco()) {
-                    @if (m.situacao === 'inativo') {
+                <!-- Coluna 3: Função -->
+                <td>{{ m.pastoral }}</td>
+
+                <!-- Coluna 4: Tempo de Serviço -->
+                <td>{{ m.responsavel?.telefone || m.telefone || 'Não informado' }}</td>
+
+                <!-- Coluna 5: Situação / Ação de Homologar -->
+                <td>
+                  @if (m.status_aprovacao === 'APROVADO' && m.ativo) {
+                    <span class="badge badge-green"> <span class="badge-dot"></span> Ativo </span>
+                  } @else if (m.status_aprovacao === 'PENDENTE') {
+                    @if (isParoco()) {
                       <button
                         type="button"
-                        class="icon-btn"
-                        (click)="reativarMembro(m)"
-                        title="Reativar membro"
-                        aria-label="Reativar membro"
+                        class="btn btn-gold btn-sm"
+                        (click)="irParaHomologacao()"
+                        title="Homologar na fila do pároco"
                       >
-                        <span class="icon sm i-check"></span>
+                        <span class="icon sm i-clock"></span>
+                        Homologar
                       </button>
-                    } @else if (m.situacao === 'ativo') {
-                      <button
-                        type="button"
-                        class="icon-btn icon-btn-danger"
-                        (click)="abrirModalDesativar(m)"
-                        title="Desativar membro"
-                        aria-label="Desativar membro"
-                      >
-                        <span class="icon sm i-x"></span>
-                      </button>
+                    } @else {
+                      <span class="badge badge-gold">
+                        <span class="badge-dot"></span> Pendente
+                      </span>
                     }
+                  } @else if (m.status_aprovacao === 'RECUSADO') {
+                    <span class="badge badge-muted">
+                      <span class="badge-dot"></span> Recusado
+                    </span>
+                  } @else {
+                    <span class="badge badge-muted"> <span class="badge-dot"></span> Inativo </span>
                   }
-                </div>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="6" class="empty-table-cell">
-                Nenhum membro encontrado com os filtros selecionados.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+                </td>
 
-    <!-- Rodapé da Tabela -->
-    <div class="panel-ft">
-      <div class="small-text">
-        Mostrando <b class="num text-ink">{{ membrosFiltrados().length }}</b> de <span class="num">{{ totalTodos() }}</span> membros
+                <!-- Coluna 6: Ações Rápidas -->
+                <td class="text-right">
+                  <div class="action-buttons">
+                    @if (podeEditar()) {
+                      <a
+                        [routerLink]="['/membros', m.id, 'editar']"
+                        class="icon-btn"
+                        title="Editar membro"
+                        aria-label="Editar membro"
+                      >
+                        <span class="icon sm i-pencil"></span>
+                      </a>
+                    }
+
+                    @if (isParoco()) {
+                      @if (m.status_aprovacao === 'APROVADO' && m.ativo) {
+                        <button
+                          type="button"
+                          class="icon-btn icon-btn-danger"
+                          (click)="abrirModalDesativar(m)"
+                          title="Desativar membro"
+                          aria-label="Desativar membro"
+                        >
+                          <span class="icon sm i-x"></span>
+                        </button>
+                      }
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty-table-cell">
+                  Nenhum membro encontrado com os filtros selecionados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Rodapé da Tabela -->
+      <div class="panel-ft">
+        <div class="small-text">
+          Mostrando <b class="num text-ink">{{ membrosFiltrados().length }}</b> de
+          <span class="num">{{ totalTodos() }}</span> membros
+        </div>
       </div>
     </div>
-  </div>
+  }
 </div>
 
 <!-- Modal de Desativação (UC 1.5) -->
 @if (modalDesativarAberto()) {
-  <div class="modal-backdrop" (click)="fecharModalDesativar()" role="dialog" aria-modal="true">
+  <div
+    class="modal-backdrop"
+    (click)="fecharModalDesativar()"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Desativar membro"
+  >
     <div class="modal-dialog" (click)="$event.stopPropagation()">
       <div class="modal-hd">
         <h2 class="modal-title">Desativar membro</h2>
-        <button type="button" class="close-btn" (click)="fecharModalDesativar()" aria-label="Fechar">
+        <button
+          type="button"
+          class="close-btn"
+          (click)="fecharModalDesativar()"
+          aria-label="Fechar"
+        >
           <span class="icon sm i-x"></span>
         </button>
       </div>
       <div class="modal-bd">
         <p class="modal-text">
-          Você está prestes a desativar <b>{{ membroParaDesativar()?.nome }}</b>. O membro deixará de participar das escalas litúrgicas e coletas de disponibilidade.
+          Você está prestes a desativar <b>{{ membroParaDesativar()?.nome }}</b
+          >. O membro deixará de participar das escalas litúrgicas e coletas de disponibilidade.
         </p>
-
-        <label class="form-label" for="motivo-desativacao">
-          Motivo da inativação <span class="req">*</span>
-        </label>
-        <select
-          id="motivo-desativacao"
-          class="input"
-          [ngModel]="motivoDesativacao()"
-          (ngModelChange)="motivoDesativacao.set($event)"
-        >
-          <option value="Desistência voluntária">Desistência voluntária</option>
-          <option value="Mudança de paróquia">Mudança de paróquia</option>
-          <option value="Limite de idade">Limite de idade</option>
-          <option value="Outros">Outros motivos pastorais</option>
-        </select>
-        @if (erroMotivo()) {
-          <div class="field-err">
-            <span class="icon sm i-alert"></span>
-            Informe o motivo da inativação.
-          </div>
-        }
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn btn-secondary" (click)="fecharModalDesativar()">Cancelar</button>
-        <button type="button" class="btn btn-danger" (click)="confirmarDesativacao()">Confirmar desativação</button>
+        <button type="button" class="btn btn-secondary" (click)="fecharModalDesativar()">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger"
+          [disabled]="salvando()"
+          (click)="confirmarDesativacao()"
+        >
+          Confirmar desativação
+        </button>
       </div>
     </div>
   </div>

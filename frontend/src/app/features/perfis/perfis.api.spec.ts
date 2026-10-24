@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { MockAuthApi } from '../../core/auth/mock-auth.api';
 import { authStub } from '../../../testing/auth-stub';
-import { pessoas, usuarios, SENHA } from '../../core/auth/mock-data';
+import { pastorais, pessoas, usuarios, SENHA } from '../../core/auth/mock-data';
 import { HttpPerfisApi } from './perfis.api';
 import { MockPerfisApi } from './mock-perfis.api';
 import { isEligible, isLastCoordinator } from './perfis.models';
@@ -78,7 +78,7 @@ it.each(['COORDENADOR'] as const)('%s não consulta nem altera perfis', async (p
   stub.currentUser.update((user) => ({ ...user!, perfis: [perfil] }));
   const api = TestBed.inject(MockPerfisApi);
   await expect(firstValueFrom(api.pessoas())).rejects.toBeDefined();
-  await expect(firstValueFrom(api.pastorais())).rejects.toBeDefined();
+  await expect(firstValueFrom(api.pastorais())).resolves.toEqual(pastorais);
   await expect(firstValueFrom(api.change(103, { acao: 'REBAIXAR' }))).rejects.toBeDefined();
 });
 it('detecta a retirada do último coordenador ativo da mesma pastoral', () => {

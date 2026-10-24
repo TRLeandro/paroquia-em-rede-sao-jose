@@ -1,3 +1,6 @@
+import { Subject } from 'rxjs';
+import { MembroDetalhe } from '../../../core/models/membro.model';
+import { providersMembros } from '../../../../testing/membros';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MembroService } from '../../../core/services/membro.service';
@@ -11,7 +14,7 @@ describe('CadastroMembroComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CadastroMembroComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), ...providersMembros()],
     }).compileComponents();
 
     membroService = TestBed.inject(MembroService);
@@ -23,7 +26,7 @@ describe('CadastroMembroComponent', () => {
   it('deve inicializar o formulário reativo com campos padrão', () => {
     expect(component).toBeTruthy();
     expect(component.formMembro).toBeDefined();
-    expect(component.formMembro.get('pastoral')?.value).toBe('Pastoral dos Coroinhas');
+    expect(component.formMembro.get('pastoral')?.value).toBe(1);
   });
 
   it('deve manter a aba de responsável legal oculta inicialmente e exibi-la apenas quando for menor de idade', () => {
@@ -155,6 +158,13 @@ describe('CadastroMembroComponent', () => {
 
     expect(component.formMembro.valid).toBe(true);
     expect(botaoSalvar.disabled).toBe(false);
+    component.formMembro.get('telefone')!.setValue('(63) 99');
+    expect(component.formMembro.invalid).toBe(true);
+    expect(component.obterListaErros()).toContain(
+      'Informe um telefone válido do membro ou deixe o campo vazio.',
+    );
+    component.formMembro.get('telefone')!.setValue('');
+    expect(component.formMembro.valid).toBe(true);
   });
 
   it('deve submeter com sucesso quando todos os dados do menor estiverem preenchidos', () => {
@@ -164,7 +174,7 @@ describe('CadastroMembroComponent', () => {
     component.formMembro.patchValue({
       nome: 'Lucas Silva Prado',
       dataNascimento: dataMenor,
-      pastoral: 'Pastoral dos Coroinhas',
+      pastoral: 1,
       telefone: '(63) 98888-7777',
       nomeResponsavel: 'Marcos Prado',
       dataNascimentoResponsavel: '15/07/1982',
@@ -176,5 +186,39 @@ describe('CadastroMembroComponent', () => {
 
     expect(component.formMembro.valid).toBe(true);
     expect(component.salvoComSucesso()).toBe(true);
+  });
+  it('bloqueia envio duplicado e preserva formulário após erro da API', () => {
+    component.formMembro.patchValue({
+      nome: 'Adulto Teste',
+      dataNascimento: '01/01/2000',
+      telefone: '(63) 99999-0000',
+    });
+    const resposta = new Subject<MembroDetalhe>();
+    const salvar = vi.spyOn(membroService, 'cadastrar').mockReturnValue(resposta);
+    component.onSubmit();
+    component.onSubmit();
+    expect(salvar).toHaveBeenCalledTimes(1);
+    expect(component.salvando()).toBe(true);
+    resposta.error(new Error('Falha HTTP'));
+    expect(component.salvando()).toBe(false);
+    expect(component.salvoComSucesso()).toBe(false);
+    expect(component.formMembro.get('nome')?.value).toBe('Adulto Teste');
+    expect(component.erro()).toContain('Não foi possível salvar');
+  });
+
+  it('mantém responsável preenchido ao passar para adulto e exige grupo completo', () => {
+    component.formMembro.patchValue({
+      nome: 'Membro Teste',
+      dataNascimento: '01/01/2015',
+      nomeResponsavel: 'Responsável Teste',
+      telefoneResponsavel: '(63) 99999-0000',
+      dataNascimentoResponsavel: '01/01/1980',
+    });
+    component.formMembro.patchValue({ dataNascimento: '01/01/2000', telefone: '(63) 99999-0001' });
+    expect(component.formMembro.get('nomeResponsavel')?.value).toBe('Responsável Teste');
+    expect(component.mostrarResponsavel()).toBe(true);
+    expect(component.formMembro.valid).toBe(true);
+    component.formMembro.get('dataNascimentoResponsavel')!.setValue('');
+    expect(component.formMembro.invalid).toBe(true);
   });
 });

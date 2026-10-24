@@ -1,24 +1,22 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { AuthSimulatorService } from '../../core/services/auth-simulator.service';
+import { authMembros, providersMembros } from '../../../testing/membros';
 import { MembrosComponent } from './membros';
 
 describe('MembrosComponent', () => {
   let component: MembrosComponent;
   let fixture: ComponentFixture<MembrosComponent>;
-  let authService: AuthSimulatorService;
+  let auth: ReturnType<typeof authMembros>;
   let router: Router;
 
   beforeEach(async () => {
+    auth = authMembros();
     await TestBed.configureTestingModule({
       imports: [MembrosComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), ...providersMembros(auth)],
     }).compileComponents();
 
-    authService = TestBed.inject(AuthSimulatorService);
     router = TestBed.inject(Router);
-    authService.definirPapel('Pároco');
-
     fixture = TestBed.createComponent(MembrosComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -42,7 +40,9 @@ describe('MembrosComponent', () => {
   });
 
   it('com perfil Coordenador não deve exibir botão Desativar nem Homologar nas linhas e não deve trocar perfil', () => {
-    authService.definirPapel('Coordenador');
+    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
+    fixture.detectChanges();
+    component.carregar();
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
@@ -61,12 +61,14 @@ describe('MembrosComponent', () => {
     // Chamar irParaHomologacao() NÃO deve trocar o papel para Pároco
     const spyNavigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     component.irParaHomologacao();
-    expect(authService.papelAtual()).toBe('Coordenador');
-    expect(spyNavigate).toHaveBeenCalledWith(['/homologacao']);
+    expect(auth.currentUser()?.perfis).toEqual(['COORDENADOR']);
+    expect(spyNavigate).not.toHaveBeenCalled();
   });
 
   it('com perfil Pároco deve exibir botão Desativar para membros ativos', () => {
-    authService.definirPapel('Pároco');
+    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
+    fixture.detectChanges();
+    component.carregar();
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
@@ -74,8 +76,10 @@ describe('MembrosComponent', () => {
     expect(botoesDesativar.length).toBeGreaterThan(0);
   });
 
-  it('deve permitir abrir o modal de desativação e confirmar motivo quando for Pároco', () => {
-    authService.definirPapel('Pároco');
+  it('deve permitir abrir o modal de desativação e confirmar a desativação quando for Pároco', () => {
+    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
+    fixture.detectChanges();
+    component.carregar();
     fixture.detectChanges();
 
     const membro = component.membrosAtivos()[0];
@@ -83,10 +87,9 @@ describe('MembrosComponent', () => {
     expect(component.modalDesativarAberto()).toBe(true);
     expect(component.membroParaDesativar()?.id).toBe(membro.id);
 
-    component.motivoDesativacao.set('Desistência voluntária');
     component.confirmarDesativacao();
 
     expect(component.modalDesativarAberto()).toBe(false);
-    expect(component.feedbackMensagem()).toContain('inativado com sucesso');
+    expect(component.feedbackMensagem()).toContain('desativado com sucesso');
   });
 });

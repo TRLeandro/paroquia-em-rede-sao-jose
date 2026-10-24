@@ -5,26 +5,28 @@
       <div class="empty-state-icon">
         <span class="icon lg i-lock"></span>
       </div>
-      <h1 class="empty-state-title">Só o pároco homologa cadastros</h1>
+      <h1 class="empty-state-title">Só Pároco e Administrador homologam cadastros</h1>
       <p class="empty-state-desc">
-        Com o perfil <b>{{ papelAtual() }}</b> você pode cadastrar e enviar voluntários para análise, mas a aprovação formal e inclusão definitiva nas escalas é exclusiva do Pároco.
+        Com o perfil <b>{{ papelAtual() }}</b> você pode cadastrar e enviar voluntários para
+        análise, mas a aprovação formal e inclusão definitiva nas escalas é exclusiva do Pároco e do
+        Administrador.
       </p>
-      <button type="button" class="btn btn-primary" (click)="simularParoco()">
-        Simular perfil Pároco
-      </button>
     </div>
   } @else {
     <!-- Tela do Pároco: Homologação -->
     <div class="page-hd">
       <div>
         <h1 class="page-title">Homologar cadastro</h1>
-        <p class="page-subtitle">Novos voluntários só entram nas escalas depois da sua aprovação.</p>
+        <p class="page-subtitle">
+          Novos voluntários só entram nas escalas depois da sua aprovação.
+        </p>
       </div>
 
       @if (totalFilaSessao() > 0 && !(filaVazia() && estadoDecisao() === 'idle')) {
         <div class="queue-counter">
           <span class="queue-text">
-            Pendência <b class="num text-ink">{{ numeroPendenciaAtual() }}</b> de <span class="num">{{ totalFilaSessao() }}</span>
+            Pendência <b class="num text-ink">{{ numeroPendenciaAtual() }}</b> de
+            <span class="num">{{ totalFilaSessao() }}</span>
           </span>
           <div class="progress-bars" aria-hidden="true">
             @for (i of indicesBolinhas(); track i) {
@@ -39,14 +41,28 @@
       }
     </div>
 
-    @if (filaVazia() && estadoDecisao() === 'idle') {
+    @if (carregando()) {
+      <p role="status">Carregando fila…</p>
+    }
+    @if (erro()) {
+      <div class="note note-red" role="alert">
+        {{ erro() }}
+        @if (!membroAtual()) {
+          <button class="btn btn-secondary" (click)="carregar()">Tentar novamente</button>
+        }
+      </div>
+    }
+    @if (!carregando() && !erro() && filaVazia() && estadoDecisao() === 'idle') {
       <!-- Fila Concluída / Sem Pendências -->
       <div class="panel panel-padded text-center empty-queue">
         <div class="note note-navy max-w-md mx-auto">
           <span class="icon lg i-check"></span>
           <div class="text-left">
             <b>Fila de homologação concluída!</b>
-            <p class="mt-1">Não há mais cadastros pendentes de validação no momento. Todos os voluntários aptos já foram alocados.</p>
+            <p class="mt-1">
+              Não há mais cadastros pendentes de validação no momento. As decisões de cadastro foram
+              registradas.
+            </p>
           </div>
         </div>
         <button type="button" class="btn btn-secondary mt-4" (click)="voltarParaMembros()">
@@ -79,9 +95,6 @@
                     </span>
                   }
                 </div>
-                <div class="voluntario-sub-info">
-                  Cadastrado por {{ m.cadastradoPor || 'Coordenação da Pastoral' }} em {{ m.dataCadastro }}
-                </div>
               </div>
             </div>
 
@@ -94,20 +107,23 @@
                 <div class="kv-item">
                   <dt class="kv-label">Data de nascimento</dt>
                   <dd class="kv-value num">
-                    {{ m.dataNascimento }} ({{ m.idade }} anos)
+                    {{ m.data_nascimento | date: 'dd/MM/yyyy' }} ({{ idade(m.data_nascimento) }}
+                    anos)
                   </dd>
                 </div>
                 <div class="kv-item">
                   <dt class="kv-label">Pastoral pretendida</dt>
-                  <dd class="kv-value">{{ m.pastoral }}</dd>
+                  <dd class="kv-value">{{ m.pastoral.nome }}</dd>
                 </div>
                 <div class="kv-item">
                   <dt class="kv-label">Responsável legal</dt>
                   <dd class="kv-value">
                     @if (m.responsavel) {
                       {{ m.responsavel.nome }}
-                      @if (m.responsavel.dataNascimento || m.responsavel.data_nascimento) {
-                        <span class="text-muted"> (Nasc.: {{ m.responsavel.dataNascimento || m.responsavel.data_nascimento }})</span>
+                      @if (m.responsavel.data_nascimento) {
+                        <span class="text-muted">
+                          (Nasc.: {{ m.responsavel.data_nascimento | date: 'dd/MM/yyyy' }})</span
+                        >
                       }
                     } @else {
                       <span class="text-muted">Maior de idade — contato próprio</span>
@@ -118,12 +134,6 @@
                   <dt class="kv-label">Telefone de contato</dt>
                   <dd class="kv-value num">
                     {{ m.responsavel?.telefone || m.telefone || 'Não informado' }}
-                  </dd>
-                </div>
-                <div class="kv-item">
-                  <dt class="kv-label">Formação concluída</dt>
-                  <dd class="kv-value">
-                    {{ m.formacaoConcluida || 'Não informado' }}
                   </dd>
                 </div>
               </dl>
@@ -139,12 +149,11 @@
             <!-- Estado 1: Idle (Aprovar em 1 clique ou Recusar) -->
             @if (estadoDecisao() === 'idle') {
               <div>
-                <p class="decision-text">
-                  Ao aprovar, o voluntário entra no banco de membros e as boas-vindas são enviadas ao WhatsApp.
-                </p>
+                <p class="decision-text">Ao aprovar, o cadastro passa a constar como aprovado.</p>
                 <button
                   type="button"
                   class="btn btn-primary btn-block btn-lg"
+                  [disabled]="salvando()"
                   (click)="aprovarCadastro()"
                 >
                   <span class="icon sm i-check"></span>
@@ -154,6 +163,7 @@
                 <button
                   type="button"
                   class="btn btn-danger-soft btn-block mt-2"
+                  [disabled]="salvando()"
                   (click)="iniciarRecusa()"
                 >
                   Recusar
@@ -164,15 +174,26 @@
             <!-- Estado 2: Confirmação de Recusa -->
             @if (estadoDecisao() === 'recusando') {
               <div class="mt-2">
-                <p class="small text-muted mb-3" style="line-height: 1.55;">
-                  Tem certeza que deseja recusar o cadastro de <b>{{ m.nome }}</b>? A coordenação da pastoral será notificada.
+                <p class="small text-muted mb-3" style="line-height: 1.55">
+                  Tem certeza que deseja recusar o cadastro de <b>{{ m.nome }}</b
+                  >?
                 </p>
 
                 <div class="action-row mt-3">
-                  <button type="button" class="btn btn-secondary flex-1" (click)="cancelarRecusa()">
+                  <button
+                    type="button"
+                    class="btn btn-secondary flex-1"
+                    [disabled]="salvando()"
+                    (click)="cancelarRecusa()"
+                  >
                     Voltar
                   </button>
-                  <button type="button" class="btn btn-danger flex-1-5" (click)="confirmarRecusa()">
+                  <button
+                    type="button"
+                    class="btn btn-danger flex-1-5"
+                    [disabled]="salvando()"
+                    (click)="confirmarRecusa()"
+                  >
                     Confirmar recusa
                   </button>
                 </div>
@@ -186,9 +207,7 @@
                   <span class="icon lg i-check"></span>
                   <div>
                     <b>Cadastro homologado!</b>
-                    <p class="mt-1">
-                      {{ m.nome }} agora está no banco de voluntários e as boas-vindas foram enviadas ao WhatsApp.
-                    </p>
+                    <p class="mt-1">O cadastro de {{ m.nome }} foi aprovado.</p>
                   </div>
                 </div>
                 <button
@@ -209,7 +228,7 @@
                   <span class="icon lg i-x"></span>
                   <div>
                     <b>Cadastro recusado.</b>
-                    <p class="mt-1">O cadastro de {{ m.nome }} foi recusado e a coordenação da pastoral foi notificada.</p>
+                    <p class="mt-1">O cadastro de {{ m.nome }} foi recusado.</p>
                   </div>
                 </div>
                 <button
@@ -226,7 +245,10 @@
 
           <div class="exclusive-notice">
             <span class="icon sm i-lock"></span>
-            <span>Homologar é exclusivo do pároco. Coordenadores só enviam a proposta.</span>
+            <span
+              >Homologar é exclusivo do Pároco e do Administrador. Coordenadores só enviam a
+              proposta.</span
+            >
           </div>
         </aside>
       </div>

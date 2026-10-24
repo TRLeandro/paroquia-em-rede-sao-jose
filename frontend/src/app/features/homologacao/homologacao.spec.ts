@@ -1,25 +1,24 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { AuthSimulatorService } from '../../core/services/auth-simulator.service';
+import { authMembros, providersMembros } from '../../../testing/membros';
 import { MembroService } from '../../core/services/membro.service';
 import { HomologacaoComponent } from './homologacao';
 
 describe('HomologacaoComponent', () => {
   let component: HomologacaoComponent;
   let fixture: ComponentFixture<HomologacaoComponent>;
-  let authService: AuthSimulatorService;
+  let auth: ReturnType<typeof authMembros>;
   let membroService: MembroService;
 
   beforeEach(async () => {
+    auth = authMembros();
     await TestBed.configureTestingModule({
       imports: [HomologacaoComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), ...providersMembros(auth)],
     }).compileComponents();
 
-    authService = TestBed.inject(AuthSimulatorService);
     membroService = TestBed.inject(MembroService);
     // Garante perfil inicial de Pároco
-    authService.definirPapel('Pároco');
 
     fixture = TestBed.createComponent(HomologacaoComponent);
     component = fixture.componentInstance;
@@ -35,12 +34,12 @@ describe('HomologacaoComponent', () => {
   });
 
   it('deve exibir mensagem de acesso restrito quando perfil for Coordenador', () => {
-    authService.definirPapel('Coordenador');
+    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.empty-state-title')?.textContent).toContain(
-      'Só o pároco homologa cadastros'
+      'Só Pároco e Administrador homologam cadastros',
     );
   });
 
@@ -115,7 +114,7 @@ describe('HomologacaoComponent', () => {
     expect(component.estadoDecisao()).toBe('idle');
     expect(compiled.querySelector('.empty-queue')).toBeTruthy();
     expect(compiled.querySelector('.empty-queue')?.textContent).toContain(
-      'Fila de homologação concluída'
+      'Fila de homologação concluída',
     );
   });
 
@@ -131,6 +130,8 @@ describe('HomologacaoComponent', () => {
 
     expect(component.estadoDecisao()).toBe('recusado');
     expect(component.membroDecidido()?.nome).toBe(membro?.nome);
-    expect(membroService.membros().find((m) => m.id === membro?.id)?.situacao).toBe('recusado');
+    expect(membroService.membros().find((m) => m.id === membro?.id)?.status_aprovacao).toBe(
+      'RECUSADO',
+    );
   });
 });
