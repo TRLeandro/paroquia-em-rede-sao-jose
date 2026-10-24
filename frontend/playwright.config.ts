@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+const mockPort = Number(process.env['PLAYWRIGHT_MOCK_PORT'] ?? 4200);
 
 export default defineConfig({
   testDir: './e2e',
@@ -10,7 +11,7 @@ export default defineConfig({
   retries: process.env['CI'] ? 1 : 0,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report/mock' }]],
   use: {
-    baseURL: 'http://127.0.0.1:4200',
+    baseURL: `http://127.0.0.1:${mockPort}`,
     trace: 'retain-on-failure',
     launchOptions: process.env['PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH']
       ? {
@@ -21,8 +22,8 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: {
-    command: 'npm start -- --configuration mock --host 127.0.0.1',
-    url: 'http://127.0.0.1:4200',
+    command: `npm start -- --configuration mock --host 127.0.0.1 --port ${mockPort}`,
+    url: `http://127.0.0.1:${mockPort}`,
     reuseExistingServer: !process.env['CI'],
   },
 });

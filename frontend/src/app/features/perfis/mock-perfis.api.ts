@@ -23,7 +23,7 @@ export class MockPerfisApi implements PerfisApi {
   }
   pastorais() {
     return defer(() => {
-      this.authorize();
+      if (!hasRole(this.auth.currentUser())) mockError(403, 'Sem permissão.');
       return of(structuredClone(pastorais));
     });
   }

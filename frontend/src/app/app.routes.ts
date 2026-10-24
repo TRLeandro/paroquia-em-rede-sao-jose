@@ -1,5 +1,5 @@
 import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
-import { MANAGER_ROLES, PROFILE_MANAGER_ROLES } from './core/auth/permissions';
+import { MANAGER_ROLES, MEMBER_EDITOR_ROLES, PROFILE_MANAGER_ROLES } from './core/auth/permissions';
 import { Routes } from '@angular/router';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
 
@@ -47,8 +47,34 @@ export const routes: Routes = [
       },
       {
         path: 'membros',
-        loadComponent: () => import('./features/membros/membros').then((m) => m.MembrosComponent),
         data: { breadcrumb: 'Membros' },
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./features/membros/membros').then((m) => m.MembrosComponent),
+            // Herdaria 'Membros' do pai e repetiria o item no breadcrumb
+            data: { breadcrumb: null },
+          },
+          {
+            path: 'novo',
+            loadComponent: () =>
+              import('./features/membros/cadastro-membro/cadastro-membro').then(
+                (m) => m.CadastroMembroComponent,
+              ),
+            canActivate: [roleGuard],
+            data: { breadcrumb: 'Novo membro', roles: MEMBER_EDITOR_ROLES },
+          },
+          {
+            path: ':id/editar',
+            loadComponent: () =>
+              import('./features/membros/cadastro-membro/cadastro-membro').then(
+                (m) => m.CadastroMembroComponent,
+              ),
+            canActivate: [roleGuard],
+            data: { breadcrumb: 'Editar membro', roles: MEMBER_EDITOR_ROLES },
+          },
+        ],
       },
       {
         path: 'escalas',
