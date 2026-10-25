@@ -1,0 +1,433 @@
+<div class="page-container">
+  @let c = calendario();
+  <header class="page-hd">
+    <div>
+      <div class="title-row">
+        <h1 class="page-title">Calendário de {{ meses[mes() - 1].toLowerCase() }}</h1>
+        @if (c) {
+          <span class="badge" [ngClass]="status(c).cls"
+            ><span class="badge-dot"></span>{{ status(c).label }}</span
+          >
+        }
+      </div>
+      <p class="page-subtitle">
+        @if (suportaCelebracoes && c && !carregandoCelebracoes() && !erroCelebracoes()) {
+          {{ celebracoes().length }} celebrações · {{ totalPostos() }} postos para Coroinhas e
+          Acólitos · base para o formulário de disponibilidade
+        } @else {
+          Celebrações do mês · base para o formulário de disponibilidade
+        }
+      </p>
+    </div>
+    <div class="header-actions">
+      @if (!c && !carregando() && !erro()) {
+        <button class="btn btn-primary" type="button" [disabled]="ocupado()" (click)="abrirMes()">
+          <span class="icon i-plus" aria-hidden="true"></span>Abrir mês
+        </button>
+      }
+      @if (c) {
+        <button
+          class="btn btn-secondary"
+          type="button"
+          [disabled]="!editavel() || ocupado()"
+          (click)="novaCelebracao()"
+        >
+          <span class="icon i-plus" aria-hidden="true"></span>Nova celebração
+        </button>
+        @if (podeSubmeterCalendario(c)) {
+          <button
+            class="btn btn-primary"
+            type="button"
+            data-acao="submeter"
+            [disabled]="!suportaSubmissao || ocupado()"
+            (click)="submeter(c)"
+          >
+            Submeter para o Pároco
+          </button>
+        }
+        @if (podeHomologar()) {
+          <button
+            class="btn btn-primary"
+            type="button"
+            data-acao="homologar"
+            [disabled]="!podeHomologarCalendario(c) || ocupado()"
+            (click)="pedirHomologacao(c)"
+          >
+            <span class="icon i-check" aria-hidden="true"></span>Homologar calendário
+          </button>
+        }
+      }
+    </div>
+  </header>
+  @if (!podeHomologar()) {
+    <div class="note note-navy mb-4">
+      <span class="icon i-info" aria-hidden="true"></span>
+      <div>Coordenadores editam o calendário; a homologação é do pároco ou do administrador.</div>
+    </div>
+  }
+  @if (aviso()) {
+    <div class="note note-green mb-4" role="status">{{ aviso() }}</div>
+  }
+  @if (acaoErro() && !confirmando()) {
+    <div class="note note-red mb-4" role="alert">{{ acaoErro() }}</div>
+  }
+  @if (c && !suportaCelebracoes) {
+    <div class="note note-navy mb-4">
+      Consulta e gestão de celebrações ainda não disponíveis na API.
+    </div>
+  }
+  @if (c && podeSubmeterCalendario(c) && !suportaSubmissao) {
+    <div class="note note-navy mb-4">Envio ao Pároco ainda não disponível na API.</div>
+  }
+  @if (c && c.status !== 'RASCUNHO') {
+    <div class="note note-navy mb-4">
+      {{
+        c.status === 'PUBLICADO'
+          ? 'Calendário homologado. O formulário de disponibilidade usa estas celebrações.'
+          : 'Este calendário não está em elaboração. As celebrações estão disponíveis somente para consulta.'
+      }}
+    </div>
+  }
+  <div class="cal-layout">
+    <section class="panel calendar-panel" aria-label="Calendário mensal">
+      <div class="panel-hd">
+        <div class="year-nav">
+          <button
+            class="icon-btn"
+            type="button"
+            aria-label="Mês anterior"
+            [disabled]="ocupado()"
+            (click)="mudarMes(-1)"
+          >
+            <span class="icon i-chevron-right rot-180" aria-hidden="true"></span>
+          </button>
+          <h2 class="year-title num">{{ meses[mes() - 1] }} {{ ano() }}</h2>
+          <button
+            class="icon-btn"
+            type="button"
+            aria-label="Próximo mês"
+            [disabled]="ocupado()"
+            (click)="mudarMes(1)"
+          >
+            <span class="icon i-chevron-right" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="calendar-legend">
+          <span><span class="icon sm i-star" aria-hidden="true"></span>Solenidade</span
+          ><span>Números = postos</span>
+        </div>
+      </div>
+      @if (carregando() || carregandoCelebracoes()) {
+        <p class="panel-bd muted" role="status">Carregando calendário…</p>
+      } @else if (erro()) {
+        <div class="panel-bd">
+          <div class="note note-red" role="alert">
+            {{ erro() }}
+            <button class="btn btn-secondary btn-sm" type="button" (click)="carregar()">
+              Tentar novamente
+            </button>
+          </div>
+        </div>
+      } @else if (erroCelebracoes()) {
+        <div class="panel-bd">
+          <div class="note note-red" role="alert">
+            {{ erroCelebracoes() }}
+            <button class="btn btn-secondary btn-sm" type="button" (click)="carregarCelebracoes()">
+              Tentar novamente
+            </button>
+          </div>
+        </div>
+      } @else if (c && !suportaCelebracoes) {
+        <p class="panel-bd muted">
+          As celebrações serão exibidas quando a consulta estiver disponível.
+        </p>
+      } @else {
+        @if (!c) {
+          <p class="empty-month">Este mês ainda não foi aberto. Use “Abrir mês” para começar.</p>
+        }
+        <div class="mgrid-h" aria-hidden="true">
+          @for (dia of semanas; track dia) {
+            <div>{{ dia }}</div>
+          }
+        </div>
+        <div class="mgrid">
+          @for (dia of dias(); track $index) {
+            <div
+              class="mcell"
+              [class.blank]="!dia.dia"
+              [class.quiet]="!dia.celebracoes.length"
+              [class.today]="dia.hoje"
+              [attr.data-dia]="dia.dia"
+            >
+              @if (dia.dia) {
+                <div class="mcell-d num">{{ dia.dia }}</div>
+                @for (item of dia.celebracoes; track item.id) {
+                  <button
+                    type="button"
+                    class="mslot"
+                    [class.solene]="item.categoria === 'Solenidade'"
+                    [class.sel]="selecionada() === item.id"
+                    [attr.aria-pressed]="selecionada() === item.id"
+                    [attr.aria-label]="
+                      item.titulo +
+                      ', ' +
+                      item.data +
+                      ', ' +
+                      item.horario +
+                      ', ' +
+                      item.servidores +
+                      ' postos'
+                    "
+                    [title]="item.titulo"
+                    (click)="selecionar(item)"
+                  >
+                    <span class="num">{{ item.horario }}</span
+                    ><span class="mslot-f num">{{ item.servidores }}</span>
+                  </button>
+                }
+              }
+            </div>
+          }
+        </div>
+      }
+    </section>
+    <aside class="panel cal-aside" aria-labelledby="celebracao-titulo">
+      <div class="panel-hd">
+        <h2 id="celebracao-titulo" class="panel-title">
+          {{ selecionada() !== null ? 'Editar celebração' : 'Nova celebração' }}
+        </h2>
+      </div>
+      <form novalidate (ngSubmit)="salvarCelebracao()">
+        <fieldset class="panel-bd form-grid" [disabled]="!editavel() || ocupado()">
+          <div>
+            <label class="form-label" for="celebracao-data">Data</label
+            ><input
+              id="celebracao-data"
+              class="input num"
+              name="data"
+              type="date"
+              [ngModel]="form().data"
+              (ngModelChange)="alterar('data', $event)"
+            />
+          </div>
+          <div>
+            <label class="form-label" for="celebracao-horario">Horário</label
+            ><input
+              id="celebracao-horario"
+              class="input num"
+              name="horario"
+              type="time"
+              [ngModel]="form().horario"
+              (ngModelChange)="alterar('horario', $event)"
+            />
+          </div>
+          <div class="span-2">
+            <label class="form-label" for="celebracao-titulo-input"
+              >Título litúrgico<span class="req">*</span></label
+            ><input
+              id="celebracao-titulo-input"
+              class="input"
+              [class.input-err]="formTentou() && !form().titulo.trim()"
+              [attr.aria-invalid]="formTentou() && !form().titulo.trim()"
+              name="titulo"
+              maxlength="200"
+              placeholder="Ex.: Missa Dominical"
+              [ngModel]="form().titulo"
+              (ngModelChange)="alterar('titulo', $event)"
+            />
+          </div>
+          <div>
+            <label class="form-label" for="celebracao-cor">Cor litúrgica</label
+            ><select
+              id="celebracao-cor"
+              class="input"
+              name="cor"
+              [ngModel]="form().cor"
+              (ngModelChange)="alterar('cor', $event)"
+            >
+              @for (cor of ['Verde', 'Branco', 'Vermelho', 'Roxo', 'Rosa']; track cor) {
+                <option>{{ cor }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="celebracao-servidores">Servidores</label
+            ><input
+              id="celebracao-servidores"
+              class="input num"
+              type="number"
+              min="1"
+              step="1"
+              name="servidores"
+              [ngModel]="form().servidores"
+              (ngModelChange)="alterar('servidores', $event)"
+            />
+          </div>
+          <div class="span-2">
+            <label class="form-label" for="celebracao-categoria">Categoria</label
+            ><select
+              id="celebracao-categoria"
+              class="input"
+              name="categoria"
+              [ngModel]="form().categoria"
+              (ngModelChange)="alterar('categoria', $event)"
+            >
+              @for (
+                categoria of [
+                  'Missa Dominical',
+                  'Missa Semanal',
+                  'Vigília Dominical',
+                  'Solenidade',
+                ];
+                track categoria
+              ) {
+                <option>{{ categoria }}</option>
+              }
+            </select>
+          </div>
+          <div class="span-2 pastoral-checks">
+            <label
+              ><input
+                type="checkbox"
+                name="coroinhas"
+                [ngModel]="form().coroinhas"
+                (ngModelChange)="alterar('coroinhas', $event)"
+              />Coroinhas</label
+            ><label
+              ><input
+                type="checkbox"
+                name="acolitos"
+                [ngModel]="form().acolitos"
+                (ngModelChange)="alterar('acolitos', $event)"
+              />Acólitos</label
+            >
+          </div>
+        </fieldset>
+        @if (formTentou() && !formularioValido()) {
+          <p class="field-err form-message" role="alert">
+            Informe título, data válida neste mês, horário, servidores inteiros maiores que zero e
+            pelo menos uma pastoral.
+          </p>
+        }
+        @if (formErro()) {
+          <div class="note note-red form-message" role="alert">{{ formErro() }}</div>
+        }
+        <div class="panel-ft">
+          <button
+            type="button"
+            class="btn btn-danger-soft btn-sm"
+            [disabled]="!editavel() || ocupado() || selecionada() === null"
+            (click)="excluindo.set(true)"
+          >
+            Excluir</button
+          ><button
+            type="submit"
+            class="btn btn-primary btn-sm"
+            [disabled]="!editavel() || ocupado()"
+          >
+            {{ salvando() ? 'Salvando…' : 'Salvar' }}
+          </button>
+        </div>
+      </form>
+    </aside>
+  </div>
+</div>
+@if (confirmando(); as c) {
+  <div class="modal-backdrop">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="homologar-titulo"
+      aria-describedby="homologar-desc"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      (keydown.escape)="cancelarHomologacao()"
+    >
+      <div class="modal-header">
+        <h2 id="homologar-titulo" class="modal-title">
+          Homologar calendário de {{ meses[c.mes - 1] }}/{{ c.ano }}?
+        </h2>
+        <button
+          type="button"
+          class="modal-close-btn"
+          aria-label="Fechar"
+          [disabled]="acaoEmCurso() !== null"
+          (click)="cancelarHomologacao()"
+        >
+          <span class="icon i-x" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="homologar-desc" class="modal-text">
+          O calendário passa a ser o <b>oficial</b> do mês e fica publicado como base para a grade
+          de missas e o formulário de disponibilidade. Depois de homologado, ele não pode mais ser
+          editado.
+        </p>
+        @if (acaoErro()) {
+          <div class="note note-red mt-3" role="alert">
+            <span class="icon i-alert" aria-hidden="true"></span>
+            <div>{{ acaoErro() }}</div>
+          </div>
+        }
+      </div>
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="acaoEmCurso() !== null"
+          (click)="cancelarHomologacao()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          data-acao="confirmar-homologacao"
+          [disabled]="acaoEmCurso() !== null"
+          (click)="confirmarHomologacao()"
+        >
+          <span class="icon sm i-check" aria-hidden="true"></span>
+          {{ acaoEmCurso() ? 'Homologando…' : 'Confirmar homologação' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+@if (excluindo()) {
+  <div class="modal-backdrop">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="excluir-titulo"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      (keydown.escape)="!salvando() && excluindo.set(false)"
+    >
+      <div class="modal-header">
+        <h2 id="excluir-titulo" class="modal-title">Excluir celebração?</h2>
+      </div>
+      <div class="modal-body">
+        <p class="modal-text">A celebração selecionada será removida do calendário.</p>
+      </div>
+      <div class="modal-footer">
+        <button
+          class="btn btn-secondary"
+          type="button"
+          [disabled]="salvando()"
+          (click)="excluindo.set(false)"
+        >
+          Cancelar</button
+        ><button
+          class="btn btn-danger-soft"
+          type="button"
+          [disabled]="salvando()"
+          (click)="excluirCelebracao()"
+        >
+          Confirmar exclusão
+        </button>
+      </div>
+    </div>
+  </div>
+}
