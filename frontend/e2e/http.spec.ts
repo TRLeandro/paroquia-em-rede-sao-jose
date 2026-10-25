@@ -561,6 +561,42 @@ test('perfil HTTP nega acesso sem mostrar dados anteriores', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Enviar aviso', exact: true })).toHaveCount(0);
 });
 
+test('consulta de missas HTTP usa seu contrato e não bloqueia a gestão do calendário', async ({
+  page,
+}) => {
+  await backend(page);
+  await page.clock.setFixedTime(new Date('2026-10-25T12:00:00Z'));
+  await page.route('**/api/calendarios/**', (route) =>
+    route.fulfill({
+      json: {
+        count: 1,
+        results: [{ id: 2, ano: 2026, mes: 10, status: 'RASCUNHO', total_missas: 1 }],
+      },
+    }),
+  );
+  let chamadas = 0;
+  await page.route('**/api/missas/**', (route) => {
+    chamadas++;
+    expect(route.request().headers()['authorization']).toMatch(/^Bearer /);
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get('data_inicio')).toBe('2026-10-01');
+    expect(params.get('data_fim')).toBe('2026-10-31');
+    return route.fulfill({ status: 404, json: { detail: 'Indisponível.' } });
+  });
+  await login(page, '/calendario');
+  await expect(
+    page.getByRole('button', { name: 'Homologar calendário', exact: true }),
+  ).toBeVisible();
+  expect(chamadas).toBe(0);
+  await page.getByRole('button', { name: 'Missas e vagas', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('A grade de missas está indisponível');
+  expect(chamadas).toBe(1);
+  await page.getByRole('button', { name: 'Gestão do calendário', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Homologar calendário', exact: true }),
+  ).toBeEnabled();
+});
+
 test('calendário HTTP preserva indisponibilidade de celebrações e homologa após confirmação', async ({
   page,
 }) => {

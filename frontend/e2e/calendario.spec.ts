@@ -1,5 +1,43 @@
 import { expect, test } from '@playwright/test';
 
+for (const width of [360, 1440]) {
+  test(`calendário: alterna gestão e consulta de vagas preservando o formulário em ${width}px`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-10-25T12:00:00Z'));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/login');
+    await page.getByLabel('E-mail', { exact: true }).fill('coord@paroquia.org');
+    await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.waitForURL('**/dashboard');
+    await page.goto('/calendario');
+    await page.getByLabel('Título litúrgico').fill('Rascunho preservado');
+    await page.getByRole('button', { name: 'Missas e vagas', exact: true }).click();
+    const consulta = page.getByRole('region', { name: 'Missas e vagas', exact: true });
+    await expect(consulta.locator('.mslot.solene').first()).toBeVisible();
+    await consulta.locator('.mslot.solene').first().click();
+    await expect(
+      consulta.getByRole('heading', { name: 'Vagas requeridas por pastoral' }),
+    ).toBeVisible();
+    await consulta.getByRole('button', { name: 'Lista', exact: true }).click();
+    await expect(consulta.locator('.linha').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await consulta.getByRole('button', { name: 'Próximo mês', exact: true }).click();
+    await expect(consulta.getByText('Novembro 2026', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Gestão do calendário', exact: true }).click();
+    await expect(page.getByLabel('Título litúrgico')).toHaveValue('Rascunho preservado');
+    await page.getByRole('button', { name: 'Missas e vagas', exact: true }).click();
+    await expect(consulta.getByText('Novembro 2026', { exact: true })).toBeVisible();
+    await expect(consulta.getByRole('button', { name: 'Lista', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+}
+
 for (const width of [360, 390, 480, 1440]) {
   test(`calendário: criação, edição, exclusão e submissão em ${width}px`, async ({
     page,

@@ -107,6 +107,21 @@ seleção de membros e mensagem de urgência, continuam em S2-FE-03. Geração a
 do registro mensal não integram este recorte de interface; os endpoints mensais
 existentes não são removidos nem alterados por essa decisão.
 
+### Integração com a consulta de missas — #S2-FE-02
+
+A rota `/calendario` mantém a gestão mensal como seção inicial e oferece
+“Missas e vagas” para a consulta em lista ou calendário da issue #12. Alternar
+entre as seções preserva o formulário de gestão e a seleção da consulta.
+A consulta só é carregada quando essa seção é aberta pela primeira vez.
+
+Os adaptadores permanecem distintos: a gestão usa `CalendarioService` e suas
+capacidades; a consulta usa `MissaService` e `GET /api/missas/` com `data_inicio`
+e `data_fim`, conforme S2-BE-02. Seu resumo contém vagas por pastoral e escalados,
+sem converter o DTO de edição em contrato HTTP. Os mocks são independentes e
+não sincronizam edições de celebrações com a consulta de missas. A integração
+real depende dos endpoints de celebrações e missas; falhas da consulta exibem
+indisponibilidade sem afetar as ações mensais nem ativar mock em produção.
+
 As verificações do frontend são `npm test -- --watch=false`, `npm run build`,
 `npm run test:e2e:mock` e `npm run test:e2e:http`, executadas em `frontend/`.
 Os cenários de calendário estão em
