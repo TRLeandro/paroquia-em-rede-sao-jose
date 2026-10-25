@@ -25,3 +25,18 @@ export interface CalendarioSubmetido {
   id: number;
   status: StatusCalendario;
 }
+
+export interface CelebracaoEscrita {
+  data: string;
+  horario: string;
+  titulo: string;
+  cor: string;
+  servidores: number;
+  categoria: string;
+  coroinhas: boolean;
+  acolitos: boolean;
+}
+export interface CelebracaoDTO extends CelebracaoEscrita {
+  id: number;
+  calendario_id: number;
+}

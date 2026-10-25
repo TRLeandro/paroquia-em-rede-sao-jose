@@ -3,6 +3,8 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { map, Observable, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  CelebracaoDTO,
+  CelebracaoEscrita,
   CalendarioEscrita,
   CalendarioHomologado,
   CalendarioLiturgicoDTO,
@@ -12,6 +14,14 @@ import {
 export interface CalendarioBackend {
   // A API ainda não define a rota de submissão (docs/contracts/calendario-liturgico.md).
   readonly suportaSubmissao: boolean;
+  readonly suportaCelebracoes: boolean;
+  listarCelebracoes(id: number): Observable<CelebracaoDTO[]>;
+  salvarCelebracao(
+    calendarioId: number,
+    dados: CelebracaoEscrita,
+    id?: number,
+  ): Observable<CelebracaoDTO>;
+  excluirCelebracao(calendarioId: number, id: number): Observable<void>;
   listar(ano: number): Observable<CalendarioLiturgicoDTO[]>;
   criar(dados: CalendarioEscrita): Observable<CalendarioLiturgicoDTO>;
   submeter(id: number): Observable<CalendarioSubmetido>;
@@ -23,6 +33,30 @@ export class HttpCalendarioBackend implements CalendarioBackend {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/calendarios/`;
   readonly suportaSubmissao = false;
+  readonly suportaCelebracoes = false;
+  // O contrato mensal não define CRUD de celebrações individuais.
+  listarCelebracoes(_id: number): Observable<CelebracaoDTO[]> {
+    return this.indisponivel();
+  }
+  salvarCelebracao(
+    _calendarioId: number,
+    _dados: CelebracaoEscrita,
+    _id?: number,
+  ): Observable<CelebracaoDTO> {
+    return this.indisponivel();
+  }
+  excluirCelebracao(_calendarioId: number, _id: number): Observable<void> {
+    return this.indisponivel();
+  }
+  private indisponivel(): Observable<never> {
+    return throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 501,
+          error: { detail: 'Gestão de celebrações ainda não disponível na API.' },
+        }),
+    );
+  }
   listar(ano: number) {
     return this.http
       .get<{

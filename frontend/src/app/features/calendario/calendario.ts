@@ -7,7 +7,12 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasRole, MANAGER_ROLES } from '../../core/auth/permissions';
-import { CalendarioLiturgicoDTO, StatusCalendario } from '../../core/models/calendario.model';
+import {
+  CelebracaoDTO,
+  CelebracaoEscrita,
+  CalendarioLiturgicoDTO,
+  StatusCalendario,
+} from '../../core/models/calendario.model';
 import { CalendarioService } from '../../core/services/calendario.service';
 
 export const MESES = [
@@ -30,11 +35,6 @@ const STATUS: Record<StatusCalendario, { label: string; cls: string }> = {
   PUBLICADO: { label: 'Homologado', cls: 'badge-green' },
   CANCELADO: { label: 'Cancelado', cls: 'badge-muted' },
 };
-export interface MesCard {
-  mes: number;
-  nome: string;
-  calendario: CalendarioLiturgicoDTO | null;
-}
 function mensagemErro(err: unknown, padrao: string) {
   if (!(err instanceof HttpErrorResponse) || !err.error || typeof err.error !== 'object')
     return padrao;
@@ -67,32 +67,195 @@ export class CalendarioComponent implements OnInit {
   readonly acaoErro = signal('');
   readonly aviso = signal('');
   readonly confirmando = signal<CalendarioLiturgicoDTO | null>(null);
-  readonly formAno = signal(this.ano());
-  readonly formMes = signal<number | null>(null);
-  readonly formDescricao = signal('');
+  readonly mes = signal(new Date().getMonth() + 1);
+  readonly calendario = computed(
+    () => this.calendarios().find((c) => c.mes === this.mes()) ?? null,
+  );
+  readonly celebracoes = signal<CelebracaoDTO[]>([]);
+  readonly carregandoCelebracoes = signal(false);
+  readonly erroCelebracoes = signal('');
+  readonly suportaCelebracoes = this.service.suportaCelebracoes;
+  readonly selecionada = signal<number | null>(null);
+  readonly form = signal<CelebracaoEscrita>(this.formVazio());
   readonly formTentou = signal(false);
   readonly formErro = signal('');
   readonly salvando = signal(false);
-  readonly cards = computed<MesCard[]>(() =>
-    MESES.map((nome, i) => ({
-      mes: i + 1,
-      nome,
-      calendario: this.calendarios().find((c) => c.mes === i + 1) ?? null,
-    })),
+  readonly excluindo = signal(false);
+  readonly semanas = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  readonly editavel = computed(
+    () =>
+      this.calendario()?.status === 'RASCUNHO' &&
+      this.suportaCelebracoes &&
+      !this.carregandoCelebracoes() &&
+      !this.erroCelebracoes(),
   );
-  readonly resumo = computed(() => {
-    const cs = this.calendarios();
+  readonly ocupado = computed(
+    () =>
+      this.carregando() ||
+      this.carregandoCelebracoes() ||
+      this.salvando() ||
+      this.acaoEmCurso() !== null,
+  );
+  readonly totalPostos = computed(() => this.celebracoes().reduce((n, c) => n + c.servidores, 0));
+  readonly dias = computed(() => {
+    const inicio = new Date(this.ano(), this.mes() - 1, 1).getDay();
+    const total = new Date(this.ano(), this.mes(), 0).getDate();
+    const hoje = new Date();
+    return Array.from({ length: Math.ceil((inicio + total) / 7) * 7 }, (_, i) => {
+      const dia = i - inicio + 1;
+      const valido = dia > 0 && dia <= total;
+      return {
+        dia: valido ? dia : null,
+        hoje:
+          valido &&
+          hoje.getFullYear() === this.ano() &&
+          hoje.getMonth() + 1 === this.mes() &&
+          hoje.getDate() === dia,
+        celebracoes: valido
+          ? this.celebracoes()
+              .filter((c) => Number(c.data.slice(-2)) === dia)
+              .sort((a, b) => a.horario.localeCompare(b.horario) || a.id - b.id)
+          : [],
+      };
+    });
+  });
+  private formVazio(): CelebracaoEscrita {
     return {
-      abertos: cs.length,
-      pendentes: cs.filter((c) => c.status === 'PENDENTE_APROVACAO').length,
-      homologados: cs.filter((c) => c.status === 'PUBLICADO').length,
+      data: '',
+      horario: '',
+      titulo: '',
+      cor: 'Verde',
+      servidores: 4,
+      categoria: 'Missa Semanal',
+      coroinhas: true,
+      acolitos: true,
     };
-  });
-  readonly anosFormulario = computed(() => {
-    const atual = new Date().getFullYear();
-    return [...new Set([atual, atual + 1, this.ano()])].sort((a, b) => a - b);
-  });
-
+  }
+  alterar<K extends keyof CelebracaoEscrita>(campo: K, valor: CelebracaoEscrita[K]) {
+    this.form.update((f) => ({ ...f, [campo]: valor }));
+  }
+  novaCelebracao() {
+    if (!this.editavel() || this.ocupado()) return;
+    this.selecionada.set(null);
+    this.form.set(this.formVazio());
+    this.formTentou.set(false);
+    this.formErro.set('');
+    document.getElementById('celebracao-data')?.focus();
+  }
+  selecionar(c: CelebracaoDTO) {
+    if (this.ocupado()) return;
+    this.selecionada.set(c.id);
+    this.form.set({ ...c });
+    this.formTentou.set(false);
+    this.formErro.set('');
+  }
+  formularioValido() {
+    const f = this.form();
+    const data = new Date(`${f.data}T12:00:00`);
+    return (
+      !!f.titulo.trim() &&
+      f.titulo.trim().length <= 200 &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(f.horario) &&
+      !Number.isNaN(data.getTime()) &&
+      data.getFullYear() === this.ano() &&
+      data.getMonth() + 1 === this.mes() &&
+      data.getDate() === Number(f.data.slice(-2)) &&
+      Number.isInteger(f.servidores) &&
+      f.servidores > 0 &&
+      (f.coroinhas || f.acolitos)
+    );
+  }
+  salvarCelebracao() {
+    this.formTentou.set(true);
+    const c = this.calendario();
+    if (!c || !this.editavel() || this.ocupado() || !this.formularioValido()) return;
+    this.salvando.set(true);
+    this.formErro.set('');
+    this.aviso.set('');
+    const { data, horario, titulo, cor, servidores, categoria, coroinhas, acolitos } = this.form();
+    this.service
+      .salvarCelebracao(
+        c.id,
+        { data, horario, titulo: titulo.trim(), cor, servidores, categoria, coroinhas, acolitos },
+        this.selecionada() ?? undefined,
+      )
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.salvando.set(false)),
+      )
+      .subscribe({
+        next: (item) => {
+          this.celebracoes.update((cs) => [...cs.filter((x) => x.id !== item.id), item]);
+          this.selecionada.set(item.id);
+          this.form.set({ ...item });
+          this.formTentou.set(false);
+          this.atualizarTotal(c.id);
+          this.aviso.set('Celebração salva no calendário.');
+        },
+        error: (err) =>
+          this.formErro.set(mensagemErro(err, 'Não foi possível salvar a celebração.')),
+      });
+  }
+  excluirCelebracao() {
+    const c = this.calendario();
+    const id = this.selecionada();
+    if (!c || id === null || !this.editavel() || this.ocupado()) return;
+    this.salvando.set(true);
+    this.formErro.set('');
+    this.service
+      .excluirCelebracao(c.id, id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.salvando.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.celebracoes.update((cs) => cs.filter((x) => x.id !== id));
+          this.atualizarTotal(c.id);
+          this.excluindo.set(false);
+          this.selecionada.set(null);
+          this.form.set(this.formVazio());
+          this.formTentou.set(false);
+          this.aviso.set('Celebração excluída do calendário.');
+        },
+        error: (err) => {
+          this.excluindo.set(false);
+          this.formErro.set(mensagemErro(err, 'Não foi possível excluir a celebração.'));
+        },
+      });
+  }
+  private atualizarTotal(id: number) {
+    this.calendarios.update((cs) =>
+      cs.map((c) => (c.id === id ? { ...c, total_missas: this.celebracoes().length } : c)),
+    );
+  }
+  carregarCelebracoes() {
+    const c = this.calendario();
+    this.celebracoes.set([]);
+    this.selecionada.set(null);
+    this.form.set(this.formVazio());
+    this.erroCelebracoes.set('');
+    if (!c || !this.suportaCelebracoes) return;
+    this.carregandoCelebracoes.set(true);
+    this.service
+      .listarCelebracoes(c.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.carregandoCelebracoes.set(false)),
+      )
+      .subscribe({
+        next: (cs) => {
+          this.celebracoes.set(cs);
+          const inicial = cs.find((x) => x.data.endsWith('-12')) ?? cs[0];
+          if (inicial) {
+            this.selecionada.set(inicial.id);
+            this.form.set({ ...inicial });
+          }
+        },
+        error: () =>
+          this.erroCelebracoes.set('Não foi possível carregar as celebrações. Tente novamente.'),
+      });
+  }
   ngOnInit() {
     this.carregar();
   }
@@ -105,11 +268,15 @@ export class CalendarioComponent implements OnInit {
   podeSubmeterCalendario(c: CalendarioLiturgicoDTO) {
     return this.podeSubmeter() && c.status === 'RASCUNHO';
   }
-  mudarAno(delta: number) {
-    if (this.carregando()) return;
-    this.ano.update((a) => a + delta);
+  mudarMes(delta: number) {
+    if (this.ocupado() || this.confirmando() || this.excluindo()) return;
+    const data = new Date(this.ano(), this.mes() - 1 + delta, 1);
+    this.ano.set(data.getFullYear());
+    this.mes.set(data.getMonth() + 1);
     this.aviso.set('');
     this.acaoErro.set('');
+    this.formErro.set('');
+    this.formTentou.set(false);
     this.carregar();
   }
   carregar() {
@@ -117,6 +284,9 @@ export class CalendarioComponent implements OnInit {
     this.erro.set('');
     this.carregando.set(true);
     this.calendarios.set([]);
+    this.celebracoes.set([]);
+    this.selecionada.set(null);
+    this.form.set(this.formVazio());
     this.service
       .listar(this.ano())
       .pipe(
@@ -125,7 +295,10 @@ export class CalendarioComponent implements OnInit {
       )
       .subscribe({
         next: (cs) => {
-          if (id === this.requisicao) this.calendarios.set(cs);
+          if (id === this.requisicao) {
+            this.calendarios.set(cs);
+            this.carregarCelebracoes();
+          }
         },
         error: () => {
           if (id === this.requisicao)
@@ -133,37 +306,23 @@ export class CalendarioComponent implements OnInit {
         },
       });
   }
-  prepararAbertura(mes: number) {
-    this.formAno.set(this.ano());
-    this.formMes.set(mes);
-    this.formErro.set('');
-    this.formTentou.set(false);
-    document.getElementById('cal-form-mes')?.focus();
-  }
   abrirMes() {
-    this.formTentou.set(true);
-    const mes = this.formMes();
-    if (!mes || this.salvando()) return;
-    this.formErro.set('');
-    this.aviso.set('');
+    if (this.ocupado() || this.erro() || this.calendario()) return;
     this.salvando.set(true);
-    const ano = Number(this.formAno());
+    this.acaoErro.set('');
     this.service
-      .criar({ ano, mes: Number(mes), descricao: this.formDescricao().trim() })
+      .criar({ ano: this.ano(), mes: this.mes(), descricao: '' })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.salvando.set(false)),
       )
       .subscribe({
         next: (c) => {
-          if (c.ano === this.ano())
-            this.calendarios.update((cs) => [...cs, c].sort((a, b) => a.mes - b.mes));
+          this.calendarios.update((cs) => [...cs, c]);
+          this.carregarCelebracoes();
           this.aviso.set(`Calendário de ${MESES[c.mes - 1]}/${c.ano} aberto em elaboração.`);
-          this.formMes.set(null);
-          this.formDescricao.set('');
-          this.formTentou.set(false);
         },
-        error: (err) => this.formErro.set(mensagemErro(err, 'Não foi possível abrir o mês.')),
+        error: (err) => this.acaoErro.set(mensagemErro(err, 'Não foi possível abrir o mês.')),
       });
   }
   submeter(c: CalendarioLiturgicoDTO) {

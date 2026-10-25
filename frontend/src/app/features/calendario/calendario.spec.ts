@@ -41,131 +41,158 @@ describe('CalendarioComponent', () => {
     fixture.detectChanges();
   }
   const el = () => fixture.nativeElement as HTMLElement;
-  const card = (mes: number) => el().querySelector(`[data-mes="${mes}"]`) as HTMLElement;
   afterEach(() => vi.useRealTimers());
 
-  it('lista os 12 meses do ano corrente com badges de status', async () => {
+  it('exibe grade de outubro com sete colunas, celebrações e painel de edição', async () => {
     await montar(['PAROCO']);
-    expect(el().querySelectorAll('.month-card').length).toBe(12);
-    expect(card(9).textContent).toContain('Homologado');
-    expect(card(10).textContent).toContain('Aguardando pároco');
-    expect(card(11).textContent).toContain('Em elaboração');
-    expect(card(1).textContent).toContain('Não aberto');
+    expect(el().querySelectorAll('.mcell').length).toBe(35);
+    expect(el().querySelectorAll('.mslot').length).toBe(28);
+    expect(el().querySelector('h1')?.textContent).toContain('Calendário de outubro');
+    expect(component.totalPostos()).toBe(96);
+    expect(component.form().titulo).toBe('N. Sra. Aparecida');
   });
-
-  it('coordenador não visualiza o botão de homologação, só o de submissão', async () => {
+  it('coordenador submete pelo cabeçalho sem visualizar homologação e bloqueia edição pendente', async () => {
     await montar(['COORDENADOR']);
     expect(el().querySelector('[data-acao="homologar"]')).toBeNull();
-    expect(el().textContent).not.toContain('Homologar calendário oficial');
-    expect(card(11).querySelector('[data-acao="submeter"]')).not.toBeNull();
-    expect(el().querySelector('.note-navy')?.textContent).toContain('homologação é do pároco');
-  });
-
-  it('coordenador submete rascunho para o Pároco', async () => {
-    await montar(['COORDENADOR']);
-    (card(11).querySelector('[data-acao="submeter"]') as HTMLButtonElement).click();
+    (el().querySelector('[data-acao="submeter"]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(card(11).textContent).toContain('Aguardando pároco');
-    expect(card(11).querySelector('[data-acao="submeter"]')).toBeNull();
-    expect(el().textContent).toContain('enviado para homologação do Pároco');
+    expect(component.calendario()?.status).toBe('PENDENTE_APROVACAO');
+    expect(component.editavel()).toBe(false);
+    expect(el().querySelector('[data-acao="submeter"]')).toBeNull();
   });
-
   it.each([['PAROCO'], ['ADMINISTRADOR']] as const)(
-    '%s homologa somente após confirmar no modal',
+    '%s homologa somente após confirmação e permite cancelar',
     async (perfil) => {
       await montar([perfil]);
       const spy = vi.spyOn(backend, 'homologar');
-      expect(el().querySelector('[data-acao="submeter"]')).toBeNull();
-      (card(10).querySelector('[data-acao="homologar"]') as HTMLButtonElement).click();
+      (el().querySelector('[data-acao="homologar"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(spy).not.toHaveBeenCalled();
-      const modal = el().querySelector('[role="dialog"]');
-      expect(modal?.textContent).toContain('Homologar calendário de Outubro/2026?');
-
+      expect(el().querySelector('[role="dialog"]')).not.toBeNull();
+      component.cancelarHomologacao();
+      fixture.detectChanges();
+      expect(spy).not.toHaveBeenCalled();
+      component.pedirHomologacao(component.calendario()!);
+      fixture.detectChanges();
       (el().querySelector('[data-acao="confirmar-homologacao"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(spy).toHaveBeenCalledWith(2);
-      expect(el().querySelector('[role="dialog"]')).toBeNull();
-      expect(card(10).textContent).toContain('Homologado');
-      expect(card(10).querySelector('[data-acao="homologar"]')).toBeNull();
+      expect(component.calendario()?.status).toBe('PUBLICADO');
+      expect(component.editavel()).toBe(false);
     },
   );
-
-  it('cancelar o modal não homologa', async () => {
-    await montar(['PAROCO']);
-    const spy = vi.spyOn(backend, 'homologar');
-    component.pedirHomologacao(component.cards()[10].calendario!);
-    fixture.detectChanges();
-    component.cancelarHomologacao();
-    fixture.detectChanges();
-    expect(spy).not.toHaveBeenCalled();
-    expect(el().querySelector('[role="dialog"]')).toBeNull();
-    expect(card(11).textContent).toContain('Em elaboração');
-  });
-
-  it('mantém o modal aberto e mostra o erro quando a homologação falha', async () => {
+  it('preserva modal e rascunho quando a homologação falha', async () => {
     await montar(['PAROCO']);
     vi.spyOn(backend, 'homologar').mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 500 })),
     );
-    component.pedirHomologacao(component.cards()[9].calendario!);
+    component.pedirHomologacao(component.calendario()!);
     component.confirmarHomologacao();
     fixture.detectChanges();
     expect(el().querySelector('[role="dialog"]')?.textContent).toContain(
       'Não foi possível homologar',
     );
-    expect(card(10).textContent).toContain('Aguardando pároco');
+    expect(component.calendario()?.status).toBe('RASCUNHO');
   });
-
-  it('abre novo mês pelo formulário e exibe erro de duplicidade da API', async () => {
+  it('navega entre meses, abre mês inexistente e cruza a virada do ano', async () => {
     await montar(['COORDENADOR']);
-    (card(12).querySelector('.link-btn') as HTMLButtonElement).click();
-    component.formDescricao.set('Advento e Natal');
+    component.mudarMes(2);
+    fixture.detectChanges();
+    expect(component.calendario()).toBeNull();
+    expect(component.celebracoes()).toEqual([]);
     component.abrirMes();
     fixture.detectChanges();
-    expect(card(12).textContent).toContain('Em elaboração');
-    expect(card(12).textContent).toContain('Advento e Natal');
-
-    component.formMes.set(12);
-    component.abrirMes();
+    expect(component.calendario()?.mes).toBe(12);
+    expect(component.editavel()).toBe(true);
+    component.mudarMes(1);
     fixture.detectChanges();
-    expect(el().querySelector('aside [role="alert"]')?.textContent).toContain(
-      'Já existe um calendário para este mês/ano.',
-    );
+    expect(component.ano()).toBe(2027);
+    expect(component.mes()).toBe(1);
+    component.mudarMes(-1);
+    fixture.detectChanges();
+    expect(component.calendario()?.mes).toBe(12);
   });
-
-  it('exige o mês antes de enviar o formulário', async () => {
+  it('cria, edita e exclui celebração preservando os campos e totais', async () => {
     await montar(['COORDENADOR']);
-    const spy = vi.spyOn(backend, 'criar');
-    component.abrirMes();
+    component.novaCelebracao();
+    component.form.set({
+      data: '2026-10-30',
+      horario: '18:30',
+      titulo: 'Celebração fictícia',
+      cor: 'Roxo',
+      servidores: 3,
+      categoria: 'Solenidade',
+      coroinhas: false,
+      acolitos: true,
+    });
+    component.salvarCelebracao();
+    fixture.detectChanges();
+    expect(component.celebracoes().length).toBe(29);
+    expect(component.totalPostos()).toBe(99);
+    const id = component.selecionada();
+    component.alterar('titulo', 'Título alterado');
+    component.salvarCelebracao();
+    fixture.detectChanges();
+    expect(component.celebracoes().find((c) => c.id === id)).toMatchObject({
+      titulo: 'Título alterado',
+      cor: 'Roxo',
+      coroinhas: false,
+      acolitos: true,
+    });
+    component.excluirCelebracao();
+    fixture.detectChanges();
+    expect(component.celebracoes().length).toBe(28);
+    expect(component.totalPostos()).toBe(96);
+  });
+  it('não grava formulário inválido nem data de outro mês', async () => {
+    await montar(['COORDENADOR']);
+    const spy = vi.spyOn(backend, 'salvarCelebracao');
+    component.novaCelebracao();
+    component.salvarCelebracao();
     fixture.detectChanges();
     expect(spy).not.toHaveBeenCalled();
-    expect(el().textContent).toContain('Escolha o mês.');
-  });
-
-  it('navega entre anos recarregando a listagem', async () => {
-    await montar(['PAROCO']);
-    (el().querySelector('[aria-label="Próximo ano"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(el().querySelector('#cal-ano-titulo')?.textContent).toContain('2027');
-    expect(el().querySelectorAll('.month-empty').length).toBe(12);
-  });
-
-  it('mostra erro e permite tentar novamente sem dados antigos quando a listagem falha', async () => {
-    await montar(['PAROCO'], {
-      listar: () => throwError(() => new HttpErrorResponse({ status: 503 })),
+    expect(el().textContent).toContain('Informe título');
+    component.form.set({
+      data: '2026-11-01',
+      horario: '18:30',
+      titulo: 'Teste',
+      cor: 'Verde',
+      servidores: 2,
+      categoria: 'Missa Semanal',
+      coroinhas: true,
+      acolitos: false,
     });
-    expect(el().querySelector('[role="alert"]')?.textContent).toContain(
-      'Não foi possível carregar os calendários',
+    component.salvarCelebracao();
+    expect(spy).not.toHaveBeenCalled();
+  });
+  it('preserva formulário e grade quando salvar falha', async () => {
+    await montar(['COORDENADOR']);
+    vi.spyOn(backend, 'salvarCelebracao').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
     );
-    expect(el().querySelectorAll('.month-card').length).toBe(0);
+    component.alterar('titulo', 'Texto preservado');
+    component.salvarCelebracao();
+    fixture.detectChanges();
+    expect(component.form().titulo).toBe('Texto preservado');
+    expect(component.celebracoes().length).toBe(28);
+    expect(component.formErro()).toContain('Não foi possível salvar');
+  });
+  it('não apresenta dados antigos após erro de carga', async () => {
+    await montar(['PAROCO']);
+    vi.spyOn(backend, 'listar').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    component.mudarMes(1);
+    fixture.detectChanges();
+    expect(component.celebracoes()).toEqual([]);
+    expect(component.calendario()).toBeNull();
     expect(el().textContent).toContain('Tentar novamente');
   });
-
-  it('desabilita a submissão quando a API não oferece a rota', async () => {
-    await montar(['COORDENADOR'], { suportaSubmissao: false });
-    const botao = card(11).querySelector('[data-acao="submeter"]') as HTMLButtonElement;
-    expect(botao.disabled).toBe(true);
-    expect(card(11).textContent).toContain('ainda não disponível na API');
+  it('não apresenta consulta indisponível como grade vazia nem permite edição HTTP', async () => {
+    await montar(['COORDENADOR'], { suportaCelebracoes: false, suportaSubmissao: false });
+    expect(el().querySelectorAll('.mcell').length).toBe(0);
+    expect(component.editavel()).toBe(false);
+    expect((el().querySelector('[data-acao="submeter"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(el().textContent).toContain('ainda não disponíveis na API');
   });
 });

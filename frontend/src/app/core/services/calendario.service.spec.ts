@@ -61,6 +61,31 @@ describe('CalendarioService (HTTP)', () => {
     http.expectNone(() => true);
   });
 
+  it('mantém CRUD de celebrações indisponível no HTTP sem inventar endpoints', async () => {
+    expect(service.suportaCelebracoes).toBe(false);
+    await expect(firstValueFrom(service.listarCelebracoes(2))).rejects.toMatchObject({
+      status: 501,
+    });
+    await expect(
+      firstValueFrom(
+        service.salvarCelebracao(2, {
+          data: '2026-10-12',
+          horario: '10:00',
+          titulo: 'Teste',
+          cor: 'Branco',
+          servidores: 4,
+          categoria: 'Solenidade',
+          coroinhas: true,
+          acolitos: true,
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 501 });
+    await expect(firstValueFrom(service.excluirCelebracao(2, 1))).rejects.toMatchObject({
+      status: 501,
+    });
+    http.expectNone(() => true);
+  });
+
   it('descarta resposta de sessão anterior', async () => {
     const resultado = firstValueFrom(service.listar(2026));
     auth.sessionVersion = 1;
