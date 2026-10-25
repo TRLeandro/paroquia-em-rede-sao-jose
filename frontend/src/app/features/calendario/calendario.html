@@ -1,0 +1,296 @@
+<div class="page-container">
+  <div class="page-hd">
+    <div>
+      <h1 class="page-title">Calendário litúrgico</h1>
+      <p class="page-subtitle">
+        Meses abertos, envio ao Pároco e homologação oficial · base para a grade de missas
+      </p>
+    </div>
+  </div>
+
+  @if (!podeHomologar()) {
+    <div class="note note-navy mb-4">
+      <span class="icon i-info" aria-hidden="true"></span>
+      <div>
+        Coordenadores abrem o mês e enviam o calendário ao Pároco; a homologação é do pároco ou do
+        administrador.
+      </div>
+    </div>
+  }
+  @if (aviso()) {
+    <div class="note note-green mb-4" role="status">
+      <span class="icon i-check" aria-hidden="true"></span>
+      <div>{{ aviso() }}</div>
+    </div>
+  }
+  @if (acaoErro() && !confirmando()) {
+    <div class="note note-red mb-4" role="alert">
+      <span class="icon i-alert" aria-hidden="true"></span>
+      <div>{{ acaoErro() }}</div>
+    </div>
+  }
+
+  <div class="cal-layout">
+    <section class="panel" aria-labelledby="cal-ano-titulo">
+      <div class="panel-hd">
+        <div class="year-nav">
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label="Ano anterior"
+            [disabled]="carregando()"
+            (click)="mudarAno(-1)"
+          >
+            <span class="icon i-chevron-right rot-180" aria-hidden="true"></span>
+          </button>
+          <h2 id="cal-ano-titulo" class="year-title num">{{ ano() }}</h2>
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label="Próximo ano"
+            [disabled]="carregando()"
+            (click)="mudarAno(1)"
+          >
+            <span class="icon i-chevron-right" aria-hidden="true"></span>
+          </button>
+        </div>
+        @if (!carregando() && !erro()) {
+          <div class="year-summary">
+            <span
+              ><b class="num">{{ resumo().abertos }}</b> abertos</span
+            >
+            <span
+              ><b class="num">{{ resumo().pendentes }}</b> aguardando</span
+            >
+            <span
+              ><b class="num">{{ resumo().homologados }}</b> homologados</span
+            >
+          </div>
+        }
+      </div>
+
+      <div class="panel-bd">
+        @if (carregando()) {
+          <p class="muted" role="status">Carregando calendários…</p>
+        } @else if (erro()) {
+          <div class="note note-red" role="alert">
+            <span class="icon i-alert" aria-hidden="true"></span>
+            <div>
+              {{ erro() }}
+              <div class="mt-2">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="carregar()">
+                  Tentar novamente
+                </button>
+              </div>
+            </div>
+          </div>
+        } @else {
+          <ul class="month-grid">
+            @for (card of cards(); track card.mes) {
+              @let c = card.calendario;
+              <li class="month-card" [class.month-empty]="!c" [attr.data-mes]="card.mes">
+                <div class="month-hd">
+                  <h3 class="month-name">{{ card.nome }}</h3>
+                  @if (c) {
+                    <span class="badge" [ngClass]="status(c).cls">
+                      <span class="badge-dot"></span>{{ status(c).label }}
+                    </span>
+                  } @else {
+                    <span class="badge badge-outline">Não aberto</span>
+                  }
+                </div>
+                @if (c) {
+                  <p class="month-desc">{{ c.descricao || 'Sem descrição' }}</p>
+                  <p class="month-meta num">
+                    {{ c.total_missas ?? 0 }} celebrações
+                    @if (c.status === 'PUBLICADO' && c.aprovado_em) {
+                      · homologado em {{ c.aprovado_em | date: 'dd/MM/yyyy' }}
+                    }
+                  </p>
+                  @if (podeSubmeterCalendario(c) || podeHomologarCalendario(c)) {
+                    <div class="month-actions">
+                      @if (podeSubmeterCalendario(c)) {
+                        <button
+                          type="button"
+                          class="btn btn-secondary btn-sm"
+                          data-acao="submeter"
+                          [disabled]="!suportaSubmissao || acaoEmCurso() !== null"
+                          [attr.title]="
+                            suportaSubmissao ? null : 'Envio ao Pároco ainda não disponível na API'
+                          "
+                          (click)="submeter(c)"
+                        >
+                          <span class="icon sm i-send" aria-hidden="true"></span>
+                          {{ acaoEmCurso() === c.id ? 'Enviando…' : 'Submeter para o Pároco' }}
+                        </button>
+                      }
+                      @if (podeHomologarCalendario(c)) {
+                        <button
+                          type="button"
+                          class="btn btn-primary btn-sm"
+                          data-acao="homologar"
+                          [disabled]="acaoEmCurso() !== null"
+                          (click)="pedirHomologacao(c)"
+                        >
+                          <span class="icon sm i-check" aria-hidden="true"></span>
+                          Homologar calendário oficial
+                        </button>
+                      }
+                    </div>
+                    @if (podeSubmeterCalendario(c) && !suportaSubmissao) {
+                      <p class="month-hint">Envio ao Pároco ainda não disponível na API.</p>
+                    }
+                  }
+                } @else {
+                  <button
+                    type="button"
+                    class="link-btn"
+                    [attr.aria-label]="'Abrir ' + card.nome + ' de ' + ano()"
+                    (click)="prepararAbertura(card.mes)"
+                  >
+                    <span class="icon sm i-plus" aria-hidden="true"></span>Abrir mês
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </section>
+
+    <aside class="panel cal-aside" aria-labelledby="cal-form-titulo">
+      <div class="panel-hd">
+        <h2 id="cal-form-titulo" class="panel-title">Abrir novo mês</h2>
+      </div>
+      <form class="panel-bd form-grid" novalidate (ngSubmit)="abrirMes()">
+        <div>
+          <label class="form-label" for="cal-form-ano">Ano</label>
+          <select
+            id="cal-form-ano"
+            name="ano"
+            class="input num"
+            [ngModel]="formAno()"
+            (ngModelChange)="formAno.set(+$event)"
+          >
+            @for (a of anosFormulario(); track a) {
+              <option [ngValue]="a">{{ a }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="cal-form-mes">Mês<span class="req">*</span></label>
+          <select
+            id="cal-form-mes"
+            name="mes"
+            class="input"
+            [class.input-err]="formTentou() && !formMes()"
+            [attr.aria-invalid]="formTentou() && !formMes()"
+            [ngModel]="formMes()"
+            (ngModelChange)="formMes.set($event)"
+          >
+            <option [ngValue]="null">Selecione</option>
+            @for (m of meses; track m; let i = $index) {
+              <option [ngValue]="i + 1">{{ m }}</option>
+            }
+          </select>
+          @if (formTentou() && !formMes()) {
+            <div class="field-err">
+              <span class="icon sm i-alert" aria-hidden="true"></span>Escolha o mês.
+            </div>
+          }
+        </div>
+        <div class="span-2">
+          <label class="form-label" for="cal-form-descricao">Descrição</label>
+          <textarea
+            id="cal-form-descricao"
+            name="descricao"
+            class="input textarea"
+            rows="3"
+            maxlength="500"
+            placeholder="Ex.: Finados e Solenidade de Cristo Rei"
+            [ngModel]="formDescricao()"
+            (ngModelChange)="formDescricao.set($event)"
+          ></textarea>
+        </div>
+        @if (formErro()) {
+          <div class="note note-red span-2" role="alert">
+            <span class="icon i-alert" aria-hidden="true"></span>
+            <div>{{ formErro() }}</div>
+          </div>
+        }
+        <p class="form-hint span-2">
+          O mês começa em elaboração. Celebrações e missas são ajustadas depois, na grade do mês.
+        </p>
+        <div class="span-2 form-actions">
+          <button type="submit" class="btn btn-primary" [disabled]="salvando()">
+            <span class="icon sm i-plus" aria-hidden="true"></span>
+            {{ salvando() ? 'Abrindo…' : 'Abrir mês' }}
+          </button>
+        </div>
+      </form>
+    </aside>
+  </div>
+</div>
+
+@if (confirmando(); as c) {
+  <div class="modal-backdrop">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="homologar-titulo"
+      aria-describedby="homologar-desc"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      (keydown.escape)="cancelarHomologacao()"
+    >
+      <div class="modal-header">
+        <h2 id="homologar-titulo" class="modal-title">
+          Homologar calendário de {{ meses[c.mes - 1] }}/{{ c.ano }}?
+        </h2>
+        <button
+          type="button"
+          class="modal-close-btn"
+          aria-label="Fechar"
+          [disabled]="acaoEmCurso() !== null"
+          (click)="cancelarHomologacao()"
+        >
+          <span class="icon i-x" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="homologar-desc" class="modal-text">
+          O calendário passa a ser o <b>oficial</b> do mês e fica publicado como base para a grade
+          de missas e o formulário de disponibilidade. Depois de homologado, ele não pode mais ser
+          editado.
+        </p>
+        @if (acaoErro()) {
+          <div class="note note-red mt-3" role="alert">
+            <span class="icon i-alert" aria-hidden="true"></span>
+            <div>{{ acaoErro() }}</div>
+          </div>
+        }
+      </div>
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="acaoEmCurso() !== null"
+          (click)="cancelarHomologacao()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          data-acao="confirmar-homologacao"
+          [disabled]="acaoEmCurso() !== null"
+          (click)="confirmarHomologacao()"
+        >
+          <span class="icon sm i-check" aria-hidden="true"></span>
+          {{ acaoEmCurso() ? 'Homologando…' : 'Confirmar homologação' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

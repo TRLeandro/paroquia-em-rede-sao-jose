@@ -15,7 +15,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortLabel: 'Calendário',
     icon: 'calendar',
     route: '/calendario',
-    unavailable: true,
   },
   {
     label: 'Missa de última hora',

@@ -36,3 +36,16 @@ Atualização pendente de aprovação para publicação no GitHub:
 A rota de submissão para homologação e a devolução para ajustes continuam sem
 contrato definido. O teste de submissão permanece ignorado por essa lacuna;
 esta alteração não define novas transições de estado.
+
+## Frontend — #S2-FE-01
+
+A tela `/calendario` consome a listagem por ano, a criação de mês e a homologação
+(`PATCH .../homologar/` com `{"acao": "APROVAR"}`), esta somente para Pároco ou
+Administrador e após um modal de confirmação. O Pároco pode homologar a partir de
+`RASCUNHO` ou `PENDENTE_APROVACAO`, como a API já permite.
+
+Enquanto a rota de submissão não tiver contrato, a ação "Submeter para o Pároco"
+funciona apenas no mock (`RASCUNHO` → `PENDENTE_APROVACAO`). No modo HTTP o botão
+fica desabilitado com aviso e nenhuma requisição é enviada; não há simulação de
+sucesso. Quando a rota for definida, basta implementar `submeter` em
+`HttpCalendarioBackend` e ligar `suportaSubmissao`.

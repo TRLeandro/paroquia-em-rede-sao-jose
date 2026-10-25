@@ -14,6 +14,7 @@ export const ROUTE_ROLES: Readonly<Record<string, readonly PerfilAdministrativo[
   '/dashboard': ADMINISTRATIVE_ROLES,
   '/membros': ADMINISTRATIVE_ROLES,
   '/escalas': ADMINISTRATIVE_ROLES,
+  '/calendario': ADMINISTRATIVE_ROLES,
   '/configuracoes': ADMINISTRATIVE_ROLES,
   '/homologacao': MANAGER_ROLES,
   '/perfis': PROFILE_MANAGER_ROLES,
