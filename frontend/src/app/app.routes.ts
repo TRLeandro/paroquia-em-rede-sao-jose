@@ -97,9 +97,10 @@ export const routes: Routes = [
       },
       {
         path: 'calendario',
+        canActivate: [roleGuard],
         loadComponent: () =>
           import('./features/calendario/calendario').then((m) => m.CalendarioComponent),
-        data: { breadcrumb: 'Calendário litúrgico' },
+        data: { breadcrumb: 'Calendário litúrgico', roles: ADMINISTRATIVE_ROLES },
       },
       {
         path: 'homologacao',

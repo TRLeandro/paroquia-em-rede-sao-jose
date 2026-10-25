@@ -1,231 +1,31 @@
-<app-page-header [title]="'Calendário de ' + nomeMes()" [subtitle]="subtitulo()">
-  <div page-actions class="modo" role="group" aria-label="Modo de visualização">
-    <button
-      type="button"
-      [class.on]="modo() === 'grade'"
-      [attr.aria-pressed]="modo() === 'grade'"
-      (click)="definirModo('grade')"
-    >
-      <span class="icon i-calendar" aria-hidden="true"></span>Calendário
-    </button>
-    <button
-      type="button"
-      [class.on]="modo() === 'lista'"
-      [attr.aria-pressed]="modo() === 'lista'"
-      (click)="definirModo('lista')"
-    >
-      <span class="icon i-list" aria-hidden="true"></span>Lista
-    </button>
-  </div>
-</app-page-header>
-
-<div class="layout">
-  <section class="panel" aria-labelledby="mes-atual">
-    <header class="panel-hd">
-      <div class="nav-mes">
-        <button type="button" class="icon-btn" aria-label="Mês anterior" (click)="mudarMes(-1)">
-          <span class="icon i-chevron-right flip" aria-hidden="true"></span>
-        </button>
-        <h2 id="mes-atual" class="mes" aria-live="polite">{{ rotuloMes() }}</h2>
-        <button type="button" class="icon-btn" aria-label="Próximo mês" (click)="mudarMes(1)">
-          <span class="icon i-chevron-right" aria-hidden="true"></span>
-        </button>
-        @if (!ehMesAtual()) {
-          <button type="button" class="link-btn" (click)="irParaMesAtual()">Mês atual</button>
-        }
-      </div>
-      <div class="legenda">
-        <span><span class="icon sm i-star gold" aria-hidden="true"></span>Solenidade</span>
-        <span><span class="dot-pico" aria-hidden="true"></span>Horário de pico</span>
-        <span>Números = postos</span>
-      </div>
-    </header>
-
-    @if (erro()) {
-      <div class="estado note-banner note-red" role="alert">
-        <span class="icon i-alert" aria-hidden="true"></span>
-        <span>{{ erro() }}</span>
-        <button type="button" class="link-btn" (click)="recarregar()">Tentar novamente</button>
-      </div>
-    } @else if (carregando()) {
-      <p class="estado" role="status">Carregando missas…</p>
-    } @else if (modo() === 'grade') {
-      <div class="mgrid-h" aria-hidden="true">
-        @for (d of diasSemana; track d) {
-          <div>{{ d }}</div>
-        }
-      </div>
-      <div class="mgrid">
-        @for (c of celulas(); track c.data) {
-          <div
-            class="mcell"
-            [class.blank]="c.dia === null"
-            [class.quiet]="c.dia !== null && !c.missas.length"
-            [class.today]="c.hoje"
-          >
-            @if (c.dia !== null) {
-              <div class="mcell-d num" [attr.aria-current]="c.hoje ? 'date' : null">
-                {{ c.dia }}
-              </div>
-              @for (m of c.missas; track m.id) {
-                <button
-                  type="button"
-                  class="mslot"
-                  [class.solene]="m.is_solene"
-                  [class.pico]="m.pico"
-                  [class.sel]="m.id === selecionadaId()"
-                  [attr.aria-pressed]="m.id === selecionadaId()"
-                  [attr.aria-label]="c.dia + ' de ' + nomeMes() + ', ' + rotuloSlot(m)"
-                  [title]="m.titulo + ' · ' + descricaoVagas(m)"
-                  (click)="selecionar(m)"
-                >
-                  <span class="num hora">{{ m.hora }}</span
-                  ><span class="mslot-f num">{{ m.postos }}</span>
-                </button>
-              }
-            }
-          </div>
-        }
-      </div>
-    } @else {
-      <div class="semanas">
-        @for (s of semanas(); track s.titulo) {
-          <section class="semana" [attr.aria-label]="s.titulo + ', ' + s.intervalo">
-            <header class="semana-hd">
-              <h3>{{ s.titulo }}</h3>
-              <span class="num">{{ s.intervalo }}</span>
-            </header>
-            <ul>
-              @for (m of s.missas; track m.id) {
-                <li>
-                  <button
-                    type="button"
-                    class="linha"
-                    [class.solene]="m.is_solene"
-                    [class.sel]="m.id === selecionadaId()"
-                    [attr.aria-pressed]="m.id === selecionadaId()"
-                    (click)="selecionar(m)"
-                  >
-                    <span class="data">
-                      <span class="dia num">{{ m.dia }}</span>
-                      <span class="dsem">{{ diasSemana[m.diaSemana] }}</span>
-                    </span>
-                    <span class="info">
-                      <span class="hora num">{{ m.hora }}</span>
-                      <span class="titulo">{{ m.titulo }}</span>
-                      <span class="tags">
-                        @if (m.is_solene) {
-                          <span class="badge badge-gold"
-                            ><span class="icon sm i-star" aria-hidden="true"></span>Solenidade</span
-                          >
-                        }
-                        @if (m.pico) {
-                          <span class="badge badge-navy">Horário de pico</span>
-                        }
-                      </span>
-                    </span>
-                    <span class="vagas">
-                      <span class="num"
-                        ><b>{{ m.vagas.coroinhas }}</b> coroinhas</span
-                      >
-                      <span class="num"
-                        ><b>{{ m.vagas.acolitos }}</b> acólitos</span
-                      >
-                    </span>
-                  </button>
-                </li>
-              }
-            </ul>
-          </section>
-        } @empty {
-          <p class="estado">Nenhuma celebração cadastrada para {{ nomeMes() }}.</p>
-        }
-      </div>
-    }
-  </section>
-
-  <aside class="panel detalhe" aria-labelledby="detalhe-titulo">
-    @if (selecionada(); as m) {
-      <header class="panel-hd">
-        <h2 id="detalhe-titulo" class="mes">{{ m.titulo }}</h2>
-        <button type="button" class="icon-btn" aria-label="Fechar detalhe" (click)="selecionar(m)">
-          <span class="icon i-x" aria-hidden="true"></span>
-        </button>
-      </header>
-      <div class="detalhe-bd">
-        <p class="quando num">
-          <span class="icon i-clock" aria-hidden="true"></span>{{ dataPorExtenso(m) }} ·
-          {{ m.hora }}
-        </p>
-        @if (m.is_solene || m.pico) {
-          <div class="tags">
-            @if (m.is_solene) {
-              <span class="badge badge-gold"
-                ><span class="icon sm i-star" aria-hidden="true"></span>Solenidade</span
-              >
-            }
-            @if (m.pico) {
-              <span class="badge badge-navy">Horário de pico</span>
-            }
-          </div>
-        }
-        <h3 class="sub">Vagas requeridas por pastoral</h3>
-        <dl class="pastorais">
-          <div>
-            <dt>Coroinhas</dt>
-            <dd class="num">{{ m.vagas.coroinhas }}</dd>
-          </div>
-          <div>
-            <dt>Acólitos</dt>
-            <dd class="num">{{ m.vagas.acolitos }}</dd>
-          </div>
-          <div class="total">
-            <dt>Total de postos</dt>
-            <dd class="num">{{ m.postos }}</dd>
-          </div>
-        </dl>
-        <div class="ocupacao">
-          <div class="ocupacao-l">
-            <span>Escalados</span><span class="num">{{ m.total_escalados }}/{{ m.postos }}</span>
-          </div>
-          <div
-            class="hbar"
-            role="progressbar"
-            aria-label="Postos escalados"
-            [attr.aria-valuenow]="m.total_escalados"
-            aria-valuemin="0"
-            [attr.aria-valuemax]="m.postos"
-          >
-            <span
-              [class.atencao]="m.total_escalados < m.postos"
-              [style.width.%]="ocupacao(m)"
-            ></span>
-          </div>
-        </div>
-      </div>
-    } @else {
-      <header class="panel-hd"><h2 id="detalhe-titulo" class="mes">Resumo do mês</h2></header>
-      <dl class="pastorais detalhe-bd">
-        <div>
-          <dt>Celebrações</dt>
-          <dd class="num">{{ missas().length }}</dd>
-        </div>
-        <div>
-          <dt>Solenidades</dt>
-          <dd class="num">{{ totalSolenes() }}</dd>
-        </div>
-        <div>
-          <dt>Postos no mês</dt>
-          <dd class="num">{{ totalPostos() }}</dd>
-        </div>
-        @if (horariosPico().length) {
-          <div>
-            <dt>Horário de pico</dt>
-            <dd class="num">{{ horariosPico().join(', ') }}</dd>
-          </div>
-        }
-      </dl>
-      <p class="dica">Selecione uma celebração para ver as vagas por pastoral.</p>
-    }
-  </aside>
-</div>
+<nav class="calendario-secoes" aria-label="Visualizações do calendário">
+  <button
+    type="button"
+    class="btn btn-sm"
+    [class.btn-primary]="secao() === 'gestao'"
+    [attr.aria-pressed]="secao() === 'gestao'"
+    aria-controls="gestao-calendario"
+    (click)="secao.set('gestao')"
+  >
+    Gestão do calendário
+  </button>
+  <button
+    type="button"
+    class="btn btn-sm"
+    [class.btn-primary]="secao() === 'missas'"
+    [attr.aria-pressed]="secao() === 'missas'"
+    aria-controls="consulta-missas"
+    (click)="abrirMissas()"
+  >
+    Missas e vagas
+  </button>
+</nav>
+<!-- Preserva o formulário e a consulta ao alternar entre as seções. -->
+<section id="gestao-calendario" aria-label="Gestão do calendário" [hidden]="secao() !== 'gestao'">
+  <app-gestao-calendario />
+</section>
+<section id="consulta-missas" aria-label="Missas e vagas" [hidden]="secao() !== 'missas'">
+  @if (consultaAberta()) {
+    <app-consulta-missas />
+  }
+</section>
