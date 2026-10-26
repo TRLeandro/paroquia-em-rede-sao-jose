@@ -5,8 +5,16 @@ import {
   MEMBER_EDITOR_ROLES,
   PROFILE_MANAGER_ROLES,
 } from './core/auth/permissions';
-import { Routes } from '@angular/router';
+import { Routes, UrlMatcher } from '@angular/router';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
+
+// Um único registro de rota preserva o formulário ao passar de criação para edição.
+export const missaUltimaHoraMatcher: UrlMatcher = (segments) => {
+  if (segments[0]?.path !== 'missa-ultima-hora' || segments.length > 2) return null;
+  return segments[1]
+    ? { consumed: segments, posParams: { id: segments[1] } }
+    : { consumed: segments };
+};
 
 export const routes: Routes = [
   {
@@ -101,6 +109,15 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/calendario/calendario').then((m) => m.CalendarioComponent),
         data: { breadcrumb: 'Calendário litúrgico', roles: ADMINISTRATIVE_ROLES },
+      },
+      {
+        matcher: missaUltimaHoraMatcher,
+        canActivate: [roleGuard],
+        data: { breadcrumb: 'Missa de última hora', roles: MANAGER_ROLES },
+        loadComponent: () =>
+          import('./features/missa-ultima-hora/missa-ultima-hora').then(
+            (m) => m.MissaUltimaHoraComponent,
+          ),
       },
       {
         path: 'homologacao',

@@ -207,14 +207,22 @@
 ---
 
 ### Issue #S2-FE-03: [Frontend] Formulário de Missa Manual/Esporádica e Modal de Convocação Rápida de Última Hora
-- **Responsável:** Equipe Frontend
-- **Casos de Uso:** U.C 4.2, U.C 4.3, U.C 4.5, U.C 4.6
-- **Contexto:** Tela/Modal para adicionar uma nova missa avulsa e interface simplificada para o Pároco convocar membros diretamente em missas de última hora.
-- **Checklist de Tarefas:**
-  - [ ] Modal de cadastro de missa: Título, Data/Hora, Quantidade de vagas (Coroinhas/Acólitos), Solenidade (Sim/Não).
-  - [ ] Seletor rápido de membros para convocação direta em missas de última hora (com autocomplete e indicação se o membro já tem número confirmado).
-  - [ ] Campo para mensagem personalizada de urgência.
-  - [ ] Confirmação de exclusão com alerta de impacto.
-- **Critérios de Aceite:**
-  - Formulário valida data no futuro e quantidade positiva de vagas.
-  - Pároco visualiza lista de membros habilitados para seleção múltipla e envio.
+
+- **Casos de Uso:** UC4.2, UC4.3, UC4.5 e UC4.6.
+- **Escopo revisado — decisão do mantenedor em 25/10/2026:** página própria de cadastro, edição e convocação, seguindo a composição do protótipo; exclusão com confirmação. Solenidade e vagas por pastoral substituem categoria e total editável de servidores. A decisão substitui o modal do checklist original.
+- **Permissões:** Pároco ou Administrador, inclusive perfis combinados; Coordenador mantém apenas a consulta de missas.
+- **Fluxo:** cadastro isolado ou seguido de convocação direta; mensagem opcional de urgência; seleção por vagas de Coroinhas/Acólitos, sem exigir disponibilidade prévia. Após falha no envio, preservar cadastro e seleção. Envios são explicitamente simulados no mock.
+- **Proteções:** datas futuras, título obrigatório, vagas inteiras não negativas com total positivo; calendário do mês existente. Bloquear exclusão com escalados ou após realização, horário de escala publicada e mudanças de vagas que exijam notificar escalados; impedir vagas abaixo da ocupação.
+- **Dados:** mock compartilhado entre consulta e formulário, com edições, exclusões e alocações em memória. Gestão de celebrações do calendário permanece independente. HTTP preparado, com capacidades pendentes desabilitadas e sem fallback para mock.
+- **Referência de contrato e limites:** [Missas manuais e convocação](../contracts/missas-manuais.md), incluindo divergência do teste antigo que proíbe convocação por Admin e dependências futuras de backend.
+
+**Critérios de aceite frontend:**
+
+- Validar campos obrigatórios, data/hora futura e vagas por pastoral.
+- Pároco e Admin criam, editam, excluem quando permitido e convocam com feedback individual no mock explícito.
+- Cadastro bem-sucedido não é repetido quando a convocação falha; não repetir automaticamente envios com resultado incerto.
+- Exibir missas esporádicas na consulta e atualizar os totais após operações bem-sucedidas.
+- Seguir tokens e composição do protótipo em desktop e celular, com busca, foco, teclado e mensagens acessíveis.
+- No HTTP, informar indisponibilidade das capacidades pendentes sem chamadas inventadas, gravação fictícia ou fallback.
+
+A validação frontend não comprova persistência real, fila, autorização no servidor ou entrega de WhatsApp. Checklists de planejamento não substituem execução dos testes.

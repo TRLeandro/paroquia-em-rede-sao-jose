@@ -26,6 +26,7 @@ it.each([SidebarComponent, BottomNavComponent, DashboardComponent, Configuracoes
     );
     expect(paths).not.toContain('/homologacao');
     expect(paths).not.toContain('/perfis');
+    expect(paths).not.toContain('/missa-ultima-hora');
   },
 );
 it('navbar mostra identidade e aciona logout', () => {

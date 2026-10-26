@@ -1,3 +1,6 @@
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { hasRole, MANAGER_ROLES } from '../../core/auth/permissions';
 import { Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -36,17 +39,27 @@ function modoSalvo(): Modo {
 @Component({
   selector: 'app-consulta-missas',
   standalone: true,
-  imports: [PageHeaderComponent],
+  imports: [PageHeaderComponent, RouterLink],
   templateUrl: './consulta-missas.html',
   styleUrl: './consulta-missas.css',
 })
 export class ConsultaMissasComponent {
-  private readonly service = inject(MissaService);
+  readonly service = inject(MissaService);
+  private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly dataInicial = this.route?.snapshot.queryParamMap.get('data');
+  private readonly consultaInicial =
+    this.dataInicial && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(this.dataInicial)
+      ? this.dataInicial
+      : null;
+  readonly podeGerenciar = computed(() => hasRole(this.auth.currentUser(), MANAGER_ROLES));
   readonly diasSemana = DIAS_SEMANA;
   readonly hoje = dataLocal(new Date()).data;
-  readonly mes = signal<Mes>(mesDe(this.hoje));
+  readonly mes = signal<Mes>(mesDe(this.consultaInicial ?? this.hoje));
   readonly modo = signal<Modo>(modoSalvo());
-  readonly selecionadaId = signal<number | null>(null);
+  readonly selecionadaId = signal<number | null>(
+    Number(this.route?.snapshot.queryParamMap.get('missa')) || null,
+  );
   private readonly recarga = signal(0);
 
   private readonly carga = signal<Carga>({ estado: 'carregando' });
@@ -143,6 +156,7 @@ export class ConsultaMissasComponent {
     return [
       `${m.hora}, ${m.titulo}`,
       m.is_solene ? 'solenidade' : '',
+      m.esporadica ? 'missa esporádica, fora do calendário' : '',
       m.pico ? 'horário de pico' : '',
       `${m.postos} postos: ${this.descricaoVagas(m)}`,
     ]

@@ -51,7 +51,7 @@ describe('SidebarComponent', () => {
   it('renders future screens as unavailable without navigation links', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const unavailable = compiled.querySelectorAll('[aria-disabled="true"]');
-    expect(unavailable.length).toBe(2);
+    expect(unavailable.length).toBe(1);
     unavailable.forEach((item) => {
       expect(item.hasAttribute('href')).toBe(false);
       expect(item.querySelector('a')).toBeNull();

@@ -21,7 +21,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortLabel: 'Última hora',
     icon: 'zap',
     route: '/missa-ultima-hora',
-    unavailable: true,
   },
   {
     label: 'Relatórios',

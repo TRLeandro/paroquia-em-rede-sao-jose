@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
@@ -35,6 +36,7 @@ describe('ConsultaMissasComponent', () => {
     TestBed.configureTestingModule({
       imports: [ConsultaMissasComponent],
       providers: [
+        provideRouter([]),
         { provide: AuthService, useValue: authMembros(['COORDENADOR']) },
         {
           provide: MISSA_BACKEND,

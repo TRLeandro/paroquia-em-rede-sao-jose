@@ -642,3 +642,33 @@ test('calendário HTTP preserva indisponibilidade de celebrações e homologa ap
   expect(homologacoes).toBe(1);
   expect(chamadas).toBe(2);
 });
+
+test('missa manual HTTP informa capacidades indisponíveis sem gravar nem carregar candidatos fictícios', async ({
+  page,
+}) => {
+  const state = await backend(page);
+  await login(page, '/missa-ultima-hora');
+  await expect(
+    page.getByRole('heading', { name: 'Missa de última hora', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Cadastro, edição e convocação ainda não disponíveis na API.', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cadastrar missa', exact: true })).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Cadastrar missa e convocar 0', exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('group', { name: 'Membros para convocação' }).getByRole('checkbox'),
+  ).toHaveCount(0);
+  await expect(page.getByText('Ambiente de demonstração:', { exact: false })).toHaveCount(0);
+  await page.goto('/missa-ultima-hora/123');
+  await expect(
+    page.getByText('Cadastro, edição e convocação ainda não disponíveis na API.', { exact: false }),
+  ).toBeVisible();
+  expect(
+    state.requests.filter(
+      (r) => r.path.startsWith('/api/missas/') || r.path.startsWith('/api/membros/'),
+    ),
+  ).toHaveLength(0);
+});

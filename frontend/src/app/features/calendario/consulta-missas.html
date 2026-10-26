@@ -1,4 +1,7 @@
 <app-page-header [title]="'Calendário de ' + nomeMes()" [subtitle]="subtitulo()">
+  @if (podeGerenciar()) {
+    <a page-actions class="button-primary" routerLink="/missa-ultima-hora">Nova missa manual</a>
+  }
   <div page-actions class="modo" role="group" aria-label="Modo de visualização">
     <button
       type="button"
@@ -72,6 +75,7 @@
                   type="button"
                   class="mslot"
                   [class.solene]="m.is_solene"
+                  [class.esporadica]="m.esporadica"
                   [class.pico]="m.pico"
                   [class.sel]="m.id === selecionadaId()"
                   [attr.aria-pressed]="m.id === selecionadaId()"
@@ -102,6 +106,7 @@
                     type="button"
                     class="linha"
                     [class.solene]="m.is_solene"
+                    [class.esporadica]="m.esporadica"
                     [class.sel]="m.id === selecionadaId()"
                     [attr.aria-pressed]="m.id === selecionadaId()"
                     (click)="selecionar(m)"
@@ -114,6 +119,9 @@
                       <span class="hora num">{{ m.hora }}</span>
                       <span class="titulo">{{ m.titulo }}</span>
                       <span class="tags">
+                        @if (m.esporadica) {
+                          <span class="badge badge-gold">Esporádica</span>
+                        }
                         @if (m.is_solene) {
                           <span class="badge badge-gold"
                             ><span class="icon sm i-star" aria-hidden="true"></span>Solenidade</span
@@ -157,8 +165,11 @@
           <span class="icon i-clock" aria-hidden="true"></span>{{ dataPorExtenso(m) }} ·
           {{ m.hora }}
         </p>
-        @if (m.is_solene || m.pico) {
+        @if (m.is_solene || m.pico || m.esporadica) {
           <div class="tags">
+            @if (m.esporadica) {
+              <span class="badge badge-gold">Esporádica · Fora do calendário</span>
+            }
             @if (m.is_solene) {
               <span class="badge badge-gold"
                 ><span class="icon sm i-star" aria-hidden="true"></span>Solenidade</span
@@ -168,6 +179,18 @@
               <span class="badge badge-navy">Horário de pico</span>
             }
           </div>
+        }
+        @if (m.esporadica) {
+          <p class="note-banner note-gold">Celebração cadastrada fora da grade regular.</p>
+        }
+        @if (podeGerenciar()) {
+          @if (service.capacidades?.detalhe) {
+            <a class="button-primary" [routerLink]="['/missa-ultima-hora', m.id]"
+              >Editar / convocar</a
+            >
+          } @else {
+            <p class="dica">Gestão individual ainda indisponível na API.</p>
+          }
         }
         <h3 class="sub">Vagas requeridas por pastoral</h3>
         <dl class="pastorais">
