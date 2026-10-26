@@ -75,6 +75,8 @@ incerto de envio bloqueia repetição até verificação externa.
 O provider de mock mantém missas, alterações, exclusões e alocações em memória
 na mesma instância usada pela consulta e pelo formulário. Recarregar a aplicação
 restaura as fixtures; um ID criado nessa sessão pode deixar de existir após reload.
+As missas regulares de demonstração também são inicializadas ao abrir sua rota
+de edição diretamente, sem depender da consulta mensal anterior.
 Candidatos refletem os cadastros do mock de membros, inclusive homologações e
 inativações feitas durante a sessão. Histórico de serviço tem uma base fictícia,
 acrescida das alocações locais do mês; conflitos consideram essas alocações.

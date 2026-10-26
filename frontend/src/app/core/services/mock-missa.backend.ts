@@ -102,45 +102,51 @@ export class MockMissaBackend implements MissaBackend {
       total_escalados: m.escalados.length,
     };
   }
+  private inicializarPeriodo(filtro: FiltroMissas) {
+    const anoInicio = Number(filtro.data_inicio.slice(0, 4));
+    const anoFim = Number(filtro.data_fim.slice(0, 4));
+    return forkJoin(
+      Array.from({ length: anoFim - anoInicio + 1 }, (_, i) =>
+        this.calendarios.listar(anoInicio + i),
+      ),
+    ).pipe(
+      map((anos) => {
+        const calendarios = anos.flat();
+        // Gera cada mês apenas uma vez: uma exclusão não reaparece na próxima consulta.
+        const cursor = new Date(`${filtro.data_inicio.slice(0, 7)}-01T12:00:00Z`);
+        const fim = new Date(`${filtro.data_fim}T12:00:00Z`);
+        for (; cursor <= fim; cursor.setUTCMonth(cursor.getUTCMonth() + 1)) {
+          const prefixo = cursor.toISOString().slice(0, 7);
+          if (this.mesesGerados.has(prefixo)) continue;
+          const ultimo = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 0));
+          const calendario = calendarios.find(
+            (c) => c.ano === cursor.getUTCFullYear() && c.mes === cursor.getUTCMonth() + 1,
+          );
+          for (const m of missasMock(`${prefixo}-01`, ultimo.toISOString().slice(0, 10))) {
+            this.registros.set(m.id, {
+              id: m.id,
+              calendario_id: calendario?.id ?? 0,
+              data_hora: m.data_hora,
+              titulo: m.titulo,
+              is_solene: m.is_solene,
+              esporadica: false,
+              vagas_coroinhas: m.vagas.coroinhas,
+              vagas_acolitos: m.vagas.acolitos,
+              escalados: [],
+              escala_publicada: false,
+            });
+          }
+          this.mesesGerados.add(prefixo);
+        }
+      }),
+    );
+  }
   listar(filtro: FiltroMissas) {
     return defer(() => {
       this.autorizar(false);
-      const anoInicio = Number(filtro.data_inicio.slice(0, 4));
-      const anoFim = Number(filtro.data_fim.slice(0, 4));
-      return forkJoin(
-        Array.from({ length: anoFim - anoInicio + 1 }, (_, i) =>
-          this.calendarios.listar(anoInicio + i),
-        ),
-      ).pipe(
-        map((anos) => {
-          const calendarios = anos.flat();
-          // Gera cada mês apenas uma vez: uma exclusão não reaparece na próxima consulta.
-          const cursor = new Date(`${filtro.data_inicio.slice(0, 7)}-01T12:00:00Z`);
-          const fim = new Date(`${filtro.data_fim}T12:00:00Z`);
-          for (; cursor <= fim; cursor.setUTCMonth(cursor.getUTCMonth() + 1)) {
-            const prefixo = cursor.toISOString().slice(0, 7);
-            if (this.mesesGerados.has(prefixo)) continue;
-            const ultimo = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 0));
-            const calendario = calendarios.find(
-              (c) => c.ano === cursor.getUTCFullYear() && c.mes === cursor.getUTCMonth() + 1,
-            );
-            for (const m of missasMock(`${prefixo}-01`, ultimo.toISOString().slice(0, 10))) {
-              this.registros.set(m.id, {
-                id: m.id,
-                calendario_id: calendario?.id ?? 0,
-                data_hora: m.data_hora,
-                titulo: m.titulo,
-                is_solene: m.is_solene,
-                esporadica: false,
-                vagas_coroinhas: m.vagas.coroinhas,
-                vagas_acolitos: m.vagas.acolitos,
-                escalados: [],
-                escala_publicada: false,
-              });
-            }
-            this.mesesGerados.add(prefixo);
-          }
-          return [...this.registros.values()]
+      return this.inicializarPeriodo(filtro).pipe(
+        map(() =>
+          [...this.registros.values()]
             .filter((m) => {
               const data = m.data_hora.slice(0, 10);
               return (
@@ -150,15 +156,26 @@ export class MockMissaBackend implements MissaBackend {
               );
             })
             .map((m) => this.resumo(m))
-            .sort((a, b) => Date.parse(a.data_hora) - Date.parse(b.data_hora) || a.id - b.id);
-        }),
+            .sort((a, b) => Date.parse(a.data_hora) - Date.parse(b.data_hora) || a.id - b.id),
+        ),
       );
     });
   }
   obter(id: number) {
     return defer(() => {
       this.autorizar();
-      return of(structuredClone(this.encontrar(id)));
+      if (this.registros.has(id)) return of(structuredClone(this.encontrar(id)));
+      // Apenas IDs das fixtures regulares codificam AAAAMMDD + índice.
+      // Cadastros temporários não são reconstruídos depois de recarregar a aplicação.
+      const partes = /^(\d{4})(\d{2})(\d{2})\d$/.exec(String(id));
+      if (!partes) return of(structuredClone(this.encontrar(id)));
+      const data = `${partes[1]}-${partes[2]}-${partes[3]}`;
+      const dia = new Date(`${data}T12:00:00Z`);
+      if (!Number.isFinite(dia.getTime()) || dia.toISOString().slice(0, 10) !== data)
+        return of(structuredClone(this.encontrar(id)));
+      return this.inicializarPeriodo({ data_inicio: data, data_fim: data }).pipe(
+        map(() => structuredClone(this.encontrar(id))),
+      );
     });
   }
   private validar(dados: MissaEscrita) {

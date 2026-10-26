@@ -112,3 +112,28 @@ test('missa manual: Coordenador não vê atalhos e não acessa rotas de gestão'
   await page.getByRole('button', { name: 'Missas e vagas', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Nova missa manual', exact: true })).toHaveCount(0);
 });
+
+for (const width of [390, 1440]) {
+  test(`missa regular: acesso direto e recarga da edição em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await entrar(page);
+    await page.goto('/missa-ultima-hora/202611030');
+    const titulo = page.getByLabel(/^Título litúrgico/);
+    await expect(titulo).toHaveValue('Missa Semanal');
+    await expect(page.getByLabel(/^Data/)).toHaveValue('2026-11-03');
+    await expect(page.getByLabel(/^Horário/)).toHaveValue('19:30');
+    await expect(
+      page.getByRole('button', { name: 'Salvar alterações', exact: true }),
+    ).toBeEnabled();
+    await page.reload();
+    await expect(titulo).toHaveValue('Missa Semanal');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await titulo.fill('Missa regular alterada');
+    await page.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+    await expect(page.getByText('Missa salva com sucesso.', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Voltar às missas', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Missa regular alterada', exact: true }),
+    ).toBeVisible();
+  });
+}

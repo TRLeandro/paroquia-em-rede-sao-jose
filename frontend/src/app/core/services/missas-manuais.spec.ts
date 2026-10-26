@@ -100,6 +100,29 @@ describe('Missas manuais — regras e mock compartilhado', () => {
     expect(recarregadas.some((m) => [criada.id, regulares[0].id].includes(m.id))).toBe(false);
   });
 
+  it('abre uma fixture regular sem consulta prévia e preserva edição e exclusão na sessão', async () => {
+    const id = 202611030;
+    const missa = await firstValueFrom(service.obter(id));
+    expect(missa).toMatchObject({
+      id,
+      calendario_id: 3,
+      titulo: 'Missa Semanal',
+      esporadica: false,
+    });
+    await firstValueFrom(service.atualizar(id, { ...missa, titulo: 'Regular alterada' }));
+    await firstValueFrom(service.listar(periodo));
+    expect((await firstValueFrom(service.obter(id))).titulo).toBe('Regular alterada');
+    await firstValueFrom(service.excluir(id));
+    await expect(firstValueFrom(service.obter(id))).rejects.toMatchObject({ status: 404 });
+    expect((await firstValueFrom(service.listar(periodo))).some((m) => m.id === id)).toBe(false);
+  });
+
+  it('mantém 404 para IDs inexistentes sem inventar fixtures ou cadastros temporários', async () => {
+    for (const id of [202611029, 202611310, 202613010, 1_000_000_000]) {
+      await expect(firstValueFrom(service.obter(id))).rejects.toMatchObject({ status: 404 });
+    }
+  });
+
   it('consulta os membros atuais: aprovação, inatividade e telefone do responsável', async () => {
     let cs = await firstValueFrom(service.candidatos({ data_hora: nova.data_hora }));
     expect(cs.find((c) => c.membro_id === 2)).toMatchObject({
