@@ -1,4 +1,5 @@
-import { Component, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
 import { GestaoCalendarioComponent } from './gestao-calendario';
 import { ConsultaMissasComponent } from './consulta-missas';
 
@@ -10,8 +11,10 @@ import { ConsultaMissasComponent } from './consulta-missas';
   styleUrl: './calendario.css',
 })
 export class CalendarioComponent {
-  readonly secao = signal<'gestao' | 'missas'>('gestao');
-  readonly consultaAberta = signal(false);
+  private readonly consultaInicial =
+    inject(ActivatedRoute).snapshot.queryParamMap.get('secao') === 'missas';
+  readonly secao = signal<'gestao' | 'missas'>(this.consultaInicial ? 'missas' : 'gestao');
+  readonly consultaAberta = signal(this.consultaInicial);
 
   abrirMissas() {
     this.consultaAberta.set(true);
