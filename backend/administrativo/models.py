@@ -7,6 +7,7 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 class ConflitoDeVersao(Exception):
@@ -231,66 +232,114 @@ class Usuario(DefaultEntity, AbstractBaseUser, PermissionsMixin):
 
 
 class StatusCalendario(models.TextChoices):
-    RASCUNHO = "RASCUNHO", "Rascunho"
-    PENDENTE_APROVACAO = "PENDENTE_APROVACAO", "Pendente aprovação"
-    PUBLICADO = "PUBLICADO", "Publicado"
+    EM_ELABORACAO = "EM_ELABORACAO", "Em elaboração"
+    AGUARDANDO_PAROCO = "AGUARDANDO_PAROCO", "Aguardando pároco"
+    HOMOLOGADO = "HOMOLOGADO", "Homologado"
     CANCELADO = "CANCELADO", "Cancelado"
 
 
-class CalendarioLiturgico(DefaultEntity):
-    ano = models.PositiveSmallIntegerField("ano")
-    mes = models.PositiveSmallIntegerField("mês")
-    descricao = models.TextField("descrição", blank=True, default="")
-    status = models.CharField(
-        "status",
-        max_length=20,
-        choices=StatusCalendario.choices,
-        default=StatusCalendario.RASCUNHO,
-    )
-    criado_por = models.ForeignKey(
-        Usuario,
-        verbose_name="criado por",
-        on_delete=models.SET_NULL,
-        related_name="calendarios_criados",
-        null=True,
-        blank=True,
-    )
-    aprovado_por = models.ForeignKey(
-        Usuario,
-        verbose_name="aprovado por",
-        on_delete=models.SET_NULL,
-        related_name="calendarios_aprovados",
-        null=True,
-        blank=True,
-    )
-    aprovado_em = models.DateTimeField("aprovado em", null=True, blank=True)
+class StatusEscala(models.TextChoices):
+    RASCUNHO = "RASCUNHO", "Rascunho"
+    EM_COLETA = "EM_COLETA", "Em coleta"
+    EM_MONTAGEM = "EM_MONTAGEM", "Em montagem"
+    AGUARDANDO_PAROCO = "AGUARDANDO_PAROCO", "Aguardando pároco"
+    PUBLICADA = "PUBLICADA", "Publicada"
+    CANCELADA = "CANCELADA", "Cancelada"
+
+
+class TipoMissa(models.TextChoices):
+    DOMINICAL = "DOMINICAL", "Dominical"
+    COMUM = "COMUM", "Comum"
+    SOLENE = "SOLENE", "Solene"
+
+
+class CorLiturgica(models.TextChoices):
+    VERDE = "VERDE", "Verde"
+    BRANCO = "BRANCO", "Branco"
+    VERMELHO = "VERMELHO", "Vermelho"
+    ROXO = "ROXO", "Roxo"
+    ROSA = "ROSA", "Rosa"
+
+
+class EscalaMes(DefaultEntity):
+    ano = models.PositiveSmallIntegerField()
+    mes = models.PositiveSmallIntegerField()
+    status_calendario = models.CharField(max_length=20, choices=StatusCalendario.choices, default=StatusCalendario.EM_ELABORACAO)
+    status_escala = models.CharField(max_length=20, choices=StatusEscala.choices, default=StatusEscala.RASCUNHO)
+    inicio_coleta = models.DateTimeField(null=True, blank=True)
+    fim_coleta = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        verbose_name = "calendário litúrgico"
-        verbose_name_plural = "calendários litúrgicos"
         ordering = ["ano", "mes"]
         constraints = [
             models.UniqueConstraint(fields=["ano", "mes"], name="uniq_calendario_ano_mes"),
-            models.CheckConstraint(
-                condition=Q(mes__gte=1) & Q(mes__lte=12),
-                name="calendario_mes_valido",
-            ),
+            models.CheckConstraint(condition=Q(mes__gte=1, mes__lte=12), name="calendario_mes_valido"),
         ]
 
-    def __str__(self):
-        return f"{self.mes:02d}/{self.ano}"
 
-
-class Missa(models.Model):
-    calendario = models.ForeignKey(CalendarioLiturgico, on_delete=models.CASCADE, related_name="missas")
-    data_hora = models.DateTimeField("data e hora")
-    titulo = models.CharField("título", max_length=150, default="Missa")
-    vagas_coroinhas = models.PositiveIntegerField("vagas coroinhas", default=0)
-    vagas_acolitos = models.PositiveIntegerField("vagas acólitos", default=0)
-    esporadica = models.BooleanField("esporádica", default=False)
-    is_solene = models.BooleanField("é solene", default=False)
+class CelebracaoBase(DefaultEntity):
+    nome = models.CharField(max_length=150, default="Missa")
+    cor_liturgica = models.CharField(max_length=8, choices=CorLiturgica.choices, default=CorLiturgica.VERDE)
+    tipo_missa = models.CharField(max_length=10, choices=TipoMissa.choices, default=TipoMissa.COMUM)
 
     class Meta:
-        verbose_name = "missa"
-        verbose_name_plural = "missas"
-        ordering = ["data_hora"]
+        abstract = True
+
+
+class Missa(CelebracaoBase):
+    escala_mes = models.ForeignKey(EscalaMes, on_delete=models.CASCADE, related_name="missas")
+    data = models.DateTimeField()
+
+    class Meta:
+        ordering = ["data", "pk"]
+
+
+class HorarioSemanal(CelebracaoBase):
+    dia_semana = models.PositiveSmallIntegerField()
+    hora = models.TimeField()
+
+    class Meta:
+        ordering = ["dia_semana", "hora", "pk"]
+        constraints = [models.CheckConstraint(condition=Q(dia_semana__lte=6), name="dia_semana_valido")]
+
+
+class ConfiguracaoTipoMissa(DefaultEntity):
+    pastoral = models.ForeignKey(Pastoral, on_delete=models.CASCADE, related_name="configuracoes")
+    tipo_missa = models.CharField(max_length=10, choices=TipoMissa.choices)
+    quantidade_membros_sugerida = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["pastoral", "tipo_missa"], name="uniq_config_pastoral_tipo")]
+
+
+class VagasPastoral(DefaultEntity):
+    missa = models.ForeignKey(Missa, on_delete=models.CASCADE, related_name="vagas", null=True, blank=True)
+    horario = models.ForeignKey(HorarioSemanal, on_delete=models.CASCADE, related_name="vagas", null=True, blank=True)
+    pastoral = models.ForeignKey(Pastoral, on_delete=models.PROTECT, related_name="vagas")
+    vagas = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(Q(missa__isnull=False, horario__isnull=True)
+                                              | Q(missa__isnull=True, horario__isnull=False)), name="vagas_um_destino"),
+            models.UniqueConstraint(fields=["missa", "pastoral"], name="uniq_vagas_missa_pastoral"),
+            models.UniqueConstraint(fields=["horario", "pastoral"], name="uniq_vagas_horario_pastoral"),
+        ]
+
+
+class Disponibilidade(DefaultEntity):
+    membro = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="disponibilidades")
+    missa = models.ForeignKey(Missa, on_delete=models.CASCADE, related_name="disponibilidades")
+    data_resposta = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["membro", "missa"], name="uniq_disponibilidade_membro_missa")]
+
+
+class Escalacao(DefaultEntity):
+    membro = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="escalacoes")
+    missa = models.ForeignKey(Missa, on_delete=models.CASCADE, related_name="escalacoes")
+    data_escalacao = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["membro", "missa"], name="uniq_escalacao_membro_missa")]

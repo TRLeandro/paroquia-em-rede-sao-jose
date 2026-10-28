@@ -109,6 +109,10 @@ class WhatsAppFalso:
         self.enviadas.append({"telefone": telefone, "texto": texto})
         return True
 
+    def enviar_documento(self, telefone, arquivo, nome, legenda):
+        self.enviadas.append({"telefone": telefone, "texto": legenda, "arquivo": arquivo, "nome": nome})
+        return True
+
     def telefones(self):
         return [m["telefone"] for m in self.enviadas]
 

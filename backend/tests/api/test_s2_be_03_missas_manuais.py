@@ -1,172 +1,119 @@
-"""#S2-BE-03 — CRUD de Missas Manuais e Missas Esporádicas de Última Hora com Convocação Direta.
-
-Contrato:
-  POST   /api/missas/  (Pároco ou Admin) {calendario_id, data_hora, titulo, is_solene, esporadica, vagas_coroinhas, vagas_acolitos}
-         -> 201 {id, titulo, esporadica}
-  PUT    /api/missas/{id}/      DELETE /api/missas/{id}/
-  POST   /api/missas/{id}/convocar-ultima-hora/  (Exclusivo Pároco) {membros_ids, mensagem_personalizada}
-         -> 200 {mensagem, convocados[{membro_id, nome, status_envio}]}
-Checklist:
-  - Missa de escala homologada não tem data alterada sem aviso prévio.
-  - Convocação cria escalações com convocacao_direta=True e aciona o WhatsApp.
-  - Exclusão de missa com membros escalados é restringida.
-  - Testes para convocação direta e regras de concorrência.
-Critérios de aceite:
-  - Missa esporádica criada com sucesso e identificada com a flag esporadica=true.
-  - Convocação direta associa os membros e agenda disparo de WhatsApp.
-"""
-
+"""S2-BE-03: missas e convocação direta do contrato MVP."""
 from freezegun import freeze_time
 
-from .. import fabricas as f
-from ..base import BaseAPITest, ComWhatsAppFalso, conflito, issue
-
-# Relógio fixo antes das missas dos testes (15/11/2026): sem isso, a partir dessa data a
-# validação de "data no futuro" (UC3.1-RN-20) passaria a recusar os cadastros e edições válidos.
-# 20/10/2026 09:00 em Palmas/São Paulo (UTC-3) = 12:00 UTC
-AGORA_UTC = "2026-10-20 12:00:00"
-
-NOVA = {
-    "data_hora": "2026-11-15T20:00:00-03:00", "titulo": "Missa de Sétimo Dia - Família Rocha",
-    "is_solene": False, "esporadica": True, "vagas_coroinhas": 2, "vagas_acolitos": 2,
-}
+from administrativo.models import Disponibilidade, Escalacao, Missa
+from administrativo.services.magic_link import gerar_token_ciencia
+from tests import fabricas as f
+from tests.base import BaseAPITest, ComWhatsAppFalso, issue
 
 
-@issue("s2-be-03", "uc4.2", "api")
-@freeze_time(AGORA_UTC)
-class CadastrarMissaTest(BaseAPITest):
+@issue("s2-be-03")
+@freeze_time("2026-10-20 12:00:00")
+class MissaTest(ComWhatsAppFalso, BaseAPITest):
     def setUp(self):
         super().setUp()
-        self.cal = f.calendario(status=f.CAL_PUBLICADO)
-        self.dados = {**NOVA, "calendario_id": self.cal.pk}
+        self.cal = f.calendario()
+        self.c = self.cliente(self.padre)
+        self.dados = {"escala_mes": self.cal.pk, "nome": "Missa avulsa", "data": "2026-11-15T20:00:00-03:00",
+                      "cor_liturgica": "BRANCO", "tipo_missa": "SOLENE",
+                      "vagas": [{"pastoral_id": self.cor.pk, "vagas": 2}]}
 
-    def test_padre_cria_missa_esporadica(self):
-        """Critério: missa esporádica criada com sucesso e com esporadica=true."""
-        r = self.cliente(self.padre).post("/api/missas/", self.dados, format="json")
+    def homologar(self):
+        self.cal.status_calendario = "HOMOLOGADO"
+        self.cal.save()
+
+    def test_crud(self):
+        r = self.c.post("/api/missas/", self.dados, format="json")
         self.assertStatus(r, 201)
-        self.assertCampos(r.data, "id", "titulo", "esporadica")
-        self.assertTrue(r.data["esporadica"])
+        self.assertEqual(set(r.data), {"id", "escala_mes", "nome", "data", "cor_liturgica", "tipo_missa", "vagas"})
+        self.assertEqual(r.data["vagas"], [{"pastoral_id": self.cor.pk, "pastoral_nome": "Coroinhas", "vagas": 2}])
+        url = f"/api/missas/{r.data['id']}/"
+        self.assertStatus(self.c.patch(url, {"nome": "Alterada", "vagas": [{"pastoral_id": self.aco.pk, "vagas": 3}]},
+                                       format="json"), 200)
+        self.assertEqual(Missa.objects.get().vagas.get().pastoral_id, self.aco.pk)
+        self.assertStatus(self.c.delete(url), 204)
 
-    @issue("uc4.2-rn-27")
+    def test_filtros(self):
+        self.c.post("/api/missas/", self.dados, format="json")
+        self.assertEqual(len(self.c.get("/api/missas/", {"escala_mes": self.cal.pk, "pastoral": self.cor.pk}).data), 1)
+        self.assertEqual(self.c.get("/api/missas/", {"pastoral": self.aco.pk}).data, [])
+
+    def test_validacoes(self):
+        for alteracao in ({"data": "2026-12-01T08:00:00-03:00"}, {"tipo_missa": "INVALIDO"},
+                          {"cor_liturgica": "AZUL"}, {"vagas": [{"pastoral_id": self.cor.pk, "vagas": -1}]},
+                          {"vagas": [{"pastoral_id": self.cor.pk, "vagas": 1}] * 2}):
+            self.assertStatus(self.c.post("/api/missas/", {**self.dados, **alteracao}, format="json"), 400)
+        self.assertFalse(Missa.objects.exists())
+
+    def test_campos_obrigatorios(self):
+        self.assertStatus(self.c.post("/api/missas/", {"escala_mes": self.cal.pk}), 400)
+
     def test_admin_cria(self):
         self.assertStatus(self.cliente(self.admin).post("/api/missas/", self.dados, format="json"), 201)
 
-    @issue("uc4.2-rn-27")
-    @conflito("Contrato S2-BE-03 diz 'POST /api/missas/ (Pároco ou Admin)'; o contexto da mesma issue diz "
-              "'O Pároco ou Coordenadores podem adicionar celebrações avulsas'.")
-    def test_coordenador_nao_cria(self):
-        self.assertProibido(self.cliente(self.coord).post("/api/missas/", self.dados, format="json"))
+    def test_coordenador_proibido(self):
+        m = f.missa(self.cal, f.quando(2026, 11, 1))
+        c = self.cliente(self.coord)
+        self.assertStatus(c.get("/api/missas/"), 403)
+        self.assertStatus(c.post("/api/missas/", self.dados, format="json"), 403)
+        self.assertStatus(c.patch(f"/api/missas/{m.pk}/", {"nome": "X"}), 403)
+        self.assertStatus(c.delete(f"/api/missas/{m.pk}/"), 403)
 
-    def test_campos_obrigatorios(self):
-        r = self.cliente(self.padre).post("/api/missas/", {"calendario_id": self.cal.pk}, format="json")
-        self.assertStatus(r, 400)
-        for campo in ("data_hora", "titulo"):
-            self.assertIn(campo, r.data)
+    def test_homologado_trava_crud(self):
+        m = f.missa(self.cal, f.quando(2026, 11, 1))
+        self.homologar()
+        for r in (self.c.post("/api/missas/", self.dados, format="json"),
+                  self.c.patch(f"/api/missas/{m.pk}/", {"nome": "X"}), self.c.delete(f"/api/missas/{m.pk}/")):
+            self.assertStatus(r, 409)
+            self.assertEqual(r.data["code"], "calendario_homologado")
 
-    def test_vagas_negativas(self):
-        r = self.cliente(self.padre).post("/api/missas/", {**self.dados, "vagas_coroinhas": -1}, format="json")
-        self.assertStatus(r, 400)
+    def test_nao_transfere_mes(self):
+        m = f.missa(self.cal, f.quando(2026, 11, 1))
+        outro = f.calendario(2026, 12)
+        self.assertStatus(self.c.patch(f"/api/missas/{m.pk}/", {"escala_mes": outro.pk}), 400)
 
-    @issue("uc3.1-rn-20")
-    def test_data_no_passado(self):
-        """UC3.1-RN-20 (e S2-FE-03 'valida data no futuro')."""
-        r = self.cliente(self.padre).post("/api/missas/", {**self.dados, "data_hora": "2020-01-01T10:00:00-03:00"},
-                                          format="json")
-        self.assertStatus(r, 400)
+    def test_ultima_hora_convoca_e_confirma_disponibilidade(self):
+        self.homologar()
+        membro = f.membro("Ana", self.cor)
+        r = self.c.post("/api/missas/ultima-hora/", {**self.dados, "membros": [membro.pk]}, format="json")
+        self.assertStatus(r, 201)
+        e = Escalacao.objects.get(membro=membro)
+        self.assertFalse(Disponibilidade.objects.exists())
+        self.assertEqual(len(self.whats.enviadas), 1)
+        token = gerar_token_ciencia(e)
+        url = f"/api/publico/ciencia/{token}/"
+        pub = self.cliente()
+        self.assertIsNone(pub.get(url).data["confirmado_em"])
+        primeira = pub.post(url)
+        self.assertIsNotNone(primeira.data["confirmado_em"])
+        self.assertEqual(pub.post(url).data, primeira.data)
+        self.assertEqual(Disponibilidade.objects.get().missa_id, r.data["id"])
+        ciencias = self.c.get(f"/api/missas/{e.missa_id}/ciencias/")
+        self.assertEqual(ciencias.data[0]["membro_id"], membro.pk)
+        self.assertIsNotNone(ciencias.data[0]["confirmado_em"])
 
+    def test_ultima_hora_admin_e_responsavel(self):
+        self.homologar()
+        menor = f.menor("Pedro", self.cor)
+        r = self.cliente(self.admin).post("/api/missas/ultima-hora/", {**self.dados, "membros": [menor.pk]}, format="json")
+        self.assertStatus(r, 201)
+        self.assertEqual(self.whats.telefones(), [menor.responsavel.telefone])
 
-@issue("s2-be-03", "uc4.3", "uc4.5", "api")
-@freeze_time(AGORA_UTC)
-class EditarExcluirMissaTest(BaseAPITest):
-    def setUp(self):
-        super().setUp()
-        self.cal = f.calendario(status=f.CAL_PUBLICADO)
-        self.missa = f.missa(self.cal, f.quando(2026, 11, 15, 20), titulo="Avulsa", esporadica=True)
-        self.url = f"/api/missas/{self.missa.pk}/"
-        self.dados = {**NOVA, "calendario_id": self.cal.pk}
+    def test_ultima_hora_coordenador_proibido(self):
+        self.assertStatus(self.cliente(self.coord).post("/api/missas/ultima-hora/", self.dados, format="json"), 403)
 
-    def test_put(self):
-        r = self.cliente(self.padre).put(self.url, {**self.dados, "titulo": "Missa Solene"}, format="json")
-        self.assertStatus(r, 200)
-        self.missa.refresh_from_db()
-        self.assertEqual(self.missa.titulo, "Missa Solene")
+    def test_ultima_hora_membro_invalido_reverte_tudo(self):
+        self.homologar()
+        for membro in (f.membro("Outra", self.aco), f.membro("Pendente", self.cor, status=f.PENDENTE),
+                       f.membro("Inativo", self.cor, ativo=False)):
+            self.assertStatus(self.c.post("/api/missas/ultima-hora/", {**self.dados, "membros": [membro.pk]}, format="json"), 400, 404)
+        self.assertFalse(Missa.objects.exists())
+        self.assertEqual(self.whats.enviadas, [])
 
-    def test_delete_sem_escalados(self):
-        self.assertStatus(self.cliente(self.padre).delete(self.url), 204)
+    def test_ultima_hora_lista_vazia(self):
+        self.homologar()
+        self.assertStatus(self.c.post("/api/missas/ultima-hora/", {**self.dados, "membros": []}, format="json"), 400)
 
-    def test_delete_com_membros_escalados_e_restrito(self):
-        """Checklist: restringir exclusão de missas com membros já escalados."""
-        f.escalacao(self.missa, f.membro("Pedro", self.cor))
-        self.assertStatus(self.cliente(self.padre).delete(self.url), 400, 409)
-        self.assertTrue(f.M("Missa").objects.filter(pk=self.missa.pk).exists())
-
-    @issue("uc4.3-rn-29")
-    def test_nao_muda_data_de_missa_de_escala_publicada_sem_aviso(self):
-        """Checklist: missa de escala homologada não pode ter a data alterada sem aviso prévio."""
-        f.escala(self.cal, self.cor, status=f.ESC_PUBLICADA)
-        f.escalacao(self.missa, f.membro("Pedro", self.cor))
-        r = self.cliente(self.padre).put(self.url, {**self.dados, "data_hora": "2026-11-16T20:00:00-03:00"},
-                                         format="json")
-        self.assertStatus(r, 400, 409)
-        self.missa.refresh_from_db()
-        self.assertEqual(self.missa.data_hora, f.quando(2026, 11, 15, 20))
-
-
-@issue("s2-be-03", "uc4.6", "api")
-@freeze_time(AGORA_UTC)
-class ConvocarUltimaHoraTest(ComWhatsAppFalso, BaseAPITest):
-    def setUp(self):
-        super().setUp()
-        cal = f.calendario(status=f.CAL_PUBLICADO)
-        self.missa = f.missa(cal, f.quando(2026, 11, 15, 20), esporadica=True)
-        self.p1 = f.membro("Pedro Henrique", self.cor, telefone="+5563999990010")
-        self.p2 = f.membro("João Victor", self.cor, telefone="+5563999990014")
-        self.url = f"/api/missas/{self.missa.pk}/convocar-ultima-hora/"
-        self.dados = {"membros_ids": [self.p1.pk, self.p2.pk],
-                      "mensagem_personalizada": "Urgente: convocação para missa de última hora amanhã às 20h."}
-
-    def test_padre_convoca(self):
-        r = self.cliente(self.padre).post(self.url, self.dados, format="json")
-        self.assertStatus(r, 200)
-        self.assertCampos(r.data, "mensagem", "convocados")
-        self.assertEqual(sorted(c["membro_id"] for c in r.data["convocados"]), sorted([self.p1.pk, self.p2.pk]))
-        self.assertCampos(r.data["convocados"][0], "membro_id", "nome", "status_envio")
-
-    def test_cria_escalacoes_com_convocacao_direta(self):
-        """Critério: a convocação direta associa os membros (checklist: convocacao_direta=True)."""
-        self.cliente(self.padre).post(self.url, self.dados, format="json")
-        escs = f.M("Escalacao").objects.filter(missa=self.missa)
-        self.assertEqual(sorted(e.membro_id for e in escs), sorted([self.p1.pk, self.p2.pk]))
-        self.assertTrue(all(e.convocacao_direta for e in escs))
-
-    def test_aciona_o_whatsapp(self):
-        """Critério: a convocação agenda o disparo de WhatsApp."""
-        self.cliente(self.padre).post(self.url, self.dados, format="json")
-        self.assertEqual(sorted(self.whats.telefones()), ["+5563999990010", "+5563999990014"])
-        self.assertIn("Urgente", self.whats.enviadas[0]["texto"])
-
-    @issue("uc4.6-rn-34")
-    def test_exclusivo_do_padre(self):
-        for u in (self.coord, self.admin):
-            self.assertProibido(self.cliente(u).post(self.url, self.dados, format="json"))
-        self.assertFalse(f.M("Escalacao").objects.filter(missa=self.missa).exists())
-
-    def test_lista_vazia(self):
-        self.assertStatus(self.cliente(self.padre).post(self.url, {"membros_ids": []}, format="json"), 400)
-
-    def test_membro_inexistente(self):
-        r = self.cliente(self.padre).post(self.url, {"membros_ids": [999999]}, format="json")
-        self.assertStatus(r, 400, 404)
-
-    def test_convocar_de_novo_nao_duplica(self):
-        """Checklist: regras de concorrência — o mesmo membro não entra duas vezes."""
-        c = self.cliente(self.padre)
-        c.post(self.url, {"membros_ids": [self.p1.pk]}, format="json")
-        c.post(self.url, {"membros_ids": [self.p1.pk]}, format="json")
-        self.assertEqual(f.M("Escalacao").objects.filter(missa=self.missa, membro=self.p1).count(), 1)
-
-    @issue("uc1.2-rn-03")
-    def test_nao_convoca_membro_pendente(self):
-        pendente = f.membro("Pendente", self.cor, status=f.PENDENTE)
-        r = self.cliente(self.padre).post(self.url, {"membros_ids": [pendente.pk]}, format="json")
-        self.assertStatus(r, 400)
+    def test_ultima_hora_exige_homologacao(self):
+        m = f.membro("Ana", self.cor)
+        self.assertStatus(self.c.post("/api/missas/ultima-hora/", {**self.dados, "membros": [m.pk]}, format="json"), 400)

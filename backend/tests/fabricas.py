@@ -16,9 +16,9 @@ from .interfaces import carregar
 ADMIN, PADRE, COORDENADOR = "ADMINISTRADOR", "PAROCO", "COORDENADOR"   # S1-BE-02 (enum Perfil do diagrama)
 PENDENTE, APROVADO, RECUSADO = "PENDENTE", "APROVADO", "RECUSADO"  # enum StatusAprovacao do diagrama
 CAL_RASCUNHO, CAL_PENDENTE, CAL_PUBLICADO, CAL_CANCELADO = (               # S2-BE-01
-    "RASCUNHO", "PENDENTE_APROVACAO", "PUBLICADO", "CANCELADO")
+    "EM_ELABORACAO", "AGUARDANDO_PAROCO", "HOMOLOGADO", "CANCELADO")
 ESC_RASCUNHO, ESC_PENDENTE, ESC_PUBLICADA, ESC_CANCELADA = (               # S3-BE-03
-    "RASCUNHO", "PENDENTE_HOMOLOGACAO", "PUBLICADA", "CANCELADA")
+    "EM_MONTAGEM", "AGUARDANDO_PAROCO", "PUBLICADA", "CANCELADA")
 AUTOMATICA, MANUAL, FORCADO = "AUTOMATICA", "MANUAL", "FORCADO"           # S3-BE-02
 MAGIC_LINK = "MAGIC_LINK"                                                   # S3-BE-01
 
@@ -76,36 +76,43 @@ def menor(nome, pastoral, status=APROVADO, ativo=True, telefone="+5563999990011"
 
 # ------------------------------------------------------------------ calendário e missas
 def calendario(ano=2026, mes=11, status=CAL_RASCUNHO, descricao=""):
-    return M("CalendarioLiturgico").objects.create(ano=ano, mes=mes, status=status, descricao=descricao)
+    return M("EscalaMes").objects.create(ano=ano, mes=mes, status_calendario=status)
 
 
 def config_grade(dia_semana, horario, titulo="Missa", vagas_coroinhas=4, vagas_acolitos=2, is_solene=False):
-    return M("ConfiguracaoTipoMissa").objects.create(
-        dia_semana=dia_semana, horario=horario, titulo_padrao=titulo,
-        vagas_coroinhas=vagas_coroinhas, vagas_acolitos=vagas_acolitos, is_solene=is_solene,
-    )
+    from administrativo.models import HorarioSemanal, VagasPastoral
+    regra = HorarioSemanal.objects.create(dia_semana=dia_semana, hora=horario, nome=titulo,
+                                         tipo_missa="SOLENE" if is_solene else "COMUM")
+    for nome, vagas in (("Coroinhas", vagas_coroinhas), ("Acólitos", vagas_acolitos)):
+        pastoral_, _ = M("Pastoral").objects.get_or_create(nome=nome)
+        VagasPastoral.objects.create(horario=regra, pastoral=pastoral_, vagas=vagas)
+    return regra
 
 
 def missa(cal, data_hora, titulo="Missa", vagas_coroinhas=2, vagas_acolitos=2, esporadica=False, is_solene=False):
-    return M("Missa").objects.create(
-        calendario=cal, data_hora=data_hora, titulo=titulo, vagas_coroinhas=vagas_coroinhas,
-        vagas_acolitos=vagas_acolitos, esporadica=esporadica, is_solene=is_solene,
-    )
+    from administrativo.models import VagasPastoral
+    obj = M("Missa").objects.create(escala_mes=cal, data=data_hora, nome=titulo,
+                                    tipo_missa="SOLENE" if is_solene else "COMUM")
+    for nome, vagas in (("Coroinhas", vagas_coroinhas), ("Acólitos", vagas_acolitos)):
+        pastoral_, _ = M("Pastoral").objects.get_or_create(nome=nome)
+        VagasPastoral.objects.create(missa=obj, pastoral=pastoral_, vagas=vagas)
+    return obj
 
 
-# ------------------------------------------------------------------ escala, disponibilidade, escalação
-def escala(cal, pastoral, status=ESC_RASCUNHO):
-    return M("EscalaMes").objects.create(calendario=cal, pastoral=pastoral, status=status)
+def escala(cal, pastoral=None, status=ESC_RASCUNHO):
+    cal.status_escala = status
+    cal.save()
+    return cal
 
 
 def disponibilidade(membro_, missa_, data_resposta=None):
     return M("Disponibilidade").objects.create(
-        membro=membro_, missa=missa_, data_resposta=data_resposta or timezone.now(), origem=MAGIC_LINK,
+        membro=membro_, missa=missa_, data_resposta=data_resposta or timezone.now(),
     )
 
 
 def escalacao(missa_, membro_, tipo=AUTOMATICA, data_ciencia=None):
-    return M("Escalacao").objects.create(missa=missa_, membro=membro_, tipo_alocacao=tipo, data_ciencia=data_ciencia)
+    return M("Escalacao").objects.create(missa=missa_, membro=membro_)
 
 
 __all__ = [n for n in dir() if not n.startswith("_")] + ["date", "datetime", "time", "timedelta"]
