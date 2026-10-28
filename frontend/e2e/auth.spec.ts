@@ -9,10 +9,12 @@ for (const width of [390, 1440]) {
     await page.getByLabel('E-mail', { exact: true }).fill('coord@paroquia.org');
     await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    if (width < 761) await page.getByRole('button', { name: 'Abrir menu' }).click();
     await expect(page.getByLabel('Pastoral')).toHaveText('Coroinhas');
     if (width === 1440)
       await expect(page.locator('.user-role')).toHaveText('Coordenador · Coroinhas');
     await page.reload();
+    if (width < 761) await page.getByRole('button', { name: 'Abrir menu' }).click();
     await expect(page.getByLabel('Pastoral')).toHaveText('Coroinhas');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,

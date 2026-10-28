@@ -143,3 +143,22 @@ button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.profiles-heading {
+  margin-bottom: 24px;
+}
+.profiles-heading h1 {
+  font-size: 24px;
+  font-weight: 600;
+}
+.pastoral-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.pastoral-chips .active {
+  background: #eef2f8;
+  border-color: #16305a;
+  color: #16305a;
+}

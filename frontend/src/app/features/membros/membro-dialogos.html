@@ -192,7 +192,7 @@
           (click)="acoes().fecharConfirmarDesativar()"
           [disabled]="acoes().isDesativando()"
         >
-          Cancelar
+          Não
         </button>
         <button
           type="button"
@@ -203,7 +203,7 @@
           @if (acoes().isDesativando()) {
             Desativando...
           } @else {
-            Confirmar Desativação
+            Sim
           }
         </button>
       </div>

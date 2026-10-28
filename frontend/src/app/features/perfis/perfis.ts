@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
+import { ToastService } from '../../shared/services/toast.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
 import { PERFIS_API } from './perfis.api';
@@ -18,12 +18,13 @@ import { AlterarPerfilComponent } from './alterar-perfil/alterar-perfil';
 @Component({
   selector: 'app-perfis',
   standalone: true,
-  imports: [PageHeaderComponent],
+  imports: [],
   templateUrl: './perfis.html',
   styleUrl: './perfis.css',
 })
 export class PerfisComponent {
   private readonly api = inject(PERFIS_API);
+  private readonly toast = inject(ToastService);
   private readonly dialog = inject(MatDialog);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
@@ -32,7 +33,14 @@ export class PerfisComponent {
   readonly success = signal('');
   readonly users = signal<PessoaPerfil[]>([]);
   readonly pastorais = signal<Pastoral[]>([]);
-  readonly coordenadores = computed(() => this.users().filter(isCoordinator));
+  readonly pastoralFilter = signal<number | null>(null);
+  readonly coordenadores = computed(() =>
+    this.users().filter(
+      (u) =>
+        isCoordinator(u) &&
+        (this.pastoralFilter() === null || u.usuario?.pastoral_id === this.pastoralFilter()),
+    ),
+  );
   readonly elegiveis = computed(() =>
     this.users().filter((user) => isEligible(user) && this.canChange(user)),
   );
@@ -110,6 +118,7 @@ export class PerfisComponent {
               ? 'Perfil de Coordenador retirado com sucesso!'
               : 'Pessoa promovida a Coordenador com sucesso!',
           );
+          this.toast.success(this.success());
           this.load();
         }
       });

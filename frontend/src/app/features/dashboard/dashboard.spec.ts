@@ -1,3 +1,5 @@
+import { MVP_API } from '../../core/services/mvp-api';
+import { of } from 'rxjs';
 import { authStub } from '../../../testing/auth-stub';
 import { AuthService } from '../../core/auth/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -11,7 +13,25 @@ describe('DashboardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DashboardComponent],
-      providers: [{ provide: AuthService, useValue: authStub() }, provideRouter([])],
+      providers: [
+        {
+          provide: MVP_API,
+          useValue: {
+            meses: () => of([]),
+            dashboard: () =>
+              of({
+                membros_por_pastoral: [],
+                status_escala: null,
+                status_calendario: null,
+                disponibilidades_respondidas: 0,
+                total_convocados: 0,
+                missas_com_vagas_abertas: 0,
+              }),
+          },
+        },
+        { provide: AuthService, useValue: authStub() },
+        provideRouter([]),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardComponent);

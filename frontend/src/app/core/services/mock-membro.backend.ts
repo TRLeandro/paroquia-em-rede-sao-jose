@@ -106,7 +106,7 @@ export class MockMembroBackend implements MembroBackend {
   private canWrite(pastoral: number) {
     const user = this.authorize();
     if (
-      !hasRole(user, ['ADMINISTRADOR']) &&
+      !hasRole(user, ['PAROCO', 'ADMINISTRADOR']) &&
       !(hasRole(user, ['COORDENADOR']) && user.pastoral_id === pastoral)
     )
       mockError(403, 'Sem permissão para cadastrar/editar nesta pastoral.');

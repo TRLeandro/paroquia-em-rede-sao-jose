@@ -6,7 +6,7 @@ import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
  * e datas no futuro.
  */
 export const dataNascimentoValidator: ValidatorFn = (
-  control: AbstractControl
+  control: AbstractControl,
 ): ValidationErrors | null => {
   const valor = control.value;
   if (!valor || typeof valor !== 'string' || !valor.trim()) {
@@ -40,11 +40,7 @@ export const dataNascimentoValidator: ValidatorFn = (
   }
 
   const data = new Date(ano, mes, dia);
-  if (
-    data.getFullYear() !== ano ||
-    data.getMonth() !== mes ||
-    data.getDate() !== dia
-  ) {
+  if (data.getFullYear() !== ano || data.getMonth() !== mes || data.getDate() !== dia) {
     return { dataInexistente: 'Data informada não existe no calendário.' };
   }
 

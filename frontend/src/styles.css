@@ -224,10 +224,62 @@
   }
 }
 
-.profile-dialog .mat-mdc-dialog-surface { border-radius: var(--radius-xl); box-shadow: var(--shadow-sh-3); }
-.profile-dialog-backdrop { background: rgba(14, 26, 46, .48); }
+.profile-dialog .mat-mdc-dialog-surface {
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sh-3);
+}
+.profile-dialog-backdrop {
+  background: rgba(14, 26, 46, 0.48);
+}
 
 /* Títulos de modal seguem o design (600), não o padrão do Material (400). */
 html {
   --mat-dialog-subhead-weight: 600;
+}
+
+/* Controles compartilhados pelas telas administrativas do MVP. */
+.btn,
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: white;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn.btn-primary,
+.btn-primary {
+  background: #16305a;
+  color: white;
+  border-color: #16305a;
+}
+.btn.btn-primary:hover,
+.btn-primary:hover {
+  background: #0f2446;
+}
+.btn-gold {
+  background: #fbf5e8;
+  color: #855e12;
+  border-color: #edddb6;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -23,7 +23,6 @@ export class BreadcrumbService {
       .subscribe(() => {
         this.updateBreadcrumbs();
       });
-
   }
 
   private updateBreadcrumbs(): void {

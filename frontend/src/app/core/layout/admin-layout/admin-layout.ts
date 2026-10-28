@@ -1,27 +1,51 @@
-import { inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../auth/auth.service';
-import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { NavbarComponent } from '../navbar/navbar';
 import { SidebarComponent } from '../sidebar/sidebar';
-import { BottomNavComponent } from '../bottom-nav/bottom-nav';
-import { BreadcrumbComponent } from '../breadcrumb/breadcrumb';
 import { ToastComponent } from '../../../shared/components/toast/toast';
-
+import { MvpDialogComponent } from '../../../shared/components/mvp-dialog/mvp-dialog';
+import { environment } from '../../../../environments/environment';
 @Component({
   selector: 'app-admin-layout',
-  standalone: true,
-  imports: [
-    RouterOutlet,
-    NavbarComponent,
-    SidebarComponent,
-    BottomNavComponent,
-    BreadcrumbComponent,
-    ToastComponent,
-  ],
+  imports: [RouterOutlet, SidebarComponent, ToastComponent, MvpDialogComponent],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.css',
 })
 export class AdminLayoutComponent {
   readonly auth = inject(AuthService);
+  readonly mock = environment.useMock;
+  readonly help = signal(false);
+  readonly helpText = signal('');
+  constructor() {
+    const router = inject(Router);
+    const update = () => {
+      const path = router.url.split('/')[1];
+      this.helpText.set(
+        (
+          {
+            missas:
+              'Cadastre missas avulsas ou gere o mês a partir dos horários semanais. Defina as vagas de cada pastoral; zero indica que não participa. Depois de homologar, o calendário fica travado.',
+            escalas:
+              'Após homologar o calendário, abra a coleta e defina o prazo. Gere a escala prévia e ajuste os membros em cada missa. O coordenador envia ao pároco; pároco e administrador aprovam e publicam os PDFs.',
+            membros:
+              'Cadastre e consulte os membros da pastoral. Para menores, informe os dados do responsável. O cadastro precisa de homologação. O consentimento LGPD é dado posteriormente pelo membro ou responsável.',
+            'missa-ultima-hora':
+              'Preencha a missa, defina as vagas e selecione os membros que serão convocados. Confirme a convocação e acompanhe quem registrou ciência.',
+            perfis:
+              'Consulte as contas e altere os perfis autorizados. Confirme as alterações antes de aplicá-las.',
+            homologacao: 'Confira os dados dos cadastros pendentes antes de aprovar ou recusar.',
+            dashboard:
+              'Acompanhe os membros por pastoral, as respostas de disponibilidade e a situação do calendário e da escala.',
+          } as Record<string, string>
+        )[path] ??
+          'Preencha os dados obrigatórios, confira as informações e salve. Ações definitivas pedem confirmação.',
+      );
+      this.help.set(false);
+    };
+    router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
+      if (e instanceof NavigationEnd) update();
+    });
+    update();
+  }
 }

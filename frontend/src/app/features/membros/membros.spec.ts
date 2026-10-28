@@ -61,15 +61,19 @@ describe('MembrosComponent integrado', () => {
     expect(component.searchQuery()).toBe('');
     expect(component.membrosFiltrados()).toHaveLength(5);
   });
-  it('oculta desativação para Coordenador e edição para Pároco', () => {
+  it('oculta desativação para Coordenador e permite edição ao Pároco', () => {
     auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
+    fixture.detectChanges();
+    component.carregarMembros();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.action-btn-danger')).toHaveLength(0);
     auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('a[aria-label="Editar membro"]')).toHaveLength(0);
     component.carregarMembros();
     fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelectorAll('a[aria-label="Editar membro"]').length,
+    ).toBeGreaterThan(0);
     expect(fixture.nativeElement.querySelectorAll('.action-btn-danger').length).toBeGreaterThan(0);
   });
   it('encaminha edição ao formulário existente', () => {
@@ -131,7 +135,7 @@ describe('MembrosComponent integrado', () => {
     component.selecionarPastoral(2);
     expect(component.selectedPastoralId()).toBe(1);
   });
-  it('Pároco com perfil Coordenador mantém visão global e só envia na própria pastoral', () => {
+  it('Pároco com perfil Coordenador mantém visão global e envia a todas as pastorais', () => {
     auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO', 'COORDENADOR'] });
     component.carregarMembros();
     fixture.detectChanges();
@@ -139,21 +143,21 @@ describe('MembrosComponent integrado', () => {
     expect(component.authService.podeAvisar(component.todosMembros()[0])).toBe(true);
     expect(
       component.authService.podeAvisar(component.todosMembros().find((m) => m.id === 5)!),
-    ).toBe(false);
+    ).toBe(true);
   });
-  it('Pároco sem perfil adicional não vê aviso e a chamada direta não envia', () => {
+  it('Pároco sem perfil adicional pode enviar aviso', () => {
     auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
     component.carregarMembros();
     fixture.detectChanges();
     expect(
-      fixture.nativeElement.querySelectorAll('.action-btn-aviso, .mobile-action-aviso'),
-    ).toHaveLength(0);
+      fixture.nativeElement.querySelectorAll('.action-btn-aviso, .mobile-action-aviso').length,
+    ).toBeGreaterThan(0);
     const send = vi.spyOn(service, 'enviarAviso');
     component.abrirModalAviso(component.todosMembros()[0]);
     component.avisoTexto.set('Teste');
     component.enviarAviso();
     expect(component.isAvisoOpen()).toBe(false);
-    expect(send).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalled();
   });
   it('abre perfil dedicado e abrevia nomes sem alterar busca por nome completo', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

@@ -54,6 +54,7 @@ for (const email of ['padre@paroquia.org', 'admin@paroquia.org']) {
     await page.goto('/homologacao');
     await expect(page.locator('.voluntario-name')).toHaveText('Beatrice Teste');
     await page.getByRole('button', { name: 'Aprovar cadastro', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sim', exact: true }).click();
     await expect(page.locator('.note-green')).toContainText('Beatrice Teste');
     await expect(page.locator('.queue-text')).toContainText('1 de 3');
     await page.getByRole('button', { name: 'Próxima pendência' }).click();
@@ -61,10 +62,11 @@ for (const email of ['padre@paroquia.org', 'admin@paroquia.org']) {
     await expect(page.locator('.queue-text')).toContainText('2 de 3');
     await page.getByRole('button', { name: 'Recusar', exact: true }).click();
     await expect(page.locator('textarea')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Confirmar recusa', exact: true }).click();
+    await page.getByRole('button', { name: 'Sim', exact: true }).click();
     await expect(page.locator('.note-red')).toContainText('Pedro Teste');
     await page.getByRole('button', { name: 'Próxima pendência' }).click();
     await page.getByRole('button', { name: 'Aprovar cadastro', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sim', exact: true }).click();
     await expect(page.locator('.note-green')).toContainText('Voluntário Outra Pastoral');
     await expect(page.locator('.empty-queue')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -89,7 +91,7 @@ test('coordenador não tem ações de homologação/desativação; Admin desativ
   await page.goto('/membros');
   await page.getByRole('button', { name: 'Desativar membro', exact: true }).first().click();
   await expect(page.getByRole('dialog')).not.toContainText('Motivo');
-  await page.getByRole('button', { name: 'Confirmar desativação' }).click();
+  await page.getByRole('button', { name: 'Sim' }).click();
   await expect(page.locator('.toast-success')).toContainText('desativado com sucesso');
 });
 
@@ -104,7 +106,7 @@ for (const width of [360, 480, 1440]) {
     );
     await page.screenshot({ path: info.outputPath('homologacao.png'), fullPage: true });
     await page.getByRole('button', { name: 'Recusar', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Confirmar recusa' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sim' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
@@ -174,7 +176,7 @@ for (const width of [360, 480, 1440]) {
     await expect(page.getByRole('heading', { name: 'Beatrice Teste', exact: true })).toBeVisible();
   });
 }
-test('abas do Coordenador resistem à URL; perfil do Pároco não oferece aviso', async ({ page }) => {
+test('abas do Coordenador resistem à URL; perfil do Pároco oferece aviso', async ({ page }) => {
   await login(page, 'coord@paroquia.org');
   await page.goto('/membros?pastoral_id=2');
   await expect(page.getByRole('tab')).toHaveCount(1);
@@ -189,6 +191,6 @@ test('abas do Coordenador resistem à URL; perfil do Pároco não oferece aviso'
   await page.getByRole('menuitem', { name: 'Sair' }).click();
   await login(page, 'padre@paroquia.org');
   await page.goto('/membros/1');
-  await expect(page.getByRole('button', { name: 'Enviar aviso', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Enviar aviso', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Desativar membro', exact: true })).toBeVisible();
 });

@@ -1,79 +1,74 @@
+<div class="mobile-bar">
+  <span>Paróquia em Rede</span
+  ><button
+    type="button"
+    aria-label="Abrir menu"
+    [attr.aria-expanded]="mobileOpen()"
+    aria-controls="desktop-sidebar"
+    (click)="mobileOpen.set(!mobileOpen())"
+  >
+    <span class="icon i-menu" aria-hidden="true"></span>
+  </button>
+</div>
 <aside
   id="desktop-sidebar"
   class="sidebar"
-  [class.collapsed]="layoutService.isSidebarCollapsed()"
+  [class.mobile-open]="mobileOpen()"
   aria-label="Navegação Principal"
 >
   <div class="sidebar-header">
-    <div class="brand-row">
-      @if (!layoutService.isSidebarCollapsed()) {
-        <a routerLink="/dashboard" class="brand" aria-label="Paróquia em Rede — Painel geral">
-          <span class="brand-name">Paróquia em Rede</span>
-        </a>
-      }
-      @if (isDesktop()) {
-        <button
-          class="sidebar-toggle"
-          type="button"
-          (click)="layoutService.toggleSidebar()"
-          [attr.aria-expanded]="!layoutService.isSidebarCollapsed()"
-          aria-controls="desktop-sidebar"
-          aria-label="Alternar recolhimento da barra lateral"
-          [matTooltip]="layoutService.isSidebarCollapsed() ? 'Expandir menu' : 'Recolher menu'"
-          matTooltipPosition="right"
-        >
-          <span class="icon i-menu" aria-hidden="true"></span>
-        </button>
-      }
-    </div>
-    @if (!layoutService.isSidebarCollapsed()) {
-      <span class="brand-sub">Santuário N. Sra. de Fátima</span>
-    }
+    <a routerLink="/dashboard" class="brand" (click)="mobileOpen.set(false)">Paróquia em Rede</a
+    ><span class="brand-sub">Santuário N. Sra. de Fátima</span>
   </div>
   <nav class="nav-items" aria-label="Menu principal">
     @for (item of navItems(); track item.route) {
-      @if (item.unavailable) {
-        <span
-          class="nav-item unavailable"
-          aria-disabled="true"
-          [attr.aria-label]="item.label + ' — indisponível'"
-          [matTooltip]="item.label + ' — em breve'"
-          matTooltipPosition="right"
-        >
-          <span [class]="'icon i-' + item.icon" aria-hidden="true"></span>
-          @if (!layoutService.isSidebarCollapsed()) {
-            <span>{{ item.label }}</span>
-          }
-        </span>
-      } @else {
-        <a
-          class="nav-item"
-          [routerLink]="item.route"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
-          [attr.aria-label]="item.label"
-          [matTooltip]="layoutService.isSidebarCollapsed() ? item.label : ''"
-          matTooltipPosition="right"
-        >
-          <span [class]="'icon i-' + item.icon" aria-hidden="true"></span>
-          @if (!layoutService.isSidebarCollapsed()) {
-            <span>{{ item.label }}</span>
-          }
-        </a>
-      }
+      <a
+        class="nav-item"
+        [routerLink]="item.route"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="mobileOpen.set(false)"
+        ><span [class]="'icon i-' + item.icon" aria-hidden="true"></span>{{ item.label }}</a
+      >
     }
   </nav>
   <div class="sidebar-footer">
-    <!-- Dados provisórios até a integração com o calendário litúrgico. -->
-    <div class="season" aria-label="Tempo Comum — cor litúrgica: verde">
-      <span class="season-dot" aria-hidden="true"></span>
-      @if (!layoutService.isSidebarCollapsed()) {
-        <div>
-          <div class="season-name">Tempo Comum</div>
-          <div class="season-color">Cor litúrgica: verde</div>
-        </div>
-      }
+    @if (!manager()) {
+      <p class="pastoral-name" aria-label="Pastoral">
+        {{ auth.currentUser()?.pastoral_nome || 'Sua pastoral' }}
+      </p>
+    }
+    <div class="account-row">
+      <button
+        class="account-button"
+        (click)="account.set(!account())"
+        [attr.aria-expanded]="account()"
+        aria-label="Menu do usuário"
+      >
+        <strong>{{ auth.currentUser()?.nome_completo }}</strong
+        ><small class="user-role">{{ roleLabel() }}</small></button
+      ><button
+        class="bell"
+        aria-label="Notificações"
+        (click)="toast.info('Nenhuma nova notificação.')"
+      >
+        <span class="icon i-bell" aria-hidden="true"></span>
+      </button>
     </div>
+    @if (account()) {
+      <div class="account-menu" role="menu">
+        <button (click)="profiles.set(!profiles())">Trocar perfil</button>
+        @if (profiles()) {
+          @for (p of availableProfiles(); track p) {
+            <button (click)="auth.selectProfile(p); account.set(false); profiles.set(false)">
+              {{
+                p === 'PAROCO' ? 'Pároco' : p === 'ADMINISTRADOR' ? 'Administrador' : 'Coordenador'
+              }}
+            </button>
+          }
+        }
+        <button role="menuitem" (click)="auth.logout()">Sair</button>
+      </div>
+    }
   </div>
 </aside>

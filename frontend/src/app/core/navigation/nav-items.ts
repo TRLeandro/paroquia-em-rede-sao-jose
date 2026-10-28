@@ -11,10 +11,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Membros', shortLabel: 'Membros', icon: 'users', route: '/membros' },
   { label: 'Escalas', shortLabel: 'Escalas', icon: 'list', route: '/escalas' },
   {
-    label: 'Calendário litúrgico',
-    shortLabel: 'Calendário',
+    label: 'Missas',
+    shortLabel: 'Missas',
     icon: 'calendar',
-    route: '/calendario',
+    route: '/missas',
   },
   {
     label: 'Missa de última hora',
@@ -22,23 +22,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'zap',
     route: '/missa-ultima-hora',
   },
-  {
-    label: 'Relatórios',
-    shortLabel: 'Relatórios',
-    icon: 'chart',
-    route: '/relatorios',
-    unavailable: true,
-  },
+  { label: 'Homologar cadastro', shortLabel: 'Homologar', icon: 'shield', route: '/homologacao' },
   {
     label: 'Perfis de acesso',
     shortLabel: 'Perfis',
     icon: 'shield',
     route: '/perfis',
   },
-];
-
-export const MOBILE_NAV_ITEMS: readonly NavItem[] = [
-  ...NAV_ITEMS.filter((item) => !item.unavailable && item.route !== '/perfis'),
-  { label: 'Homologação', shortLabel: 'Homolog.', icon: 'shield', route: '/homologacao' },
-  { label: 'Configurações', shortLabel: 'Config.', icon: 'settings', route: '/configuracoes' },
 ];

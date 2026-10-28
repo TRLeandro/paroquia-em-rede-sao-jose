@@ -27,6 +27,7 @@ export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
   })();
   if (
     !isApiUrl(request.url) ||
+    /\/publico\/(disponibilidade|ciencia)\//.test(path) ||
     request.context.get(BYPASS_AUTH) ||
     /\/auth\/(login|refresh|recuperar-senha|definir-senha)\/?$/.test(path)
   )

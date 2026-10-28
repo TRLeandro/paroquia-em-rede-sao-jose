@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, inject, signal, computed } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import {
@@ -44,7 +44,19 @@ export class AuthService {
   private readonly subject = new BehaviorSubject<AuthUser | null>(null);
   readonly currentUser$ = this.subject.asObservable();
   private readonly userState = signal<AuthUser | null>(null);
-  readonly currentUser = this.userState.asReadonly();
+  private readonly selectedProfile = signal<AuthUser['perfis'][number] | null>(null);
+  readonly availableProfiles = computed(() => this.userState()?.perfis ?? []);
+  readonly currentUser = computed(() => {
+    const user = this.userState();
+    const profile = this.selectedProfile();
+    return user && profile && user.perfis.includes(profile) ? { ...user, perfis: [profile] } : user;
+  });
+  selectProfile(profile: AuthUser['perfis'][number]) {
+    if (!this.availableProfiles().includes(profile)) return;
+    this.selectedProfile.set(profile);
+    this.subject.next(this.currentUser());
+    void this.router.navigate(['/dashboard']);
+  }
   readonly notice = signal('');
   private epoch = 0;
   private refreshing?: Observable<string>;
@@ -192,8 +204,10 @@ export class AuthService {
     }
   }
   private publish(user: AuthUser | null) {
-    this.subject.next(user);
+    if (user?.id !== this.userState()?.id || !user?.perfis.includes(this.selectedProfile()!))
+      this.selectedProfile.set(null);
     this.userState.set(user);
+    this.subject.next(this.currentUser());
   }
   private reset(clearStorage = true) {
     this.epoch++;

@@ -58,7 +58,7 @@
     <div>4 · Publicação</div>
   </div>
   <div class="actions scale-actions">
-    @if (manager() && locked() && monthState()?.status_escala === 'RASCUNHO') {
+    @if (locked() && monthState()?.status_escala === 'RASCUNHO') {
       <button class="btn btn-primary" (click)="opening = true">Abrir coleta</button>
     }
     @if (monthState()?.status_escala === 'EM_COLETA') {
