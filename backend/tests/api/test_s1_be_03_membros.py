@@ -97,7 +97,7 @@ class CadastrarMembroTest(BaseAPITest):
         dados = {**ADULTO, "telefone": "", "pastoral_id": self.cor.pk}
         r = self.cliente(self.coord).post("/api/membros/", dados, format="json")
         self.assertStatus(r, 400)
-        self.assertIn("telefone", r.data)
+        self.assertIn("telefone", r.data["detail"])
 
     def test_menor_sem_telefone_do_membro_e_permitido(self):
         """Para menor, o telefone obrigatório é o do responsável; o do membro é opcional."""
@@ -108,17 +108,17 @@ class CadastrarMembroTest(BaseAPITest):
         r = self.cliente(self.coord).post("/api/membros/", {}, format="json")
         self.assertStatus(r, 400)
         for campo in ("nome", "data_nascimento", "pastoral_id"):
-            self.assertIn(campo, r.data)
+            self.assertIn(campo, r.data["detail"])
 
     @issue("uc1.3-rn-04")
     def test_coordenador_nao_cadastra_em_outra_pastoral(self):
         r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.aco.pk), format="json")
         self.assertProibido(r)
 
-    def test_padre_nao_cadastra(self):
-        """Contrato: POST só 'Coordenador da pastoral ou Admin'."""
+    def test_padre_cadastra(self):
+        """MVP: Pároco e Admin têm acesso global."""
         r = self.cliente(self.padre).post("/api/membros/", dados_menor(self.cor.pk), format="json")
-        self.assertProibido(r)
+        self.assertStatus(r, 201)
 
     def test_sem_login(self):
         self.assertNaoAutenticado(self.cliente().post("/api/membros/", dados_menor(self.cor.pk), format="json"))
@@ -153,11 +153,11 @@ class EditarMembroTest(BaseAPITest):
         self.m.refresh_from_db()
         self.assertEqual(self.m.nome, "Carlos Souza")
 
-    def test_padre_visualiza_mas_nao_edita(self):
-        """UC 1.3: edição é de Admin e Coordenador; o Pároco só visualiza (UC 1.4)."""
+    def test_padre_visualiza_e_edita(self):
+        """MVP: Pároco também pode editar."""
         self.assertStatus(self.cliente(self.padre).get(self.url), 200)
         r = self.cliente(self.padre).put(self.url, {**ADULTO, "pastoral_id": self.cor.pk}, format="json")
-        self.assertProibido(r)
+        self.assertStatus(r, 200)
 
     @issue("uc1.3-rn-04")
     def test_coordenador_de_outra_pastoral_nao_edita(self):

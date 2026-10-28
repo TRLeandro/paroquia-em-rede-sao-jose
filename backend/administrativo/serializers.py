@@ -4,7 +4,7 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import CalendarioLiturgico, Membro, Pastoral, Pessoa, Responsavel, StatusAprovacao, Usuario
+from .models import Membro, Pastoral, Pessoa, Responsavel, StatusAprovacao, Usuario
 from .utils import calcular_idade
 
 
@@ -61,40 +61,6 @@ class PastoralSerializer(serializers.ModelSerializer):
         model = Pastoral
         fields = ["id", "nome", "data_cadastro", "data_atualizacao", "version"]
         read_only_fields = ["id", "data_cadastro", "data_atualizacao", "version"]
-
-
-class CalendarioFiltroSerializer(serializers.Serializer):
-    ano = serializers.IntegerField(required=False)
-
-
-class CalendarioLiturgicoSerializer(serializers.ModelSerializer):
-    criado_por = serializers.CharField(source="criado_por.pessoa.nome_completo", read_only=True, allow_null=True)
-    aprovado_por = serializers.CharField(source="aprovado_por.pessoa.nome_completo", read_only=True, allow_null=True)
-    total_missas = serializers.SerializerMethodField()
-
-    class Meta:
-        model = CalendarioLiturgico
-        fields = [
-            "id", "ano", "mes", "descricao", "status", "criado_por",
-            "aprovado_por", "aprovado_em", "total_missas",
-        ]
-        read_only_fields = [
-            "id", "status", "criado_por", "aprovado_por", "aprovado_em", "total_missas",
-        ]
-
-    def validate(self, attrs):
-        mes = attrs.get("mes", getattr(self.instance, "mes", None))
-        ano = attrs.get("ano", getattr(self.instance, "ano", None))
-        if mes is not None and not 1 <= mes <= 12:
-            raise serializers.ValidationError({"mes": "Informe um mês válido entre 1 e 12."})
-        if ano is not None and CalendarioLiturgico.objects.filter(ano=ano, mes=mes).exclude(
-            pk=getattr(self.instance, "pk", None),
-        ).exists():
-            raise serializers.ValidationError({"detail": "Já existe um calendário para este mês/ano."})
-        return attrs
-
-    def get_total_missas(self, calendario):
-        return calendario.missas.count()
 
 
 class ResponsavelSerializer(serializers.ModelSerializer):
@@ -207,7 +173,7 @@ class MembroListagemSerializer(serializers.ModelSerializer):
         model = Membro
         fields = ["id", "nome", "idade", "telefone", "pastoral", "status_aprovacao", "ativo", "responsavel"]
 
-    def get_idade(self, membro):
+    def get_idade(self, membro) -> int:
         return calcular_idade(membro.data_nascimento)
 
 

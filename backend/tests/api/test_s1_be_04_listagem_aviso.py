@@ -48,7 +48,7 @@ class ListarMembrosTest(BaseAPITest):
     def test_coordenador_nao_lista_outra_pastoral(self):
         """Critério: coordenador dos Coroinhas não lista membros dos Acólitos."""
         self.assertEqual(self.nomes(self.coord), ["João Victor", "Maria Eduarda"])
-        self.assertEqual(self.nomes(self.coord, pastoral_id=self.aco.pk), [])
+        self.assertStatus(self.cliente(self.coord).get("/api/membros/", {"pastoral_id": self.aco.pk}), 403)
 
     @issue("uc1.4-rn-06")
     def test_coordenador_nao_ve_detalhe_de_outra_pastoral(self):

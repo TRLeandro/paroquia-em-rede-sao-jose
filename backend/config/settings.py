@@ -165,3 +165,17 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# Filas e agendamento: worker e beat são processos separados.
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", DEBUG)
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "lembretes-vespera": {"task": "administrativo.tasks.enviar_lembretes_24h", "schedule": 3600.0},
+    "encerrar-coletas": {"task": "administrativo.tasks.encerrar_coletas_expiradas", "schedule": 60.0},
+}
+WHATSAPP_BACKEND = os.getenv("WHATSAPP_BACKEND", "console")
+EVOLUTION_API_URL = os.getenv("EVOLUTION_API_URL", "")
+EVOLUTION_API_INSTANCE = os.getenv("EVOLUTION_API_INSTANCE", "")
+EVOLUTION_API_KEY = os.getenv("EVOLUTION_API_KEY", "")
