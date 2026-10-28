@@ -454,7 +454,11 @@ class EnviarAvisoMembroView(APIView):
             })
         para_responsavel = whatsapp.e_menor(membro)
 
-        transaction.on_commit(lambda: whatsapp.get_cliente().enviar(telefone, mensagem))
+        try:
+            whatsapp.get_cliente().enviar(telefone, mensagem)
+        except whatsapp.WhatsAppIndisponivel:
+            return Response({"detail": "Não foi possível enviar pelo WhatsApp agora. Tente novamente mais tarde.",
+                             "code": "whatsapp_indisponivel"}, status=502)
         return Response({
             "status": "ENVIADO",
             "destinatario": telefone,

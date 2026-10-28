@@ -1,4 +1,5 @@
 """Envios assíncronos chamados somente depois do commit das operações HTTP."""
+import logging
 from datetime import timedelta
 
 from celery import shared_task
@@ -11,11 +12,16 @@ from .services import whatsapp
 from .services.magic_link import gerar_token, gerar_token_ciencia
 from .services.pdf import gerar_pdf
 
+logger = logging.getLogger(__name__)
+
 
 def enviar(membro, texto):
     telefone = whatsapp.destinatario(membro)
     if telefone and membro.ativo and membro.status_aprovacao == "APROVADO":
-        whatsapp.get_cliente().enviar(telefone, texto)
+        try:
+            whatsapp.get_cliente().enviar(telefone, texto)
+        except whatsapp.WhatsAppIndisponivel:
+            logger.warning("Envio para o membro %s falhou; seguindo com os demais.", membro.pk)
 
 
 @shared_task
@@ -47,8 +53,11 @@ def enviar_pdfs(mes_id):
     for membro in membros:
         telefone = whatsapp.destinatario(membro)
         if telefone:
-            whatsapp.get_cliente().enviar_documento(telefone, gerar_pdf(mes, membro_id=membro.pk),
-                                                   f"escala-{mes.ano}-{mes.mes:02d}.pdf", "Sua escala do mês")
+            try:
+                whatsapp.get_cliente().enviar_documento(telefone, gerar_pdf(mes, membro_id=membro.pk),
+                                                       f"escala-{mes.ano}-{mes.mes:02d}.pdf", "Sua escala do mês")
+            except whatsapp.WhatsAppIndisponivel:
+                logger.warning("PDF da escala para o membro %s falhou; seguindo com os demais.", membro.pk)
 
 
 @shared_task

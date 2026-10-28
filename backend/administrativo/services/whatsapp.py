@@ -7,7 +7,9 @@ por um falso e, na S4-BE-01, entra o EvolutionApiWhatsAppClient sem mudar quem e
 import base64
 import json
 import logging
+import re
 from abc import ABC, abstractmethod
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from django.conf import settings
@@ -17,6 +19,18 @@ from ..utils import calcular_idade
 logger = logging.getLogger(__name__)
 
 MAIORIDADE = 18
+
+
+class WhatsAppIndisponivel(Exception):
+    """O gateway recusou ou não respondeu ao envio."""
+
+
+def normalizar_telefone(telefone):
+    """Deixa só dígitos e acrescenta o DDI 55 quando vier apenas DDD + número."""
+    digitos = re.sub(r"\D", "", telefone or "")
+    if len(digitos) in (10, 11):
+        digitos = "55" + digitos
+    return digitos
 
 
 class WhatsAppService(ABC):
@@ -53,14 +67,22 @@ class EvolutionApiWhatsAppClient(WhatsAppService):
         url = f"{settings.EVOLUTION_API_URL.rstrip('/')}/message/{rota}/{settings.EVOLUTION_API_INSTANCE}"
         request = Request(url, data=json.dumps(corpo).encode(),
                           headers={"Content-Type": "application/json", "apikey": settings.EVOLUTION_API_KEY}, method="POST")
-        with urlopen(request, timeout=20) as response:
-            return response.status < 300
+        try:
+            with urlopen(request, timeout=20) as response:
+                return response.status < 300
+        except HTTPError as erro:
+            # Só status e trecho do corpo; o corpo da Evolution não traz a mensagem enviada.
+            logger.warning("Evolution recusou %s (%s): %s", rota, erro.code, erro.read()[:300])
+            raise WhatsAppIndisponivel(f"Gateway recusou o envio ({erro.code}).") from erro
+        except (URLError, OSError) as erro:
+            logger.warning("Evolution inacessível em %s: %s", rota, erro)
+            raise WhatsAppIndisponivel("Gateway de WhatsApp inacessível.") from erro
 
     def enviar(self, telefone, texto):
-        return self._post("sendText", {"number": telefone, "text": texto})
+        return self._post("sendText", {"number": normalizar_telefone(telefone), "text": texto})
 
     def enviar_documento(self, telefone, arquivo, nome, legenda):
-        return self._post("sendMedia", {"number": telefone, "mediatype": "document", "mimetype": "application/pdf",
+        return self._post("sendMedia", {"number": normalizar_telefone(telefone), "mediatype": "document", "mimetype": "application/pdf",
                                         "media": base64.b64encode(arquivo).decode(), "fileName": nome, "caption": legenda})
 
 
