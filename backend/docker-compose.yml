@@ -1,10 +1,10 @@
 # PostgreSQL 16 para desenvolvimento local.
-# Uso (dentro de backend/):  docker compose up -d
+# Uso (dentro de backend/):  podman compose up -d
 # Lê usuário, senha e nome do banco do backend/.env (copie do .env.example).
 
 services:
   db:
-    image: postgres:16
+    image: docker.io/library/postgres:16
     container_name: paroquia-db
     restart: unless-stopped
     environment:
@@ -22,7 +22,7 @@ services:
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    image: docker.io/library/redis:7-alpine
     restart: unless-stopped
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"

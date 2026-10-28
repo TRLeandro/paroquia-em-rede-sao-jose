@@ -132,7 +132,7 @@ Comandos a partir de `backend/`, com ambiente virtual ativado:
 pip install -r requirements-dev.txt
 cp .env.example .env
 # Ajustar o .env antes de iniciar.
-docker compose up -d db redis
+podman compose up -d db redis
 python manage.py migrate
 python manage.py runserver
 ```
@@ -197,3 +197,33 @@ identifica somente painel operacional e PDF entregues, não RF8. Os testes das
 sprints 2–4 foram reescritos para o contrato atual; expectativas de cinco dias,
 ciência em Escalacao, escala por pastoral, rotas antigas e relatórios foram
 substituídas pelos critérios correspondentes deste pedido.
+
+
+## Seed local e integração com o protótipo (28/10/2026)
+
+`python manage.py seed_dev` exige `DJANGO_DEBUG=true`, roda numa transação e
+preserva usuários existentes, inclusive senha, perfis e pastoral. Não toca na
+conta manual `admin@admin`. Repetir o comando não duplica membros ou horários.
+Os dados novos são fictícios e o consentimento LGPD permanece vazio.
+
+Todas as contas abaixo usam a senha local `DevParoquia123!` **somente quando
+criadas pelo seed**. Se a conta já existia, sua senha anterior é preservada.
+
+| Conta | Perfil / pastoral |
+| --- | --- |
+| admin@paroquia.local | Administrador |
+| paroco@paroquia.local | Pároco |
+| coroinhas@paroquia.local | Coordenador / Coroinhas |
+| acolitos@paroquia.local | Coordenador / Acólitos |
+| cerimoniarios@paroquia.local | Coordenador / Cerimoniários |
+
+O seed cria 15 membros (cinco menores com responsável), três pastorais, nove
+configurações de tipo e oito horários: seg–sex 19:30, sáb 18:00, dom 08:00/19:00.
+Horários já existentes e suas vagas são preservados.
+Use `CELERY_TASK_ALWAYS_EAGER=true` e `WHATSAPP_BACKEND=console` no `.env`
+local; não há necessidade de worker para esses testes. As imagens do Compose
+usam nomes completos `docker.io/library/...` para resolução pelo Podman.
+
+Validação desta alteração: suíte Django completa, **281 testes aprovados**,
+incluindo recusa sem DEBUG, idempotência e preservação das contas/senhas.
+O projeto usa o runner Django (`python manage.py test tests`), não pytest.
