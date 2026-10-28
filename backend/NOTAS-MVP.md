@@ -227,3 +227,8 @@ usam nomes completos `docker.io/library/...` para resolução pelo Podman.
 Validação desta alteração: suíte Django completa, **281 testes aprovados**,
 incluindo recusa sem DEBUG, idempotência e preservação das contas/senhas.
 O projeto usa o runner Django (`python manage.py test tests`), não pytest.
+
+Os Magic Links enviados agora usam `/d/:token` e `/c/:token`, compatíveis com
+as rotas públicas do frontend. O frontend mantém redirecionamentos dos endereços
+longos emitidos anteriormente. Regressão do backend após essa correção: 281
+ testes aprovados e Ruff sem erros.

@@ -28,7 +28,7 @@ class RotinasTest(ComWhatsAppFalso, BaseAPITest):
         enviar_lembretes_24h()
         self.assertEqual(len(self.whats.enviadas), 1)
         self.assertIn("Missa 24", self.whats.enviadas[0]["texto"])
-        self.assertNotIn("/ciencia/", self.whats.enviadas[0]["texto"])
+        self.assertNotIn("/c/", self.whats.enviadas[0]["texto"])
 
     def test_menor_recebe_responsavel(self):
         menor = f.menor("Pedro", self.cor)

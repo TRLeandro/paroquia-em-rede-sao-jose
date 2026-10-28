@@ -27,7 +27,7 @@ def enviar_coleta(mes_id):
                                     pastoral__vagas__missa__escala_mes=mes, pastoral__vagas__vagas__gt=0).distinct()
     for membro in membros:
         token = gerar_token(membro, mes)
-        enviar(membro, f"Informe sua disponibilidade: {settings.FRONTEND_URL}/disponibilidade/{token}")
+        enviar(membro, f"Informe sua disponibilidade: {settings.FRONTEND_URL}/d/{token}")
 
 
 @shared_task
@@ -35,7 +35,7 @@ def enviar_ciencia(escalacao_id):
     e = Escalacao.objects.select_related("membro", "missa").filter(pk=escalacao_id).first()
     if e and e.missa.data > timezone.now():
         token = gerar_token_ciencia(e)
-        enviar(e.membro, f"Convocação: {e.missa.nome}. Confirme ciência: {settings.FRONTEND_URL}/ciencia/{token}")
+        enviar(e.membro, f"Convocação: {e.missa.nome}. Confirme ciência: {settings.FRONTEND_URL}/c/{token}")
 
 
 @shared_task

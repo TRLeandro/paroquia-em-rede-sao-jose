@@ -122,7 +122,7 @@ class MagicLinkTest(ComWhatsAppFalso, BaseAPITest):
             "fim_coleta": "2026-10-19T12:00:00Z"})
         self.assertStatus(r, 200)
         self.assertEqual(self.whats.telefones(), [self.membro.telefone])
-        self.assertIn("/disponibilidade/", self.whats.enviadas[0]["texto"])
+        self.assertIn("/d/", self.whats.enviadas[0]["texto"])
 
     def test_coordenador_nao_abre_coleta(self):
         self.assertStatus(self.cliente(self.coord).post(f"/api/escalas-mes/{self.cal.pk}/abrir-coleta/", {}), 403)
