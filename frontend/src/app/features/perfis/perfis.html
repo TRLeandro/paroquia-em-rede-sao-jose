@@ -31,7 +31,6 @@
         <header>
           <div>
             <h2 id="coordinators-title">Coordenadores</h2>
-            <p>Têm acesso administrativo à própria pastoral</p>
           </div>
           <span class="badge">{{ coordenadores().length }}</span>
         </header>
@@ -65,10 +64,18 @@
         <header>
           <div>
             <h2 id="eligible-title">Podem ser promovidos</h2>
-            <p>Pessoas ativas que ainda não são coordenadoras</p>
           </div>
           <span class="badge neutral">{{ elegiveis().length }}</span>
         </header>
+        <div class="profile-search">
+          <input
+            type="search"
+            aria-label="Buscar membros para promover"
+            placeholder="Buscar membro pelo nome"
+            [value]="search()"
+            (input)="search.set($any($event.target).value)"
+          />
+        </div>
         <ul>
           @for (user of elegiveis(); track user.id) {
             <li>

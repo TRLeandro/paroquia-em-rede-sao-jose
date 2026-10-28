@@ -15,7 +15,12 @@
     <div class="identidade">
       <span class="avatar" aria-hidden="true">{{ obterIniciais(membro.nome) }}</span>
       <div>
-        <h1>{{ membro.nome }}</h1>
+        <div class="identity-heading">
+          <h1>{{ membro.nome }}</h1>
+          <span class="badge" [class.badge-green]="membro.ativo">{{
+            membro.ativo ? 'Ativo' : 'Inativo'
+          }}</span>
+        </div>
         <p>{{ membro.pastoral.nome }}</p>
       </div>
     </div>

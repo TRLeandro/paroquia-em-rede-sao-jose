@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { canAccessRoute } from '../../core/auth/permissions';
+import { PastoralItem } from '../../core/models/membro.model';
 import { MVP_API } from '../../core/services/mvp-api';
 import { Dashboard, MissaEscala } from '../../core/models/mvp.model';
 @Component({
@@ -17,6 +17,16 @@ export class DashboardComponent implements OnInit {
   readonly statusLabel = statusLabel;
   private readonly auth = inject(AuthService);
   private readonly api = inject(MVP_API);
+  readonly pastorals = signal<PastoralItem[]>([]);
+  readonly pastoral = signal(0);
+  readonly global = computed(() =>
+    this.auth.currentUser()?.perfis.some((p) => p === 'PAROCO' || p === 'ADMINISTRADOR'),
+  );
+  async filterPastoral(id: number) {
+    if (this.loading()) return;
+    this.pastoral.set(id);
+    await this.load();
+  }
   readonly name = computed(() => this.auth.currentUser()?.nome_completo);
   readonly upcoming = signal<MissaEscala[]>([]);
   readonly upcomingError = signal('');
@@ -36,25 +46,6 @@ export class DashboardComponent implements OnInit {
   readonly data = signal<Dashboard | null>(null);
   readonly error = signal('');
   readonly loading = signal(false);
-  readonly shortcuts = computed(() =>
-    [
-      { title: 'Membros', icon: 'users', route: '/membros', description: 'Gestão dos membros' },
-      { title: 'Escalas', icon: 'list', route: '/escalas', description: 'Organizar as escalas' },
-      {
-        title: 'Missas',
-        icon: 'calendar',
-        route: '/missas',
-        description: 'Calendário de celebrações',
-      },
-      {
-        title: 'Homologar cadastro',
-        icon: 'shield',
-        route: '/homologacao',
-        description: 'Cadastros pendentes',
-      },
-    ].filter((i) => canAccessRoute(i.route, this.auth.currentUser())),
-  );
-  readonly canCalendar = computed(() => canAccessRoute('/missas', this.auth.currentUser()));
   readonly month = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   async ngOnInit() {
     await this.load();
@@ -67,14 +58,20 @@ export class DashboardComponent implements OnInit {
     this.error.set('');
     try {
       const now = new Date();
+      if (this.global()) this.pastorals.set(await firstValueFrom(this.api.pastorais()));
       this.data.set(
-        await firstValueFrom(this.api.dashboard(now.getFullYear(), now.getMonth() + 1)),
+        await firstValueFrom(
+          this.api.dashboard(now.getFullYear(), now.getMonth() + 1, this.pastoral() || undefined),
+        ),
       );
       try {
         const months = await firstValueFrom(this.api.meses(now.getFullYear(), now.getMonth() + 1));
         if (months[0]) {
           const scale = await firstValueFrom(
-            this.api.escala(months[0].id, this.auth.currentUser()?.pastoral_id ?? undefined),
+            this.api.escala(
+              months[0].id,
+              this.pastoral() || this.auth.currentUser()?.pastoral_id || undefined,
+            ),
           );
           this.upcoming.set(
             scale.missas

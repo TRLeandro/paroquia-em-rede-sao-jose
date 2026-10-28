@@ -430,7 +430,7 @@ test('membros HTTP: erro não vira lista vazia e cadastro envia DTO sem aceite L
       .filter({ hasText: 'Cadastro H.' }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Homologar', exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Novo membro' }).click();
+  await page.getByRole('link', { name: 'Cadastrar membro' }).click();
   await page.locator('#campo-nome').fill('Novo Menor HTTP');
   await page.locator('#campo-data-nasc').fill('10/05/2015');
   await page.locator('#campo-resp-nome').fill('Responsável HTTP');

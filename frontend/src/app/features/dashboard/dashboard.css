@@ -90,8 +90,8 @@ h2 {
   color: #855e12;
 }
 .cycle > .done {
-  border-color: #16794a;
-  color: #16794a;
+  border-color: #16305a;
+  color: #16305a;
 }
 .responses {
   border-top: 1px solid #e3e6eb;
@@ -120,4 +120,52 @@ progress {
   .cycle {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+.dashboard-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 48px;
+}
+.overview {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.pastoral-overview {
+  display: grid;
+  gap: 20px;
+}
+.pastoral-stat {
+  padding: 16px 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  border-top: 1px solid #e3e6eb;
+}
+.pastoral-stat span {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pastoral-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.pastoral-chips .btn {
+  border-radius: 99px;
+}
+.pastoral-chips .active {
+  background: #16305a;
+  color: white;
+}
+
+.overview {
+  align-items: start;
 }

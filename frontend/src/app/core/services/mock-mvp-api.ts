@@ -339,9 +339,9 @@ export class MockMvpApi implements MvpApi {
     this.confirmed ??= new Date().toISOString();
     return this.ciencia(token);
   }
-  dashboard(ano: number, mes: number) {
+  dashboard(ano: number, mes: number, pastoral?: number) {
     const m = this.months.find((m) => m.ano === ano && m.mes === mes);
-    const p = this.scope();
+    const p = this.scope(pastoral);
     return this.copy({
       membros_por_pastoral: this.catalog
         .filter((x) => !p || x.id === p)

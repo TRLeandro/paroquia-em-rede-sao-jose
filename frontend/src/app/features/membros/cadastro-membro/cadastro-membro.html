@@ -43,12 +43,14 @@
         <p role="status">Carregando cadastro…</p>
       }
       <form [formGroup]="formMembro" (ngSubmit)="onSubmit()" novalidate>
-        <div class="panel">
+        <fieldset
+          class="panel cadastro-fields"
+          [disabled]="carregando() || !carregado() || salvando()"
+        >
           <!-- Seção 1: Identificação -->
           <div class="section section-identificacao">
             <div class="section-aside">
               <h2 class="section-title">Identificação</h2>
-              <p class="section-desc">Dados básicos do coroinha ou acólito.</p>
             </div>
             <div class="section-fields grid-2">
               <div class="col-span-full">
@@ -194,9 +196,7 @@
               <div class="section section-responsavel">
                 <div class="section-aside">
                   <h2 class="section-title">Responsável legal</h2>
-                  <p class="section-desc">
-                    Obrigatório para membros menores de 18 anos conforme as normas pastorais.
-                  </p>
+
                   <div class="mt-2">
                     <span class="badge badge-gold">{{
                       isMenor() ? 'Obrigatório' : 'Dados preservados'
@@ -326,56 +326,8 @@
               {{ modoEdicao ? 'Salvar alterações' : 'Salvar e enviar ao pároco' }}
             </button>
           </div>
-        </div>
+        </fieldset>
       </form>
     </div>
-
-    <!-- Coluna Lateral: Stepper e Avisos -->
-    <aside class="form-aside">
-      <div class="panel panel-padded">
-        <h2 class="aside-title">Depois de salvar</h2>
-        <ol class="stepper">
-          <li class="step step-done">
-            <div class="step-dot">
-              <span class="icon sm i-check"></span>
-            </div>
-            <div class="step-content">
-              <div class="step-t">Coordenador cadastra</div>
-              <div class="step-s">Você, agora</div>
-            </div>
-          </li>
-          <li class="step step-now">
-            <div class="step-dot">2</div>
-            <div class="step-content">
-              <div class="step-t">Pároco homologa</div>
-              <div class="step-s">Até lá, não recebe formulários nem entra em escalas</div>
-            </div>
-          </li>
-          <li class="step">
-            <div class="step-dot">3</div>
-            <div class="step-content">
-              <div class="step-t">Boas-vindas no WhatsApp</div>
-              <div class="step-s">Etapa prevista após a aprovação</div>
-            </div>
-          </li>
-          <li class="step">
-            <div class="step-dot">4</div>
-            <div class="step-content">
-              <div class="step-t">Entra no banco de voluntários</div>
-              <div class="step-s">Habilitado para escalas litúrgicas</div>
-            </div>
-          </li>
-        </ol>
-      </div>
-
-      <div class="note note-navy">
-        <span class="icon lg i-lock"></span>
-        <div>
-          Só coordenadores da própria pastoral e administradores cadastram membros. Seu perfil
-          atual: <b>{{ papelAtual() }}</b
-          >.
-        </div>
-      </div>
-    </aside>
   </div>
 </div>

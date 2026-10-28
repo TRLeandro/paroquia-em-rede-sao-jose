@@ -33,6 +33,7 @@ export class PerfisComponent {
   readonly success = signal('');
   readonly users = signal<PessoaPerfil[]>([]);
   readonly pastorais = signal<Pastoral[]>([]);
+  readonly search = signal('');
   readonly pastoralFilter = signal<number | null>(null);
   readonly coordenadores = computed(() =>
     this.users().filter(
@@ -42,7 +43,14 @@ export class PerfisComponent {
     ),
   );
   readonly elegiveis = computed(() =>
-    this.users().filter((user) => isEligible(user) && this.canChange(user)),
+    this.users().filter(
+      (user) =>
+        isEligible(user) &&
+        this.canChange(user) &&
+        user.nome_completo
+          .toLocaleLowerCase('pt-BR')
+          .includes(this.search().trim().toLocaleLowerCase('pt-BR')),
+    ),
   );
   readonly canManage = computed(() => hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES));
   constructor() {

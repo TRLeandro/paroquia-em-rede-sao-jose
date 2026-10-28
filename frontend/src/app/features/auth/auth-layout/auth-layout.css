@@ -81,3 +81,13 @@
     max-width: 380px;
   }
 }
+
+@media (max-width: 767px) {
+  .institution {
+    display: none;
+  }
+  .auth-main {
+    min-height: 100dvh;
+    align-items: center;
+  }
+}

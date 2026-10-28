@@ -1,7 +1,17 @@
-<header>
+<header class="dashboard-heading">
   <h1>Olá, {{ name() }}</h1>
-  <p>Santuário Nossa Senhora de Fátima · {{ month }}</p>
+  <a routerLink="/membros/novo" class="btn-primary">Cadastrar membro</a>
 </header>
+@if (global()) {
+  <div class="pastoral-chips" aria-label="Filtrar por pastoral">
+    <button class="btn" [class.active]="pastoral() === 0" (click)="filterPastoral(0)">Todas</button>
+    @for (p of pastorals(); track p.id) {
+      <button class="btn" [class.active]="pastoral() === p.id" (click)="filterPastoral(p.id)">
+        {{ p.nome }}
+      </button>
+    }
+  </div>
+}
 @if (loading()) {
   <p role="status">Carregando painel…</p>
 }
@@ -24,38 +34,13 @@
     <div class="responses">
       <h2>Respostas de disponibilidade</h2>
       <p>{{ d.disponibilidades_respondidas }} de {{ d.total_convocados }}</p>
-      <progress [value]="d.disponibilidades_respondidas" [max]="d.total_convocados || 1"></progress>
+      <progress
+        aria-label="Respostas de disponibilidade"
+        [value]="d.disponibilidades_respondidas"
+        [max]="d.total_convocados || 1"
+      ></progress>
     </div>
   </section>
-  <div class="stats">
-    @for (p of d.membros_por_pastoral; track $index) {
-      <section class="panel stat">
-        <h2>{{ p.pastoral_nome || p.nome }}</h2>
-        <strong>{{ p.total ?? p.quantidade ?? 0 }}</strong
-        ><span>Membros</span>
-      </section>
-    }
-    <section class="panel stat">
-      <h2>Disponibilidades respondidas</h2>
-      <strong>{{ d.disponibilidades_respondidas }} / {{ d.total_convocados }}</strong
-      ><span>Convocados</span>
-    </section>
-  </div>
-  <div class="overview">
-    <section class="panel">
-      <h2>Calendário do mês</h2>
-      <p>{{ statusLabel(d.status_calendario) }}</p>
-      @if (canCalendar()) {
-        <a routerLink="/missas" class="btn-secondary">Consultar calendário</a>
-      }
-    </section>
-    <section class="panel">
-      <h2>Escala do mês</h2>
-      <p>{{ statusLabel(d.status_escala) }}</p>
-      <p>{{ d.missas_com_vagas_abertas }} missas com vagas abertas</p>
-      <a routerLink="/escalas" class="btn-primary">Ver escalas</a>
-    </section>
-  </div>
 }
 <div class="overview supplemental">
   <section class="panel">
@@ -70,22 +55,25 @@
     }
     <a routerLink="/escalas" class="btn">Ver escala</a>
   </section>
-  <section class="panel">
-    <h2>Pede atenção</h2>
-    @if (data()?.missas_com_vagas_abertas) {
-      <p>{{ data()?.missas_com_vagas_abertas }} missas com vagas abertas.</p>
-      <a routerLink="/escalas" class="btn btn-gold">Revisar escala</a>
-    } @else {
-      <p>Nenhuma missa com vagas abertas.</p>
-    }
-  </section>
-</div>
-<h2 class="quick-title">Acesso rápido</h2>
-<div class="shortcuts">
-  @for (item of shortcuts(); track item.route) {
-    <a class="panel shortcut" [routerLink]="item.route"
-      ><span [class]="'icon i-' + item.icon" aria-hidden="true"></span
-      ><strong>{{ item.title }}</strong></a
-    >
-  }
+  <div class="pastoral-overview">
+    <section class="panel">
+      <h2>Pastorais</h2>
+      @for (p of data()?.membros_por_pastoral || []; track $index) {
+        <div class="stat pastoral-stat">
+          <h3>{{ p.pastoral_nome || p.nome }}</h3>
+          <strong>{{ p.total ?? p.quantidade ?? 0 }}</strong
+          ><span>Membros ativos e aprovados</span>
+        </div>
+      }
+    </section>
+    <section class="panel">
+      <h2>Pede atenção</h2>
+      @if (data()?.missas_com_vagas_abertas) {
+        <p>{{ data()?.missas_com_vagas_abertas }} missas com vagas abertas.</p>
+        <a routerLink="/escalas" class="btn btn-gold">Revisar escala</a>
+      } @else {
+        <p>Nenhuma missa com vagas abertas.</p>
+      }
+    </section>
+  </div>
 </div>

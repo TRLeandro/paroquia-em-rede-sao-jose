@@ -18,6 +18,7 @@ describe('DashboardComponent', () => {
           provide: MVP_API,
           useValue: {
             meses: () => of([]),
+            pastorais: () => of([]),
             dashboard: () =>
               of({
                 membros_por_pastoral: [],
@@ -39,11 +40,11 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should render the page header and module shortcuts', () => {
+  it('mostra o cabeçalho e os painéis operacionais', () => {
     expect(component).toBeTruthy();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Santuário Nossa Senhora de Fátima');
-    expect(compiled.textContent).toContain('Membros');
-    expect(compiled.textContent).toContain('Escalas');
+    expect(compiled.textContent).toContain('Cadastrar membro');
+    expect(compiled.textContent).toContain('Pastorais');
+    expect(compiled.textContent).toContain('Próximas celebrações');
   });
 });

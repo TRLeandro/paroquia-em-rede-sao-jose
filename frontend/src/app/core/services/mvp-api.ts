@@ -45,7 +45,7 @@ export interface MvpApi {
   responder(token: string, missas: number[]): Observable<Disponibilidade>;
   ciencia(token: string): Observable<Ciencia>;
   confirmar(token: string): Observable<Ciencia>;
-  dashboard(ano: number, mes: number): Observable<Dashboard>;
+  dashboard(ano: number, mes: number, pastoral?: number): Observable<Dashboard>;
 }
 @Injectable({ providedIn: 'root' })
 export class HttpMvpApi implements MvpApi {
@@ -133,8 +133,10 @@ export class HttpMvpApi implements MvpApi {
   confirmar(token: string) {
     return this.http.post<Ciencia>(`${this.base}publico/ciencia/${encodeURIComponent(token)}/`, {});
   }
-  dashboard(ano: number, mes: number) {
-    return this.http.get<Dashboard>(`${this.base}dashboard/`, { params: { ano, mes } });
+  dashboard(ano: number, mes: number, pastoral?: number) {
+    return this.http.get<Dashboard>(`${this.base}dashboard/`, {
+      params: this.params(pastoral).set('ano', ano).set('mes', mes),
+    });
   }
 }
 export const MVP_API = new InjectionToken<MvpApi>('MVP_API', { factory: () => inject(HttpMvpApi) });

@@ -121,7 +121,7 @@ footer {
 .notice button {
   margin-left: 8px;
 }
-@media (max-width: 1099px) {
+@media (max-width: 900px) {
   .profiles-grid {
     grid-template-columns: 1fr;
   }
@@ -161,4 +161,21 @@ button:disabled {
   background: #eef2f8;
   border-color: #16305a;
   color: #16305a;
+}
+
+.profile-search {
+  padding: 12px 20px;
+  border-bottom: 1px solid #e3e6eb;
+}
+.profile-search input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+}
+
+.profiles-heading {
+  padding: 0 48px 0 0;
+  border-bottom: 0;
 }
