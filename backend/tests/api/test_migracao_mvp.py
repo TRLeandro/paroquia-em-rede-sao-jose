@@ -19,6 +19,8 @@ class MigracaoMVPTest(TransactionTestCase):
             apps = executor.loader.project_state(antigo).apps
             cal = apps.get_model("administrativo", "CalendarioLiturgico").objects.create(
                 ano=2026, mes=11, status="PUBLICADO", descricao="Descrição histórica")
+            pendente = apps.get_model("administrativo", "CalendarioLiturgico").objects.create(
+                ano=2026, mes=12, status="PENDENTE_APROVACAO")
             from datetime import datetime
             from zoneinfo import ZoneInfo
             missa = apps.get_model("administrativo", "Missa").objects.create(
@@ -30,6 +32,8 @@ class MigracaoMVPTest(TransactionTestCase):
             apps = executor.loader.project_state(destino).apps
             novo = apps.get_model("administrativo", "EscalaMes").objects.get(pk=cal.pk)
             self.assertEqual(novo.status_calendario, "HOMOLOGADO")
+            self.assertEqual(apps.get_model("administrativo", "EscalaMes").objects.get(pk=pendente.pk).status_calendario,
+                             "EM_ELABORACAO")
             nova = apps.get_model("administrativo", "Missa").objects.get(pk=missa.pk)
             self.assertEqual((nova.nome, nova.tipo_missa, nova.escala_mes_id), ("Solenidade antiga", "SOLENE", cal.pk))
             vagas = apps.get_model("administrativo", "VagasPastoral").objects.filter(missa_id=missa.pk)

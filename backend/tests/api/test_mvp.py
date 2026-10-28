@@ -58,7 +58,9 @@ class CalendarioMVPTest(ComWhatsAppFalso, BaseAPITest):
         url = f"/api/publico/disponibilidade/{token}/"
         self.assertStatus(pub.put(url, {"missas": [missa]}, format="json"), 200)
         self.assertTrue(Disponibilidade.objects.filter(membro=m, missa_id=missa).exists())
-        self.assertStatus(c.post(base + "gerar-escala-previa/"), 200)
+        from freezegun import freeze_time
+        with freeze_time(timezone.now() + timedelta(days=3)):
+            self.assertStatus(c.post(base + "gerar-escala-previa/"), 200)
         self.assertTrue(Escalacao.objects.filter(membro=m, missa_id=missa).exists())
         self.assertStatus(self.cliente(self.coord).post(base + "publicar/"), 403)
         self.assertStatus(self.cliente(self.coord).post(base + "enviar-ao-paroco/"), 200)

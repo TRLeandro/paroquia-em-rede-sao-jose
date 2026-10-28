@@ -126,3 +126,20 @@ class MagicLinkTest(ComWhatsAppFalso, BaseAPITest):
 
     def test_coordenador_nao_abre_coleta(self):
         self.assertStatus(self.cliente(self.coord).post(f"/api/escalas-mes/{self.cal.pk}/abrir-coleta/", {}), 403)
+
+    def test_json_publico_usa_fuso_sao_paulo(self):
+        r = self.pub.get(self.url).json()
+        self.assertTrue(r["missas"][0]["data"].endswith("-03:00"))
+        self.assertTrue(r["fim_coleta"].endswith("-03:00"))
+
+    def test_convocacao_direta_nao_entra_coleta(self):
+        f.escalacao(self.m1, self.membro)
+        self.assertNotIn(self.m1.pk, [m["id"] for m in self.pub.get(self.url).data["missas"]])
+        self.assertStatus(self.salvar([self.m1.pk]), 400)
+
+    def test_alteracao_da_selecao_atualiza_fifo(self):
+        self.salvar([self.m1.pk])
+        with freeze_time("2026-10-13 12:00:00"):
+            self.salvar([self.m1.pk, self.m2.pk])
+            d = Disponibilidade.objects.get(membro=self.membro, missa=self.m1)
+            self.assertEqual(d.data_resposta, timezone.now())

@@ -182,6 +182,8 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
         mes = self.mes_bloqueado()
         if mes.status_calendario != "HOMOLOGADO" or mes.status_escala not in ("EM_COLETA", "EM_MONTAGEM"):
             erro("Exige calendário homologado e coleta iniciada.")
+        if mes.status_escala == "EM_COLETA" and (not mes.fim_coleta or timezone.now() < mes.fim_coleta):
+            erro("Aguarde o fim da coleta para gerar a prévia.", "coleta_aberta")
         gerar_previa(mes, pastoral)
         mes.status_escala = "EM_MONTAGEM"
         mes.save()

@@ -14,6 +14,7 @@ class PreviaTest(ComWhatsAppFalso, BaseAPITest):
         super().setUp()
         self.cal = f.calendario(status=f.CAL_PUBLICADO)
         self.cal.status_escala = "EM_COLETA"
+        self.cal.fim_coleta = timezone.now() - timedelta(seconds=1)
         self.cal.save()
         self.m1 = f.missa(self.cal, f.quando(2026, 11, 1), vagas_coroinhas=1)
         self.m2 = f.missa(self.cal, f.quando(2026, 11, 8), vagas_coroinhas=1)
@@ -113,3 +114,18 @@ class PreviaTest(ComWhatsAppFalso, BaseAPITest):
             self.cal.status_escala = estado
             self.cal.save()
             self.assertStatus(self.previa(), 400)
+
+    def test_nao_encerra_coleta_antes_prazo(self):
+        self.cal.fim_coleta = timezone.now() + timedelta(days=1)
+        self.cal.save()
+        self.assertStatus(self.previa(), 400)
+        self.cal.refresh_from_db()
+        self.assertEqual(self.cal.status_escala, "EM_COLETA")
+
+    def test_preserva_convocacao_direta_na_previa(self):
+        f.escalacao(self.m1, self.ana)
+        self.responder(self.ana, self.m1)  # ciência da convocação
+        self.responder(self.bia, self.m2)
+        self.previa()
+        self.assertTrue(Escalacao.objects.filter(missa=self.m1, membro=self.ana).exists())
+        self.assertTrue(Escalacao.objects.filter(missa=self.m2, membro=self.bia).exists())

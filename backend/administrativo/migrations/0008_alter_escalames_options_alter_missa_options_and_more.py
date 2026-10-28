@@ -17,7 +17,7 @@ def converter(apps, schema_editor):
         FROM administrativo_escalames""")
     schema_editor.execute("""CREATE TABLE administrativo_missa_legado AS
         SELECT id, esporadica, is_solene, vagas_coroinhas, vagas_acolitos FROM administrativo_missa""")
-    mapa = {"RASCUNHO": "EM_ELABORACAO", "PENDENTE_APROVACAO": "AGUARDANDO_PAROCO",
+    mapa = {"RASCUNHO": "EM_ELABORACAO", "PENDENTE_APROVACAO": "EM_ELABORACAO",
             "PUBLICADO": "HOMOLOGADO", "CANCELADO": "CANCELADO"}
     for antigo, novo in mapa.items():
         Mes.objects.using(alias).filter(status_calendario=antigo).update(status_calendario=novo)
