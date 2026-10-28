@@ -1,88 +1,155 @@
-# Frontend do MVP
+# Frontend integrado do MVP
 
-## Execução e integração
+## Execução local com Podman
 
-- Mantidos Angular 22 standalone/zoneless e Node 24 já presentes na branch.
-- `npm start` e `npm run start:mock` usam dados simulados. Em
-  `src/environments/environment.development.ts`, `useMock = false` seleciona HTTP
-  também na autenticação e nos cadastros. Produção usa HTTP, sem providers/fixtures
-  de mock e sem fallback quando a API falha.
-- Base `/api/`. O adaptador `core/services/mvp-api.ts` cobre o contrato fornecido,
-  sem traduzir os nomes dos campos ou mudar métodos/rotas. Datas de gravação usam
-  offset `-03:00`; horários semanais usam `HH:MM`. Endpoints públicos não recebem JWT.
-- Substituídos os modelos/serviços/telas antigos de calendário e missas, que usavam
-  `calendarios/`, `titulo`, `data_hora` e vagas fixas. Os testes desses fluxos foram
-  substituídos pelos testes do contrato e pelos cenários novos de navegador.
-- `/missas` é o destino do menu; `/calendario` mantém acesso à mesma tela com a
-  mesma restrição a Pároco/Admin. `/missa-ultima-hora/:id` permite retomar a consulta
-  de ciências. `/d/:token` e `/c/:token` são públicos, inclusive com sessão aberta.
+Na raiz, prepare o backend (veja `../backend/NOTAS-MVP.md`):
 
-## Decisões de interface e permissões
+```bash
+cd backend
+cp .env.example .env # somente se ainda não existir; preserve as configurações locais
+# DJANGO_DEBUG=true, CELERY_TASK_ALWAYS_EAGER=true, WHATSAPP_BACKEND=console
+podman compose up -d db redis
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements-dev.txt
+python manage.py migrate
+python manage.py seed_dev
+python manage.py runserver 127.0.0.1:8000
+```
 
-- Fonte: protótipo local e contrato desta tarefa. Sem Relatórios e Minhas escalas.
-- Sidebar de 240px; até 760px, menu abre pela barra superior e fecha ao navegar.
-  Conta e sino ficam no rodapé. Não existe seletor de pastoral na sidebar.
-- Trocar perfil permite somente perfis já concedidos à conta. A escolha restringe
-  a interface durante a sessão, sem conceder permissões nem alterar a conta na API.
-  A restauração consulta `/auth/me/` como antes. Não há endpoint de notificações
-  neste contrato; o sino informa que não há novas notificações, sem fabricar dados.
-- Pároco/Admin podem cadastrar, editar e avisar membros, conforme o protótipo e a
-  permissão “fazem tudo” desta tarefa. Isso substitui a restrição histórica do
-  contrato frontend-auth que reservava essas operações a Admin/Coordenador.
-  Coordenador permanece restrito à própria pastoral. Pode abrir a coleta, gerar
-  a prévia e montar/enviar a escala; publicar continua exclusivo a Pároco/Admin.
-- Em Perfis, chips filtram coordenadores pelo vínculo da conta. Pessoas elegíveis
-  sem conta continuam disponíveis para promoção: `pessoas/` não informa uma pastoral
-  dessas pessoas, e a pastoral de destino é escolhida no diálogo de promoção.
-- Vagas são geradas para todas as pastorais do catálogo, inclusive Cerimoniários.
-  Zero significa não participação. COMUM = Missa Semanal; DOMINICAL = Missa
-  Dominical, ou Vigília Dominical aos sábados; SOLENE = Solenidade.
-- Ações definitivas usam confirmação Não/Sim. Diálogos nativos mantêm o foco e
-  usam scrim de 48%, ou 32% quando há outro diálogo aberto.
-- Toasts duram seis segundos, no canto inferior direito. Uma mensagem nova
-  substitui a anterior para não cobrir a interface no celular.
-- Disponibilidade usa 720/1024px e container query de 540px. O rodapé público fica
-  sticky e passa a barra flutuante no desktop. A seleção usa button role=checkbox.
-- Ajuda por tela fica no layout administrativo. Nada de instruções técnicas ou
-  menções a sprints futuras nos fluxos novos.
+Em outro terminal, a partir de `frontend/`:
 
-## Limites do contrato e dos dados
+```bash
+npm ci
+npm start -- --host 127.0.0.1
+```
 
-- O resumo existente de `membros/` não fornece data de início nem tempo de serviço.
-  A coluna pedida é exibida como “Não informado”; não se inventou data nem se
-  adicionou um campo ao contrato. Para preenchê-la, é necessária definição futura
-  de um dado de origem na API.
-- A resposta de `escala/` não inclui `cor_liturgica`: nessa grade, os slots sem
-  essa informação usam fundo neutro; o filete de solenidade deriva de `tipo_missa`.
-  A grade de Missas usa todas as cores litúrgicas do contrato.
-- O dashboard usa os indicadores de `dashboard/`; próximas celebrações são lidas
-  do mês e de sua escala. Contagens de cadastro pendente e ciências por missa não
-  são inventadas quando não constam do dashboard. A consulta de ciência está no
-  fluxo de última hora, conforme o escopo.
-- Fixtures fictícias em memória reiniciam ao recarregar o navegador. Pároco/Admin
-  começam com o mês vazio para exercitar criação e homologação; Coordenador recebe
-  um mês simulado em montagem para exercitar sua própria pastoral. O PDF mock é
-  um documento marcado “Dados simulados”; o HTTP baixa o PDF entregue pela API.
-- Links de demonstração: `/d/demo`, `/c/demo`. Tokens `invalido`, `encerrado` e
-  `indisponivel` exercitam 404, 410 e falha de rede no mock. Somente a API valida
-  tokens reais, validade, escopo e entrega de mensagens/PDFs.
-- Não foi feita integração com o backend real da outra branch/máquina. Os E2E
-  HTTP interceptam respostas e verificam os pedidos enviados pelo build de produção.
+O proxy encaminha `/api` para `localhost:8000`. Desenvolvimento e produção usam
+HTTP. `npm run start:mock` é a opção explícita de demonstração; não há fallback
+para mocks em caso de erro. Toasts duram seis segundos. Erros de carregamento
+mantêm nova tentativa e erros de validação permanecem no formulário.
 
-## Validação
+## Contas de desenvolvimento
 
-- Sem dependências novas. `npm run lint` verifica formatação com o Prettier já
-  instalado; o build executa as verificações de tipos e templates do Angular.
-- Comandos: `npm run lint`, `npm test -- --watch=false`, `npm run build`,
-  `npm run test:e2e:mock` e `npm run test:e2e:http`.
-- As suítes incluem métodos/corpos/filtros do contrato, ausência de fallback,
-  permissões, fluxo mensal, última hora, teclado, estados públicos e responsividade.
-- Resultado final em 28/10/2026: lint e build de produção aprovados; 241 testes
-  unitários (29 arquivos), 60 E2E mock e 27 E2E HTTP aprovados.
-- Neste ambiente, os E2E usaram Chromium já instalado e execução em série:
-  `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/google/chrome/chrome npm run test:e2e:mock -- --workers=1`
-  e o equivalente com `test:e2e:http`. Rodadas simultâneas com compilação tiveram
-  timeouts por carga; a rodada final completa foi sequencial e passou.
-- Conferidos `git diff --check`, branch `feat/mvp-frontend`, escopo somente
-  `frontend/` e ausência de relatórios/dependências no índice do Git.
-  Nenhuma ação remota foi executada.
+Veja a tabela do seed em `../backend/NOTAS-MVP.md`: Admin, Pároco e um Coordenador
+por pastoral, todos com `DevParoquia123!` quando novos. O seed nunca troca senhas
+ou vínculos existentes. O login da conta manual `admin@admin` foi testado por HTTP
+com sucesso em 28/10/2026; sua conta e senha não foram alteradas.
+
+## Decisões da integração
+
+- As rotas administrativas têm componentes próprios. Missas, Escalas e Última
+  hora compartilham o controlador mensal, sem uma tela genérica `workspace`.
+  Disponibilidade e Ciência também têm componentes/templates separados.
+- Sidebar de 240px, sem barra superior desktop; até 760px há menu na faixa
+  superior. Conta, menu para cima e sino ficam no rodapé. O Coordenador vê o
+  nome da própria pastoral e só os destinos autorizados.
+- O catálogo real de pastorais gera chips e uma linha de vagas para cada
+  pastoral, incluindo Cerimoniários. Zero significa não participação.
+- Categoria: Missa Semanal = COMUM; Missa Dominical/Vigília = DOMINICAL;
+  Solenidade = SOLENE. A API não persiste uma distinção adicional entre Vigília
+  e Missa Dominical; o rótulo de DOMINICAL aos sábados é Vigília Dominical.
+- Homologação trava as operações comuns do calendário. Missas posteriores
+  entram pela convocação de última hora. A geração preserva instantes existentes.
+- Abrir coleta é exclusivo de Pároco/Admin, conforme autorização no servidor.
+  Coordenador pode gerar prévia e montar sua pastoral depois do prazo, e enviar
+  ao pároco. Publicação exige AGUARDANDO_PAROCO; não simula publicação de um
+  mês ainda em montagem. A interface atualiza a disponibilidade dessa ação
+  quando o prazo termina.
+- Links enviados pelo backend usam `/d/:token` e `/c/:token`. Os endereços longos
+  antigos redirecionam para as rotas canônicas. Ciência existe somente na última
+  hora; não é exigida na coleta nem nos lembretes regulares.
+- Salvar disponibilidade fica abaixo do calendário na coluna lateral a partir
+  de 720px; no celular há ação fixa. Breakpoint desktop 1024px e container query
+  de 540px. Seleção usa `button role="checkbox"`, com Espaço e Enter nativos.
+- Tabelas largas de membros rolam dentro do painel, inclusive no celular.
+  O formulário fica bloqueado durante a carga para não sobrescrever digitação
+  com uma resposta atrasada da API.
+- Relatórios e Minhas escalas estão fora deste MVP.
+
+## Diferenças deliberadas em relação aos dados do protótipo
+
+- A identidade e as contagens vêm da API; não aparecem dados simulados no modo
+  HTTP. O protótipo tem dados fixos de setembro/outubro de 2026 e duas pastorais;
+  a aplicação consulta o mês aberto e todo o catálogo real.
+- Não há no contrato data de início/tempo de serviço, histórico individual de
+  serviço, log de acessos, formação ou arquivo de termo LGPD. Esses dados não
+  são fabricados. O cadastro não registra consentimento pelo operador.
+- O resumo de painel não inclui cadastros pendentes nem ciências por missa.
+  A tela usa os indicadores disponíveis; a ciência é consultada na última hora.
+- O endpoint de escala não fornece cor litúrgica; a grade usa ocupação e marca
+  solenidades pelo tipo. No calendário, o tipo e a cor são editáveis na missa.
+- Ajuda fica no canto do cabeçalho; não há dicas fixas sobre permissões/sprints.
+  O atalho de homologação fica visível no menu para os perfis autorizados.
+
+## Testes reais isolados
+
+```bash
+npx playwright install --with-deps chromium
+npm run test:e2e:real
+```
+
+O `webServer` consulta/inicia serviços com Podman, recria **somente** o banco
+`paroquia_e2e`, migra, semeia e inicia Django em loopback na 8000 e Angular na
+4202 com configuração `development` (`useMock=false`). Não reutiliza servidores
+existentes. Se 8000 estiver ocupada, preserve o processo e use:
+
+```bash
+E2E_API_PORT=8002 npm run test:e2e:real
+```
+
+O proxy da suíte acompanha essa porta. Nenhum endpoint de teste foi adicionado
+à aplicação. Ajustes de prazo/FIFO usam um script de fixtures que fixa o nome
+do banco descartável; o restante usa navegador e HTTP reais. A conta manual
+é reproduzida apenas como fixture fictícia no banco E2E, sem ler/copiar seu cadastro.
+
+Se Chromium já estiver instalado, é possível usar
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/google/chrome/chrome`. Nesta máquina,
+`install --with-deps` não terminou por exigir senha de sudo; os testes usam esse
+Chromium existente. Logs de e-mail/WhatsApp, relatórios e capturas temporárias
+ficam ignorados pelo Git. Contêm apenas dados fictícios da suíte e tokens locais.
+
+A suíte consulta a API após gravações, cobre o ciclo mensal, permissões, membros,
+perfis, senha, disponibilidade, ciência e PDF. Axe verifica violações sérias ou
+críticas e todas as telas são verificadas em 360, 390, 768, 1024 e 1440px.
+Os E2E antigos mock e HTTP interceptado continuam separados dos testes reais.
+
+Persistência conferida manualmente no ambiente de desenvolvimento: login pela
+interface com a conta existente, cadastro de “Persistência fictícia do frontend”,
+encerramento de `ng serve`, novo processo de frontend e consulta do cadastro
+pela tela de membros. O registro permaneceu no PostgreSQL; não foi usado mock.
+
+## Evidência visual e limite de aceite
+
+A conferência detalhada e as pendências de fidelidade estão em
+`e2e/visual/README.md`. Baselines verificam regressões da implementação; não
+substituem a comparação do protótipo com a mesma massa de dados. Essa comparação
+ainda precisa ser concluída, incluindo o padrão de abas/filtros de Membros.
+
+O E2E fixa o relógio somente nos processos descartáveis e no navegador em
+`2026-10-28T12:00:00-03:00` (variável `E2E_NOW`). O Django/PostgreSQL são reais.
+A instalação de `@axe-core/playwright` está registrada no package.json/lock.
+
+A sidebar permanece com 240px também em 768/1024px, seguindo a exigência
+expressa deste pedido. O protótipo reduz a sidebar nessas larguras; essa diferença
+é intencional. Até 760px, a navegação usa a barra superior e menu móvel.
+
+## Validação executada nesta integração
+
+- `npm run lint`: aprovado.
+- `npm test -- --watch=false`: 241 testes aprovados, em 29 arquivos.
+- `npm run build`: aprovado.
+- `npm run test:e2e:real`: 14 cenários aprovados, com 75 baselines comparadas
+  sem atualização, auditoria axe séria/crítica limpa e ausência de overflow nas
+  telas em 360, 390, 768, 1024 e 1440px.
+- `python -m pytest -q` no backend: 281 testes e 29 subtestes aprovados;
+  Ruff limpo e `makemigrations --check --dry-run` sem mudanças.
+
+Os números acima são evidência executada, não aceite da pendência de fidelidade
+com dados iguais ao protótipo. As suítes mock/HTTP têm seus resultados registrados
+separadamente ao concluir a regressão.
+
+Regressão concluída: `test:e2e:mock` passou em 60/60 cenários e `test:e2e:http`
+passou em 27/27. Todas as suítes de navegador usaram Chromium local e um worker.
+A rodada real final comparou as referências sem `--update-snapshots` e passou
+em 14/14 cenários; há 75 imagens de referência em `e2e/visual/baselines/chromium/`.

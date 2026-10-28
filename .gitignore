@@ -49,3 +49,7 @@ docker-compose.override.yml
 # Ferramentas e evidências de revisão exclusivas desta máquina
 /.local-review/
 /review-pr-*.md
+
+# Capturas locais da comparação do protótipo
+.playwright-mcp/
+frontend/e2e/visual/*.png

@@ -1,0 +1,25 @@
+{
+  "source": "docs/design/prototipo/index.html",
+  "profile": "Pároco",
+  "screens": [
+    "painel",
+    "membros",
+    "cadastro",
+    "perfil",
+    "homologar",
+    "escalas",
+    "calendario",
+    "missa-ultima-hora",
+    "perfis",
+    "disponibilidade",
+    "ciencia",
+    "login"
+  ],
+  "widths": [
+    390,
+    768,
+    1024,
+    1440
+  ],
+  "data": "Dados originais do protótipo"
+}
