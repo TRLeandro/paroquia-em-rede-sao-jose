@@ -5,7 +5,7 @@ async function login(page: Page) {
   await page.getByLabel('E-mail', { exact: true }).fill('padre@paroquia.org');
   await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Missas', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Missas de /, exact: false })).toBeVisible();
 }
 for (const width of [360, 760, 1440])
   test(`Missas: gerar, editar, homologar e iniciar escala em ${width}px`, async ({
@@ -38,7 +38,7 @@ for (const width of [360, 760, 1440])
       true,
     );
     if (width < 761) await page.getByRole('button', { name: 'Abrir menu' }).click();
-    await page.getByRole('link', { name: 'Escalas', exact: true }).click();
+    await page.locator('nav').getByRole('link', { name: 'Escalas', exact: true }).click();
     await page.getByRole('button', { name: 'Abrir coleta', exact: true }).click();
     await page.getByLabel('Prazo para resposta').fill('2026-10-31T18:00');
     await page
@@ -47,12 +47,17 @@ for (const width of [360, 760, 1440])
       .getByRole('button', { name: 'Abrir coleta', exact: true })
       .click();
     await page.getByRole('dialog').last().getByRole('button', { name: 'Sim', exact: true }).click();
+    await page.clock.setFixedTime(new Date('2026-10-31T21:00:01Z'));
     await page.getByRole('button', { name: 'Gerar escala prévia', exact: true }).click();
     await page.getByRole('dialog').last().getByRole('button', { name: 'Sim', exact: true }).click();
-    await page.locator('.mass').first().click();
+    await page.locator('.mass:visible, .agenda-slot:visible').first().click();
     await page.getByRole('button', { name: 'Escalar', exact: true }).first().click();
     await expect(page.getByRole('button', { name: 'Remover', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Fechar diálogo' }).click();
+    await switchProfile(page, 'coord@paroquia.org');
+    await page.getByRole('button', { name: 'Enviar ao pároco', exact: true }).click();
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Sim', exact: true }).click();
+    await switchProfile(page, 'padre@paroquia.org');
     await page.getByRole('button', { name: 'Aprovar e publicar', exact: true }).click();
     await page.getByRole('dialog').last().getByRole('button', { name: 'Sim', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Baixar PDF' })).toBeVisible();
@@ -79,3 +84,17 @@ test('Coordenador monta só a própria pastoral e envia ao pároco', async ({ pa
   await page.goto('/missas');
   await expect(page).toHaveURL(/dashboard$/);
 });
+
+async function switchProfile(page: Page, email: string) {
+  if ((page.viewportSize()?.width ?? 1440) <= 760)
+    await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await page.getByRole('button', { name: 'Menu do usuário' }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByLabel('E-mail', { exact: true }).fill(email);
+  await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).toHaveURL(/dashboard$/);
+  if ((page.viewportSize()?.width ?? 1440) <= 760)
+    await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await page.locator('nav').getByRole('link', { name: 'Escalas', exact: true }).click();
+}

@@ -1,0 +1,139 @@
+<header class="public-header">
+  <div class="header-content">
+    <div class="wordmark">Paróquia em Rede<small>Santuário N. Sra. de Fátima</small></div>
+    @if (mock) {
+      <span class="mock">Dados simulados</span>
+    }
+    @if (state() === 'ready') {
+      <h1>Quando você pode servir em {{ monthName }}?</h1>
+      <p>
+        Olá, {{ data()?.membro_nome }}. Marque as missas em que pode estar. Dá para mudar até o fim
+        do prazo.
+      </p>
+    }
+  </div>
+</header>
+@if (state() === 'loading') {
+  <main class="state-area"><p role="status">Carregando…</p></main>
+}
+@if (state() !== 'loading' && state() !== 'ready') {
+  <main class="state-area">
+    <section
+      class="state-card"
+      [class.expired]="state() === 'expired'"
+      [class.unavailable]="state() === 'unavailable'"
+    >
+      <div class="state-icon" aria-hidden="true">
+        {{ state() === 'invalid' ? '⌑' : state() === 'expired' ? '◷' : '!' }}
+      </div>
+      <h1>
+        {{
+          state() === 'invalid'
+            ? 'Link inválido'
+            : state() === 'expired'
+              ? 'Prazo encerrado'
+              : 'Link indisponível'
+        }}
+      </h1>
+      <p>
+        {{
+          state() === 'invalid'
+            ? 'Este link não foi encontrado. Confira o endereço recebido ou procure a coordenação.'
+            : state() === 'expired'
+              ? 'O prazo para responder terminou. Procure a coordenação da sua pastoral.'
+              : 'Não foi possível carregar sua resposta. Verifique sua conexão e tente novamente.'
+        }}
+      </p>
+      @if (state() === 'unavailable') {
+        <button class="primary" (click)="load()">Tentar novamente</button>
+      }
+    </section>
+  </main>
+}
+@if (state() === 'ready') {
+  <main class="public-content">
+    <aside class="summary">
+      <section class="deadline">
+        <h2>Faltam {{ remaining }}</h2>
+        <p>{{ data()?.fim_coleta | date: 'dd/MM/yyyy · HH:mm' : '-0300' }}</p>
+      </section>
+      <section class="calendar">
+        <div class="calendar-heading">
+          <h2>{{ monthName }} {{ data()?.ano }}</h2>
+          <span class="selection-badge">{{ selected().length }} marcadas</span>
+        </div>
+        <div class="calendar-grid">
+          @for (d of ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']; track $index) {
+            <span>{{ d }}</span>
+          }
+          @for (day of calendar; track $index) {
+            @if (day) {
+              <button
+                type="button"
+                [class.marked]="marked(day)"
+                [class.has-mass]="hasMass(day)"
+                [disabled]="!hasMass(day)"
+                (click)="scrollToDay(day)"
+                [attr.aria-label]="'Ver missas do dia ' + day"
+              >
+                {{ day }}
+              </button>
+            } @else {
+              <span></span>
+            }
+          }
+        </div>
+        <div class="calendar-legend">
+          <span>□ Dia com missa (toque para ir até ele)</span><span>■ Dia com missa marcada</span>
+        </div>
+      </section>
+      <footer class="public-action">
+        <div>
+          <strong>{{ selected().length }} missas selecionadas</strong>
+          <p>Você pode atualizar sua resposta até o prazo.</p>
+        </div>
+        <div class="submit">
+          <button class="primary" [disabled]="busy()" (click)="save()">
+            {{ busy() ? 'Salvando…' : 'Salvar minha disponibilidade' }}</button
+          ><span class="success" role="status">{{
+            saved() ? 'Disponibilidade salva com sucesso.' : ''
+          }}</span>
+          @if (error()) {
+            <p role="alert" class="error">{{ error() }}</p>
+          }
+        </div>
+      </footer>
+    </aside>
+    <div class="mass-list">
+      @for (week of weeks; track week.id) {
+        <section class="week" [id]="'semana-' + week.id">
+          <h2>Semana {{ week.id + 1 }}</h2>
+          <div class="rows">
+            @for (m of week.missas; track m.id) {
+              <button
+                type="button"
+                role="checkbox"
+                [attr.aria-checked]="selected().includes(m.id)"
+                [class.checked]="selected().includes(m.id)"
+                (click)="toggle(m.id)"
+                [disabled]="busy()"
+              >
+                <span class="date-tile"
+                  ><b>{{ m.data | date: 'dd' : '-0300' }}</b
+                  ><small>{{ m.data | date: 'EEE' : '-0300' }}</small></span
+                >
+                <span class="mass-label"
+                  ><strong>{{ m.data | date: 'HH:mm' : '-0300' }}</strong
+                  ><small>{{ m.nome }}</small></span
+                >
+                <span class="check" aria-hidden="true">{{
+                  selected().includes(m.id) ? '✓' : ''
+                }}</span>
+              </button>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  </main>
+}

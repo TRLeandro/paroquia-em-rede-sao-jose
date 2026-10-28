@@ -13,7 +13,7 @@ describe('Sidebar MVP', () => {
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('a[href="/missas"]')).toBeNull();
     expect(el.textContent).not.toContain('Relatórios');
-    (el.querySelector('[aria-label="Menu do usuário"]') as HTMLButtonElement).click();
+    (el.querySelector('[aria-label^="Menu do usuário:"]') as HTMLButtonElement).click();
     f.detectChanges();
     expect(el.textContent).toContain('Trocar perfil');
     expect(el.textContent).toContain('Sair');

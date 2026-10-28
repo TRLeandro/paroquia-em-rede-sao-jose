@@ -43,10 +43,12 @@
         class="account-button"
         (click)="account.set(!account())"
         [attr.aria-expanded]="account()"
-        aria-label="Menu do usuário"
+        [attr.aria-label]="
+          'Menu do usuário: ' + auth.currentUser()?.nome_completo + ' ' + roleLabel()
+        "
       >
         <strong>{{ auth.currentUser()?.nome_completo }}</strong
-        ><small class="user-role">{{ roleLabel() }}</small></button
+        ><small class="user-role">{{ ' ' }}{{ roleLabel() }}</small></button
       ><button
         class="bell"
         aria-label="Notificações"
@@ -57,7 +59,7 @@
     </div>
     @if (account()) {
       <div class="account-menu" role="menu">
-        <button (click)="profiles.set(!profiles())">Trocar perfil</button>
+        <button role="menuitem" (click)="profiles.set(!profiles())">Trocar perfil</button>
         @if (profiles()) {
           @for (p of availableProfiles(); track p) {
             <button (click)="auth.selectProfile(p); account.set(false); profiles.set(false)">

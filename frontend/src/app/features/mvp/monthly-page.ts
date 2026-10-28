@@ -1,9 +1,8 @@
 import { statusLabel } from '../../shared/status-label';
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Directive, computed, inject, input, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timer, map } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MVP_API, MvpApi } from '../../core/services/mvp-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasRole, MANAGER_ROLES } from '../../core/auth/permissions';
@@ -20,16 +19,10 @@ import {
   TipoMissa,
 } from '../../core/models/mvp.model';
 import { ToastService } from '../../shared/services/toast.service';
-import { MvpDialogComponent } from '../../shared/components/mvp-dialog/mvp-dialog';
-@Component({
-  selector: 'app-mvp-workspace',
-  imports: [CommonModule, FormsModule, MvpDialogComponent],
-  templateUrl: './workspace.html',
-  styleUrl: './workspace.css',
-})
-export class WorkspaceComponent implements OnInit {
+@Directive()
+export class MonthlyPage implements OnInit {
   readonly statusLabel = statusLabel;
-  readonly mode = input<'missas' | 'escalas' | 'ultima'>('missas');
+  readonly mode = signal<'missas' | 'escalas' | 'ultima'>('missas');
   readonly api = inject(MVP_API);
   readonly id = input<string>();
   private router = inject(Router);
@@ -41,13 +34,14 @@ export class WorkspaceComponent implements OnInit {
     this.mode() === 'missas'
       ? 'Missas'
       : this.mode() === 'escalas'
-        ? 'Escalas litúrgicas'
+        ? 'Escalas'
         : 'Missa de última hora',
   );
   year = new Date().getFullYear();
   month = new Date().getMonth() + 1;
   readonly monthState = signal<EscalaMes | null>(null);
   readonly masses = signal<Missa[]>([]);
+  readonly hasMasses = signal(false);
   readonly schedule = signal<MissaEscala[]>([]);
   readonly pastorals = signal<PastoralItem[]>([]);
   readonly weekly = signal<HorarioSemanal[]>([]);
@@ -65,6 +59,7 @@ export class WorkspaceComponent implements OnInit {
   deadline = '';
   editingId?: number;
   form = this.blank();
+  memberSearch = '';
   convocados: number[] = [];
   readonly sciences = signal<CienciaMembro[]>([]);
   createdId?: number;
@@ -74,6 +69,18 @@ export class WorkspaceComponent implements OnInit {
       this.monthState()?.status_escala === 'EM_MONTAGEM' ||
       (this.manager() && this.monthState()?.status_escala === 'AGUARDANDO_PAROCO'),
   );
+  private readonly now = toSignal(timer(0, 1000).pipe(map(() => Date.now())), {
+    initialValue: Date.now(),
+  });
+  readonly collectionClosed = computed(() => {
+    const m = this.monthState();
+    return (
+      m?.status_escala === 'EM_MONTAGEM' ||
+      (m?.status_escala === 'EM_COLETA' &&
+        !!m.fim_coleta &&
+        new Date(m.fim_coleta).getTime() <= this.now())
+    );
+  });
   readonly colors: CorLiturgica[] = ['VERDE', 'BRANCO', 'VERMELHO', 'ROXO', 'ROSA'];
   readonly weekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   readonly hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
@@ -82,7 +89,11 @@ export class WorkspaceComponent implements OnInit {
     return Array.from({ length: new Date(this.year, this.month, 0).getDate() }, (_, i) => i + 1);
   }
   get cells() {
-    return [...Array(new Date(this.year, this.month - 1, 1).getDay()).fill(0), ...this.days];
+    const cells = [...Array(new Date(this.year, this.month - 1, 1).getDay()).fill(0), ...this.days];
+    return [...cells, ...Array((7 - (cells.length % 7)) % 7).fill(0)];
+  }
+  get monthName() {
+    return new Date(this.year, this.month - 1).toLocaleDateString('pt-BR', { month: 'long' });
   }
   get monthLabel() {
     return new Date(this.year, this.month - 1).toLocaleDateString('pt-BR', {
@@ -92,7 +103,15 @@ export class WorkspaceComponent implements OnInit {
   }
   get filteredMembers() {
     const name = this.pastorals().find((p) => p.id === this.pastoral)?.nome;
-    return this.members.ativos().filter((m) => !name || m.pastoral === name);
+    return this.members
+      .ativos()
+      .filter(
+        (m) =>
+          (!name || m.pastoral === name) &&
+          m.nome
+            .toLocaleLowerCase('pt-BR')
+            .includes(this.memberSearch.trim().toLocaleLowerCase('pt-BR')),
+      );
   }
   blank() {
     return {
@@ -102,6 +121,7 @@ export class WorkspaceComponent implements OnInit {
       nome: 'Missa Semanal',
       cor_liturgica: 'VERDE' as CorLiturgica,
       tipo_missa: 'COMUM' as TipoMissa,
+      categoria: 'Missa Semanal',
       dia_semana: 0,
       vagas: [] as Vaga[],
     };
@@ -129,6 +149,7 @@ export class WorkspaceComponent implements OnInit {
   }
   async load() {
     await this.run(async () => {
+      this.hasMasses.set(false);
       this.monthState.set(null);
       this.masses.set([]);
       this.schedule.set([]);
@@ -155,7 +176,16 @@ export class WorkspaceComponent implements OnInit {
     if (this.mode() === 'escalas') {
       const s = await firstValueFrom(this.api.escala(m.id, this.scope()));
       this.schedule.set(s.missas);
-    } else this.masses.set(await firstValueFrom(this.api.missas(m.id, this.scope())));
+    } else {
+      const masses = await firstValueFrom(this.api.missas(m.id));
+      this.hasMasses.set(masses.length > 0);
+      this.masses.set(
+        masses.filter(
+          (m) =>
+            !this.scope() || m.vagas.some((v) => v.pastoral_id === this.scope() && v.vagas > 0),
+        ),
+      );
+    }
   }
   scope() {
     return this.manager()
@@ -172,6 +202,17 @@ export class WorkspaceComponent implements OnInit {
       }
     }
     return this.monthState()!;
+  }
+  openDay(day: number) {
+    if (this.mode() !== 'missas' || this.locked()) return;
+    this.openEditor();
+    this.form.day = day;
+  }
+  dayLabel(day: number) {
+    return `${String(day).padStart(2, '0')} · ${this.weekdays[new Date(this.year, this.month - 1, day).getDay()]}`;
+  }
+  filled(m: Missa | MissaEscala) {
+    return 'escalados' in m ? m.escalados.length : 0;
   }
   async move(delta: number) {
     const d = new Date(this.year, this.month - 1 + delta, 1);
@@ -235,6 +276,7 @@ export class WorkspaceComponent implements OnInit {
         nome: m.nome,
         cor_liturgica: m.cor_liturgica,
         tipo_missa: m.tipo_missa,
+        categoria: this.category(m),
       });
     this.editor = true;
   }
@@ -252,6 +294,14 @@ export class WorkspaceComponent implements OnInit {
     if (h)
       Object.assign(this.form, {
         ...structuredClone(h),
+        categoria:
+          h.tipo_missa === 'SOLENE'
+            ? 'Solenidade'
+            : h.tipo_missa === 'COMUM'
+              ? 'Missa Semanal'
+              : h.dia_semana === 6
+                ? 'Vigília Dominical'
+                : 'Missa Dominical',
         hour: h.hora.slice(0, 2),
         minute: h.hora.slice(3, 5),
         vagas: this.pastorals().map((p) => ({
@@ -265,7 +315,11 @@ export class WorkspaceComponent implements OnInit {
     return {
       nome: this.form.nome.trim(),
       cor_liturgica: this.form.cor_liturgica,
-      tipo_missa: this.form.tipo_missa,
+      tipo_missa: (this.form.categoria === 'Missa Semanal'
+        ? 'COMUM'
+        : this.form.categoria === 'Solenidade'
+          ? 'SOLENE'
+          : 'DOMINICAL') as TipoMissa,
       vagas: this.form.vagas.map((v) => ({ pastoral_id: v.pastoral_id, vagas: Number(v.vagas) })),
     };
   }

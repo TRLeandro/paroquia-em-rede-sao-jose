@@ -20,7 +20,10 @@ main {
   justify-content: flex-end;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  position: absolute;
+  top: 28px;
+  right: 32px;
+  z-index: 2;
 }
 .help-button {
   border: 1px solid #d0d5dd;
@@ -47,4 +50,15 @@ main {
   main {
     padding: 16px 12px 32px;
   }
+  .global-tools {
+    top: 16px;
+    right: 12px;
+  }
+}
+
+.mock-badge {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  pointer-events: none;
 }

@@ -1,20 +1,14 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Directive, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MVP_API } from '../../core/services/mvp-api';
 import { Ciencia, Disponibilidade } from '../../core/models/mvp.model';
 import { environment } from '../../../environments/environment';
-@Component({
-  selector: 'app-public-page',
-  imports: [CommonModule],
-  templateUrl: './public-page.html',
-  styleUrl: './public-page.css',
-})
-export class PublicPageComponent implements OnInit {
+@Directive()
+export class PublicLinkPage implements OnInit {
   private api = inject(MVP_API);
   private route = inject(ActivatedRoute);
-  readonly isScience = this.route.snapshot.data['kind'] === 'ciencia';
+  readonly isScience: boolean = false;
   readonly mock = environment.useMock;
   private token = this.route.snapshot.paramMap.get('token') ?? '';
   readonly data = signal<Disponibilidade | null>(null);
@@ -24,6 +18,10 @@ export class PublicPageComponent implements OnInit {
   readonly busy = signal(false);
   readonly saved = signal(false);
   readonly error = signal('');
+  get monthName() {
+    const d = this.data();
+    return d ? new Date(d.ano, d.mes - 1).toLocaleDateString('pt-BR', { month: 'long' }) : '';
+  }
   get weeks() {
     const groups = new Map<number, Disponibilidade['missas']>();
     for (const m of [...(this.data()?.missas ?? [])].sort((a, b) => a.data.localeCompare(b.data))) {
@@ -42,6 +40,26 @@ export class PublicPageComponent implements OnInit {
           ...Array.from({ length: new Date(d.ano, d.mes, 0).getDate() }, (_, i) => i + 1),
         ]
       : [];
+  }
+  get remaining() {
+    const minutes = Math.max(
+      0,
+      Math.ceil((new Date(this.data()?.fim_coleta ?? '').getTime() - Date.now()) / 60000),
+    );
+    const days = Math.floor(minutes / 1440),
+      hours = Math.floor((minutes % 1440) / 60);
+    return days ? `${days} dias e ${hours} horas` : hours ? `${hours} horas` : `${minutes} minutos`;
+  }
+  hasMass(day: number) {
+    return this.data()?.missas.some((m) => Number(m.data.slice(8, 10)) === day) ?? false;
+  }
+  scrollToDay(day: number) {
+    const data = this.data();
+    if (!data) return;
+    const offset = new Date(data.ano, data.mes - 1, 1).getDay();
+    document
+      .getElementById(`semana-${Math.floor((day + offset - 1) / 7)}`)
+      ?.scrollIntoView({ block: 'start' });
   }
   marked(day: number) {
     return this.data()?.missas.some(

@@ -1,0 +1,84 @@
+<header class="public-header">
+  <div class="header-content">
+    <div class="wordmark">Paróquia em Rede<small>Santuário N. Sra. de Fátima</small></div>
+    @if (mock) {
+      <span class="mock">Dados simulados</span>
+    }
+    @if (state() === 'ready') {
+      <h1>Você foi escalado para servir no altar</h1>
+      <p>
+        Olá, {{ science()?.membro_nome }}. Confira os detalhes da celebração e confirme que recebeu.
+      </p>
+      @if (!isScience) {
+        <p>Marque as missas em que você pode servir. {{ data()?.pastoral_nome }}</p>
+      }
+    }
+  </div>
+</header>
+@if (state() === 'loading') {
+  <main class="state-area"><p role="status">Carregando…</p></main>
+}
+@if (state() !== 'loading' && state() !== 'ready') {
+  <main class="state-area">
+    <section
+      class="state-card"
+      [class.expired]="state() === 'expired'"
+      [class.unavailable]="state() === 'unavailable'"
+    >
+      <div class="state-icon" aria-hidden="true">
+        {{ state() === 'invalid' ? '⌑' : state() === 'expired' ? '◷' : '!' }}
+      </div>
+      <h1>
+        {{
+          state() === 'invalid'
+            ? 'Link inválido'
+            : state() === 'expired'
+              ? 'Prazo encerrado'
+              : 'Link indisponível'
+        }}
+      </h1>
+      <p>
+        {{
+          state() === 'invalid'
+            ? 'Este link não foi encontrado. Confira o endereço recebido ou procure a coordenação.'
+            : state() === 'expired'
+              ? 'O prazo para responder terminou. Procure a coordenação da sua pastoral.'
+              : 'Não foi possível carregar sua resposta. Verifique sua conexão e tente novamente.'
+        }}
+      </p>
+      @if (state() === 'unavailable') {
+        <button class="primary" (click)="load()">Tentar novamente</button>
+      }
+    </section>
+  </main>
+}
+@if (state() === 'ready') {
+  <main class="public-content science">
+    <section class="week science-card">
+      <div class="ticket-header">
+        <span>{{ science()?.missa?.data | date: 'EEEE' : '-0300' }}</span>
+        <h2>{{ science()?.missa?.data | date: "d 'de' MMMM · HH:mm" : '-0300' }}</h2>
+      </div>
+      <div class="ticket-body">
+        <span>Celebração</span>
+        <h3>{{ science()?.missa?.nome }}</h3>
+      </div>
+    </section>
+    <section class="science-action">
+      <h2>Sua confirmação</h2>
+      @if (science()?.confirmado_em) {
+        <p class="success" role="status">
+          Ciência confirmada em
+          {{ science()?.confirmado_em | date: 'dd/MM/yyyy · HH:mm' : '-0300' }}.
+        </p>
+      } @else {
+        <button class="primary" [disabled]="busy()" (click)="save()">
+          {{ busy() ? 'Confirmando…' : 'Confirmar ciência' }}
+        </button>
+      }
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+    </section>
+  </main>
+}

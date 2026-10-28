@@ -3,12 +3,12 @@ for (const width of [360, 720, 1024, 1440])
   test(`Disponibilidade pública por teclado em ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/d/demo');
-    await expect(page.getByRole('heading', { name: 'Sua disponibilidade' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Quando você pode servir/ })).toBeVisible();
     const row = page.getByRole('checkbox').first();
     await row.focus();
     await page.keyboard.press('Space');
     await expect(row).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('button', { name: 'Salvar disponibilidade' }).click();
+    await page.getByRole('button', { name: 'Salvar minha disponibilidade' }).click();
     await expect(page.getByRole('status')).toContainText('salva com sucesso');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,

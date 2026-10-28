@@ -663,11 +663,11 @@ test('Link público HTTP não usa JWT e mantém resposta após falha de gravaç�
   });
   await page.goto('/d/token-http');
   await page.getByRole('checkbox').click();
-  await page.getByRole('button', { name: 'Salvar disponibilidade' }).click();
+  await page.getByRole('button', { name: 'Salvar minha disponibilidade' }).click();
   await expect(page.getByRole('alert')).toContainText('Não foi possível salvar');
   await expect(page.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
   failed = false;
-  await page.getByRole('button', { name: 'Salvar disponibilidade' }).click();
+  await page.getByRole('button', { name: 'Salvar minha disponibilidade' }).click();
   await expect(page.getByRole('status')).toContainText('salva com sucesso');
 });
 for (const [status, title] of [

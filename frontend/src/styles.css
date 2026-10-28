@@ -283,3 +283,32 @@ button:disabled {
     transition: none !important;
   }
 }
+
+/* Reserve o canto da ajuda sem criar barra superior no desktop. */
+.page-hd,
+.perfil-header,
+.profiles-heading,
+.membros-container > header {
+  padding-right: 48px;
+}
+
+progress {
+  appearance: none;
+  height: 8px;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #edeff3;
+}
+progress::-webkit-progress-bar {
+  background: #edeff3;
+  border-radius: 99px;
+}
+progress::-webkit-progress-value {
+  background: #16305a;
+  border-radius: 99px;
+}
+progress::-moz-progress-bar {
+  background: #16305a;
+  border-radius: 99px;
+}

@@ -1,0 +1,128 @@
+<header class="page-heading">
+  <h1>{{ title() }}</h1>
+  <span class="badge">Fora do calendário</span>
+</header>
+@if (error()) {
+  <p class="note error" role="alert">
+    {{ error() }} <button class="btn" (click)="load()">Tentar novamente</button>
+  </p>
+}
+<div class="month-toolbar">
+  <button class="btn" aria-label="Mês anterior" (click)="move(-1)" [disabled]="busy()">‹</button>
+  <h2>{{ monthLabel }}</h2>
+  <button class="btn" aria-label="Próximo mês" (click)="move(1)" [disabled]="busy()">›</button
+  ><span class="badge">{{
+    monthState()?.status_calendario === 'HOMOLOGADO' ? 'Calendário homologado' : 'Em elaboração'
+  }}</span>
+  @if (mode() === 'escalas') {
+    <span class="badge">{{ statusLabel(monthState()?.status_escala || 'RASCUNHO') }}</span>
+  }
+</div>
+@if (manager()) {
+  <div class="chips" aria-label="Filtrar por pastoral">
+    <button class="btn" [class.active]="pastoral === 0" (click)="filter(0)">Todas</button>
+    @for (p of pastorals(); track p.id) {
+      <button class="btn" [class.active]="pastoral === p.id" (click)="filter(p.id)">
+        {{ p.nome }}
+      </button>
+    }
+  </div>
+}
+@if (busy()) {
+  <p role="status">Carregando…</p>
+}
+<div class="emergency-layout">
+  <section class="panel emergency">
+    <h2>Celebração</h2>
+    <div class="fields">
+      <label
+        >Dia<select aria-label="Dia" [(ngModel)]="form.day">
+          @for (d of days; track d) {
+            <option [ngValue]="d">{{ dayLabel(d) }}</option>
+          }
+        </select></label
+      >
+      <div class="time-field">
+        <span>Horário <span class="req">*</span></span>
+        <div class="time-selects">
+          <select aria-label="Hora" [(ngModel)]="form.hour">
+            @for (h of hours; track h) {
+              <option>{{ h }}</option>
+            }</select
+          ><span>:</span>
+          <select aria-label="Minuto" [(ngModel)]="form.minute">
+            @for (m of minutes; track m) {
+              <option>{{ m }}</option>
+            }
+          </select>
+        </div>
+      </div>
+      <label>Nome<input [(ngModel)]="form.nome" required maxlength="150" /></label
+      ><label
+        >Cor<select [(ngModel)]="form.cor_liturgica">
+          @for (c of colors; track c) {
+            <option [ngValue]="c">{{ c | titlecase }}</option>
+          }
+        </select></label
+      ><label
+        >Categoria<select [(ngModel)]="form.categoria">
+          @for (
+            category of ['Missa Semanal', 'Missa Dominical', 'Vigília Dominical', 'Solenidade'];
+            track category
+          ) {
+            <option>{{ category }}</option>
+          }
+        </select></label
+      >
+    </div>
+    <h3>Vagas por pastoral</h3>
+    @for (v of form.vagas; track v.pastoral_id) {
+      <label class="vacancy"
+        >{{ v.pastoral_nome }}<input type="number" min="0" step="1" [(ngModel)]="v.vagas"
+      /></label>
+    }
+  </section>
+  <section class="panel emergency">
+    <h2>Convocar servidores</h2>
+    <label class="member-search"
+      >Buscar membro<input type="search" [(ngModel)]="memberSearch"
+    /></label>
+    @for (m of filteredMembers; track m.id) {
+      <label class="member-row"
+        ><input
+          type="checkbox"
+          [checked]="convocados.includes(m.id)"
+          (change)="toggleMember(m.id)"
+        />{{ m.nome }} · {{ m.pastoral }}</label
+      >
+    }
+    <p>{{ convocados.length }} membros selecionados</p>
+    <button class="btn btn-primary" [disabled]="busy()" (click)="summon()">Criar e convocar</button>
+  </section>
+</div>
+@if (createdId) {
+  <section class="panel emergency">
+    <h2>Ciências da convocação</h2>
+    <button class="btn" (click)="reloadSciences()">Atualizar ciências</button>
+    @for (c of sciences(); track c.membro_id) {
+      <p>
+        {{ c.nome }} —
+        {{
+          c.confirmado_em
+            ? 'Ciência confirmada em ' + (c.confirmado_em | date: 'dd/MM HH:mm' : '-0300')
+            : 'Aguardando ciência'
+        }}
+      </p>
+    }
+  </section>
+}
+
+@if (confirmation; as c) {
+  <app-mvp-dialog [error]="error()" title="Confirmar ação" (closed)="confirmation = null"
+    ><p>{{ c.text }}</p>
+    <footer>
+      <button class="btn" (click)="confirmation = null">Não</button
+      ><button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Sim</button>
+    </footer></app-mvp-dialog
+  >
+}

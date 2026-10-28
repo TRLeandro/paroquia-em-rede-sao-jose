@@ -1,0 +1,246 @@
+<header class="page-heading">
+  <div class="heading-title">
+    <h1>{{ title() }} de {{ monthName }}</h1>
+    <span class="badge">{{
+      monthState()?.status_calendario === 'HOMOLOGADO' ? 'Calendário homologado' : 'Em elaboração'
+    }}</span>
+    @if (mode() === 'escalas') {
+      <span class="badge">{{ statusLabel(monthState()?.status_escala || 'RASCUNHO') }}</span>
+    }
+  </div>
+  <div class="actions">
+    @if (mode() === 'missas' && !locked() && pastorals().length > 0) {
+      <button class="btn btn-primary" (click)="choice = true" [disabled]="busy()">
+        Nova missa
+      </button>
+    }
+    @if (mode() === 'missas' && !locked()) {
+      <button
+        class="btn btn-gold"
+        [disabled]="busy() || !hasMasses()"
+        (click)="
+          action(
+            'homologar-calendario',
+            'Homologar o calendário? As missas deste mês não poderão ser alteradas.'
+          )
+        "
+      >
+        Homologar calendário
+      </button>
+    }
+  </div>
+</header>
+@if (error()) {
+  <p class="note error" role="alert">
+    {{ error() }} <button class="btn" (click)="load()">Tentar novamente</button>
+  </p>
+}
+<section class="calendar-panel panel">
+  <div class="month-toolbar">
+    <button class="btn" aria-label="Mês anterior" (click)="move(-1)" [disabled]="busy()">‹</button>
+    <h2>{{ monthLabel }}</h2>
+    <button class="btn" aria-label="Próximo mês" (click)="move(1)" [disabled]="busy()">›</button>
+  </div>
+  @if (manager()) {
+    <div class="chips" aria-label="Filtrar por pastoral">
+      <button class="btn" [class.active]="pastoral === 0" (click)="filter(0)">Todas</button>
+      @for (p of pastorals(); track p.id) {
+        <button class="btn" [class.active]="pastoral === p.id" (click)="filter(p.id)">
+          {{ p.nome }}
+        </button>
+      }
+    </div>
+  }
+  @if (busy()) {
+    <p role="status">Carregando…</p>
+  }
+  <div class="calendar" aria-label="Grade mensal">
+    @for (w of weekdays; track w) {
+      <div class="weekday">{{ w }}</div>
+    }
+    @for (day of cells; track $index) {
+      <div class="day" [class.empty]="!day">
+        @if (day) {
+          @if (mode() === 'missas' && !locked()) {
+            <button
+              class="day-number add-day"
+              [attr.aria-label]="'Criar missa dia ' + day"
+              (click)="openDay(day)"
+            >
+              {{ day }}
+            </button>
+          } @else {
+            <span class="day-number">{{ day }}</span>
+          }
+          @for (m of slots(day); track m.id) {
+            <button
+              type="button"
+              class="mass"
+              [class.vacant]="mode() === 'escalas' && filled(m) < vacancy(m)"
+              [class.solemn]="m.tipo_missa === 'SOLENE'"
+              (click)="open(m)"
+              [attr.aria-label]="
+                time(m.data) +
+                ' ' +
+                (mode() === 'escalas' ? filled(m) + '/' : '') +
+                vacancy(m) +
+                ' · ' +
+                m.nome +
+                ' dia ' +
+                day
+              "
+            >
+              <span>{{ time(m.data) }}</span
+              ><span
+                >{{ ' ' }}{{ mode() === 'escalas' ? filled(m) + '/' : '' }}{{ vacancy(m) }}</span
+              >
+            </button>
+          }
+        }
+      </div>
+    }
+  </div>
+  @if (!busy() && (mode() === 'escalas' ? schedule().length : masses().length) === 0) {
+    <p class="note">Nenhuma missa neste mês.</p>
+  }
+</section>
+
+@if (choice) {
+  <app-mvp-dialog [error]="error()" title="Nova missa" (closed)="choice = false"
+    ><div class="choices">
+      <button class="btn" (click)="openEditor()">Missa avulsa</button
+      ><button class="btn btn-primary" (click)="openGeneration()">Gerar missas do mês</button>
+    </div></app-mvp-dialog
+  >
+}
+@if (generation) {
+  <app-mvp-dialog
+    [error]="error()"
+    title="Gerar missas do mês"
+    width="760px"
+    (closed)="generation = false"
+    ><h3>Horários semanais</h3>
+    @for (h of weekly(); track h.id) {
+      <div class="weekly-row">
+        <span>{{ weekdays[h.dia_semana] }} {{ h.hora }} · {{ h.nome }}</span
+        ><button class="btn" (click)="editWeekly(h)">Editar</button
+        ><button class="btn danger" (click)="removeWeekly(h)">Excluir</button>
+      </div>
+    }
+    <button class="btn" (click)="editWeekly()">Novo horário semanal</button>
+    <footer>
+      <button class="btn" (click)="generation = false">Cancelar</button
+      ><button
+        class="btn btn-primary"
+        [disabled]="busy()"
+        (click)="
+          action(
+            'gerar-missas',
+            'Gerar as missas do mês a partir destes horários? Missas existentes serão mantidas.'
+          )
+        "
+      >
+        Gerar missas
+      </button>
+    </footer></app-mvp-dialog
+  >
+}
+@if (editor) {
+  <app-mvp-dialog
+    [error]="error()"
+    [title]="weeklyEditor ? 'Horário semanal' : editingId ? 'Detalhes da missa' : 'Missa avulsa'"
+    (closed)="editor = false"
+    ><form (ngSubmit)="save()" #missaForm="ngForm">
+      <fieldset [disabled]="(!weeklyEditor && locked()) || busy()">
+        <div class="fields">
+          @if (weeklyEditor) {
+            <label
+              >Dia da semana<select name="weekday" [(ngModel)]="form.dia_semana">
+                @for (w of weekdays; track w; let i = $index) {
+                  <option [ngValue]="i">{{ w }}</option>
+                }
+              </select></label
+            >
+          } @else {
+            <label
+              >Dia<select name="day" [(ngModel)]="form.day">
+                @for (d of days; track d) {
+                  <option [ngValue]="d">{{ dayLabel(d) }}</option>
+                }
+              </select></label
+            >
+          }
+          <div class="time-field">
+            <span>Horário <span class="req">*</span></span>
+            <div class="time-selects">
+              <select aria-label="Hora" name="hour" [(ngModel)]="form.hour">
+                @for (h of hours; track h) {
+                  <option>{{ h }}</option>
+                }
+              </select>
+              <span>:</span
+              ><select aria-label="Minuto" name="minute" [(ngModel)]="form.minute">
+                @for (m of minutes; track m) {
+                  <option>{{ m }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <label class="wide"
+            >Nome<input name="name" [(ngModel)]="form.nome" required maxlength="150" /></label
+          ><label
+            >Cor litúrgica<select name="color" [(ngModel)]="form.cor_liturgica">
+              @for (c of colors; track c) {
+                <option [ngValue]="c">{{ c | titlecase }}</option>
+              }
+            </select></label
+          ><label
+            >Categoria<select name="type" [(ngModel)]="form.categoria">
+              @for (
+                category of ['Missa Semanal', 'Missa Dominical', 'Vigília Dominical', 'Solenidade'];
+                track category
+              ) {
+                <option>{{ category }}</option>
+              }
+            </select></label
+          >
+        </div>
+        <h3>Vagas por pastoral</h3>
+        @for (v of form.vagas; track v.pastoral_id) {
+          <label class="vacancy"
+            >{{ v.pastoral_nome
+            }}<input
+              [name]="'vaga' + v.pastoral_id"
+              type="number"
+              min="0"
+              step="1"
+              required
+              [(ngModel)]="v.vagas"
+          /></label>
+        }
+      </fieldset>
+      <footer>
+        <button type="button" class="btn" (click)="editor = false">
+          {{ locked() && !weeklyEditor ? 'Fechar' : 'Cancelar' }}
+        </button>
+        @if (!locked() || weeklyEditor) {
+          @if (editingId && !weeklyEditor) {
+            <button type="button" class="btn danger" (click)="removeMass()">Excluir missa</button>
+          }
+          <button class="btn btn-primary" type="submit" [disabled]="busy() || missaForm.invalid">
+            Salvar
+          </button>
+        }
+      </footer>
+    </form></app-mvp-dialog
+  >
+}
+@if (confirmation; as c) {
+  <app-mvp-dialog [error]="error()" title="Confirmar ação" (closed)="confirmation = null"
+    ><p>{{ c.text }}</p>
+    <footer>
+      <button class="btn" (click)="confirmation = null">Não</button
+      ><button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Sim</button>
+    </footer></app-mvp-dialog
+  >
+}

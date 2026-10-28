@@ -7,7 +7,7 @@ import { authStub } from '../../../testing/auth-stub';
 import { MVP_API } from '../../core/services/mvp-api';
 import { MEMBRO_BACKEND } from '../../core/services/membro.service';
 import { EscalaMes } from '../../core/models/mvp.model';
-import { WorkspaceComponent } from './workspace';
+import { EscalasComponent } from '../escalas/escalas';
 const month: EscalaMes = {
   id: 7,
   ano: 2026,
@@ -35,8 +35,7 @@ async function setup(role: 'COORDENADOR' | 'PAROCO') {
       },
     ],
   });
-  const f = TestBed.createComponent(WorkspaceComponent);
-  f.componentRef.setInput('mode', 'escalas');
+  const f = TestBed.createComponent(EscalasComponent);
   f.detectChanges();
   await vi.waitFor(() => expect(f.componentInstance.busy()).toBe(false));
   await f.whenStable();
@@ -44,10 +43,10 @@ async function setup(role: 'COORDENADOR' | 'PAROCO') {
   return f;
 }
 describe('Permissões na montagem da escala', () => {
-  it('Coordenador abre coleta, monta e envia, sem ações de publicação', async () => {
+  it('Coordenador monta e envia, sem ações de publicação', async () => {
     const f = await setup('COORDENADOR');
     const el = f.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Abrir coleta');
+    expect(el.textContent).not.toContain('Abrir coleta');
     expect(el.textContent).not.toContain('Aprovar e publicar');
     f.componentInstance.monthState.set({ ...month, status_escala: 'EM_MONTAGEM' });
     f.detectChanges();

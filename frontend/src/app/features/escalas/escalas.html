@@ -1,0 +1,242 @@
+<header class="page-heading">
+  <div class="heading-title">
+    <h1>{{ title() }} de {{ monthName }}</h1>
+    <span class="badge">{{
+      monthState()?.status_calendario === 'HOMOLOGADO' ? 'Calendário homologado' : 'Em elaboração'
+    }}</span>
+    @if (mode() === 'escalas') {
+      <span class="badge">{{ statusLabel(monthState()?.status_escala || 'RASCUNHO') }}</span>
+    }
+  </div>
+  <div class="actions">
+    @if (mode() === 'missas' && !locked() && pastorals().length > 0) {
+      <button class="btn btn-primary" (click)="choice = true" [disabled]="busy()">
+        Nova missa
+      </button>
+    }
+    @if (mode() === 'missas' && !locked()) {
+      <button
+        class="btn btn-gold"
+        [disabled]="busy() || !hasMasses()"
+        (click)="
+          action(
+            'homologar-calendario',
+            'Homologar o calendário? As missas deste mês não poderão ser alteradas.'
+          )
+        "
+      >
+        Homologar calendário
+      </button>
+    }
+  </div>
+  @if (mode() === 'escalas') {
+    <div class="actions scale-actions">
+      @if (manager() && locked() && monthState()?.status_escala === 'RASCUNHO') {
+        <button class="btn btn-primary" (click)="opening = true">Abrir coleta</button>
+      }
+      @if (collectionClosed()) {
+        <button
+          class="btn btn-primary"
+          (click)="action('gerar-escala-previa', 'Gerar a escala prévia deste mês?')"
+        >
+          Gerar escala prévia
+        </button>
+      }
+      @if (!manager() && monthState()?.status_escala === 'EM_MONTAGEM') {
+        <button
+          class="btn btn-primary"
+          (click)="action('enviar-ao-paroco', 'Enviar a escala ao pároco para aprovação?')"
+        >
+          Enviar ao pároco
+        </button>
+      }
+      @if (manager() && monthState()?.status_escala === 'AGUARDANDO_PAROCO') {
+        <button
+          class="btn btn-primary"
+          (click)="
+            action(
+              'publicar',
+              'Aprovar e publicar a escala? Os PDFs individuais serão enviados aos membros.'
+            )
+          "
+        >
+          Aprovar e publicar
+        </button>
+      }
+      @if (monthState()?.status_escala === 'PUBLICADA') {
+        <button class="btn" [disabled]="busy()" (click)="download()">Baixar PDF</button>
+      }
+    </div>
+  }
+</header>
+@if (error()) {
+  <p class="note error" role="alert">
+    {{ error() }} <button class="btn" (click)="load()">Tentar novamente</button>
+  </p>
+}
+<section class="calendar-panel panel">
+  <div class="month-toolbar">
+    <button class="btn" aria-label="Mês anterior" (click)="move(-1)" [disabled]="busy()">‹</button>
+    <h2>{{ monthLabel }}</h2>
+    <button class="btn" aria-label="Próximo mês" (click)="move(1)" [disabled]="busy()">›</button>
+  </div>
+  @if (manager()) {
+    <div class="chips" aria-label="Filtrar por pastoral">
+      <button class="btn" [class.active]="pastoral === 0" (click)="filter(0)">Todas</button>
+      @for (p of pastorals(); track p.id) {
+        <button class="btn" [class.active]="pastoral === p.id" (click)="filter(p.id)">
+          {{ p.nome }}
+        </button>
+      }
+    </div>
+  }
+  @if (busy()) {
+    <p role="status">Carregando…</p>
+  }
+
+  <div class="calendar scale-calendar" aria-label="Grade mensal">
+    @for (w of weekdays; track w) {
+      <div class="weekday">{{ w }}</div>
+    }
+    @for (day of cells; track $index) {
+      <div class="day" [class.empty]="!day">
+        @if (day) {
+          @if (mode() === 'missas' && !locked()) {
+            <button
+              class="day-number add-day"
+              [attr.aria-label]="'Criar missa dia ' + day"
+              (click)="openDay(day)"
+            >
+              {{ day }}
+            </button>
+          } @else {
+            <span class="day-number">{{ day }}</span>
+          }
+          @for (m of slots(day); track m.id) {
+            <button
+              type="button"
+              class="mass"
+              [class.vacant]="mode() === 'escalas' && filled(m) < vacancy(m)"
+              [class.solemn]="m.tipo_missa === 'SOLENE'"
+              (click)="open(m)"
+              [attr.aria-label]="
+                time(m.data) +
+                ' ' +
+                (mode() === 'escalas' ? filled(m) + '/' : '') +
+                vacancy(m) +
+                ' · ' +
+                m.nome +
+                ' dia ' +
+                day
+              "
+            >
+              <span>{{ time(m.data) }}</span
+              ><span
+                >{{ ' ' }}{{ mode() === 'escalas' ? filled(m) + '/' : '' }}{{ vacancy(m) }}</span
+              >
+            </button>
+          }
+        }
+      </div>
+    }
+  </div>
+  <div class="scale-agenda">
+    @for (day of days; track day) {
+      @if (slots(day).length) {
+        <section class="agenda-day">
+          <h3>{{ dayLabel(day) }}</h3>
+          <div>
+            @for (m of slots(day); track m.id) {
+              <button
+                type="button"
+                class="agenda-slot"
+                [class.vacant]="filled(m) < vacancy(m)"
+                (click)="open(m)"
+              >
+                <strong>{{ time(m.data) }}</strong
+                ><span>{{ m.nome }}</span
+                ><b>{{ filled(m) }}/{{ vacancy(m) }}</b>
+              </button>
+            }
+          </div>
+        </section>
+      }
+    }
+  </div>
+  @if (!busy() && (mode() === 'escalas' ? schedule().length : masses().length) === 0) {
+    <p class="note">Nenhuma missa neste mês.</p>
+  }
+</section>
+
+@if (selected(); as m) {
+  <app-mvp-dialog
+    [error]="error()"
+    [title]="m.nome + ' · ' + time(m.data)"
+    (closed)="selected.set(null)"
+    ><p>{{ m.data | date: 'fullDate' : '-0300' }}</p>
+    <p>{{ m.escalados.length }} de {{ vacancy(m) }} vagas preenchidas</p>
+    <progress
+      aria-label="Vagas preenchidas"
+      [value]="m.escalados.length"
+      [max]="vacancy(m) || 1"
+    ></progress>
+    <h3>Escalados</h3>
+    @for (p of m.escalados; track p.membro_id) {
+      <div class="member-row">
+        {{ p.nome }}
+        @if (editableScale()) {
+          <button class="btn danger" [disabled]="busy()" (click)="assign(p.membro_id, true)">
+            Remover
+          </button>
+        }
+      </div>
+    }
+    <h3>Marcaram disponibilidade</h3>
+    @for (p of m.disponiveis; track p.membro_id) {
+      <div class="member-row">
+        {{ p.nome }}
+        @if (editableScale()) {
+          <button class="btn" [disabled]="busy()" (click)="assign(p.membro_id)">Escalar</button>
+        }
+      </div>
+    }
+    <h3>Outros membros</h3>
+    @for (p of m.outros; track p.membro_id) {
+      <div class="member-row">
+        {{ p.nome }}
+        @if (editableScale()) {
+          <button class="btn" [disabled]="busy()" (click)="assign(p.membro_id)">Escalar</button>
+        }
+      </div>
+    }
+  </app-mvp-dialog>
+}
+@if (opening) {
+  <app-mvp-dialog
+    [error]="error()"
+    title="Abrir coleta de disponibilidade"
+    (closed)="opening = false"
+    ><label
+      >Prazo para resposta<input type="datetime-local" [(ngModel)]="deadline" required
+    /></label>
+    <footer>
+      <button class="btn" (click)="opening = false">Cancelar</button
+      ><button
+        class="btn btn-primary"
+        [disabled]="!deadline || busy()"
+        (click)="action('abrir-coleta', 'Abrir a coleta com este prazo?')"
+      >
+        Abrir coleta
+      </button>
+    </footer></app-mvp-dialog
+  >
+}
+@if (confirmation; as c) {
+  <app-mvp-dialog [error]="error()" title="Confirmar ação" (closed)="confirmation = null"
+    ><p>{{ c.text }}</p>
+    <footer>
+      <button class="btn" (click)="confirmation = null">Não</button
+      ><button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Sim</button>
+    </footer></app-mvp-dialog
+  >
+}

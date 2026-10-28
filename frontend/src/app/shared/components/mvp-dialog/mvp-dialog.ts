@@ -12,6 +12,7 @@ import {
   selector: 'app-mvp-dialog',
   template: `<dialog
     [attr.aria-label]="title()"
+    [style.width]="'min(' + width() + ', calc(100vw - 32px))'"
     #dialog
     (cancel)="cancel($event)"
     (click)="backdrop($event)"
@@ -66,6 +67,7 @@ import {
 export class MvpDialogComponent {
   title = input.required<string>();
   error = input('');
+  width = input('480px');
   closed = output<void>();
   dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   constructor() {

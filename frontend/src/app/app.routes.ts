@@ -17,14 +17,17 @@ export const missaUltimaHoraMatcher: UrlMatcher = (segments) => {
 };
 
 export const routes: Routes = [
+  { path: 'disponibilidade/:token', redirectTo: 'd/:token' },
+  { path: 'ciencia/:token', redirectTo: 'c/:token' },
   {
     path: 'd/:token',
-    loadComponent: () => import('./features/mvp/public-page').then((m) => m.PublicPageComponent),
+    loadComponent: () =>
+      import('./features/disponibilidade/disponibilidade').then((m) => m.DisponibilidadeComponent),
     data: { kind: 'disponibilidade' },
   },
   {
     path: 'c/:token',
-    loadComponent: () => import('./features/mvp/public-page').then((m) => m.PublicPageComponent),
+    loadComponent: () => import('./features/ciencia/ciencia').then((m) => m.CienciaComponent),
     data: { kind: 'ciencia' },
   },
   {
@@ -36,7 +39,7 @@ export const routes: Routes = [
         path: '',
         canActivate: [roleGuard],
         data: { roles: MANAGER_ROLES, mode: 'missas' },
-        loadComponent: () => import('./features/mvp/workspace').then((m) => m.WorkspaceComponent),
+        loadComponent: () => import('./features/missas/missas').then((m) => m.MissasComponent),
       },
     ],
   },
@@ -123,20 +126,21 @@ export const routes: Routes = [
       },
       {
         path: 'escalas',
-        loadComponent: () => import('./features/mvp/workspace').then((m) => m.WorkspaceComponent),
+        loadComponent: () => import('./features/escalas/escalas').then((m) => m.EscalasComponent),
         data: { breadcrumb: 'Escalas', mode: 'escalas' },
       },
       {
         path: 'calendario',
         canActivate: [roleGuard],
-        loadComponent: () => import('./features/mvp/workspace').then((m) => m.WorkspaceComponent),
+        loadComponent: () => import('./features/missas/missas').then((m) => m.MissasComponent),
         data: { breadcrumb: 'Missas', roles: MANAGER_ROLES, mode: 'missas' },
       },
       {
         matcher: missaUltimaHoraMatcher,
         canActivate: [roleGuard],
         data: { breadcrumb: 'Missa de última hora', roles: MANAGER_ROLES, mode: 'ultima' },
-        loadComponent: () => import('./features/mvp/workspace').then((m) => m.WorkspaceComponent),
+        loadComponent: () =>
+          import('./features/ultima-hora/ultima-hora').then((m) => m.UltimaHoraComponent),
       },
       {
         path: 'homologacao',
