@@ -23,6 +23,8 @@ def gerar_pdf(mes, pastoral_id=None, membro_id=None):
 
     linha(f"Paróquia em Rede - Escala {mes.mes:02d}/{mes.ano}")
     for missa in mes.missas.all():
+        if pastoral_id and not missa.vagas.filter(pastoral_id=pastoral_id).exists():
+            continue
         escalados = missa.escalacoes.select_related("membro__pastoral")
         if pastoral_id:
             escalados = escalados.filter(membro__pastoral_id=pastoral_id)

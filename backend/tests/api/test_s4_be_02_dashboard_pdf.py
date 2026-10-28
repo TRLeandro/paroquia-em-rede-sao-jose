@@ -68,3 +68,10 @@ class DashboardPdfTest(BaseAPITest):
 
     def test_relatorios_fora_mvp(self):
         self.assertStatus(self.cliente(self.padre).get("/api/relatorios/dashboard/"), 404)
+
+    def test_pdf_nao_lista_missas_exclusivas_de_outra_pastoral(self):
+        exclusiva = f.missa(self.cal, f.quando(2026, 11, 15), "Celebracao Exclusiva Outra Pastoral")
+        exclusiva.vagas.filter(pastoral=self.cor).delete()
+        r = self.c.get(f"/api/escalas-mes/{self.cal.pk}/pdf/")
+        texto = " ".join(p.extract_text() for p in PdfReader(BytesIO(r.content)).pages)
+        self.assertNotIn("Celebracao Exclusiva Outra Pastoral", texto)

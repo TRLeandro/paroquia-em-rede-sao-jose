@@ -60,7 +60,7 @@ class EscalarTest(BaseAPITest):
 
     def test_pastoral_sem_vagas(self):
         self.missa.vagas.filter(pastoral=self.cor).delete()
-        self.assertStatus(self.c.post(self.url, {"membro_id": self.m.pk}), 400)
+        self.assertStatus(self.c.post(self.url, {"membro_id": self.m.pk}), 403)
 
     def test_publicada_nao_altera(self):
         self.cal.status_escala = "PUBLICADA"
@@ -116,3 +116,20 @@ class ConcorrenciaTest(TransactionTestCase):
             t.join(timeout=15)
         self.assertEqual(sorted(resultados), [201, 201])
         self.assertEqual(Escalacao.objects.filter(missa=missa, membro=m).count(), 1)
+
+
+@issue("s3-be-02")
+class EscopoMissaTest(BaseAPITest):
+    def test_coordenador_nao_monta_missa_sem_sua_pastoral(self):
+        cal = f.calendario(status=f.CAL_PUBLICADO)
+        f.escala(cal)
+        missa = f.missa(cal, f.quando(2026, 11, 1))
+        missa.vagas.filter(pastoral=self.cor).delete()
+        m = f.membro("Ana", self.cor)
+        c = self.cliente(self.coord)
+        self.assertStatus(c.post(f"/api/missas/{missa.pk}/escalacoes/", {"membro_id": m.pk}), 403)
+        self.assertStatus(c.delete(f"/api/missas/{missa.pk}/escalacoes/{m.pk}/"), 403)
+        for rota in ("escala/", "pdf/", "gerar-escala-previa/", "enviar-ao-paroco/"):
+            url = f"/api/escalas-mes/{cal.pk}/{rota}"
+            resposta = c.get(url) if rota in ("escala/", "pdf/") else c.post(url)
+            self.assertStatus(resposta, 403)

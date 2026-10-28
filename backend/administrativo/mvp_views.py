@@ -68,6 +68,16 @@ def escopo(request):
     return propria
 
 
+def exigir_participacao(mes, pastoral):
+    if pastoral and not mes.missas.filter(vagas__pastoral_id=pastoral).exists():
+        raise PermissionDenied("A pastoral não participa deste mês.")
+
+
+def exigir_missa_pastoral(missa, pastoral):
+    if pastoral and not missa.vagas.filter(pastoral_id=pastoral).exists():
+        raise PermissionDenied("A pastoral não participa desta missa.")
+
+
 def editavel(mes):
     if mes.status_calendario != "EM_ELABORACAO":
         erro("O calendário está homologado ou encerrado.", "calendario_homologado", 409)
@@ -180,6 +190,7 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
     def previa(self, request, pk=None):
         pastoral = escopo(request)
         mes = self.mes_bloqueado()
+        exigir_participacao(mes, pastoral)
         if mes.status_calendario != "HOMOLOGADO" or mes.status_escala not in ("EM_COLETA", "EM_MONTAGEM"):
             erro("Exige calendário homologado e coleta iniciada.")
         if mes.status_escala == "EM_COLETA" and (not mes.fim_coleta or timezone.now() < mes.fim_coleta):
@@ -194,14 +205,16 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
     def escala(self, request, pk=None):
         pastoral = escopo(request)
         mes = self.get_object()
+        exigir_participacao(mes, pastoral)
         return Response(EscalaRespostaSerializer({"status_escala": mes.status_escala, "missas": montar_escala(mes, pastoral)}).data)
 
     @extend_schema(request=None)
     @action(detail=True, methods=["post"], url_path="enviar-ao-paroco")
     @transaction.atomic
     def enviar_paroco(self, request, pk=None):
-        escopo(request)
+        pastoral = escopo(request)
         mes = self.mes_bloqueado()
+        exigir_participacao(mes, pastoral)
         montagem(mes)
         mes.status_escala = "AGUARDANDO_PAROCO"
         mes.save()
@@ -225,6 +238,7 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
     def pdf(self, request, pk=None):
         pastoral = escopo(request)
         mes = self.get_object()
+        exigir_participacao(mes, pastoral)
         response = HttpResponse(gerar_pdf(mes, pastoral), content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="escala-{mes.ano}-{mes.mes:02d}.pdf"'
         return response
@@ -314,6 +328,7 @@ class MissaViewSet(viewsets.GenericViewSet):
     def escalar(self, request, pk=None):
         pastoral = escopo(request)
         missa = self.get_object()
+        exigir_missa_pastoral(missa, pastoral)
         mes = EscalaMes.objects.select_for_update().get(pk=missa.escala_mes_id)
         montagem(mes)
         s = EscalacaoSerializer(data=request.data)
@@ -332,6 +347,7 @@ class MissaViewSet(viewsets.GenericViewSet):
     def remover(self, request, pk=None, membro_id=None):
         pastoral = escopo(request)
         missa = self.get_object()
+        exigir_missa_pastoral(missa, pastoral)
         montagem(EscalaMes.objects.select_for_update().get(pk=missa.escala_mes_id))
         membro = get_object_or_404(Membro, pk=membro_id)
         if pastoral and membro.pastoral_id != pastoral:
