@@ -64,6 +64,30 @@ class Missa {
     - tipoMissa: TipoMissa
 }
 
+class HorarioSemanal {
+    - diaSemana: DayOfWeek
+    - hora: LocalTime
+    - nome: String
+    - corLiturgica: CorLiturgica
+    - tipoMissa: TipoMissa
+}
+
+note bottom of HorarioSemanal
+  Grade fixa da paróquia. "Gerar missas do mês"
+  cria uma Missa por ocorrência no mês, copiando
+  nome, cor, tipo e as vagas por pastoral.
+end note
+
+class VagasPastoral {
+    - vagas: int
+}
+
+note bottom of VagasPastoral
+  Vagas da pastoral naquela missa ou horário.
+  Ao criar, vem preenchido com
+  ConfiguracaoTipoMissa.quantidadeMembrosSugerida.
+end note
+
 class Disponibilidade {
     - dataResposta: LocalDateTime
 }
@@ -139,7 +163,15 @@ Usuario "0..*" -- "0..1" Pastoral : coordena
 
 Pastoral "1" <-- "*" Membro
 Pastoral "1" -- "0..*" ConfiguracaoTipoMissa
-Missa "0.." -- "0.." Pastoral : participa
+Missa "0..*" -- "0..*" Pastoral : participa
+(Missa, Pastoral) .. VagasPastoral
+
+' =========================
+' HORÁRIOS SEMANAIS
+' =========================
+
+HorarioSemanal "0..*" -- "0..*" Pastoral : participa
+(HorarioSemanal, Pastoral) .. VagasPastoral
 
 ' =========================
 ' RESPONSÁVEL
@@ -159,6 +191,13 @@ EscalaMes "1" -- "0..*" Missa
 
 Membro "1" <-- "*" Disponibilidade
 Missa "1" <-- "*" Disponibilidade
+
+note right of Disponibilidade
+  Missa de última hora: não há coleta. O membro é
+  convocado direto (Escalacao) e a confirmação de
+  ciência é registrada como Disponibilidade nessa
+  missa (dataResposta = momento da confirmação).
+end note
 
 ' =========================
 ' ESCALAÇÃO

@@ -28,15 +28,13 @@ Use estes links nas issues. Eles sempre abrem a versão mais recente da tela.
 | Perfil do membro | [`#perfil`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#perfil) |
 | Homologar cadastro | [`#homologar`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#homologar) |
 | Escalas litúrgicas | [`#escalas`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#escalas) |
-| Calendário litúrgico | [`#calendario`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#calendario) |
-| Relatórios e assiduidade | [`#relatorios`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#relatorios) |
+| Missas | [`#calendario`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#calendario) |
 | Missa de última hora | [`#missa-ultima-hora`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#missa-ultima-hora) |
 | Perfis de acesso | [`#perfis`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#perfis) |
-| Formulário de disponibilidade (mobile) | [`#disponibilidade`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#disponibilidade) |
-| Confirmação de ciência (mobile) | [`#ciencia`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#ciencia) |
-| Escala pública do membro (mobile) | [`#minha-escala`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#minha-escala) |
+| Formulário de disponibilidade (responsivo) | [`#disponibilidade`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#disponibilidade) |
+| Confirmação de ciência (responsivo) | [`#ciencia`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#ciencia) |
 
-Telas restritas (homologar, perfis de acesso) mostram um aviso para o perfil Coordenador. Troque para Pároco em "Simular perfil" no índice.
+O que um perfil não pode usar não aparece para ele: telas fora do alcance somem do menu e ações sem permissão somem da tela, em vez de aparecer bloqueadas. Para o Coordenador, ficam ocultos Missas, Missa de última hora, Perfis de acesso, Homologar cadastro e "Aprovar e publicar" em Escalas. O link direto para uma tela exclusiva de Pároco/Admin abre o protótipo como Pároco; troque o perfil em "Simular perfil" no índice.
 
 ## Como alterar o protótipo
 
