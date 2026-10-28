@@ -1,0 +1,264 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.page-heading,
+.actions,
+.month-toolbar,
+.chips,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.page-heading {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+h1 {
+  font-size: 24px;
+  font-weight: 600;
+}
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 20px 0 12px;
+}
+.month-toolbar {
+  margin-bottom: 20px;
+}
+.month-toolbar h2 {
+  min-width: 180px;
+  text-align: center;
+  text-transform: capitalize;
+}
+.chips {
+  margin-bottom: 20px;
+}
+.active {
+  background: #eef2f8;
+  border-color: #16305a;
+  color: #16305a;
+}
+.badge {
+  border-radius: 99px;
+  background: #eef2f8;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  overflow: hidden;
+}
+.weekday {
+  padding: 12px 4px;
+  text-align: center;
+  background: #f8f9fb;
+  border-bottom: 1px solid #e3e6eb;
+  color: #5b6576;
+}
+.day {
+  min-height: 130px;
+  padding: 8px;
+  border-right: 1px solid #e3e6eb;
+  border-bottom: 1px solid #e3e6eb;
+  min-width: 0;
+}
+.empty {
+  background: #f8f9fb;
+}
+.day-number {
+  display: block;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.mass {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  width: 100%;
+  font-size: 12px;
+  border: 1px solid #c3e4d2;
+  border-radius: 6px;
+  padding: 6px;
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  gap: 2px;
+  color: #0e1a2e;
+}
+.verde {
+  background: #e8f4ec;
+}
+.branco {
+  background: white;
+  border-color: #d0d5dd;
+}
+.vermelho {
+  background: #f7cfc9;
+  border-color: #d9796c;
+}
+.roxo {
+  background: #d9cff5;
+  border-color: #8e78d6;
+}
+.rosa {
+  background: #ffe8f3;
+  border-color: #f5a3c9;
+}
+.solemn {
+  border-left: 4px solid #c99a3f;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.fields label,
+.vacancy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wide {
+  grid-column: 1/-1;
+}
+input,
+select {
+  height: 40px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  padding: 0 10px;
+  max-width: 100%;
+  background: white;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+footer {
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+.vacancy {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.vacancy input {
+  width: 90px;
+}
+.weekly-row,
+.member-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e3e6eb;
+  flex-wrap: wrap;
+}
+.weekly-row span,
+.member-row > button {
+  margin-left: auto;
+}
+.choices {
+  display: grid;
+  gap: 16px;
+}
+.danger {
+  color: #b42318;
+}
+.note {
+  padding: 16px;
+  border-radius: 8px;
+  background: #eef2f8;
+  margin: 16px 0;
+}
+.error {
+  background: #fef1ef;
+  color: #b42318;
+}
+.cycle {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 20px;
+}
+.cycle > div {
+  padding: 16px;
+}
+.scale-actions {
+  margin-bottom: 20px;
+}
+progress {
+  width: 100%;
+  accent-color: #16794a;
+}
+.emergency {
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.member-row input {
+  width: 20px;
+  height: 20px;
+}
+.emergency .fields {
+  margin-top: 20px;
+}
+@media (max-width: 1000px) {
+  .mass-name {
+    display: none;
+  }
+  .mass {
+    padding: 4px;
+    font-size: 11px;
+  }
+  .day {
+    padding: 4px;
+    min-height: 100px;
+  }
+  .solemn {
+    border-left-width: 2px;
+  }
+}
+@media (max-width: 760px) {
+  .fields {
+    grid-template-columns: 1fr;
+  }
+  .day {
+    padding: 2px;
+  }
+  .mass {
+    font-size: 10px;
+  }
+  .weekday {
+    font-size: 12px;
+  }
+  .calendar {
+    border-radius: 8px;
+  }
+  .cycle {
+    grid-template-columns: 1fr 1fr;
+  }
+  h1 {
+    font-size: 22px;
+  }
+  .month-toolbar h2 {
+    min-width: 150px;
+  }
+  .badge {
+    font-size: 11px;
+  }
+}
+@media (max-width: 520px) {
+  footer .btn {
+    width: 100%;
+  }
+}
