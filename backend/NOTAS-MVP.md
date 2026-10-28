@@ -226,9 +226,19 @@ usam nomes completos `docker.io/library/...` para resolução pelo Podman.
 
 Validação desta alteração: suíte Django completa, **281 testes aprovados**,
 incluindo recusa sem DEBUG, idempotência e preservação das contas/senhas.
-O projeto usa o runner Django (`python manage.py test tests`), não pytest.
+O runner Django continua disponível. Também foi configurado pytest-django para
+a execução `python -m pytest -q`, com dependências registradas em requirements-dev.txt.
 
 Os Magic Links enviados agora usam `/d/:token` e `/c/:token`, compatíveis com
 as rotas públicas do frontend. O frontend mantém redirecionamentos dos endereços
 longos emitidos anteriormente. Regressão do backend após essa correção: 281
  testes aprovados e Ruff sem erros.
+
+
+## Execução por pytest
+
+`python -m pytest -q` executou os mesmos 281 testes em PostgreSQL: todos
+aprovados, incluindo 29 subtestes. `pytest.ini` registra as etiquetas históricas
+de rastreabilidade e aponta para `config.settings`; não remove etiquetas nem
+filtra funcionalidades para esconder falhas. O banco de testes segue o isolamento
+do Django/pytest-django, distinto do banco de desenvolvimento e de `paroquia_e2e`.
