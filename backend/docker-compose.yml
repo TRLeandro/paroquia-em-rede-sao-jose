@@ -1,6 +1,6 @@
-# PostgreSQL 16 para desenvolvimento local.
+# Serviços de desenvolvimento local: PostgreSQL 16, Redis e o gateway Evolution API (WhatsApp).
 # Uso (dentro de backend/):  podman compose up -d
-# Lê usuário, senha e nome do banco do backend/.env (copie do .env.example).
+# Lê usuário, senha, nome do banco e a chave da Evolution do backend/.env (copie do .env.example).
 
 services:
   db:
@@ -32,5 +32,59 @@ services:
       timeout: 5s
       retries: 10
 
+  # Banco próprio da Evolution, separado do banco do sistema.
+  evolution-db:
+    image: docker.io/library/postgres:16
+    container_name: paroquia-evolution-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: evolution
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD:-evolution}
+    volumes:
+      - evolution_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Gateway WhatsApp (Evolution API v2). Painel em http://localhost:8080/manager
+  evolution-api:
+    image: docker.io/evoapicloud/evolution-api:v2.3.7
+    container_name: paroquia-evolution-api
+    restart: unless-stopped
+    depends_on:
+      evolution-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${EVOLUTION_PORT:-8080}:8080"
+    environment:
+      SERVER_URL: http://localhost:${EVOLUTION_PORT:-8080}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?Defina EVOLUTION_API_KEY no backend/.env}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD:-evolution}@evolution-db:5432/evolution?schema=evolution_api
+      DATABASE_CONNECTION_CLIENT_NAME: paroquia
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: redis://redis:6379/6
+      CACHE_REDIS_PREFIX_KEY: evolution
+      CACHE_REDIS_SAVE_INSTANCES: "false"
+      CACHE_LOCAL_ENABLED: "false"
+      CONFIG_SESSION_PHONE_CLIENT: Paroquia em Rede
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      LANGUAGE: pt-BR
+      LOG_LEVEL: ERROR,WARN,INFO
+    volumes:
+      - evolution_instances:/evolution/instances
+
 volumes:
   pgdata:
+  evolution_pgdata:
+  evolution_instances:

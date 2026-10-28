@@ -53,3 +53,6 @@ docker-compose.override.yml
 # Capturas locais da comparação do protótipo
 .playwright-mcp/
 frontend/e2e/visual/*.png
+
+# QR Code gerado pelo scripts/evolution_parear.py
+evolution-qrcode.png
