@@ -72,7 +72,7 @@ export class CadastroMembroComponent implements OnInit {
     this.carga?.unsubscribe();
     this.erro.set('');
     this.carregado.set(false);
-    if (!hasRole(this.authService.currentUser(), ['ADMINISTRADOR', 'COORDENADOR'])) {
+    if (!hasRole(this.authService.currentUser(), ['PAROCO', 'ADMINISTRADOR', 'COORDENADOR'])) {
       this.erro.set('Você não tem permissão para cadastrar ou editar membros.');
       return;
     }
@@ -92,7 +92,7 @@ export class CadastroMembroComponent implements OnInit {
       .subscribe({
         next: ({ pastorais, membro }) => {
           const user = this.authService.currentUser();
-          const restrito = !hasRole(user, ['ADMINISTRADOR']);
+          const restrito = !hasRole(user, ['PAROCO', 'ADMINISTRADOR']);
           this.pastorais.set(
             restrito ? pastorais.filter((p) => p.id === user?.pastoral_id) : pastorais,
           );
@@ -264,7 +264,7 @@ export class CadastroMembroComponent implements OnInit {
       !this.carregado() ||
       this.salvando() ||
       this.salvoComSucesso() ||
-      !hasRole(this.authService.currentUser(), ['ADMINISTRADOR', 'COORDENADOR'])
+      !hasRole(this.authService.currentUser(), ['PAROCO', 'ADMINISTRADOR', 'COORDENADOR'])
     )
       return;
     this.submetido.set(true);

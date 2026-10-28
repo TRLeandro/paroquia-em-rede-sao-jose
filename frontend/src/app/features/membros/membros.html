@@ -3,7 +3,6 @@
   <header class="flex flex-wrap items-end justify-between gap-4 mb-6">
     <div>
       <h1 class="text-headline font-semibold text-ink m-0">Gestão de Membros</h1>
-      <p class="text-body text-muted mt-1 mb-0">Gestão administrativa dos membros por pastoral.</p>
     </div>
     <div class="flex items-center gap-3">
       @if (authService.canEditar()) {
@@ -157,11 +156,12 @@
         <table class="membros-table" role="table" aria-label="Lista de membros da pastoral">
           <thead>
             <tr role="row">
-              <th scope="col" class="th-nome">Nome</th>
+              <th scope="col" class="th-nome">Membro</th>
               <th scope="col" class="th-idade">Idade</th>
-              <th scope="col" class="th-contato">Contato (LGPD)</th>
-              <th scope="col" class="th-status">Aprovação / Situação</th>
-              <th scope="col" class="th-acoes text-right">Ações Rápidas</th>
+              <th scope="col">Pastoral</th>
+              <th scope="col">Tempo de serviço</th>
+              <th scope="col" class="th-status">Situação</th>
+              <th scope="col" class="th-acoes text-right">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -203,24 +203,8 @@
                   }
                 </td>
 
-                <!-- Contato mascarado / Responsável -->
-                <td class="td-contato">
-                  <div class="contato-wrapper">
-                    <div class="tel-pessoal num-tabular">
-                      <span class="icon i-phone sm-icon text-muted" aria-hidden="true"></span>
-                      {{ mascararTelefone(membro.telefone) }}
-                    </div>
-                    @if (isMenor(membro.idade) && membro.responsavel) {
-                      <div class="resp-info" title="Responsável legal obrigatório para menores">
-                        <span class="resp-label">Resp:</span>
-                        <span class="resp-nome">{{ abreviarNome(membro.responsavel.nome) }}</span>
-                        <span class="resp-tel num-tabular"
-                          >({{ mascararTelefone(membro.responsavel.telefone) }})</span
-                        >
-                      </div>
-                    }
-                  </div>
-                </td>
+                <td>{{ membro.pastoral }}</td>
+                <td>Não informado</td>
 
                 <!-- Status de Aprovação e Situação Ativa -->
                 <td class="td-status">
@@ -313,7 +297,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="5" class="py-12 text-center text-muted">
+                <td colspan="6" class="py-12 text-center text-muted">
                   <div class="empty-state">
                     <span class="icon i-users text-3xl mb-2 text-muted" aria-hidden="true"></span>
                     <p class="font-medium text-ink mb-1">Nenhum membro encontrado</p>

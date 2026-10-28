@@ -144,3 +144,15 @@ it('401 de sessão anterior não encerra novo login', async () => {
   expect(auth.currentUser()).toEqual(user);
   expect(api.refresh).not.toHaveBeenCalled();
 });
+
+it.each(['/api/publico/disponibilidade/token/', '/api/publico/ciencia/token/'])(
+  'não envia JWT nem renova sessão no link público %s',
+  (path) => {
+    client.get(path).subscribe({ error: () => {} });
+    const request = http.expectOne(path);
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({ detail: 'Link inválido' }, { status: 404, statusText: 'Not Found' });
+    expect(api.refresh).not.toHaveBeenCalled();
+    expect(auth.currentUser()).toBeTruthy();
+  },
+);

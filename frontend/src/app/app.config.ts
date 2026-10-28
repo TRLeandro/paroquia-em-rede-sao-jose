@@ -1,3 +1,7 @@
+import { registerLocaleData } from '@angular/common';
+import pt from '@angular/common/locales/pt';
+import { LOCALE_ID } from '@angular/core';
+registerLocaleData(pt);
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
@@ -8,6 +12,7 @@ import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    { provide: LOCALE_ID, useValue: 'pt-BR' },
     ...authBackendProviders,
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),

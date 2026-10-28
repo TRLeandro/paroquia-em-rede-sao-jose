@@ -1,3 +1,6 @@
+:host {
+  display: block;
+}
 .sidebar {
   width: 240px;
   height: 100dvh;
@@ -5,141 +8,152 @@
   top: 0;
   display: flex;
   flex-direction: column;
-  background: var(--color-navy-side);
+  background: #12284c;
   color: #c9d3e4;
-  transition: width 0.2s;
-}
-.sidebar.collapsed {
-  width: 64px;
 }
 .sidebar-header {
-  min-height: 80px;
-  padding: 14px 16px;
-}
-.brand-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  padding: 24px 20px;
 }
 .brand {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  color: white;
   text-decoration: none;
 }
-.sidebar-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: #c9d3e4;
-  cursor: pointer;
-}
-.sidebar-toggle:hover {
-  background: rgb(255 255 255 / 0.1);
-  color: white;
-}
-.sidebar-toggle .icon {
-  width: 20px;
-  height: 20px;
-}
-.collapsed .brand-row {
-  justify-content: center;
-}
-.brand-name {
-  color: white;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 18px;
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-}
 .brand-sub {
-  color: #93a3bf;
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
+  display: block;
+  font-size: 11px;
+  margin-top: 6px;
+  color: #c9d3e4;
 }
 .nav-items {
-  padding: 14px 10px 0;
+  padding: 8px 10px;
   overflow-y: auto;
 }
 .nav-item {
   display: flex;
-  gap: 10px;
   align-items: center;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: var(--radius-nav);
-  font-size: 14px;
-  color: #c9d3e4;
+  gap: 10px;
+  min-height: 36px;
+  padding: 8px 10px;
+  margin: 2px 0;
+  font-size: 13px;
   text-decoration: none;
-  white-space: nowrap;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
+  border-radius: 7px;
+  color: #c9d3e4;
 }
-.nav-item:hover {
-  background: rgb(255 255 255 / 0.06);
-  color: white;
-}
+.nav-item:hover,
 .nav-item.active {
-  background: rgb(255 255 255 / 0.1);
+  background: #ffffff14;
   color: white;
-  font-weight: 500;
 }
-.nav-item.active .icon {
-  color: var(--color-gold);
-}
-.nav-item.unavailable {
-  color: #7f90ae;
-  cursor: default;
-}
-.nav-item.unavailable:hover {
-  background: transparent;
-  color: #7f90ae;
-}
-.collapsed .nav-item {
-  justify-content: center;
-  padding: 0;
+.active .icon {
+  color: #c99a3f;
 }
 .sidebar-footer {
   margin-top: auto;
   padding: 12px 10px 14px;
-  border-top: 1px solid rgb(255 255 255 / 0.08);
+  border-top: 1px solid #ffffff18;
+  position: relative;
 }
-.season {
+.account-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  font-size: 13px;
+  gap: 6px;
 }
-.season-dot {
-  width: 10px;
-  height: 10px;
-  flex: 0 0 10px;
-  border-radius: 50%;
-  background: #3e8e5a;
-  box-shadow: 0 0 0 3px rgb(62 142 90 / 0.25);
+.account-button {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 10px;
 }
-.season-name {
-  color: white;
-  font-weight: 500;
-  line-height: 18px;
+.account-button strong,
+.account-button small {
+  display: block;
+  overflow-wrap: anywhere;
 }
-.season-color {
-  color: #8093b3;
+.account-button strong {
   font-size: 12px;
 }
-.collapsed .season {
-  justify-content: center;
+.account-button small {
+  font-size: 10px;
+  margin-top: 4px;
 }
-.sidebar :focus-visible {
-  outline: 2px solid var(--color-gold);
-  outline-offset: -2px;
+.account-button,
+.bell,
+.mobile-bar button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  min-height: 40px;
+}
+.bell {
+  width: 36px;
+}
+.account-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 10px;
+  right: 10px;
+  display: grid;
+  background: white;
+  color: #0e1a2e;
+  border: 1px solid #e3e6eb;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px #10182822;
+  padding: 6px;
+  z-index: 50;
+}
+.account-menu button {
+  padding: 10px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.account-menu button:hover {
+  background: #eef2f8;
+}
+.pastoral-name {
+  font-size: 12px;
+  padding: 8px 10px;
+}
+.mobile-bar {
+  display: none;
+}
+:focus-visible {
+  outline: 2px solid #c99a3f;
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #12284c;
+    color: white;
+    padding: 8px 16px;
+    font-weight: 600;
+  }
+  .mobile-bar button {
+    width: 44px;
+  }
+  .sidebar {
+    display: none;
+    position: fixed;
+    top: 56px;
+    left: 0;
+    height: calc(100dvh - 56px);
+    z-index: 60;
+    box-shadow: 12px 0 32px #12284c44;
+  }
+  .mobile-open {
+    display: flex;
+  }
+  .sidebar-header {
+    display: none;
+  }
 }

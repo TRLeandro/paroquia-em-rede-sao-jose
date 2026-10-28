@@ -55,6 +55,7 @@ describe('HomologacaoComponent', () => {
 
     // Aprova o primeiro membro
     component.aprovarCadastro();
+    component.confirmarAprovacao();
     fixture.detectChanges();
 
     expect(component.estadoDecisao()).toBe('aprovado');
@@ -84,6 +85,7 @@ describe('HomologacaoComponent', () => {
     // Esvazia os pendentes até sobrar apenas 1
     while (component.filaPendentes().length > 1) {
       component.aprovarCadastro();
+      component.confirmarAprovacao();
       component.proximaPendencia();
       fixture.detectChanges();
     }
@@ -93,6 +95,7 @@ describe('HomologacaoComponent', () => {
 
     // Aprova o último
     component.aprovarCadastro();
+    component.confirmarAprovacao();
     fixture.detectChanges();
 
     // A fila agora está vazia de pendentes no serviço...

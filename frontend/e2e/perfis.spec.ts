@@ -13,19 +13,19 @@ for (const width of [360, 390, 480, 1440]) {
     await promote.click();
     const modal = page.getByRole('dialog');
     await expect(modal.getByLabel('Pastoral de destino')).toBeFocused();
-    await modal.getByRole('button', { name: 'Cancelar' }).click();
+    await modal.getByRole('button', { name: 'Não' }).click();
     await expect(promote).toBeFocused();
     await promote.click();
     // O Material aplica o foco inicial após a animação de abertura.
     await expect(modal.getByLabel('Pastoral de destino')).toBeFocused();
-    const confirm = modal.getByRole('button', { name: 'Confirmar promoção' });
+    const confirm = modal.getByRole('button', { name: 'Sim' });
     await confirm.focus();
     await expect(confirm).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(modal.getByLabel('Pastoral de destino')).toBeFocused();
     await modal.getByLabel('Pastoral de destino').selectOption({ label: 'Coroinhas' });
     await modal.getByLabel('E-mail do novo acesso').fill('maria@paroquia.org');
-    await modal.getByRole('button', { name: 'Confirmar promoção' }).click();
+    await modal.getByRole('button', { name: 'Sim' }).click();
     await expect(modal).toHaveCount(0);
     await expect(page.getByRole('status').filter({ hasText: 'promovida' })).toBeVisible();
     await expect(
@@ -35,7 +35,7 @@ for (const width of [360, 390, 480, 1440]) {
       page.getByRole('button', { name: 'Rebaixar Maria Silva', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Rebaixar Maria Silva', exact: true }).click();
-    await modal.getByRole('button', { name: 'Confirmar rebaixamento' }).click();
+    await modal.getByRole('button', { name: 'Sim' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'retirado' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Promover Maria Silva', exact: true }),
@@ -56,10 +56,10 @@ test('rebaixamento preserva o cadastro e remove acesso sem outros perfis', async
   const modal = page.getByRole('dialog');
   await expect(modal).toContainText('cadastro da pessoa será preservado');
   await expect(modal.getByRole('alert')).toContainText('sem Coordenador ativo');
-  await modal.getByRole('button', { name: 'Confirmar rebaixamento' }).click();
+  await modal.getByRole('button', { name: 'Sim' }).click();
   await expect(modal).toBeVisible();
   await modal.getByRole('checkbox').check();
-  await modal.getByRole('button', { name: 'Confirmar rebaixamento' }).click();
+  await modal.getByRole('button', { name: 'Sim' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'retirado' })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Promover Mateus Viana', exact: true }),

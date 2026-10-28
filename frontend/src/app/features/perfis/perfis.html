@@ -1,11 +1,5 @@
-<app-page-header
-  title="Perfis de acesso"
-  subtitle="Quem coordena cada pastoral. O Pároco e o Administrador gerenciam os perfis."
-/>
+<header class="profiles-heading"><h1>Perfis de acesso</h1></header>
 @if (canManage()) {
-  @if (success()) {
-    <p class="notice success" role="status">{{ success() }}</p>
-  }
   @if (error()) {
     <div class="notice error" role="alert">
       {{ error() }} <button type="button" (click)="load()">Tentar novamente</button>
@@ -14,6 +8,24 @@
   @if (loading()) {
     <p role="status">Carregando perfis…</p>
   } @else if (!error()) {
+    <div class="pastoral-chips" aria-label="Filtrar coordenadores por pastoral">
+      <button
+        class="btn"
+        [class.active]="pastoralFilter() === null"
+        (click)="pastoralFilter.set(null)"
+      >
+        Todas
+      </button>
+      @for (p of pastorais(); track p.id) {
+        <button
+          class="btn"
+          [class.active]="pastoralFilter() === p.id"
+          (click)="pastoralFilter.set(p.id)"
+        >
+          {{ p.nome }}
+        </button>
+      }
+    </div>
     <div class="profiles-grid">
       <section class="panel" aria-labelledby="coordinators-title">
         <header>
@@ -33,23 +45,21 @@
                   <p>{{ pastoralName(user.usuario?.pastoral_id ?? null) }}</p>
                 </div>
               </div>
-              <button
-                class="danger-soft"
-                [disabled]="!canChange(user)"
-                type="button"
-                (click)="open(user)"
-                [attr.aria-label]="'Rebaixar ' + user.nome_completo"
-              >
-                Rebaixar
-              </button>
+              @if (canChange(user)) {
+                <button
+                  class="danger-soft"
+                  type="button"
+                  (click)="open(user)"
+                  [attr.aria-label]="'Rebaixar ' + user.nome_completo"
+                >
+                  Rebaixar
+                </button>
+              }
             </li>
           } @empty {
             <li>Nenhum coordenador cadastrado.</li>
           }
         </ul>
-        <footer>
-          Retirar a coordenação preserva os demais perfis de acesso e o cadastro da pessoa.
-        </footer>
       </section>
       <section class="panel" aria-labelledby="eligible-title">
         <header>

@@ -17,9 +17,6 @@
     <div class="page-hd">
       <div>
         <h1 class="page-title">Homologar cadastro</h1>
-        <p class="page-subtitle">
-          Novos voluntários só entram nas escalas depois da sua aprovação.
-        </p>
       </div>
 
       @if (totalFilaSessao() > 0 && !(filaVazia() && estadoDecisao() === 'idle')) {
@@ -172,34 +169,6 @@
             }
 
             <!-- Estado 2: Confirmação de Recusa -->
-            @if (estadoDecisao() === 'recusando') {
-              <div class="mt-2">
-                <p class="small text-muted mb-3" style="line-height: 1.55">
-                  Tem certeza que deseja recusar o cadastro de <b>{{ m.nome }}</b
-                  >?
-                </p>
-
-                <div class="action-row mt-3">
-                  <button
-                    type="button"
-                    class="btn btn-secondary flex-1"
-                    [disabled]="salvando()"
-                    (click)="cancelarRecusa()"
-                  >
-                    Voltar
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-danger flex-1-5"
-                    [disabled]="salvando()"
-                    (click)="confirmarRecusa()"
-                  >
-                    Confirmar recusa
-                  </button>
-                </div>
-              </div>
-            }
-
             <!-- Estado 3: Aprovado com Sucesso -->
             @if (estadoDecisao() === 'aprovado') {
               <div class="mt-2">
@@ -255,3 +224,22 @@
     }
   }
 </div>
+
+@if (confirmarAprovacaoAberto()) {
+  <app-mvp-dialog title="Aprovar cadastro" (closed)="confirmarAprovacaoAberto.set(false)"
+    ><p>Aprovar o cadastro de {{ membroAtual()?.nome }}?</p>
+    <div class="action-row mt-3">
+      <button class="btn" (click)="confirmarAprovacaoAberto.set(false)">Não</button
+      ><button class="btn btn-primary" (click)="confirmarAprovacao()">Sim</button>
+    </div></app-mvp-dialog
+  >
+}
+@if (estadoDecisao() === 'recusando') {
+  <app-mvp-dialog title="Recusar cadastro" (closed)="cancelarRecusa()"
+    ><p>Recusar o cadastro de {{ membroAtual()?.nome }}?</p>
+    <div class="action-row mt-3">
+      <button class="btn" (click)="cancelarRecusa()">Não</button
+      ><button class="btn btn-primary" (click)="confirmarRecusa()">Sim</button>
+    </div></app-mvp-dialog
+  >
+}

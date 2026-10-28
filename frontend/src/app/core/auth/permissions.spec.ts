@@ -104,7 +104,7 @@ it('retoma cadastro/edição depois do login somente com perfil permitido', () =
   for (const url of ['/membros/novo', '/membros/123/editar?origem=lista']) {
     expect(safeReturnUrl(url, coord)).toBe(url);
     expect(safeReturnUrl(url, admin)).toBe(url);
-    expect(safeReturnUrl(url, padre)).toBe('/dashboard');
+    expect(safeReturnUrl(url, padre)).toBe(url);
   }
   expect(safeReturnUrl('/membros/0/editar', coord)).toBe('/dashboard');
 });

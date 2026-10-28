@@ -1,0 +1,140 @@
+import { inject, Injectable, InjectionToken } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { PastoralItem } from '../models/membro.model';
+import {
+  Ciencia,
+  CienciaMembro,
+  Dashboard,
+  Disponibilidade,
+  Escala,
+  EscalaMes,
+  HorarioSemanal,
+  Missa,
+  MissaPayload,
+} from '../models/mvp.model';
+export interface MvpApi {
+  pastorais(): Observable<PastoralItem[]>;
+  meses(ano: number, mes: number): Observable<EscalaMes[]>;
+  criarMes(ano: number, mes: number): Observable<EscalaMes>;
+  acaoMes(
+    id: number,
+    acao:
+      | 'gerar-missas'
+      | 'homologar-calendario'
+      | 'abrir-coleta'
+      | 'gerar-escala-previa'
+      | 'enviar-ao-paroco'
+      | 'publicar',
+    body?: { fim_coleta: string },
+  ): Observable<EscalaMes | { criadas: number; mantidas: string[] }>;
+  missas(mes: number, pastoral?: number): Observable<Missa[]>;
+  salvarMissa(body: MissaPayload, id?: number): Observable<Missa>;
+  excluirMissa(id: number): Observable<unknown>;
+  horarios(): Observable<HorarioSemanal[]>;
+  salvarHorario(body: Omit<HorarioSemanal, 'id'>, id?: number): Observable<HorarioSemanal>;
+  excluirHorario(id: number): Observable<unknown>;
+  escala(id: number, pastoral?: number): Observable<Escala>;
+  escalar(id: number, membro_id: number): Observable<unknown>;
+  remover(id: number, membro: number): Observable<unknown>;
+  pdf(id: number, pastoral?: number): Observable<Blob>;
+  ultimaHora(body: MissaPayload & { membros: number[] }): Observable<Missa>;
+  ciencias(id: number): Observable<CienciaMembro[]>;
+  disponibilidade(token: string): Observable<Disponibilidade>;
+  responder(token: string, missas: number[]): Observable<Disponibilidade>;
+  ciencia(token: string): Observable<Ciencia>;
+  confirmar(token: string): Observable<Ciencia>;
+  dashboard(ano: number, mes: number): Observable<Dashboard>;
+}
+@Injectable({ providedIn: 'root' })
+export class HttpMvpApi implements MvpApi {
+  private http = inject(HttpClient);
+  private base = `${environment.apiUrl}/`;
+  private params(pastoral?: number) {
+    return pastoral ? new HttpParams().set('pastoral', pastoral) : new HttpParams();
+  }
+  pastorais() {
+    return this.http.get<PastoralItem[]>(`${this.base}pastorais/`);
+  }
+  meses(ano: number, mes: number) {
+    return this.http.get<EscalaMes[]>(`${this.base}escalas-mes/`, { params: { ano, mes } });
+  }
+  criarMes(ano: number, mes: number) {
+    return this.http.post<EscalaMes>(`${this.base}escalas-mes/`, { ano, mes });
+  }
+  acaoMes(id: number, acao: Parameters<MvpApi['acaoMes']>[1], body?: { fim_coleta: string }) {
+    return this.http.post<EscalaMes | { criadas: number; mantidas: string[] }>(
+      `${this.base}escalas-mes/${id}/${acao}/`,
+      body ?? {},
+    );
+  }
+  missas(mes: number, pastoral?: number) {
+    return this.http.get<Missa[]>(`${this.base}missas/`, {
+      params: this.params(pastoral).set('escala_mes', mes),
+    });
+  }
+  salvarMissa(body: MissaPayload, id?: number) {
+    return id
+      ? this.http.patch<Missa>(`${this.base}missas/${id}/`, body)
+      : this.http.post<Missa>(`${this.base}missas/`, body);
+  }
+  excluirMissa(id: number) {
+    return this.http.delete(`${this.base}missas/${id}/`);
+  }
+  horarios() {
+    return this.http.get<HorarioSemanal[]>(`${this.base}horarios-semanais/`);
+  }
+  salvarHorario(body: Omit<HorarioSemanal, 'id'>, id?: number) {
+    return id
+      ? this.http.patch<HorarioSemanal>(`${this.base}horarios-semanais/${id}/`, body)
+      : this.http.post<HorarioSemanal>(`${this.base}horarios-semanais/`, body);
+  }
+  excluirHorario(id: number) {
+    return this.http.delete(`${this.base}horarios-semanais/${id}/`);
+  }
+  escala(id: number, pastoral?: number) {
+    return this.http.get<Escala>(`${this.base}escalas-mes/${id}/escala/`, {
+      params: this.params(pastoral),
+    });
+  }
+  escalar(id: number, membro_id: number) {
+    return this.http.post(`${this.base}missas/${id}/escalacoes/`, { membro_id });
+  }
+  remover(id: number, membro: number) {
+    return this.http.delete(`${this.base}missas/${id}/escalacoes/${membro}/`);
+  }
+  pdf(id: number, pastoral?: number) {
+    return this.http.get(`${this.base}escalas-mes/${id}/pdf/`, {
+      params: this.params(pastoral),
+      responseType: 'blob',
+    });
+  }
+  ultimaHora(body: MissaPayload & { membros: number[] }) {
+    return this.http.post<Missa>(`${this.base}missas/ultima-hora/`, body);
+  }
+  ciencias(id: number) {
+    return this.http.get<CienciaMembro[]>(`${this.base}missas/${id}/ciencias/`);
+  }
+  disponibilidade(token: string) {
+    return this.http.get<Disponibilidade>(
+      `${this.base}publico/disponibilidade/${encodeURIComponent(token)}/`,
+    );
+  }
+  responder(token: string, missas: number[]) {
+    return this.http.put<Disponibilidade>(
+      `${this.base}publico/disponibilidade/${encodeURIComponent(token)}/`,
+      { missas },
+    );
+  }
+  ciencia(token: string) {
+    return this.http.get<Ciencia>(`${this.base}publico/ciencia/${encodeURIComponent(token)}/`);
+  }
+  confirmar(token: string) {
+    return this.http.post<Ciencia>(`${this.base}publico/ciencia/${encodeURIComponent(token)}/`, {});
+  }
+  dashboard(ano: number, mes: number) {
+    return this.http.get<Dashboard>(`${this.base}dashboard/`, { params: { ano, mes } });
+  }
+}
+export const MVP_API = new InjectionToken<MvpApi>('MVP_API', { factory: () => inject(HttpMvpApi) });

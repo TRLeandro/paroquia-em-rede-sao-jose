@@ -1,23 +1,91 @@
-<app-page-header
-  title="Painel geral"
-  subtitle="Resumo das pastorais do Santuário Nossa Senhora de Fátima"
->
-  <a page-actions class="button-primary" routerLink="/membros"
-    ><span class="icon i-users" aria-hidden="true"></span>Ver membros</a
-  >
-</app-page-header>
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-  @for (shortcut of shortcuts(); track shortcut.route) {
-    <section class="panel p-5 flex flex-col">
-      <h2 class="text-title font-semibold text-ink flex items-center gap-2">
-        <span [class]="'icon i-' + shortcut.icon" aria-hidden="true"></span>{{ shortcut.title }}
-      </h2>
-      <p class="text-body text-muted mt-3 mb-4">{{ shortcut.description }}</p>
-      <a
-        [routerLink]="shortcut.route"
-        class="text-navy font-medium mt-auto inline-flex items-center gap-1 self-start"
-        >Acessar<span class="icon i-chevron-right" aria-hidden="true"></span
-      ></a>
+<header>
+  <h1>Olá, {{ name() }}</h1>
+  <p>Santuário Nossa Senhora de Fátima · {{ month }}</p>
+</header>
+@if (loading()) {
+  <p role="status">Carregando painel…</p>
+}
+@if (error()) {
+  <p role="alert">
+    {{ error() }} <button class="btn-secondary" (click)="load()">Tentar novamente</button>
+  </p>
+}
+@if (data(); as d) {
+  <section class="panel cycle-panel">
+    <h2>Ciclo da escala de {{ month }}</h2>
+    <div class="cycle">
+      @for (label of steps; track label; let i = $index) {
+        <div [class.current]="i === step()" [class.done]="i < step()">
+          <span>{{ i + 1 }}</span
+          ><strong>{{ label }}</strong>
+        </div>
+      }
+    </div>
+    <div class="responses">
+      <h2>Respostas de disponibilidade</h2>
+      <p>{{ d.disponibilidades_respondidas }} de {{ d.total_convocados }}</p>
+      <progress [value]="d.disponibilidades_respondidas" [max]="d.total_convocados || 1"></progress>
+    </div>
+  </section>
+  <div class="stats">
+    @for (p of d.membros_por_pastoral; track $index) {
+      <section class="panel stat">
+        <h2>{{ p.pastoral_nome || p.nome }}</h2>
+        <strong>{{ p.total ?? p.quantidade ?? 0 }}</strong
+        ><span>Membros</span>
+      </section>
+    }
+    <section class="panel stat">
+      <h2>Disponibilidades respondidas</h2>
+      <strong>{{ d.disponibilidades_respondidas }} / {{ d.total_convocados }}</strong
+      ><span>Convocados</span>
     </section>
+  </div>
+  <div class="overview">
+    <section class="panel">
+      <h2>Calendário do mês</h2>
+      <p>{{ statusLabel(d.status_calendario) }}</p>
+      @if (canCalendar()) {
+        <a routerLink="/missas" class="btn-secondary">Consultar calendário</a>
+      }
+    </section>
+    <section class="panel">
+      <h2>Escala do mês</h2>
+      <p>{{ statusLabel(d.status_escala) }}</p>
+      <p>{{ d.missas_com_vagas_abertas }} missas com vagas abertas</p>
+      <a routerLink="/escalas" class="btn-primary">Ver escalas</a>
+    </section>
+  </div>
+}
+<div class="overview supplemental">
+  <section class="panel">
+    <h2>Próximas celebrações</h2>
+    @for (m of upcoming(); track m.id) {
+      <div class="upcoming">
+        <strong>{{ m.data | date: 'dd/MM · HH:mm' : '-0300' }}</strong
+        ><span>{{ m.nome }}</span>
+      </div>
+    } @empty {
+      <p>{{ upcomingError() || 'Nenhuma próxima celebração neste mês.' }}</p>
+    }
+    <a routerLink="/escalas" class="btn">Ver escala</a>
+  </section>
+  <section class="panel">
+    <h2>Pede atenção</h2>
+    @if (data()?.missas_com_vagas_abertas) {
+      <p>{{ data()?.missas_com_vagas_abertas }} missas com vagas abertas.</p>
+      <a routerLink="/escalas" class="btn btn-gold">Revisar escala</a>
+    } @else {
+      <p>Nenhuma missa com vagas abertas.</p>
+    }
+  </section>
+</div>
+<h2 class="quick-title">Acesso rápido</h2>
+<div class="shortcuts">
+  @for (item of shortcuts(); track item.route) {
+    <a class="panel shortcut" [routerLink]="item.route"
+      ><span [class]="'icon i-' + item.icon" aria-hidden="true"></span
+      ><strong>{{ item.title }}</strong></a
+    >
   }
 </div>

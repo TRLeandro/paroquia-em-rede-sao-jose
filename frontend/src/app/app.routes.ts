@@ -18,6 +18,29 @@ export const missaUltimaHoraMatcher: UrlMatcher = (segments) => {
 
 export const routes: Routes = [
   {
+    path: 'd/:token',
+    loadComponent: () => import('./features/mvp/public-page').then((m) => m.PublicPageComponent),
+    data: { kind: 'disponibilidade' },
+  },
+  {
+    path: 'c/:token',
+    loadComponent: () => import('./features/mvp/public-page').then((m) => m.PublicPageComponent),
+    data: { kind: 'ciencia' },
+  },
+  {
+    path: 'missas',
+    component: AdminLayoutComponent,
+    canActivate: [authGuard],
+    children: [
+      {
+        path: '',
+        canActivate: [roleGuard],
+        data: { roles: MANAGER_ROLES, mode: 'missas' },
+        loadComponent: () => import('./features/mvp/workspace').then((m) => m.WorkspaceComponent),
+      },
+    ],
+  },
+  {
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login/login').then((m) => m.LoginComponent),
@@ -100,24 +123,20 @@ export const routes: Routes = [
       },
       {
         path: 'escalas',
-        loadComponent: () => import('./features/escalas/escalas').then((m) => m.EscalasComponent),
-        data: { breadcrumb: 'Escalas' },
+        loadComponent: () => import('./features/mvp/workspace').then((m) => m.WorkspaceComponent),
+        data: { breadcrumb: 'Escalas', mode: 'escalas' },
       },
       {
         path: 'calendario',
         canActivate: [roleGuard],
-        loadComponent: () =>
-          import('./features/calendario/calendario').then((m) => m.CalendarioComponent),
-        data: { breadcrumb: 'Calendário litúrgico', roles: ADMINISTRATIVE_ROLES },
+        loadComponent: () => import('./features/mvp/workspace').then((m) => m.WorkspaceComponent),
+        data: { breadcrumb: 'Missas', roles: MANAGER_ROLES, mode: 'missas' },
       },
       {
         matcher: missaUltimaHoraMatcher,
         canActivate: [roleGuard],
-        data: { breadcrumb: 'Missa de última hora', roles: MANAGER_ROLES },
-        loadComponent: () =>
-          import('./features/missa-ultima-hora/missa-ultima-hora').then(
-            (m) => m.MissaUltimaHoraComponent,
-          ),
+        data: { breadcrumb: 'Missa de última hora', roles: MANAGER_ROLES, mode: 'ultima' },
+        loadComponent: () => import('./features/mvp/workspace').then((m) => m.WorkspaceComponent),
       },
       {
         path: 'homologacao',
