@@ -56,8 +56,7 @@ export class AceiteLgpdComponent implements OnInit {
     {
       icone: 'i-eye',
       titulo: 'Quem tem acesso',
-      texto:
-        'O pároco, a coordenação da sua pastoral e os administradores do sistema.',
+      texto: 'O pároco, a coordenação da sua pastoral e os administradores do sistema.',
     },
     {
       icone: 'i-lock',

@@ -54,7 +54,11 @@ export class HttpMembroBackend implements MembroBackend {
     return this.http.patch<DecisaoMembro>(`${this.url}${id}/homologar/`, { acao });
   }
   desativar(id: number, modo: 'TEMPORARIO' | 'DESLIGAR' = 'TEMPORARIO') {
-    return this.http.patch<DesativacaoMembro>(`${this.url}${id}/desativar/`, { modo });
+    // Sem corpo = desativação temporária (padrão do backend).
+    return this.http.patch<DesativacaoMembro>(
+      `${this.url}${id}/desativar/`,
+      modo === 'TEMPORARIO' ? null : { modo },
+    );
   }
   reativar(id: number) {
     return this.http.patch<DesativacaoMembro>(`${this.url}${id}/reativar/`, null);

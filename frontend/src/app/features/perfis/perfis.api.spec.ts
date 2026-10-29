@@ -47,12 +47,16 @@ it('permite vários coordenadores na mesma pastoral e cria conta com id independ
 it('rebaixa retirando apenas coordenação e apaga conta sem outros perfis', async () => {
   const api = TestBed.inject(MockPerfisApi);
   stub.currentUser.set(usuarios[1]);
-  await firstValueFrom(api.change(101, { acao: 'PROMOVER', pastoral_id: 2 }));
-  expect((await firstValueFrom(api.pessoas()))[0].usuario?.pastoral_nome).toBe('Acólitos');
-  const result = await firstValueFrom(api.change(101, { acao: 'REBAIXAR' }));
-  expect(result.perfis).toEqual(['PAROCO']);
-  expect((await firstValueFrom(api.pessoas()))[0].usuario?.pastoral_nome).toBeNull();
-  expect(result.pastoral_id).toBeNull();
+  // O Pároco não é promovível; o teste usa uma pessoa sem login.
+  await firstValueFrom(
+    api.change(105, { acao: 'PROMOVER', pastoral_id: 2, email: 'pedro@paroquia.org' }),
+  );
+  const pedro = () => api.pessoas();
+  expect((await firstValueFrom(pedro())).find((p) => p.id === 105)?.usuario?.pastoral_nome).toBe(
+    'Acólitos',
+  );
+  await firstValueFrom(api.change(105, { acao: 'REBAIXAR' }));
+  expect((await firstValueFrom(pedro())).find((p) => p.id === 105)?.usuario).toBeNull();
   await firstValueFrom(api.change(103, { acao: 'REBAIXAR' }));
   expect((await firstValueFrom(api.pessoas())).find((p) => p.id === 103)?.usuario).toBeNull();
 });
@@ -150,10 +154,12 @@ it('recusa promoção de Administrador sem alterar sua conta', async () => {
 it('promoção informa a pastoral no usuário retornado pelo mock de autenticação', async () => {
   stub.currentUser.set(usuarios[1]);
   await firstValueFrom(
-    TestBed.inject(MockPerfisApi).change(101, { acao: 'PROMOVER', pastoral_id: 2 }),
+    TestBed.inject(MockPerfisApi).change(105, {
+      acao: 'PROMOVER',
+      pastoral_id: 2,
+      email: 'pedro@paroquia.org',
+    }),
   );
   const auth = TestBed.inject(MockAuthApi);
-  const session = await firstValueFrom(auth.login({ email: usuarios[0].email, password: SENHA }));
-  expect(session.user.pastoral_nome).toBe('Acólitos');
-  expect((await firstValueFrom(auth.me(session.access))).pastoral_nome).toBe('Acólitos');
+  expect(auth.pessoas.find((p) => p.id === 105)?.usuario?.pastoral_nome).toBe('Acólitos');
 });

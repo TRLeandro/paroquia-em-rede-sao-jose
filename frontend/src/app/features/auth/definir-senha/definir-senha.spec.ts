@@ -70,7 +70,7 @@ it('preserva senha exata, impede envio duplicado e confirma sem autenticar', asy
     token: 'token-do-email',
     password: ' senha com espaços ',
   });
-  expect(harness.routeNativeElement?.querySelector('button')?.disabled).toBe(true);
+  expect(harness.routeNativeElement?.querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true);
   pending.next({ detail: 'ok' });
   pending.complete();
   harness.detectChanges();

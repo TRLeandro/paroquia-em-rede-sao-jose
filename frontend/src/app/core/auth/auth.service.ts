@@ -221,7 +221,8 @@ export class AuthService {
         perfis: [...perfis],
         pastoral_id,
         pastoral_nome: pastoral_nome ?? null,
-        precisa_aceitar_lgpd: precisa_aceitar_lgpd ?? false,
+        // Só guarda quando o backend informar (API antiga ou mock não mandam o campo).
+        ...(precisa_aceitar_lgpd ? { precisa_aceitar_lgpd } : {}),
       },
     };
     this.publish(this.session.user);

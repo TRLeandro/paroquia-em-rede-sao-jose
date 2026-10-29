@@ -109,7 +109,7 @@ class CadastrarMembroTest(BaseAPITest):
         r = self.cliente(self.coord).post("/api/membros/", {}, format="json")
         self.assertStatus(r, 400)
         for campo in ("nome", "data_nascimento", "pastoral_id"):
-            self.assertIn(campo, r.data["detail"])
+            self.assertIn(campo, r.data["campos"])
 
     @issue("uc1.3-rn-04")
     def test_coordenador_nao_cadastra_em_outra_pastoral(self):

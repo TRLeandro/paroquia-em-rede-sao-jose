@@ -56,8 +56,8 @@ class DashboardPdfTest(BaseAPITest):
         paginas = PdfReader(BytesIO(r.content)).pages
         self.assertGreater(len(paginas), 0)
         texto = " ".join(p.extract_text() for p in paginas)
-        self.assertIn("Ana", texto)
-        self.assertNotIn("Acólito Exclusivo", texto)
+        self.assertIn("ANA", texto)  # PDF no formato da escala impressa: nomes em maiúsculas
+        self.assertNotIn("ACÓLITO EXCLUSIVO", texto.upper())
         for p in paginas:
             self.assertAlmostEqual(float(p.mediabox.width), 595.28, delta=1.5)
             self.assertAlmostEqual(float(p.mediabox.height), 841.89, delta=1.5)

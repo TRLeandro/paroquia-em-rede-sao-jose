@@ -61,7 +61,7 @@ class Command(BaseCommand):
                 nome_completo=nome,
                 data_nascimento=date(date.today().year - (12 if menor else 25), 1, 10),
                 telefone="" if menor else f"1190001{i:04d}",
-                pastoral=pastorais[i % 3],
+                pastoral=pastorais[i % len(pastorais)],
                 responsavel=responsavel,
                 status_aprovacao=StatusAprovacao.APROVADO,
             )

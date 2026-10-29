@@ -74,5 +74,5 @@ class NotificacoesTest(ComWhatsAppFalso, BaseAPITest):
         self.assertEqual(len(self.whats.enviadas), 2)
         pdf = self.whats.enviadas[0]["arquivo"]
         texto = " ".join(p.extract_text() for p in PdfReader(BytesIO(pdf)).pages)
-        self.assertIn("Ana", texto)
-        self.assertNotIn("Nome Exclusivo Outra Pessoa", texto)
+        self.assertIn("ANA", texto)  # PDF no formato da escala impressa: nomes em maiúsculas
+        self.assertNotIn("NOME EXCLUSIVO OUTRA PESSOA", texto.upper())

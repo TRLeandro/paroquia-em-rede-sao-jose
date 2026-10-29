@@ -28,7 +28,7 @@ class SeedDevTests(TestCase):
         call_command("seed_dev", stdout=StringIO())
         self.assertEqual(antes, (Pessoa.objects.count(), Usuario.objects.count(), HorarioSemanal.objects.count()))
         self.assertEqual(Membro.objects.count(), 15)
-        self.assertEqual(Pastoral.objects.count(), 3)
+        self.assertEqual(Pastoral.objects.count(), 2)  # Coroinhas e Acólitos
         self.assertEqual(HorarioSemanal.objects.count(), 8)
         self.assertEqual(Membro.objects.exclude(responsavel=None).count(), 5)
         usuario.refresh_from_db()

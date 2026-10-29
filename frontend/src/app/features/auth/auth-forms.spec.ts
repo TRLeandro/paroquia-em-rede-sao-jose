@@ -54,7 +54,7 @@ it('login bloqueia duplo envio, mostra carregamento e navega após sucesso', () 
   fixture.componentInstance.submit();
   fixture.detectChanges();
   expect(auth.login).toHaveBeenCalledOnce();
-  expect(fixture.nativeElement.querySelector('button').disabled).toBe(true);
+  expect(fixture.nativeElement.querySelector('button[type=submit]').disabled).toBe(true);
   pending.next({});
   pending.complete();
   expect(navigate).toHaveBeenCalledWith('/dashboard');
@@ -99,7 +99,7 @@ it('recuperação bloqueia duplo envio e permite repetir após falha', () => {
   fixture.componentInstance.submit();
   fixture.detectChanges();
   expect(auth.recuperarSenha).toHaveBeenCalledOnce();
-  expect(fixture.nativeElement.querySelector('button').disabled).toBe(true);
+  expect(fixture.nativeElement.querySelector('button[type=submit]').disabled).toBe(true);
   pending.error(Error());
   fixture.detectChanges();
   expect(fixture.nativeElement.querySelector('[role=alert]')).not.toBeNull();

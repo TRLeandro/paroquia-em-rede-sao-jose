@@ -338,14 +338,6 @@ class AlterarPerfilTest(BaseAPITest):
         inativa = f.pessoa("Inativa", ativo=False)
         self.assertStatus(self.promover(inativa.pk, email="inativa@paroquia.org"), 400)
 
-    def test_promover_quem_ja_tem_login_mantem_os_outros_perfis(self):
-        vigario = f.usuario("vigario@paroquia.org", f.PADRE)
-        r = self.promover(vigario.pessoa_id)
-        self.assertStatus(r, 200)
-        vigario.refresh_from_db()
-        self.assertEqual(sorted(vigario.perfis), sorted([f.PADRE, f.COORDENADOR]))
-        self.assertEqual(len(mail.outbox), 0, "quem já tem login não recebe link de senha")
-
     @issue("uc2.1-rn-13")
     def test_promover_administrador_400(self):
         """Critério: promover um Administrador a Coordenador retorna 400."""

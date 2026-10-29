@@ -5,7 +5,11 @@
       Enviamos um código de 6 números para <b>{{ d.email }}</b
       >. Ele vale por 10 minutos.
     </p>
-    <form (submit)="$event.preventDefault(); confirmarCodigo()" novalidate [attr.aria-busy]="loading()">
+    <form
+      (submit)="$event.preventDefault(); confirmarCodigo()"
+      novalidate
+      [attr.aria-busy]="loading()"
+    >
       <div class="field">
         <label for="codigo">Código de acesso</label
         ><input
