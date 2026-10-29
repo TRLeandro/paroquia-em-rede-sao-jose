@@ -83,6 +83,13 @@ jobs:
       DJANGO_SETTINGS_MODULE: config.settings
       DJANGO_SECRET_KEY: ci-${{ github.run_id }}-${{ github.sha }}
       DJANGO_DEBUG: "false"
+      DJANGO_ADMIN_URL: painel-ci/
+      # O cliente de teste usa http; o redirecionamento para https fica para a produção.
+      SECURE_SSL_REDIRECT: "false"
+      API_DOCS: "true"
+      CELERY_TASK_ALWAYS_EAGER: "true"
+      # O segundo fator tem testes próprios (test_seguranca.py); nos demais o login é direto.
+      MFA_EMAIL: "false"
       DB_ENGINE: postgres
       DB_NAME: paroquia_test
       DB_USER: paroquia

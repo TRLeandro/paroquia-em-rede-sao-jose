@@ -17,6 +17,8 @@ class Pessoa {
     - dataNascimento: LocalDate
     - ativo: boolean
     - dataConsentimentoLgpd: LocalDateTime
+    - anonimizarEm: LocalDateTime
+    - anonimizado: Boolean
 }
 
 class Usuario {
@@ -94,6 +96,8 @@ class Disponibilidade {
 
 class Escalacao {
     - dataEscalacao: LocalDateTime
+    - lembreteEnviadoEm: LocalDateTime
+    - convocacaoDireta: Boolean
 }
 
 class ConfiguracaoTipoMissa {
