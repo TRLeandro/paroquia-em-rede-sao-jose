@@ -64,6 +64,9 @@ class BaseAPITest(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()  # zera o limite de tentativas (throttle) entre os testes
         _celery_sincrono(self)
         self.cor = f.pastoral("Coroinhas")
         self.aco = f.pastoral("Acólitos")

@@ -1,4 +1,5 @@
 # Serviços de desenvolvimento local: PostgreSQL 16, Redis e o gateway Evolution API (WhatsApp).
+# Os e-mails saem pelo Gmail do sistema (ou pelo console), configurados no backend/.env.
 # Uso (dentro de backend/):  podman compose up -d
 # Lê usuário, senha, nome do banco e a chave da Evolution do backend/.env (copie do .env.example).
 

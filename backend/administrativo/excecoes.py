@@ -17,6 +17,21 @@ def tratar_excecao(exc, context):
             detalhe = resposta.data["detail"]
             codigo = getattr(detalhe, "code", codigo)
         else:
-            detalhe = resposta.data
+            # Erros por campo ({"password": ["..."]}) viram texto legível para a tela,
+            # e os campos continuam disponíveis em "campos".
+            campos = resposta.data
+            resposta.data = {"detail": _mensagens(campos), "code": codigo, "campos": campos}
+            return resposta
         resposta.data = {"detail": str(detalhe), "code": codigo}
     return resposta
+
+
+def _mensagens(dados):
+    """Junta as mensagens de erro (dict/list aninhados) num texto só, sem repr do Python."""
+    if isinstance(dados, dict):
+        partes = [_mensagens(v) for v in dados.values()]
+    elif isinstance(dados, (list, tuple)):
+        partes = [_mensagens(v) for v in dados]
+    else:
+        return str(dados)
+    return " ".join(p for p in partes if p)

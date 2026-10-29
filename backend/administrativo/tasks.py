@@ -5,11 +5,12 @@ from datetime import timedelta
 from celery import shared_task
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import Escalacao, EscalaMes, Membro
 from .services import whatsapp
-from .services.magic_link import gerar_token, gerar_token_ciencia
+from .services.magic_link import gerar_token, gerar_token_ciencia, gerar_token_lgpd
 from .services.pdf import gerar_pdf
 
 logger = logging.getLogger(__name__)
@@ -17,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 def enviar(membro, texto):
     telefone = whatsapp.destinatario(membro)
-    if telefone and membro.ativo and membro.status_aprovacao == "APROVADO":
+    if telefone and membro.ativo and membro.status_aprovacao == "APROVADO" and membro.data_consentimento_lgpd:
         try:
             whatsapp.get_cliente().enviar(telefone, texto)
         except whatsapp.WhatsAppIndisponivel:
@@ -29,7 +30,7 @@ def enviar_coleta(mes_id):
     mes = EscalaMes.objects.get(pk=mes_id)
     if mes.status_escala != "EM_COLETA" or timezone.now() >= mes.fim_coleta:
         return
-    membros = Membro.objects.filter(ativo=True, status_aprovacao="APROVADO",
+    membros = Membro.objects.filter(ativo=True, status_aprovacao="APROVADO", data_consentimento_lgpd__isnull=False,
                                     pastoral__vagas__missa__escala_mes=mes, pastoral__vagas__vagas__gt=0).distinct()
     for membro in membros:
         token = gerar_token(membro, mes)
@@ -49,7 +50,8 @@ def enviar_pdfs(mes_id):
     mes = EscalaMes.objects.get(pk=mes_id)
     if mes.status_escala != "PUBLICADA":
         return
-    membros = Membro.objects.filter(escalacoes__missa__escala_mes=mes, ativo=True, status_aprovacao="APROVADO").distinct()
+    membros = Membro.objects.filter(escalacoes__missa__escala_mes=mes, ativo=True, status_aprovacao="APROVADO",
+                                    data_consentimento_lgpd__isnull=False).distinct()
     for membro in membros:
         telefone = whatsapp.destinatario(membro)
         if telefone:
@@ -62,13 +64,35 @@ def enviar_pdfs(mes_id):
 
 @shared_task
 def enviar_lembretes_24h():
-    # Beat roda de hora em hora: janela sem sobreposição na véspera.
+    """Lembrete de quem serve nas próximas 24 horas, uma única vez por escalação.
+
+    Roda a cada 10 minutos. Cada escalação é marcada antes do envio (só um processo
+    consegue marcar); se o WhatsApp falhar, a marca é desfeita e a próxima rodada tenta de novo.
+    Não depende do horário exato do agendador nem se perde com reinício ou deploy.
+    """
     agora = timezone.now()
-    escalacoes = Escalacao.objects.select_related("membro", "missa").filter(
-        missa__escala_mes__status_escala="PUBLICADA", missa__data__gte=agora + timedelta(hours=24),
-        missa__data__lt=agora + timedelta(hours=25), membro__ativo=True, membro__status_aprovacao="APROVADO")
-    for e in escalacoes:
-        enviar(e.membro, f"Lembrete: {e.missa.nome}, {timezone.localtime(e.missa.data):%d/%m às %H:%M}.")
+    pendentes = Escalacao.objects.select_related("membro", "membro__responsavel", "missa").filter(
+        Q(missa__escala_mes__status_escala="PUBLICADA") | Q(convocacao_direta=True),
+        lembrete_enviado_em__isnull=True,
+        missa__data__gt=agora, missa__data__lte=agora + timedelta(hours=24),
+        membro__ativo=True, membro__status_aprovacao="APROVADO", membro__data_consentimento_lgpd__isnull=False,
+    )
+    enviados = 0
+    for e in pendentes:
+        marcou = Escalacao.objects.filter(pk=e.pk, lembrete_enviado_em__isnull=True).update(lembrete_enviado_em=agora)
+        if not marcou:
+            continue  # outro processo já cuidou desta escalação
+        telefone = whatsapp.destinatario(e.membro)
+        if not telefone:
+            continue
+        try:
+            whatsapp.get_cliente().enviar(
+                telefone, f"Lembrete: {e.missa.nome}, {timezone.localtime(e.missa.data):%d/%m às %H:%M}.")
+            enviados += 1
+        except whatsapp.WhatsAppIndisponivel:
+            Escalacao.objects.filter(pk=e.pk).update(lembrete_enviado_em=None)
+            logger.warning("Lembrete da escalação %s falhou; nova tentativa na próxima rodada.", e.pk)
+    return enviados
 
 
 @shared_task
@@ -77,3 +101,30 @@ def encerrar_coletas_expiradas():
         for mes in EscalaMes.objects.select_for_update().filter(status_escala="EM_COLETA", fim_coleta__lte=timezone.now()):
             mes.status_escala = "EM_MONTAGEM"
             mes.save()
+
+
+@shared_task
+def enviar_link_lgpd(membro_id):
+    """Link do termo LGPD. Vai antes do aceite, por isso não passa por ``enviar``."""
+    membro = Membro.objects.select_related("responsavel").filter(pk=membro_id).first()
+    if not membro or not membro.ativo or membro.status_aprovacao != "APROVADO" or membro.data_consentimento_lgpd:
+        return
+    telefone = whatsapp.destinatario(membro)
+    if not telefone:
+        return
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/l/{gerar_token_lgpd(membro)}"
+    texto = (f"Paróquia em Rede: olá! Para {membro.nome_completo} participar das escalas, "
+             f"leia e aceite o termo de uso de dados (LGPD): {link}")
+    try:
+        whatsapp.get_cliente().enviar(telefone, texto)
+    except whatsapp.WhatsAppIndisponivel:
+        logger.warning("Link LGPD para o membro %s falhou.", membro.pk)
+
+
+@shared_task
+def anonimizar_vencidos():
+    from .services.anonimizacao import anonimizar_vencidos as processar
+    total = processar()
+    if total:
+        logger.info("%s membro(s) desligado(s) anonimizado(s).", total)
+    return total

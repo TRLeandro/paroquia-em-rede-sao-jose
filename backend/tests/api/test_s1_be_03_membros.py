@@ -9,7 +9,8 @@ Contrato (alinhado ao diagrama de classes):
   PATCH /api/membros/{id}/homologar/  (Pároco ou Admin) {acao: APROVAR | RECUSAR} -> {id, status_aprovacao}
   PATCH /api/membros/{id}/desativar/  (Pároco ou Admin) -> {id, ativo: false}
 Critérios de aceite:
-  - Membro recém-cadastrado entra com status_aprovacao PENDENTE.
+  - Membro cadastrado pelo Coordenador entra com status_aprovacao PENDENTE.
+  - Membro cadastrado pelo Pároco ou Admin já entra APROVADO (eles mesmos homologam).
   - Tentativa de aprovação por coordenador retorna 403.
   - Desativação mantém histórico e não exclui fisicamente o registro.
   - Telefone: adulto exige o do membro; menor exige o do responsável (o do membro é opcional).
@@ -119,6 +120,15 @@ class CadastrarMembroTest(BaseAPITest):
         """MVP: Pároco e Admin têm acesso global."""
         r = self.cliente(self.padre).post("/api/membros/", dados_menor(self.cor.pk), format="json")
         self.assertStatus(r, 201)
+
+    def test_padre_e_admin_cadastram_ja_aprovado(self):
+        """Critério: cadastro feito pelo Pároco ou Admin não passa pela homologação."""
+        for autor in (self.padre, self.admin):
+            r = self.cliente(autor).post(
+                "/api/membros/", dados_menor(self.cor.pk, nome=f"Novo {autor.pk}"), format="json",
+            )
+            self.assertStatus(r, 201)
+            self.assertEqual(r.data["status_aprovacao"], f.APROVADO)
 
     def test_sem_login(self):
         self.assertNaoAutenticado(self.cliente().post("/api/membros/", dados_menor(self.cor.pk), format="json"))

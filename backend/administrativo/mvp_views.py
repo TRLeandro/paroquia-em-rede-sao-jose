@@ -1,9 +1,10 @@
 """Endpoints do ciclo mensal do MVP."""
 from calendar import monthrange
+from collections import defaultdict
 from datetime import date, datetime
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -15,7 +16,16 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Disponibilidade, Escalacao, EscalaMes, HorarioSemanal, Membro, Missa, Pastoral
+from .models import (
+    Disponibilidade,
+    Escalacao,
+    EscalaMes,
+    HorarioSemanal,
+    Membro,
+    Missa,
+    Pastoral,
+    VagasPastoral,
+)
 from .mvp_serializers import (
     CienciaMembroSerializer,
     CienciaRespostaSerializer,
@@ -89,7 +99,7 @@ def montagem(mes):
 
 
 def membro_ativo(pk):
-    return get_object_or_404(Membro, pk=pk, ativo=True, status_aprovacao="APROVADO")
+    return get_object_or_404(Membro, pk=pk, ativo=True, status_aprovacao="APROVADO", data_consentimento_lgpd__isnull=False)
 
 
 def enfileirar(nome, *args):
@@ -226,8 +236,10 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
     def publicar(self, request, pk=None):
         exigir_global(request.user)
         mes = self.mes_bloqueado()
-        if mes.status_escala != "AGUARDANDO_PAROCO":
-            erro("Envie a escala ao pároco antes de publicar.")
+        # Pároco e Admin também montam a escala: publicam direto da montagem ou depois do
+        # envio do Coordenador. O Coordenador nunca publica (exigir_global acima).
+        if mes.status_escala not in ("EM_MONTAGEM", "AGUARDANDO_PAROCO"):
+            erro("A escala precisa estar em montagem para ser publicada.")
         mes.status_escala = "PUBLICADA"
         mes.save()
         enfileirar("enviar_pdfs", mes.pk)
@@ -245,23 +257,39 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
 
 
 def montar_escala(mes, pastoral):
+    """Escala do mês com número fixo de consultas (antes eram ~6 por missa)."""
+    missas = list(mes.missas.prefetch_related(
+        Prefetch("vagas", queryset=VagasPastoral.objects.select_related("pastoral").order_by("pk")),
+    ))
+    ids = [m.pk for m in missas]
+    escalados, disponiveis = defaultdict(set), defaultdict(set)
+    for missa_id, membro_id in Escalacao.objects.filter(missa_id__in=ids).values_list("missa_id", "membro_id"):
+        escalados[missa_id].add(membro_id)
+    for missa_id, membro_id in Disponibilidade.objects.filter(missa_id__in=ids).values_list("missa_id", "membro_id"):
+        disponiveis[missa_id].add(membro_id)
+    aptos = Membro.objects.filter(ativo=True, status_aprovacao="APROVADO", data_consentimento_lgpd__isnull=False)
+    if pastoral:
+        aptos = aptos.filter(pastoral_id=pastoral)
+    por_pastoral = defaultdict(list)
+    for pk, nome, pastoral_id in aptos.order_by("nome_completo").values_list("pk", "nome_completo", "pastoral_id"):
+        por_pastoral[pastoral_id].append((pk, nome))
+
     resultado = []
-    for missa in mes.missas.all():
-        vagas = missa.vagas.all()
-        membros = Membro.objects.filter(ativo=True, status_aprovacao="APROVADO", pastoral__vagas__missa=missa).distinct()
-        if pastoral:
-            vagas = vagas.filter(pastoral_id=pastoral)
-            membros = membros.filter(pastoral_id=pastoral)
-            if not vagas.exists():
-                continue
-        escalados = set(missa.escalacoes.values_list("membro_id", flat=True))
-        disponiveis = set(missa.disponibilidades.values_list("membro_id", flat=True))
+    for missa in missas:
+        todas = list(missa.vagas.all())
+        vagas = [v for v in todas if not pastoral or v.pastoral_id == pastoral]
+        if pastoral and not vagas:
+            continue
+        pastorais_da_missa = {v.pastoral_id for v in todas}
+        membros = sorted(
+            (m for p in pastorais_da_missa for m in por_pastoral.get(p, [])), key=lambda m: (m[1], m[0]),
+        )
         item = {"id": missa.pk, "nome": missa.nome, "data": missa.data, "tipo_missa": missa.tipo_missa,
                 "vagas": [{"pastoral_id": v.pastoral_id, "pastoral_nome": v.pastoral.nome, "vagas": v.vagas} for v in vagas],
                 "escalados": [], "disponiveis": [], "outros": []}
-        for membro in membros:
-            grupo = "escalados" if membro.pk in escalados else "disponiveis" if membro.pk in disponiveis else "outros"
-            item[grupo].append({"membro_id": membro.pk, "nome": membro.nome_completo})
+        for pk, nome in membros:
+            grupo = "escalados" if pk in escalados[missa.pk] else "disponiveis" if pk in disponiveis[missa.pk] else "outros"
+            item[grupo].append({"membro_id": pk, "nome": nome})
         resultado.append(item)
     return resultado
 
@@ -371,7 +399,7 @@ class MissaViewSet(viewsets.GenericViewSet):
         for membro in membros:
             if not missa.vagas.filter(pastoral=membro.pastoral, vagas__gt=0).exists():
                 erro("Todos os convocados devem pertencer às pastorais com vagas.")
-            escalacao = Escalacao.objects.create(missa=missa, membro=membro)
+            escalacao = Escalacao.objects.create(missa=missa, membro=membro, convocacao_direta=True)
             enfileirar("enviar_ciencia", escalacao.pk)
         return Response(MissaSerializer(missa).data, status=201)
 
@@ -388,6 +416,7 @@ class MissaViewSet(viewsets.GenericViewSet):
 @extend_schema_view(get=extend_schema(responses=DisponibilidadeRespostaSerializer),
                     put=extend_schema(request=SelecoesSerializer, responses=DisponibilidadeRespostaSerializer))
 class DisponibilidadePublicaView(APIView):
+    throttle_scope = "publico"
     permission_classes = [AllowAny]
     authentication_classes = []
 
@@ -398,7 +427,7 @@ class DisponibilidadePublicaView(APIView):
             erro("Link inválido.", "link_invalido", 404)
         except TokenExpirado:
             erro("Prazo encerrado.", "prazo_encerrado", 410)
-        membro = Membro.objects.filter(pk=membro_id, ativo=True, status_aprovacao="APROVADO").first()
+        membro = Membro.objects.filter(pk=membro_id, ativo=True, status_aprovacao="APROVADO", data_consentimento_lgpd__isnull=False).first()
         if not membro:
             erro("Link inválido.", "link_invalido", 404)
         mes = EscalaMes.objects.select_for_update().get(pk=mes_id)
@@ -442,6 +471,7 @@ class DisponibilidadePublicaView(APIView):
 @extend_schema_view(get=extend_schema(responses=CienciaRespostaSerializer),
                     post=extend_schema(request=None, responses=CienciaRespostaSerializer))
 class CienciaPublicaView(APIView):
+    throttle_scope = "publico"
     permission_classes = [AllowAny]
     authentication_classes = []
 
@@ -450,7 +480,8 @@ class CienciaPublicaView(APIView):
             dados = ler_token(token, "ciencia")
             e = Escalacao.objects.select_related("membro", "missa").filter(
                 pk=dados["escalacao"], membro_id=dados["membro"], missa_id=dados["missa"],
-                membro__ativo=True, membro__status_aprovacao="APROVADO").first()
+                membro__ativo=True, membro__status_aprovacao="APROVADO",
+                membro__data_consentimento_lgpd__isnull=False).first()
         except (TokenInvalido, KeyError, TypeError, ValueError):
             e = None
         if not e:
@@ -488,18 +519,22 @@ class DashboardView(APIView):
         contagens = pastorais.annotate(total=Count("membros", filter=Q(membros__ativo=True, membros__status_aprovacao="APROVADO")))
         missas = montar_escala(mes, pastoral) if mes else []
         respostas = Disponibilidade.objects.filter(missa__escala_mes=mes)
-        convocados = Membro.objects.filter(ativo=True, status_aprovacao="APROVADO", pastoral__vagas__missa__escala_mes=mes,
+        convocados = Membro.objects.filter(ativo=True, status_aprovacao="APROVADO",
+            data_consentimento_lgpd__isnull=False, pastoral__vagas__missa__escala_mes=mes,
                                           pastoral__vagas__vagas__gt=0)
         if pastoral:
             respostas = respostas.filter(membro__pastoral_id=pastoral)
             convocados = convocados.filter(pastoral_id=pastoral)
-        abertas = 0
-        for missa in missas:
-            for vaga in missa["vagas"]:
-                preenchidas = Escalacao.objects.filter(missa_id=missa["id"], membro__pastoral_id=vaga["pastoral_id"]).count()
-                if preenchidas < vaga["vagas"]:
-                    abertas += 1
-                    break
+        # Escalados por (missa, pastoral) numa consulta só.
+        preenchidas = {
+            (r["missa_id"], r["membro__pastoral_id"]): r["n"]
+            for r in Escalacao.objects.filter(missa__escala_mes=mes)
+            .values("missa_id", "membro__pastoral_id").annotate(n=Count("pk"))
+        } if mes else {}
+        abertas = sum(
+            1 for missa in missas
+            if any(preenchidas.get((missa["id"], v["pastoral_id"]), 0) < v["vagas"] for v in missa["vagas"])
+        )
         return Response({"membros_por_pastoral": [{"pastoral_id": p.pk, "pastoral_nome": p.nome, "total": p.total} for p in contagens],
                          "status_escala": mes.status_escala if mes else None,
                          "status_calendario": mes.status_calendario if mes else None,

@@ -1,10 +1,15 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -14,6 +19,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .emails import enviar_boas_vindas_coordenador, enviar_recuperacao_de_senha
+from .mfa import CodigoSerializer, verificar
 from .models import (
     Membro,
     Pastoral,
@@ -43,6 +49,7 @@ from .serializers import (
     validar_senha,
 )
 from .services import whatsapp
+from .services.anonimizacao import anonimizar_vencidos
 
 MENSAGEM_RECUPERACAO = "Instruções enviadas por e-mail se cadastrado."
 
@@ -52,7 +59,26 @@ DetalheSerializer = inline_serializer("Detalhe", {"detail": serializers.CharFiel
 class LoginView(TokenObtainPairView):
     """POST /api/auth/login/ -> {access, refresh, user}."""
 
+    throttle_scope = "login"
+
     serializer_class = LoginSerializer
+
+
+class LoginCodigoView(APIView):
+    """POST /api/auth/login/codigo/ {desafio, codigo} -> {access, refresh, user} (segundo fator)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "login"
+
+    @extend_schema(request=CodigoSerializer, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request):
+        s = CodigoSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        usuario = verificar(s.validated_data["desafio"], s.validated_data["codigo"])
+        from django.contrib.auth.models import update_last_login
+        update_last_login(None, usuario)
+        return Response(LoginSerializer.emitir(usuario))
 
 
 class UsuarioLogadoView(APIView):
@@ -70,6 +96,8 @@ class RecuperarSenhaView(APIView):
 
     Responde sempre a mesma coisa, para não revelar se o e-mail está cadastrado.
     """
+
+    throttle_scope = "senha"
 
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -93,6 +121,8 @@ class DefinirSenhaView(APIView):
 
     Grava a senha a partir do link enviado por e-mail (novo coordenador ou recuperação).
     """
+
+    throttle_scope = "senha"
 
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -187,6 +217,8 @@ class AlterarPerfilView(APIView):
             raise ValidationError({"detail": "Pessoa inativa não pode ser promovida."})
         if usuario is not None and Perfil.ADMINISTRADOR in usuario.perfis:
             raise ValidationError({"detail": "O Administrador não participa das pastorais e não pode ser Coordenador."})
+        if usuario is not None and Perfil.PAROCO in usuario.perfis:
+            raise ValidationError({"detail": "O Pároco não pode ser promovido a Coordenador."})
         pastoral = dados["pastoral"]
 
         if usuario is None:
@@ -300,6 +332,7 @@ class MembroCriacaoView(APIView):
         "results": MembroListagemSerializer(many=True),
     })})
     def get(self, request):
+        anonimizar_vencidos()
         membros = Membro.objects.select_related(
             "pastoral", "responsavel",
         ).all()
@@ -320,6 +353,9 @@ class MembroCriacaoView(APIView):
         ativo = request.query_params.get("ativo")
         if ativo in ("true", "false"):
             membros = membros.filter(ativo=ativo == "true")
+        # Anonimizados ficam fora da lista; o Admin pode vê-los com ?anonimizados=true.
+        if not (request.query_params.get("anonimizados") == "true" and request.user.tem_perfil(Perfil.ADMINISTRADOR)):
+            membros = membros.filter(anonimizado=False)
         busca = request.query_params.get("search")
         if busca:
             membros = membros.filter(nome_completo__icontains=busca)
@@ -329,7 +365,7 @@ class MembroCriacaoView(APIView):
 
     @extend_schema(request=MembroSerializer, responses={201: MembroSerializer})
     def post(self, request):
-        serializer = MembroSerializer(data=request.data)
+        serializer = MembroSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         usuario = request.user
         if Perfil.COORDENADOR in usuario.perfis and not usuario.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO):
@@ -352,6 +388,7 @@ class MembroView(APIView):
 
     @extend_schema(responses={200: MembroSerializer})
     def get(self, request, pk):
+        anonimizar_vencidos()
         membro = self.get_object(request, pk)
         return Response(MembroSerializer(membro).data)
 
@@ -398,29 +435,50 @@ class HomologarMembroView(APIView):
         aprovar = serializer.validated_data["acao"] == HomologarMembroSerializer.APROVAR
         membro.status_aprovacao = StatusAprovacao.APROVADO if aprovar else StatusAprovacao.RECUSADO
         membro.save(update_fields=["status_aprovacao", "data_atualizacao"])
+        if aprovar:
+            from .lgpd import agendar_link
+            agendar_link(membro)
         return Response({"id": membro.pk, "status_aprovacao": membro.status_aprovacao})
 
 
 class DesativarMembroView(APIView):
-    """Desativação lógica (Pessoa.ativo = False), por Pároco ou Administrador."""
+    """Desativação por Pároco ou Administrador (UC 1.5).
+
+    ``modo``:
+    - ``TEMPORARIO`` (padrão): só sai das escalas; os dados ficam e dá para reativar.
+    - ``DESLIGAR``: desativa e agenda a anonimização para depois do prazo do termo LGPD.
+      Também vale para quem já estava desativado temporariamente.
+    """
 
     permission_classes = [IsPadreOrAdmin]
 
     @extend_schema(
-        request=None,
+        request=inline_serializer("DesativarMembro", {
+            "modo": serializers.ChoiceField(choices=["TEMPORARIO", "DESLIGAR"], required=False),
+        }),
         responses={200: inline_serializer("MembroDesativado", {
             "id": serializers.IntegerField(),
             "ativo": serializers.BooleanField(),
+            "anonimizar_em": serializers.DateTimeField(allow_null=True),
         })},
     )
     def patch(self, request, pk):
         membro = get_object_or_404(Membro, pk=pk)
         self.check_object_permissions(request, membro)
-        if membro.status_aprovacao != StatusAprovacao.APROVADO or not membro.ativo:
-            raise ValidationError({"detail": "Somente membros aprovados e ativos podem ser desativados."})
+        modo = (request.data or {}).get("modo", "TEMPORARIO")
+        if modo not in ("TEMPORARIO", "DESLIGAR"):
+            raise ValidationError({"detail": "Modo inválido."})
+        if membro.anonimizado or membro.status_aprovacao != StatusAprovacao.APROVADO:
+            raise ValidationError({"detail": "Somente membros aprovados podem ser desativados."})
+        if modo == "TEMPORARIO" and not membro.ativo:
+            raise ValidationError({"detail": "Este membro já está desativado."})
+        if modo == "DESLIGAR" and membro.anonimizar_em:
+            raise ValidationError({"detail": "O desligamento deste membro já está agendado."})
         membro.ativo = False
-        membro.save(update_fields=["ativo", "data_atualizacao"])
-        return Response({"id": membro.pk, "ativo": membro.ativo})
+        if modo == "DESLIGAR":
+            membro.anonimizar_em = timezone.now() + timedelta(seconds=settings.PRAZO_ANONIMIZACAO_SEGUNDOS)
+        membro.save(update_fields=["ativo", "anonimizar_em", "data_atualizacao"])
+        return Response({"id": membro.pk, "ativo": membro.ativo, "anonimizar_em": membro.anonimizar_em})
 
 
 class EnviarAvisoMembroView(APIView):

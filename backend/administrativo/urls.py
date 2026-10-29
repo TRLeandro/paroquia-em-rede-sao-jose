@@ -2,6 +2,14 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from .lgpd import (
+    AceiteUsuarioView,
+    HealthView,
+    LgpdPublicaView,
+    ReativarMembroView,
+    ReenviarLinkLgpdView,
+    RevogarConsentimentoView,
+)
 from .mvp_views import (
     CienciaPublicaView,
     DashboardView,
@@ -16,6 +24,7 @@ from .views import (
     DesativarMembroView,
     EnviarAvisoMembroView,
     HomologarMembroView,
+    LoginCodigoView,
     LoginView,
     MembroCriacaoView,
     MembroView,
@@ -27,7 +36,9 @@ from .views import (
 )
 
 urlpatterns = [
+    path("health/", HealthView.as_view(), name="health"),
     path("auth/login/", LoginView.as_view(), name="auth-login"),
+    path("auth/login/codigo/", LoginCodigoView.as_view(), name="auth-login-codigo"),
     path("auth/me/", UsuarioLogadoView.as_view(), name="auth-me"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
     path("auth/recuperar-senha/", RecuperarSenhaView.as_view(), name="auth-recuperar-senha"),
@@ -51,5 +62,10 @@ router.register("horarios-semanais", HorarioViewSet, basename="horario-semanal")
 urlpatterns += router.urls + [
     path("publico/disponibilidade/<str:token>/", DisponibilidadePublicaView.as_view()),
     path("publico/ciencia/<str:token>/", CienciaPublicaView.as_view()),
+    path("publico/lgpd/<str:token>/", LgpdPublicaView.as_view(), name="lgpd-publico"),
+    path("auth/aceitar-lgpd/", AceiteUsuarioView.as_view(), name="auth-aceitar-lgpd"),
+    path("membros/<int:pk>/reenviar-lgpd/", ReenviarLinkLgpdView.as_view(), name="membro-reenviar-lgpd"),
+    path("membros/<int:pk>/reativar/", ReativarMembroView.as_view(), name="membro-reativar"),
+    path("membros/<int:pk>/revogar-consentimento/", RevogarConsentimentoView.as_view(), name="membro-revogar"),
     path("dashboard/", DashboardView.as_view()),
 ]

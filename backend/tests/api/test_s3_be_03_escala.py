@@ -1,4 +1,8 @@
-"""S3-BE-03: rodízio, FIFO, isolamento e aprovação em duas etapas."""
+"""S3-BE-03: rodízio, FIFO, isolamento e aprovação.
+
+O Coordenador monta e envia ao pároco; Pároco e Admin também montam e publicam direto
+da montagem (sem precisar do envio). O Coordenador nunca publica.
+"""
 from datetime import timedelta
 
 from django.utils import timezone
@@ -77,8 +81,14 @@ class PreviaTest(ComWhatsAppFalso, BaseAPITest):
         self.cal.refresh_from_db()
         self.assertEqual(self.cal.status_escala, "EM_MONTAGEM")
 
-    def test_nao_publica_sem_envio(self):
+    def test_padre_publica_direto_da_montagem(self):
         self.previa()
+        self.assertStatus(self.c.post(self.base + "publicar/"), 403)
+        self.assertStatus(self.cliente(self.padre).post(self.base + "publicar/"), 200)
+        self.cal.refresh_from_db()
+        self.assertEqual(self.cal.status_escala, "PUBLICADA")
+
+    def test_nao_publica_antes_da_montagem(self):
         self.assertStatus(self.cliente(self.padre).post(self.base + "publicar/"), 400)
 
     def test_envio_e_publicacao(self):

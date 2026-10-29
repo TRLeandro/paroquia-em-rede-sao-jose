@@ -55,6 +55,9 @@ class Pessoa(DefaultEntity):
     # Data em que a pessoa (ou o responsável, no caso de menor) aceitou o termo da LGPD.
     # Vazio = ainda não consentiu.
     data_consentimento_lgpd = models.DateTimeField("data do consentimento LGPD", null=True, blank=True)
+    # Desligamento: quando preenchido, os dados pessoais são anonimizados nessa data (prazo do termo LGPD).
+    anonimizar_em = models.DateTimeField("anonimizar em", null=True, blank=True)
+    anonimizado = models.BooleanField("anonimizado", default=False)
 
     class Meta:
         verbose_name = "pessoa"
@@ -340,6 +343,10 @@ class Escalacao(DefaultEntity):
     membro = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="escalacoes")
     missa = models.ForeignKey(Missa, on_delete=models.CASCADE, related_name="escalacoes")
     data_escalacao = models.DateTimeField(auto_now_add=True)
+    # Lembrete da véspera: preenchido quando o WhatsApp foi entregue ao gateway; garante um único aviso.
+    lembrete_enviado_em = models.DateTimeField("lembrete enviado em", null=True, blank=True)
+    # Convocação de missa de última hora: vale na hora, mesmo com a escala do mês ainda não publicada.
+    convocacao_direta = models.BooleanField("convocação direta", default=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["membro", "missa"], name="uniq_escalacao_membro_missa")]

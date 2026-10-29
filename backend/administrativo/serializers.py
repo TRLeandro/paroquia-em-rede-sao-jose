@@ -1,10 +1,11 @@
 from datetime import date
 
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import Membro, Pastoral, Pessoa, Responsavel, StatusAprovacao, Usuario
+from .models import Membro, Pastoral, Perfil, Pessoa, Responsavel, StatusAprovacao, Usuario
 from .utils import calcular_idade
 
 
@@ -12,10 +13,15 @@ class UsuarioLogadoSerializer(serializers.ModelSerializer):
     nome_completo = serializers.CharField(source="pessoa.nome_completo", read_only=True)
     pastoral_id = serializers.IntegerField(read_only=True, allow_null=True)
     pastoral_nome = serializers.CharField(source="pastoral.nome", read_only=True, allow_null=True)
+    precisa_aceitar_lgpd = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ["id", "nome_completo", "email", "perfis", "pastoral_id", "pastoral_nome"]
+        fields = ["id", "nome_completo", "email", "perfis", "pastoral_id", "pastoral_nome", "precisa_aceitar_lgpd"]
+
+    def get_precisa_aceitar_lgpd(self, usuario) -> bool:
+        from .lgpd import precisa_aceitar
+        return precisa_aceitar(usuario)
 
 
 class PessoaPerfilSerializer(serializers.ModelSerializer):
@@ -42,8 +48,18 @@ class LoginSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         dados = super().validate(attrs)
+        if settings.MFA_EMAIL:
+            from .mfa import iniciar
+            return iniciar(self.user)
         dados["user"] = UsuarioLogadoSerializer(self.user).data
         return dados
+
+    @classmethod
+    def emitir(cls, usuario):
+        """Tokens + usuário, depois do segundo fator."""
+        refresh = cls.get_token(usuario)
+        return {"refresh": str(refresh), "access": str(refresh.access_token),
+                "user": UsuarioLogadoSerializer(usuario).data}
 
 
 class RecuperarSenhaSerializer(serializers.Serializer):
@@ -101,9 +117,9 @@ class MembroSerializer(serializers.ModelSerializer):
         model = Membro
         fields = [
             "id", "nome", "data_nascimento", "telefone", "pastoral", "pastoral_id", "responsavel",
-            "data_consentimento_lgpd", "status_aprovacao", "ativo",
+            "data_consentimento_lgpd", "status_aprovacao", "ativo", "anonimizar_em", "anonimizado",
         ]
-        read_only_fields = ["data_consentimento_lgpd", "status_aprovacao", "ativo"]
+        read_only_fields = ["data_consentimento_lgpd", "status_aprovacao", "ativo", "anonimizar_em", "anonimizado"]
 
     def validate(self, attrs):
         nascimento = attrs.get("data_nascimento", getattr(self.instance, "data_nascimento", None))
@@ -141,9 +157,16 @@ class MembroSerializer(serializers.ModelSerializer):
         dados_responsavel = validated_data.pop("responsavel", serializers.empty)
         if dados_responsavel is not serializers.empty:
             validated_data["responsavel"] = self._persistir_responsavel(None, dados_responsavel)
-        validated_data["status_aprovacao"] = StatusAprovacao.PENDENTE
+        # Cadastro do Coordenador vai para homologação; Pároco e Admin já homologam ao cadastrar.
+        request = self.context.get("request")
+        autor = getattr(request, "user", None)
+        homologa = bool(autor and autor.is_authenticated and autor.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO))
+        validated_data["status_aprovacao"] = StatusAprovacao.APROVADO if homologa else StatusAprovacao.PENDENTE
         validated_data["ativo"] = True
-        return Membro.objects.create(**validated_data)
+        membro = Membro.objects.create(**validated_data)
+        from .lgpd import agendar_link
+        agendar_link(membro)
+        return membro
 
     def update(self, instance, validated_data):
         dados_responsavel = validated_data.pop("responsavel", serializers.empty)
@@ -171,7 +194,8 @@ class MembroListagemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Membro
-        fields = ["id", "nome", "idade", "telefone", "pastoral", "status_aprovacao", "ativo", "responsavel"]
+        fields = ["id", "nome", "idade", "telefone", "pastoral", "status_aprovacao", "ativo", "responsavel",
+                  "anonimizar_em", "anonimizado"]
 
     def get_idade(self, membro) -> int:
         return calcular_idade(membro.data_nascimento)

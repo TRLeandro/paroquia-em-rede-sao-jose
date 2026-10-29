@@ -89,6 +89,7 @@ class NormalizacaoTelefoneTest(SimpleTestCase):
     def test_erro_http_vira_whatsapp_indisponivel(self):
         import io as _io
         from urllib.error import HTTPError
+
         from administrativo.services.whatsapp import WhatsAppIndisponivel
         erro = HTTPError("u", 400, "Bad Request", {}, _io.BytesIO(b'{"exists":false}'))
         with patch("administrativo.services.whatsapp.urlopen", side_effect=erro):

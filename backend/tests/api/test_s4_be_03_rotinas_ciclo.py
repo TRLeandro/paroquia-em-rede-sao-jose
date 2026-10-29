@@ -21,14 +21,52 @@ class RotinasTest(ComWhatsAppFalso, BaseAPITest):
         self.cal.save()
         self.m = f.membro("Ana", self.cor)
 
-    def test_lembrete_vespera_janela_sem_sobreposicao(self):
-        for horas in (23, 24, 25, 26):
+    def test_lembrete_nas_proximas_24h(self):
+        for horas in (-1, 2, 24, 25, 26):
             missa = f.missa(self.cal, timezone.now() + timedelta(hours=horas), f"Missa {horas}")
             f.escalacao(missa, self.m)
         enviar_lembretes_24h()
+        textos = [m["texto"] for m in self.whats.enviadas]
+        self.assertEqual(len(textos), 2)
+        self.assertTrue(any("Missa 24" in t for t in textos) and any("Missa 2," in t for t in textos))
+        self.assertNotIn("/c/", textos[0])
+
+    def test_lembrete_uma_vez_so_mesmo_rodando_varias_vezes(self):
+        f.escalacao(f.missa(self.cal, timezone.now() + timedelta(hours=20)), self.m)
+        for _ in range(3):
+            enviar_lembretes_24h()
         self.assertEqual(len(self.whats.enviadas), 1)
-        self.assertIn("Missa 24", self.whats.enviadas[0]["texto"])
-        self.assertNotIn("/c/", self.whats.enviadas[0]["texto"])
+
+    def test_lembrete_nao_se_perde_se_o_agendador_atrasar(self):
+        # Missa daqui a 30h: ainda não. Depois de 7h sem rodar (ex.: deploy), faltam 23h e o aviso sai.
+        f.escalacao(f.missa(self.cal, timezone.now() + timedelta(hours=30)), self.m)
+        enviar_lembretes_24h()
+        self.assertEqual(self.whats.enviadas, [])
+        with freeze_time("2026-10-31 18:00:00"):
+            enviar_lembretes_24h()
+        self.assertEqual(len(self.whats.enviadas), 1)
+
+    def test_ultima_hora_recebe_mesmo_sem_escala_publicada(self):
+        self.cal.status_escala = "EM_COLETA"
+        self.cal.save()
+        missa = f.missa(self.cal, timezone.now() + timedelta(hours=5), "Missa de última hora")
+        from administrativo.models import Escalacao
+        Escalacao.objects.create(missa=missa, membro=self.m, convocacao_direta=True)
+        enviar_lembretes_24h()
+        self.assertEqual(len(self.whats.enviadas), 1)
+
+    def test_falha_no_whatsapp_tenta_de_novo(self):
+        from administrativo.models import Escalacao
+        from administrativo.services import whatsapp
+
+        e = f.escalacao(f.missa(self.cal, timezone.now() + timedelta(hours=10)), self.m)
+        original = self.whats.enviar
+        self.whats.enviar = lambda *a, **k: (_ for _ in ()).throw(whatsapp.WhatsAppIndisponivel())
+        enviar_lembretes_24h()
+        self.assertIsNone(Escalacao.objects.get(pk=e.pk).lembrete_enviado_em)
+        self.whats.enviar = original
+        enviar_lembretes_24h()
+        self.assertEqual(len(self.whats.enviadas), 1)
 
     def test_menor_recebe_responsavel(self):
         menor = f.menor("Pedro", self.cor)

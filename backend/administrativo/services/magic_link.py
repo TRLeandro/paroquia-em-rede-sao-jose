@@ -19,9 +19,13 @@ def gerar_token(membro, escala):
                          salt="mvp.disponibilidade", compress=True)
 
 
+# Validade máxima de cada tipo de link (segundos). None = controlado por outra regra (prazo da coleta, data da missa).
+VALIDADE = {"lgpd": 30 * 24 * 3600}
+
+
 def ler_token(token, finalidade):
     try:
-        dados = signing.loads(token, salt=f"mvp.{finalidade}")
+        dados = signing.loads(token, salt=f"mvp.{finalidade}", max_age=VALIDADE.get(finalidade))
         if dados["finalidade"] != finalidade:
             raise TokenInvalido
         return dados
@@ -46,3 +50,7 @@ def validar_token(token):
 def gerar_token_ciencia(escalacao):
     return signing.dumps({"membro": escalacao.membro_id, "missa": escalacao.missa_id,
                           "escalacao": escalacao.pk, "finalidade": "ciencia"}, salt="mvp.ciencia", compress=True)
+
+
+def gerar_token_lgpd(membro):
+    return signing.dumps({"membro": membro.pk, "finalidade": "lgpd"}, salt="mvp.lgpd", compress=True)

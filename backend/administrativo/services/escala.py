@@ -24,7 +24,7 @@ def gerar_previa(mes, pastoral_id=None):
         for vaga in vagas:
             respostas = Disponibilidade.objects.filter(
                 missa=missa, membro__pastoral=vaga.pastoral,
-                membro__ativo=True, membro__status_aprovacao="APROVADO",
+                membro__ativo=True, membro__status_aprovacao="APROVADO", membro__data_consentimento_lgpd__isnull=False,
             ).select_related("membro")
             historicos = dict(Membro.objects.filter(pastoral=vaga.pastoral).annotate(
                 total=Count("escalacoes")).values_list("pk", "total"))

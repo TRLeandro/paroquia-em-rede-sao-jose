@@ -32,12 +32,12 @@ class Command(BaseCommand):
             raise CommandError("seed_dev exige DEBUG=true; nenhum dado foi alterado.")
 
         pastorais = [Pastoral.objects.get_or_create(nome=nome)[0]
-                     for nome in ("Coroinhas", "Acólitos", "Cerimoniários")]
+                     for nome in ("Coroinhas", "Acólitos")]
         contas = [
             ("admin@paroquia.local", "Administrador de demonstração", Perfil.ADMINISTRADOR, None),
             ("paroco@paroquia.local", "Pároco de demonstração", Perfil.PAROCO, None),
             *[(f"{slug}@paroquia.local", f"Coordenação de {p.nome}", Perfil.COORDENADOR, p)
-              for slug, p in zip(("coroinhas", "acolitos", "cerimoniarios"), pastorais, strict=True)],
+              for slug, p in zip(("coroinhas", "acolitos"), pastorais, strict=True)],
         ]
         for email, nome, perfil, pastoral in contas:
             # A senha e os vínculos de uma conta existente são preservados.
@@ -70,7 +70,7 @@ class Command(BaseCommand):
             for tipo in TipoMissa.values:
                 ConfiguracaoTipoMissa.objects.get_or_create(
                     pastoral=p, tipo_missa=tipo,
-                    defaults={"quantidade_membros_sugerida": 1 if p.nome == "Cerimoniários" else 2},
+                    defaults={"quantidade_membros_sugerida": 2},
                 )
         grade = [(dia, time(19, 30), "Missa Semanal", TipoMissa.COMUM) for dia in range(1, 6)]
         grade += [(6, time(18), "Vigília Dominical", TipoMissa.DOMINICAL),
