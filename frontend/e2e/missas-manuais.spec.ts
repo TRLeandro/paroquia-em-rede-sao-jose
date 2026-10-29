@@ -6,11 +6,11 @@ for (const width of [360, 1440])
     await page.getByLabel('E-mail', { exact: true }).fill('admin@paroquia.org');
     await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-    await page.getByLabel('Nome', { exact: true }).fill('Celebração extraordinária');
-    await page.getByLabel('Cerimoniários', { exact: true }).fill('1');
+    await page.getByLabel('Título litúrgico').fill('Celebração extraordinária');
+    await page.getByLabel('Acólitos', { exact: true }).fill('1');
     await page.getByRole('checkbox').first().check();
-    await page.getByRole('button', { name: 'Criar e convocar' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Sim', exact: true }).click();
+    await page.getByRole('button', { name: 'Criar missa', exact: true }).click();
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Sim, convocar' }).click();
     await expect(page.getByRole('heading', { name: 'Ciências da convocação' })).toBeVisible();
     await expect(page.getByText(/Aguardando ciência/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(

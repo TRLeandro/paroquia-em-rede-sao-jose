@@ -153,17 +153,20 @@ export class MonthlyPage implements OnInit {
       this.monthState.set(null);
       this.masses.set([]);
       this.schedule.set([]);
-      this.pastorals.set([]);
-      this.pastorals.set(await firstValueFrom(this.api.pastorais()));
+      // Pastorais, mês e (na última hora) membros não dependem um do outro: busca em paralelo.
+      const [pastorais, ms] = await Promise.all([
+        firstValueFrom(this.api.pastorais()),
+        firstValueFrom(this.api.meses(this.year, this.month)),
+        this.mode() === 'ultima' ? firstValueFrom(this.members.listar()) : Promise.resolve(null),
+      ]);
+      this.pastorals.set(pastorais);
       if (this.mode() === 'ultima') {
-        await firstValueFrom(this.members.listar());
         this.form.vagas = this.pastorals().map((p) => ({
           pastoral_id: p.id,
           pastoral_nome: p.nome,
           vagas: this.form.vagas.find((v) => v.pastoral_id === p.id)?.vagas ?? 0,
         }));
       }
-      const ms = await firstValueFrom(this.api.meses(this.year, this.month));
       this.monthState.set(ms[0] ?? null);
       if (ms[0]) await this.refresh();
     });
@@ -473,7 +476,6 @@ export class MonthlyPage implements OnInit {
       );
       this.confirmation = null;
       this.createdId = result.id;
-      void this.router.navigate(['/missa-ultima-hora', result.id]);
       this.sciences.set(await firstValueFrom(this.api.ciencias(result.id)));
       await this.refresh();
     });

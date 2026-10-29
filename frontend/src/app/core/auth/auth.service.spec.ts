@@ -39,6 +39,8 @@ beforeEach(() => {
     me: vi.fn(() => of(user)),
     recover: vi.fn(() => of({ detail: 'Instruções enviadas por e-mail se cadastrado.' })),
     definePassword: vi.fn(() => of({ detail: 'Senha definida com sucesso.' })),
+
+    loginCodigo: vi.fn(),
   };
 });
 afterEach(() => {

@@ -27,6 +27,8 @@ beforeEach(async () => {
     refresh: vi.fn(() => of({ access: token(Date.now() / 1000 + 1800) })),
     recover: vi.fn(),
     definePassword: vi.fn(),
+
+    loginCodigo: vi.fn(),
   };
   TestBed.configureTestingModule({
     providers: [

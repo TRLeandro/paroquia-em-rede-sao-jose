@@ -12,7 +12,8 @@
     "test:e2e:mock": "playwright test",
     "test:e2e:http": "playwright test -c playwright.http.config.ts",
     "lint": "prettier --check \"src/**/*.{ts,html,css}\"",
-    "test:e2e:real": "playwright test -c playwright.e2e-real.config.ts"
+    "test:e2e:real": "playwright test -c playwright.e2e-real.config.ts",
+    "build:cloudflare": "ng build --configuration production,cloudflare"
   },
   "private": true,
   "packageManager": "npm@11.19.0",

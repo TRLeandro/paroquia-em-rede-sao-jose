@@ -22,6 +22,8 @@ import {
   PasswordDefinition,
   tokenExpiry,
   validUser,
+  MfaChallenge,
+  isMfaChallenge,
 } from './auth.models';
 export const SESSION_STORAGE = new InjectionToken<Storage | null>('SESSION_STORAGE', {
   factory: () => {
@@ -85,11 +87,25 @@ export class AuthService {
     window.addEventListener('storage', listener);
     inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', listener));
   }
-  login(credentials: Credentials): Observable<AuthUser> {
+  /** Devolve o usuário logado ou, com segundo fator, o desafio do código enviado por e-mail. */
+  login(credentials: Credentials): Observable<AuthUser | MfaChallenge> {
     return defer(() => {
       this.reset();
       const version = this.epoch;
       return this.api.login(credentials).pipe(
+        map((response) => {
+          this.checkVersion(version);
+          if (isMfaChallenge(response)) return response;
+          this.commit(response);
+          return this.currentUser()!;
+        }),
+      );
+    });
+  }
+  confirmarCodigo(desafio: string, codigo: string): Observable<AuthUser> {
+    return defer(() => {
+      const version = this.epoch;
+      return this.api.loginCodigo(desafio, codigo).pipe(
         map((response) => {
           this.checkVersion(version);
           this.commit(response);
@@ -172,6 +188,17 @@ export class AuthService {
     this.notice.set(message);
     void this.router.navigate(['/login']);
   }
+  /** Depois do aceite do termo LGPD, libera a navegação sem pedir novo login. */
+  marcarLgpdAceito() {
+    if (!this.session) return;
+    this.session = { ...this.session, user: { ...this.session.user, precisa_aceitar_lgpd: false } };
+    this.publish(this.session.user);
+    try {
+      this.storage?.setItem(this.storageKey, JSON.stringify(this.session));
+    } catch {
+      /* Sessão em memória. */
+    }
+  }
   private checkVersion(version: number) {
     if (version !== this.epoch) throw new SessionChangedError('A sessão mudou.');
   }
@@ -182,7 +209,8 @@ export class AuthService {
       tokenExpiry(response.refresh) <= Date.now()
     )
       throw new HttpErrorResponse({ status: 401, error: { detail: 'Sessão inválida.' } });
-    const { id, nome_completo, email, perfis, pastoral_id, pastoral_nome } = response.user;
+    const { id, nome_completo, email, perfis, pastoral_id, pastoral_nome, precisa_aceitar_lgpd } =
+      response.user;
     this.session = {
       access: response.access,
       refresh: response.refresh,
@@ -193,6 +221,7 @@ export class AuthService {
         perfis: [...perfis],
         pastoral_id,
         pastoral_nome: pastoral_nome ?? null,
+        precisa_aceitar_lgpd: precisa_aceitar_lgpd ?? false,
       },
     };
     this.publish(this.session.user);

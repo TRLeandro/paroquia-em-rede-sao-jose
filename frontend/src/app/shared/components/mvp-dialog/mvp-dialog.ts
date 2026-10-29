@@ -11,58 +11,29 @@ import {
 @Component({
   selector: 'app-mvp-dialog',
   template: `<dialog
+    class="mvp-dlg"
     [attr.aria-label]="title()"
     [style.width]="'min(' + width() + ', calc(100vw - 32px))'"
     #dialog
     (cancel)="cancel($event)"
     (click)="backdrop($event)"
   >
-    <header>
-      <h2>{{ title() }}</h2>
-      <button type="button" aria-label="Fechar diálogo" (click)="closed.emit()">×</button>
-    </header>
-    @if (error()) {
-      <p role="alert" style="color:#B42318">{{ error() }}</p>
-    }
-    <ng-content />
+    <div class="mvp-dlg-hd">
+      <h2 class="h2">{{ title() }}</h2>
+      <button type="button" class="icon-btn" aria-label="Fechar diálogo" (click)="closed.emit()">
+        <span class="ic lg i-x"></span>
+      </button>
+    </div>
+    <div class="mvp-dlg-bd">
+      @if (error()) {
+        <div class="note n-red" role="alert" style="margin-bottom: 12px">
+          <span class="ic i-alert"></span>
+          <div>{{ error() }}</div>
+        </div>
+      }
+      <ng-content />
+    </div>
   </dialog>`,
-  styles: [
-    `
-      dialog {
-        width: min(620px, calc(100vw - 32px));
-        max-height: 90dvh;
-        border: 1px solid #e3e6eb;
-        border-radius: 14px;
-        padding: 24px;
-        color: #0e1a2e;
-        box-shadow: 0 16px 48px #12284c30;
-      }
-      dialog::backdrop {
-        background: rgb(18 40 76 / 48%);
-      }
-      dialog.nested::backdrop {
-        background: rgb(18 40 76 / 32%);
-      }
-      header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 16px;
-        margin-bottom: 20px;
-      }
-      h2 {
-        font-size: 18px;
-        margin: 0;
-      }
-      header button {
-        border: 0;
-        background: transparent;
-        font-size: 24px;
-        min-width: 40px;
-        min-height: 40px;
-      }
-    `,
-  ],
 })
 export class MvpDialogComponent {
   title = input.required<string>();

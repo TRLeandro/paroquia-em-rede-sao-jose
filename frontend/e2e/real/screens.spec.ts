@@ -96,8 +96,6 @@ for (const width of [360, 390, 768, 1024, 1440]) {
       '/homologacao',
       '/escalas',
       '/missas',
-      '/missa-ultima-hora',
-      '/perfis',
     ]) {
       await page.goto(route);
       await expect(page.locator('main h1')).toBeVisible();
@@ -180,10 +178,12 @@ test('links reais: offline sem mock, seleção editável e prazo encerrado', asy
     route.abort('internetdisconnected'),
   );
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Link indisponível' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Não foi possível carregar o formulário' }),
+  ).toBeVisible();
   await page.unroute('**/api/publico/disponibilidade/**');
   control('encerrar', cycleId);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Prazo encerrado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'O prazo de envio terminou' })).toBeVisible();
   expect((await request.get(url)).status()).toBe(410);
 });

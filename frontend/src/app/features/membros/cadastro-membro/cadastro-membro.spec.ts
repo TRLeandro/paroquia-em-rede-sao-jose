@@ -14,7 +14,10 @@ describe('CadastroMembroComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CadastroMembroComponent],
-      providers: [provideRouter([]), ...providersMembros()],
+      providers: [
+        provideRouter([{ path: '**', component: CadastroMembroComponent }]),
+        ...providersMembros(),
+      ],
     }).compileComponents();
 
     membroService = TestBed.inject(MembroService);
@@ -29,7 +32,7 @@ describe('CadastroMembroComponent', () => {
     expect(component.formMembro.get('pastoral')?.value).toBe(1);
   });
 
-  it('deve manter a aba de responsável legal oculta inicialmente e exibi-la apenas quando for menor de idade', () => {
+  it('mostra a seção de responsável legal sempre (Opcional para adulto, Obrigatório para menor)', () => {
     // Inicialmente com data vazia: deve estar oculta e telefone ser obrigatório (com *)
     expect(component.idadeCalculada()).toBeNull();
     expect(component.isMenor()).toBe(false);
@@ -37,7 +40,7 @@ describe('CadastroMembroComponent', () => {
     const elWrapper = fixture.nativeElement.querySelector('.section-responsavel-wrapper');
     const labelTelefone = fixture.nativeElement.querySelector('label[for="campo-telefone"]');
     expect(elWrapper).toBeTruthy();
-    expect(elWrapper.classList.contains('visivel')).toBe(false);
+    expect(elWrapper.textContent).toContain('Opcional');
     expect(labelTelefone.textContent).toContain('*');
 
     // Ao preencher data de menor (14 anos): deve tornar-se visível e remover o * do telefone do membro
@@ -46,7 +49,7 @@ describe('CadastroMembroComponent', () => {
     fixture.detectChanges();
 
     expect(component.isMenor()).toBe(true);
-    expect(elWrapper.classList.contains('visivel')).toBe(true);
+    expect(elWrapper.textContent).toContain('Obrigatório');
     expect(labelTelefone.textContent).not.toContain('*');
 
     // Ao mudar para maior de 18 anos (25 anos): deve voltar a ficar oculta e recolocar o * no telefone
@@ -54,7 +57,7 @@ describe('CadastroMembroComponent', () => {
     fixture.detectChanges();
 
     expect(component.isMenor()).toBe(false);
-    expect(elWrapper.classList.contains('visivel')).toBe(false);
+    expect(elWrapper.textContent).toContain('Opcional');
     expect(labelTelefone.textContent).toContain('*');
   });
 
@@ -73,7 +76,7 @@ describe('CadastroMembroComponent', () => {
     expect(component.formMembro.get('dataNascimento')?.valid).toBe(false);
     expect(component.formMembro.get('dataNascimento')?.errors?.['dataInexistente']).toBeTruthy();
     expect(component.formMembro.invalid).toBe(true);
-    expect(botaoSalvar.disabled).toBe(true);
+    expect(botaoSalvar.disabled).toBe(false); // salvar fica liberado; os erros aparecem ao clicar
 
     // Data incompleta: 10/05
     component.formMembro.get('dataNascimento')?.setValue('10/05');
@@ -82,7 +85,7 @@ describe('CadastroMembroComponent', () => {
     expect(component.formMembro.get('dataNascimento')?.valid).toBe(false);
     expect(component.formMembro.get('dataNascimento')?.errors?.['dataInvalida']).toBeTruthy();
     expect(component.formMembro.invalid).toBe(true);
-    expect(botaoSalvar.disabled).toBe(true);
+    expect(botaoSalvar.disabled).toBe(false); // salvar fica liberado; os erros aparecem ao clicar
 
     // Data futura: ano seguinte
     const anoFuturo = new Date().getFullYear() + 2;
@@ -92,7 +95,7 @@ describe('CadastroMembroComponent', () => {
     expect(component.formMembro.get('dataNascimento')?.valid).toBe(false);
     expect(component.formMembro.get('dataNascimento')?.errors?.['dataFutura']).toBeTruthy();
     expect(component.formMembro.invalid).toBe(true);
-    expect(botaoSalvar.disabled).toBe(true);
+    expect(botaoSalvar.disabled).toBe(false); // salvar fica liberado; os erros aparecem ao clicar
   });
 
   it('adulto sem telefone deve deixar formulário inválido e botão Salvar desabilitado', () => {
@@ -108,7 +111,7 @@ describe('CadastroMembroComponent', () => {
 
     expect(component.isMenor()).toBe(false);
     expect(component.formMembro.invalid).toBe(true);
-    expect(botaoSalvar.disabled).toBe(true);
+    expect(botaoSalvar.disabled).toBe(false); // salvar fica liberado; os erros aparecem ao clicar
 
     // Ao informar o telefone, habilita o botão
     component.formMembro.patchValue({
@@ -137,7 +140,7 @@ describe('CadastroMembroComponent', () => {
 
     expect(component.isMenor()).toBe(true);
     expect(component.formMembro.invalid).toBe(true);
-    expect(botaoSalvar.disabled).toBe(true);
+    expect(botaoSalvar.disabled).toBe(false); // salvar fica liberado; os erros aparecem ao clicar
 
     // Preenche responsável parcialmente (faltando data de nascimento do responsável)
     component.formMembro.patchValue({
@@ -148,7 +151,7 @@ describe('CadastroMembroComponent', () => {
     fixture.detectChanges();
 
     expect(component.formMembro.invalid).toBe(true);
-    expect(botaoSalvar.disabled).toBe(true);
+    expect(botaoSalvar.disabled).toBe(false); // salvar fica liberado; os erros aparecem ao clicar
 
     // Preenche data válida do responsável maior de idade
     component.formMembro.patchValue({
@@ -165,6 +168,20 @@ describe('CadastroMembroComponent', () => {
     );
     component.formMembro.get('telefone')!.setValue('');
     expect(component.formMembro.valid).toBe(true);
+  });
+
+  it('só mostra os erros depois de clicar em salvar', () => {
+    component.formMembro.get('nome')?.markAsTouched();
+    component.formMembro.get('dataNascimento')?.markAsTouched();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Não foi possível salvar');
+    expect(el.querySelector('.field-err')).toBeNull();
+    const salvar = vi.spyOn(membroService, 'cadastrar');
+    (el.querySelector('.btn-salvar') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(salvar).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Não foi possível salvar');
   });
 
   it('deve submeter com sucesso quando todos os dados do menor estiverem preenchidos', () => {

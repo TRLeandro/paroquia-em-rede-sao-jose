@@ -1,0 +1,50 @@
+:host {
+  display: block;
+}
+.uh-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 20px;
+  align-items: start;
+}
+.uh-fs {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.menu-i {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+}
+.pick:focus-visible {
+  box-shadow: 0 0 0 3px rgba(22, 48, 90, 0.28);
+}
+@media (max-width: 1000px) {
+  .uh-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dialog.uh-dlg {
+  max-width: 1080px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.uh-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px 14px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.uh-bd {
+  padding: 20px 24px 24px;
+  overflow-y: auto;
+}

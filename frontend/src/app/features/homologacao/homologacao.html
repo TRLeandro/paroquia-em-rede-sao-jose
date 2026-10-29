@@ -14,24 +14,26 @@
     </div>
   } @else {
     <!-- Tela do Pároco: Homologação -->
+    <div class="crumb">
+      <a routerLink="/membros">Membros</a><span class="ic sm i-chevron-right"></span
+      ><span>Homologação</span>
+    </div>
     <div class="page-hd">
       <div>
-        <h1 class="page-title">Homologar cadastro</h1>
+        <h1 class="h1 page-title">Homologar cadastro</h1>
       </div>
-
       @if (totalFilaSessao() > 0 && !(filaVazia() && estadoDecisao() === 'idle')) {
-        <div class="queue-counter">
-          <span class="queue-text">
-            Pendência <b class="num text-ink">{{ numeroPendenciaAtual() }}</b> de
-            <span class="num">{{ totalFilaSessao() }}</span>
-          </span>
-          <div class="progress-bars" aria-hidden="true">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span class="small queue-text"
+            >Pendência <b class="num" style="color: var(--ink)">{{ numeroPendenciaAtual() }}</b> de
+            <span class="num">{{ totalFilaSessao() }}</span></span
+          >
+          <div class="bars" style="gap: 3px" aria-hidden="true">
             @for (i of indicesBolinhas(); track i) {
-              <span
-                class="bar-dot"
-                [class.bar-dot-active]="i === totalDecididosNaSessao()"
-                [class.bar-dot-passed]="i < totalDecididosNaSessao()"
-              ></span>
+              <i
+                [class.f]="i <= totalDecididosNaSessao()"
+                style="width: 16px; height: 4px; border-radius: 2px"
+              ></i>
             }
           </div>
         </div>
@@ -39,127 +41,145 @@
     </div>
 
     @if (carregando()) {
-      <p role="status">Carregando fila…</p>
+      <p class="small" role="status">Carregando fila…</p>
     }
     @if (erro()) {
-      <div class="note note-red" role="alert">
-        {{ erro() }}
+      <div class="note n-red" role="alert" style="margin-bottom: 16px; align-items: center">
+        <span class="ic i-alert"></span>
+        <div style="flex: 1">{{ erro() }}</div>
         @if (!membroAtual()) {
-          <button class="btn btn-secondary" (click)="carregar()">Tentar novamente</button>
+          <button class="btn btn-secondary btn-sm" (click)="carregar()">Tentar novamente</button>
         }
       </div>
     }
     @if (!carregando() && !erro() && filaVazia() && estadoDecisao() === 'idle') {
-      <!-- Fila Concluída / Sem Pendências -->
-      <div class="panel panel-padded text-center empty-queue">
-        <div class="note note-navy max-w-md mx-auto">
-          <span class="icon lg i-check"></span>
-          <div class="text-left">
-            <b>Fila de homologação concluída!</b>
-            <p class="mt-1">
-              Não há mais cadastros pendentes de validação no momento. As decisões de cadastro foram
-              registradas.
-            </p>
-          </div>
-        </div>
-        <button type="button" class="btn btn-secondary mt-4" (click)="voltarParaMembros()">
+      <div class="empty empty-queue">
+        <div class="empty-ic"><span class="ic xl i-check"></span></div>
+        <h2 class="h2">Fila de homologação concluída</h2>
+        <p class="sub">Não há cadastros pendentes de homologação no momento.</p>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          style="margin-top: 20px"
+          (click)="voltarParaMembros()"
+        >
           Voltar para membros
         </button>
       </div>
     } @else if (membroExibido(); as m) {
       <div class="homolog-layout">
-        <!-- Coluna Esquerda: Dados Completos do Voluntário -->
-        <div class="homolog-main">
-          <div class="panel">
-            <div class="panel-hd-voluntario">
-              <div class="avatar lg avatar-gold">
+        <div class="panel">
+          <div class="panel-hd" style="padding: 20px">
+            <div style="display: flex; gap: 14px; align-items: center">
+              <div class="avatar lg gold" style="width: 48px; height: 48px; font-size: 16px">
                 {{ obterIniciais(m.nome) }}
               </div>
-              <div class="voluntario-header-info">
-                <div class="voluntario-title-row">
-                  <h2 class="voluntario-name">{{ m.nome }}</h2>
+              <div>
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+                  <h2 class="h2 voluntario-name" style="font-size: 18px">{{ m.nome }}</h2>
                   @if (estadoDecisao() === 'aprovado') {
-                    <span class="badge badge-green">
-                      <span class="badge-dot"></span> Aprovado
-                    </span>
+                    <span class="badge b-green"><span class="dot"></span>Aprovado</span>
                   } @else if (estadoDecisao() === 'recusado') {
-                    <span class="badge badge-muted">
-                      <span class="badge-dot"></span> Recusado
-                    </span>
+                    <span class="badge b-muted"><span class="dot"></span>Recusado</span>
                   } @else {
-                    <span class="badge badge-gold">
-                      <span class="badge-dot"></span> Aguardando homologação
-                    </span>
+                    <span class="badge b-gold"
+                      ><span class="dot"></span>Aguardando homologação</span
+                    >
+                  }
+                </div>
+                <div class="small">Cadastro enviado para homologação · {{ m.pastoral.nome }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="panel-bd">
+            <dl class="kv">
+              <div>
+                <dt>Nome completo</dt>
+                <dd>{{ m.nome }}</dd>
+              </div>
+              <div>
+                <dt>Data de nascimento</dt>
+                <dd class="num">
+                  {{ m.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }} ({{
+                    idade(m.data_nascimento)
+                  }}
+                  anos)
+                </dd>
+              </div>
+              <div>
+                <dt>Pastoral pretendida</dt>
+                <dd>{{ m.pastoral.nome }}</dd>
+              </div>
+              @if (m.responsavel) {
+                <div>
+                  <dt>Responsável legal</dt>
+                  <dd>{{ m.responsavel.nome }}</dd>
+                </div>
+                <div>
+                  <dt>Telefone do responsável</dt>
+                  <dd class="num">{{ telefone(m.responsavel.telefone) }}</dd>
+                </div>
+                <div>
+                  <dt>Nascimento do responsável</dt>
+                  <dd class="num">
+                    {{ m.responsavel.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }}
+                  </dd>
+                </div>
+              } @else {
+                <div>
+                  <dt>Telefone / WhatsApp</dt>
+                  <dd class="num">{{ telefone(m.telefone) || 'Não informado' }}</dd>
+                </div>
+              }
+            </dl>
+            <div class="divider"></div>
+            <div class="h3" style="margin-bottom: 10px">Consentimento LGPD</div>
+            <div
+              style="
+                display: flex;
+                gap: 14px;
+                align-items: center;
+                border: 1px solid var(--line);
+                border-radius: var(--r);
+                padding: 12px 14px;
+                background: var(--surface-2);
+              "
+            >
+              <div class="pdf-ic">PDF</div>
+              <div style="min-width: 0; flex: 1">
+                <div class="mono" style="color: var(--ink)">termo-consentimento-lgpd.pdf</div>
+                <div class="xs" style="margin-top: 2px">
+                  @if (m.data_consentimento_lgpd) {
+                    Termo aceito em {{ m.data_consentimento_lgpd | date: 'dd/MM/yyyy' : 'UTC' }}
+                  } @else {
+                    Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link, após
+                    a aprovação
                   }
                 </div>
               </div>
             </div>
-
-            <div class="panel-bd">
-              <dl class="kv-grid">
-                <div class="kv-item">
-                  <dt class="kv-label">Nome completo</dt>
-                  <dd class="kv-value">{{ m.nome }}</dd>
-                </div>
-                <div class="kv-item">
-                  <dt class="kv-label">Data de nascimento</dt>
-                  <dd class="kv-value num">
-                    {{ m.data_nascimento | date: 'dd/MM/yyyy' }} ({{ idade(m.data_nascimento) }}
-                    anos)
-                  </dd>
-                </div>
-                <div class="kv-item">
-                  <dt class="kv-label">Pastoral pretendida</dt>
-                  <dd class="kv-value">{{ m.pastoral.nome }}</dd>
-                </div>
-                <div class="kv-item">
-                  <dt class="kv-label">Responsável legal</dt>
-                  <dd class="kv-value">
-                    @if (m.responsavel) {
-                      {{ m.responsavel.nome }}
-                      @if (m.responsavel.data_nascimento) {
-                        <span class="text-muted">
-                          (Nasc.: {{ m.responsavel.data_nascimento | date: 'dd/MM/yyyy' }})</span
-                        >
-                      }
-                    } @else {
-                      <span class="text-muted">Maior de idade — contato próprio</span>
-                    }
-                  </dd>
-                </div>
-                <div class="kv-item">
-                  <dt class="kv-label">Telefone de contato</dt>
-                  <dd class="kv-value num">
-                    {{ m.responsavel?.telefone || m.telefone || 'Não informado' }}
-                  </dd>
-                </div>
-              </dl>
-            </div>
           </div>
         </div>
 
-        <!-- Coluna Direita: Caixa de Decisão do Pároco -->
-        <aside class="homolog-aside">
-          <div class="panel panel-padded">
-            <h2 class="decision-title">Sua decisão pastoral</h2>
-
-            <!-- Estado 1: Idle (Aprovar em 1 clique ou Recusar) -->
+        <aside
+          style="position: sticky; top: 24px; display: flex; flex-direction: column; gap: 16px"
+        >
+          <div class="panel panel-bd">
+            <h2 class="h2" style="margin-bottom: 14px">Sua decisão</h2>
             @if (estadoDecisao() === 'idle') {
               <div>
-                <p class="decision-text">Ao aprovar, o cadastro passa a constar como aprovado.</p>
                 <button
                   type="button"
-                  class="btn btn-primary btn-block btn-lg"
+                  class="btn btn-primary btn-lg btn-block"
                   [disabled]="salvando()"
                   (click)="aprovarCadastro()"
                 >
-                  <span class="icon sm i-check"></span>
-                  Aprovar cadastro
+                  <span class="ic i-check"></span>Aprovar cadastro
                 </button>
-
                 <button
                   type="button"
-                  class="btn btn-danger-soft btn-block mt-2"
+                  class="btn btn-danger-soft btn-block"
+                  style="margin-top: 8px; height: 40px"
                   [disabled]="salvando()"
                   (click)="iniciarRecusa()"
                 >
@@ -167,48 +187,35 @@
                 </button>
               </div>
             }
-
-            <!-- Estado 2: Confirmação de Recusa -->
-            <!-- Estado 3: Aprovado com Sucesso -->
             @if (estadoDecisao() === 'aprovado') {
-              <div class="mt-2">
-                <div class="note note-green">
-                  <span class="icon lg i-check"></span>
-                  <div>
-                    <b>Cadastro homologado!</b>
-                    <p class="mt-1">O cadastro de {{ m.nome }} foi aprovado.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-block mt-3"
-                  (click)="proximaPendencia()"
-                >
-                  {{ filaPendentes().length === 0 ? 'Concluir fila' : 'Próxima pendência' }}
-                  <span class="icon sm i-chevron-right"></span>
-                </button>
+              <div class="note n-green note-green">
+                <span class="ic i-check"></span>
+                <div><b>Cadastro homologado.</b> O cadastro de {{ m.nome }} foi aprovado.</div>
               </div>
+              <button
+                type="button"
+                class="btn btn-primary btn-block"
+                style="margin-top: 12px"
+                (click)="proximaPendencia()"
+              >
+                {{ filaPendentes().length === 0 ? 'Concluir fila' : 'Próxima pendência' }}
+                <span class="ic sm i-chevron-right"></span>
+              </button>
             }
-
-            <!-- Estado 4: Recusado com Confirmação -->
             @if (estadoDecisao() === 'recusado') {
-              <div class="mt-2">
-                <div class="note note-red">
-                  <span class="icon lg i-x"></span>
-                  <div>
-                    <b>Cadastro recusado.</b>
-                    <p class="mt-1">O cadastro de {{ m.nome }} foi recusado.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-block mt-3"
-                  (click)="proximaPendencia()"
-                >
-                  {{ filaPendentes().length === 0 ? 'Concluir fila' : 'Próxima pendência' }}
-                  <span class="icon sm i-chevron-right"></span>
-                </button>
+              <div class="note n-red note-red">
+                <span class="ic i-x"></span>
+                <div><b>Cadastro recusado.</b> O cadastro de {{ m.nome }} foi recusado.</div>
               </div>
+              <button
+                type="button"
+                class="btn btn-primary btn-block"
+                style="margin-top: 12px"
+                (click)="proximaPendencia()"
+              >
+                {{ filaPendentes().length === 0 ? 'Concluir fila' : 'Próxima pendência' }}
+                <span class="ic sm i-chevron-right"></span>
+              </button>
             }
           </div>
         </aside>
@@ -221,7 +228,7 @@
   <app-mvp-dialog title="Aprovar cadastro" (closed)="confirmarAprovacaoAberto.set(false)"
     ><p>Aprovar o cadastro de {{ membroAtual()?.nome }}?</p>
     <div class="action-row mt-3">
-      <button class="btn" (click)="confirmarAprovacaoAberto.set(false)">Não</button
+      <button class="btn btn-secondary" (click)="confirmarAprovacaoAberto.set(false)">Não</button
       ><button class="btn btn-primary" (click)="confirmarAprovacao()">Sim</button>
     </div></app-mvp-dialog
   >
@@ -230,8 +237,8 @@
   <app-mvp-dialog title="Recusar cadastro" (closed)="cancelarRecusa()"
     ><p>Recusar o cadastro de {{ membroAtual()?.nome }}?</p>
     <div class="action-row mt-3">
-      <button class="btn" (click)="cancelarRecusa()">Não</button
-      ><button class="btn btn-primary" (click)="confirmarRecusa()">Sim</button>
+      <button class="btn btn-secondary" (click)="cancelarRecusa()">Não</button
+      ><button class="btn btn-danger" (click)="confirmarRecusa()">Sim</button>
     </div></app-mvp-dialog
   >
 }

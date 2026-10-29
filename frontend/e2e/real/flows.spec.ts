@@ -101,12 +101,18 @@ for (const email of ['admin@paroquia.local', 'paroco@paroquia.local', 'coroinhas
   test(`permissões reais: ${email}`, async ({ page, request }) => {
     await login(page, email);
     const coordinator = email.startsWith('coroinhas');
-    for (const path of ['/missas', '/missa-ultima-hora', '/perfis', '/homologacao']) {
-      await expect(page.locator(`nav a[href="${path}"]`)).toHaveCount(coordinator ? 0 : 1);
-      if (coordinator) {
+    // Só Missas fica no menu; Última hora (pop-up em Missas), Perfis (pop-up em Membros)
+    // e Homologação (pelos avisos) não têm item próprio.
+    await expect(page.locator('nav a[href="/missas"]')).toHaveCount(coordinator ? 0 : 1);
+    for (const path of ['/missa-ultima-hora', '/perfis', '/homologacao'])
+      await expect(page.locator(`nav a[href="${path}"]`)).toHaveCount(0);
+    if (coordinator) {
+      for (const path of ['/missas', '/missa-ultima-hora', '/homologacao']) {
         await page.goto(path);
         await expect(page).toHaveURL(/dashboard$/);
       }
+      await page.goto('/perfis');
+      await expect(page.getByRole('button', { name: 'Perfis de acesso' })).toHaveCount(0);
     }
     await page.goto('/membros');
     await expect(page.getByRole('heading', { name: 'Membros' })).toBeVisible();
@@ -135,16 +141,16 @@ test('adulto e menor: cadastro, edição, aprovação, recusa, aviso e desativa�
   const access = await token(request);
   const pastorals = await json(request, 'pastorais/', access);
   const cor = pastorals.find((p: { nome: string }) => p.nome === 'Coroinhas').id;
-  await login(page, 'admin@paroquia.local', '/membros/novo');
+  // O Coordenador cadastra (vai para homologação); Pároco e Admin cadastram já aprovado.
+  await login(page, 'coroinhas@paroquia.local', '/membros/novo');
   const save = page.getByRole('button', { name: 'Salvar e enviar ao pároco', exact: true });
-  await expect(save).toBeDisabled();
+  await save.click();
+  await expect(page.getByText(/Não foi possível salvar/)).toBeVisible();
   await page.locator('#campo-nome').fill('Adulto integração');
   await page.locator('#campo-data-nasc').fill('10/05/1990');
-  await page.locator('#campo-pastoral').selectOption({ label: 'Coroinhas' });
-  await expect(save).toBeDisabled();
   await page.locator('#campo-telefone').fill('11900009999');
   await save.click();
-  await expect(page.getByText('Enviado ao pároco para homologação', { exact: true })).toBeVisible();
+  await expect(page.getByText('Cadastro enviado ao pároco para homologação.')).toBeVisible();
   let members = await json(request, 'membros/', access);
   const adult = members.results.find((m: { nome: string }) => m.nome === 'Adulto integração');
   expect(adult.status_aprovacao).toBe('PENDENTE');
@@ -152,25 +158,26 @@ test('adulto e menor: cadastro, edição, aprovação, recusa, aviso e desativa�
   await expect(page.locator('#campo-nome')).toHaveValue('Adulto integração');
   await page.locator('#campo-nome').fill('Adulto editado');
   await page.getByRole('button', { name: 'Salvar alterações' }).click();
-  await expect(page.getByText('Alterações salvas com sucesso!')).toBeVisible();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
   expect((await json(request, `membros/${adult.id}/`, access)).nome).toBe('Adulto editado');
   await page.goto('/membros/novo');
   await page.locator('#campo-nome').fill('Menor integração');
   await page.locator('#campo-data-nasc').fill('10/05/2015');
-  await page.locator('#campo-pastoral').selectOption({ label: 'Coroinhas' });
-  await expect(save).toBeDisabled();
   await page.locator('#campo-resp-nome').fill('Responsável integração');
   await page.locator('#campo-resp-telefone').fill('11900008888');
-  await expect(save).toBeDisabled();
   await page.locator('#campo-resp-data-nasc').fill('10/05/1980');
   await save.click();
-  await expect(page.getByText('Enviado ao pároco para homologação', { exact: true })).toBeVisible();
+  await expect(page.getByText('Cadastro enviado ao pároco para homologação.')).toBeVisible();
   members = await json(request, 'membros/', access);
   const minor = members.results.find((m: { nome: string }) => m.nome === 'Menor integração');
   expect((await json(request, `membros/${minor.id}/`, access)).responsavel.nome).toBe(
     'Responsável integração',
   );
-  await page.goto('/homologacao');
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await login(page, 'admin@paroquia.local', '/homologacao');
   await page.getByRole('button', { name: 'Aprovar cadastro', exact: true }).click();
   await confirm(page);
   await expect(page.locator('.note-green')).toBeVisible();
@@ -180,13 +187,15 @@ test('adulto e menor: cadastro, edição, aprovação, recusa, aviso e desativa�
   await confirm(page);
   expect((await json(request, `membros/${minor.id}/`, access)).status_aprovacao).toBe('RECUSADO');
   await page.goto('/membros');
-  await page.getByRole('tab', { name: /Coroinhas/ }).click();
+  await page.getByRole('button', { name: /Pastoral:/ }).click();
+  await page.getByRole('menuitemradio', { name: /Coroinhas/ }).click();
   await page.getByLabel('Buscar membros por nome').fill('Adulto editado');
   const row = page
     .locator('.tr-membro:visible, .member-mobile-card:visible')
     .filter({ hasText: 'Adulto' });
   await expect(row).toHaveCount(1);
-  await row.getByRole('button', { name: 'Enviar aviso' }).click();
+  await row.locator('.link-membro').click();
+  await page.getByRole('button', { name: 'Enviar aviso' }).click();
   await page.locator('#aviso-textarea').fill('Aviso fictício de integração');
   await page.getByRole('button', { name: 'Enviar pelo WhatsApp' }).click();
   await expect(page.locator('.toast-success')).toBeVisible();
@@ -250,24 +259,23 @@ test('ciclo mensal real: horários, vagas, coleta, rodízio FIFO, publicação, 
   await login(page, 'admin@paroquia.local', '/missas');
   await expect(page.getByRole('button', { name: 'Homologar calendário' })).toBeDisabled();
   await page.getByRole('button', { name: 'Nova missa', exact: true }).click();
-  await page.getByRole('button', { name: 'Gerar missas do mês', exact: true }).click();
-  await page.getByRole('button', { name: 'Novo horário semanal', exact: true }).click();
+  await page.getByRole('button', { name: /^Gerar missas do mês Cria/ }).click();
+  await page.getByRole('button', { name: 'Novo horário', exact: true }).click();
   let dialog = page.getByRole('dialog').last();
   await expect(page.getByRole('dialog')).toHaveCount(2);
-  await expect(dialog.getByLabel('Cerimoniários', { exact: true })).toBeVisible();
-  await dialog.getByLabel('Nome', { exact: true }).fill('Horário integração');
-  await dialog.getByLabel('Dia da semana').selectOption({ label: 'Qua' });
+  await expect(dialog.getByLabel('Acólitos', { exact: true })).toBeVisible();
+  await dialog.getByLabel('Título litúrgico').fill('Horário integração');
+  await dialog.getByLabel('Dia', { exact: true }).selectOption({ label: 'Quarta' });
   await dialog.getByLabel('Hora', { exact: true }).selectOption('06');
-  await dialog.getByLabel('Minuto', { exact: true }).selectOption('15');
+  await dialog.getByLabel('Minutos', { exact: true }).selectOption('15');
   await dialog.getByLabel('Coroinhas', { exact: true }).fill('1');
   await dialog.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(1);
   let weekly = await json(request, 'horarios-semanais/', access);
   const custom = weekly.find((h: { nome: string }) => h.nome === 'Horário integração');
   expect(custom.hora).toContain('06:15');
-  const weeklyRow = page.locator('.weekly-row').filter({ hasText: 'Horário integração' });
-  await weeklyRow.getByRole('button', { name: 'Editar', exact: true }).click();
-  await page.getByRole('dialog').last().getByLabel('Nome', { exact: true }).fill('Horário editado');
+  await page.getByRole('button', { name: 'Editar horário Horário integração' }).click();
+  await page.getByRole('dialog').last().getByLabel('Título litúrgico').fill('Horário editado');
   await page
     .getByRole('dialog')
     .last()
@@ -281,58 +289,54 @@ test('ciclo mensal real: horários, vagas, coleta, rodízio FIFO, publicação, 
         ).nome,
     )
     .toBe('Horário editado');
-  await page
-    .locator('.weekly-row')
-    .filter({ hasText: 'Horário editado' })
-    .getByRole('button', { name: 'Excluir', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Remover horário Horário editado' }).click();
   await confirm(page);
   expect(
     (await json(request, 'horarios-semanais/', access)).some(
       (h: { id: number }) => h.id === custom.id,
     ),
   ).toBe(false);
-  await page.getByRole('button', { name: 'Gerar missas', exact: true }).click();
+  await page.getByRole('button', { name: 'Gerar missas do mês', exact: true }).last().click();
   await confirm(page);
-  await expect(page.locator('.mass').first()).toBeVisible();
+  await expect(page.locator('.mslot').first()).toBeVisible();
   const state = (await json(request, `escalas-mes/?ano=${year}&mes=${month}`, access))[0];
   let masses = await json(request, `missas/?escala_mes=${state.id}`, access);
   const count = masses.length;
   expect(count).toBeGreaterThan(28);
-  expect(masses.every((m: { vagas: unknown[] }) => m.vagas.length === 3)).toBe(true);
+  expect(masses.every((m: { vagas: unknown[] }) => m.vagas.length === 2)).toBe(true);
   await page.getByRole('button', { name: 'Nova missa', exact: true }).click();
-  await page.getByRole('button', { name: 'Gerar missas do mês', exact: true }).click();
-  await page.getByRole('button', { name: 'Gerar missas', exact: true }).click();
+  await page.getByRole('button', { name: /^Gerar missas do mês Cria/ }).click();
+  await page.getByRole('button', { name: 'Gerar missas do mês', exact: true }).last().click();
   await confirm(page);
   await expect(page.locator('.toast-info')).toContainText(`0 missas criadas; ${count} mantidas`);
   await page.getByRole('button', { name: 'Nova missa', exact: true }).click();
-  await page.getByRole('button', { name: 'Missa avulsa', exact: true }).click();
+  await page.getByRole('button', { name: /^Missa avulsa/ }).click();
   dialog = page.getByRole('dialog').last();
-  await dialog.getByLabel('Nome', { exact: true }).fill('Avulsa integração');
+  await dialog.getByLabel('Título litúrgico').fill('Avulsa integração');
   await dialog.getByLabel('Hora', { exact: true }).selectOption('12');
   await dialog.getByLabel('Coroinhas', { exact: true }).fill('1');
-  await dialog.getByLabel('Cerimoniários', { exact: true }).fill('2');
+  await dialog.getByLabel('Acólitos', { exact: true }).fill('2');
   await dialog.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   let mass = (await json(request, `missas/?escala_mes=${state.id}`, access)).find(
     (m: { nome: string }) => m.nome === 'Avulsa integração',
   );
   expect(
-    mass.vagas.find((v: { pastoral_nome: string }) => v.pastoral_nome === 'Cerimoniários').vagas,
+    mass.vagas.find((v: { pastoral_nome: string }) => v.pastoral_nome === 'Acólitos').vagas,
   ).toBe(2);
   await page.getByRole('button', { name: /Avulsa integração dia/ }).click();
-  await page.getByRole('dialog').last().getByLabel('Nome', { exact: true }).fill('Avulsa editada');
+  await page.getByRole('dialog').last().getByLabel('Título litúrgico').fill('Avulsa editada');
   await page
     .getByRole('dialog')
     .last()
     .getByRole('button', { name: 'Salvar', exact: true })
     .click();
   await page.getByRole('button', { name: /Avulsa editada dia/ }).click();
-  await page.getByRole('button', { name: 'Excluir missa' }).click();
+  await page.getByRole('button', { name: 'Excluir', exact: true }).click();
   await confirm(page);
   expect((await json(request, `missas/?escala_mes=${state.id}`, access)).length).toBe(count);
   await page.getByRole('button', { name: 'Homologar calendário' }).click();
-  await confirm(page);
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Sim, homologar' }).click();
   await expect(page.getByRole('button', { name: 'Nova missa', exact: true })).toHaveCount(0);
   expect(
     (await json(request, `escalas-mes/?ano=${year}&mes=${month}`, access))[0].status_calendario,
@@ -351,7 +355,9 @@ test('ciclo mensal real: horários, vagas, coleta, rodízio FIFO, publicação, 
     .toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' })
     .slice(0, 16)
     .replace(' ', 'T');
-  await page.getByLabel('Prazo para resposta').fill(deadline);
+  await page.getByLabel('Prazo para resposta').fill(deadline.slice(0, 10));
+  await page.getByLabel('Hora do prazo').selectOption(deadline.slice(11, 13));
+  await page.getByLabel('Minutos do prazo').selectOption(deadline.slice(14, 16));
   await page
     .getByRole('dialog')
     .last()
@@ -417,21 +423,25 @@ test('ciclo mensal real: horários, vagas, coleta, rodízio FIFO, publicação, 
   expect(scale.missas[1].escalados.map((e: { membro_id: number }) => e.membro_id)).toContain(
     participants[2].id,
   );
-  await page.locator('.mass').last().click();
+  await page.locator('.mslot').last().click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Escalar', exact: true })
     .first()
     .click();
-  await expect(page.getByRole('button', { name: 'Remover', exact: true })).toHaveCount(1);
-  await page.getByRole('button', { name: 'Remover', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Remover', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Fechar diálogo' }).click();
+  await expect(page.getByRole('button', { name: /^Remover / })).toHaveCount(1);
+  await page.getByRole('button', { name: /^Remover / }).click();
+  await expect(page.getByRole('button', { name: /^Remover / })).toHaveCount(0);
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Fechar', exact: true })
+    .first()
+    .click();
   const coordinator = await browser.newPage();
   await login(coordinator, 'coroinhas@paroquia.local', '/escalas');
   await coordinator.getByRole('button', { name: 'Enviar ao pároco', exact: true }).click();
   await confirm(coordinator);
-  await expect(coordinator.getByText('Aguardando pároco', { exact: true })).toBeVisible();
+  await expect(coordinator.getByText('Aguardando o pároco', { exact: true })).toBeVisible();
   await coordinator.close();
   await page.reload();
   await page.getByRole('button', { name: 'Aprovar e publicar', exact: true }).click();
@@ -444,14 +454,13 @@ test('ciclo mensal real: horários, vagas, coleta, rodízio FIFO, publicação, 
   await page.getByRole('button', { name: 'Baixar PDF' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
   await page.goto('/missa-ultima-hora');
-  await page.getByLabel('Nome', { exact: true }).fill('Última hora integração');
+  await page.getByLabel('Título litúrgico').fill('Última hora integração');
   await page
-    .locator('.emergency select')
-    .first()
-    .selectOption({ index: new Date(year, month, 0).getDate() - 1 });
+    .getByLabel('Data')
+    .fill(`${year}-${String(month).padStart(2, '0')}-${new Date(year, month, 0).getDate()}`);
   await page.getByLabel('Coroinhas', { exact: true }).fill('1');
   await page.getByRole('checkbox').first().check();
-  await page.getByRole('button', { name: 'Criar e convocar' }).click();
+  await page.getByRole('button', { name: 'Criar missa', exact: true }).click();
   await confirm(page);
   await expect.poll(() => logLinks('c').length).toBeGreaterThan(0);
   const publicPage = await browser.newPage();
@@ -460,15 +469,17 @@ test('ciclo mensal real: horários, vagas, coleta, rodízio FIFO, publicação, 
   await publicPage.getByRole('button', { name: 'Confirmar ciência' }).click();
   await expect(publicPage.getByRole('status')).toContainText('Ciência confirmada');
   await publicPage.close();
-  await page.getByRole('button', { name: 'Atualizar ciências' }).click();
-  await expect(page.getByText(/Ciência confirmada em/)).toBeVisible();
-  const id = Number(new URL(page.url()).pathname.split('/').at(-1));
+  await page.getByRole('button', { name: 'Atualizar', exact: true }).click();
+  await expect(page.getByText(/Ciência em/)).toBeVisible();
+  const id = (await json(request, `missas/?escala_mes=${state.id}`, access)).find(
+    (m: { nome: string }) => m.nome === 'Última hora integração',
+  ).id;
   expect((await json(request, `missas/${id}/ciencias/`, access))[0].confirmado_em).toBeTruthy();
   await page.goto('/dashboard');
   const dashboard = await json(request, `dashboard/?ano=${year}&mes=${month}`, access);
   for (const p of dashboard.membros_por_pastoral) {
     await expect(
-      page.locator('.stat').filter({ hasText: p.pastoral_nome }).locator('strong'),
+      page.locator('.tr').filter({ hasText: p.pastoral_nome }).locator('.stat-v'),
     ).toHaveText(String(p.total));
   }
 });

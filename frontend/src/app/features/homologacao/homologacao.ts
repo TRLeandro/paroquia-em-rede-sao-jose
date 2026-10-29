@@ -2,7 +2,8 @@ import { MvpDialogComponent } from '../../shared/components/mvp-dialog/mvp-dialo
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { telefoneFormatado } from '../../core/services/membro-data';
 import { finalize } from 'rxjs';
 import { MembroDetalhe } from '../../core/models/membro.model';
 import { AuthService } from '../../core/auth/auth.service';
@@ -12,11 +13,14 @@ type EstadoDecisao = 'idle' | 'recusando' | 'aprovado' | 'recusado';
 @Component({
   selector: 'app-homologacao',
   standalone: true,
-  imports: [CommonModule, MvpDialogComponent],
+  imports: [CommonModule, MvpDialogComponent, RouterLink],
   templateUrl: './homologacao.html',
   styleUrl: './homologacao.css',
 })
 export class HomologacaoComponent implements OnInit {
+  telefone(t: string | null | undefined): string {
+    return telefoneFormatado(t);
+  }
   private readonly membroService = inject(MembroService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);

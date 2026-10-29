@@ -1,7 +1,7 @@
 import { Directive, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { MembroItem } from '../../core/models/membro.model';
+import { DesativacaoMembro, MembroItem, ModoDesativacao } from '../../core/models/membro.model';
 import { AuthPerfilService } from '../../core/services/auth-perfil.service';
 import { MembroService } from '../../core/services/membro.service';
 import { ToastService } from '../../shared/services/toast.service';
@@ -63,6 +63,10 @@ export abstract class MembroAcoes {
   readonly isConfirmarDesativarOpen = signal<boolean>(false);
   readonly membroParaDesativar = signal<MembroItem | null>(null);
   readonly isDesativando = signal<boolean>(false);
+  readonly modoDesativacao = signal<ModoDesativacao>('TEMPORARIO');
+  readonly confirmacaoNome = signal('');
+  readonly erroDesativacao = signal('');
+  readonly isReativando = signal(false);
 
   // -------------------------------------------------------------
   // MODAL DE AVISO INDIVIDUAL (UC 1.6)
@@ -148,12 +152,16 @@ export abstract class MembroAcoes {
   abrirConfirmarDesativar(membro: MembroItem): void {
     if (
       !this.authService.canDesativar() ||
-      !membro.ativo ||
+      membro.anonimizado ||
       membro.status_aprovacao !== 'APROVADO'
     ) {
       this.toastService.error('Apenas Pároco e Administradores podem desativar membros.');
       return;
     }
+    // Já desativado: a escolha é entre desligar (anonimização agendada) e revogar.
+    this.modoDesativacao.set(membro.ativo ? 'TEMPORARIO' : 'DESLIGAR');
+    this.confirmacaoNome.set('');
+    this.erroDesativacao.set('');
     this.membroParaDesativar.set(membro);
     this.isConfirmarDesativarOpen.set(true);
   }
@@ -164,26 +172,68 @@ export abstract class MembroAcoes {
     this.membroParaDesativar.set(null);
   }
 
+  escolherModo(modo: ModoDesativacao): void {
+    this.modoDesativacao.set(modo);
+    this.erroDesativacao.set('');
+  }
+
+  readonly podeConfirmarDesativacao = computed(() => {
+    const m = this.membroParaDesativar();
+    if (!m || this.isDesativando()) return false;
+    if (this.modoDesativacao() !== 'REVOGAR') return true;
+    return this.confirmacaoNome().trim().toLowerCase() === m.nome.trim().toLowerCase();
+  });
+
   confirmarDesativacao(): void {
     const membro = this.membroParaDesativar();
-    if (!membro || !this.authService.canDesativar() || this.isDesativando()) return;
-
+    if (!membro || !this.authService.canDesativar() || !this.podeConfirmarDesativacao()) return;
+    const modo = this.modoDesativacao();
+    const req =
+      modo === 'REVOGAR'
+        ? this.membroService.revogar(membro.id, this.confirmacaoNome().trim())
+        : this.membroService.desativar(membro.id, modo);
     this.isDesativando.set(true);
+    req.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (r) => {
+        this.isDesativando.set(false);
+        this.fecharConfirmarDesativar();
+        this.toastService.success(
+          modo === 'REVOGAR'
+            ? 'Consentimento revogado. Os dados do membro foram anonimizados.'
+            : modo === 'DESLIGAR'
+              ? `${membro.nome} foi desligado. Os dados serão anonimizados no prazo do termo.`
+              : `${membro.nome} foi desativado.`,
+        );
+        this.aposAlterarSituacao(membro.id, r);
+      },
+      error: (e) => {
+        this.isDesativando.set(false);
+        this.erroDesativacao.set(e?.error?.detail ?? 'Não foi possível concluir a ação.');
+      },
+    });
+  }
+
+  reativar(membro: MembroItem): void {
+    if (!this.authService.canDesativar() || this.isReativando()) return;
+    this.isReativando.set(true);
     this.membroService
-      .desativar(membro.id)
+      .reativar(membro.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
-          this.isDesativando.set(false);
-          this.fecharConfirmarDesativar();
-          this.toastService.success(`Membro ${membro.nome} desativado com sucesso.`);
+        next: (r) => {
+          this.isReativando.set(false);
+          this.toastService.success(`${membro.nome} foi reativado.`);
+          this.aposAlterarSituacao(membro.id, r);
         },
-        error: () => {
-          this.isDesativando.set(false);
-          this.toastService.error('Não foi possível desativar o membro.');
+        error: (e) => {
+          this.isReativando.set(false);
+          this.toastService.error(e?.error?.detail ?? 'Não foi possível reativar o membro.');
         },
       });
   }
+
+  /** Telas que guardam o membro em estado próprio (ex.: perfil) recarregam aqui. */
+  protected aposAlterarSituacao(_id: number, _r: DesativacaoMembro): void {}
 
   // -------------------------------------------------------------
   // MÉTODOS AUXILIARES DE FORMATAÇÃO E LGPD

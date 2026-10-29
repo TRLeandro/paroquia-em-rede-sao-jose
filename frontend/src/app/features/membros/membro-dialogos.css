@@ -239,3 +239,51 @@ a {
   padding: 2px 6px;
   font-size: 11px;
 }
+
+/* Opções de desativação (UC 1.5) */
+.opcoes-desativar {
+  display: grid;
+  gap: 10px;
+}
+.opcao {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  line-height: 1.45;
+}
+.opcao.sel {
+  border-color: var(--navy);
+  background: var(--navy-50);
+}
+.opcao.perigo.sel {
+  border-color: var(--red);
+  background: var(--red-50);
+}
+.opcao input {
+  margin-top: 3px;
+  flex: none;
+  accent-color: var(--navy);
+}
+.opcao.perigo input {
+  accent-color: var(--red);
+}
+.opcao strong {
+  display: block;
+  font-size: 14px;
+  color: var(--ink);
+}
+.opcao-txt {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.confirmar-nome {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}

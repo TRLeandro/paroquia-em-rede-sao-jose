@@ -150,40 +150,104 @@
 }
 
 <!-- ============================================================== -->
-<!-- MODAL DE CONFIRMAÇÃO DE DESATIVAÇÃO (UC 1.5)                   -->
+<!-- MODAL DE DESATIVAÇÃO / DESLIGAMENTO / REVOGAÇÃO (UC 1.5)       -->
 <!-- ============================================================== -->
-@if (acoes().isConfirmarDesativarOpen() && acoes().membroParaDesativar()) {
+@if (acoes().isConfirmarDesativarOpen() && acoes().membroParaDesativar(); as alvo) {
   <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="desativar-title">
     <div
-      class="modal-dialog modal-dialog-sm"
+      class="modal-dialog modal-dialog-md"
       cdkTrapFocus
       [cdkTrapFocusAutoCapture]="true"
       (keydown.escape)="acoes().fecharConfirmarDesativar()"
     >
       <div class="modal-header">
-        <h2 id="desativar-title" class="modal-title text-red">Desativar Membro</h2>
+        <div>
+          <h2 id="desativar-title" class="modal-title">
+            {{ alvo.ativo ? 'Desativar membro' : 'Desligar membro' }}
+          </h2>
+          <p class="modal-subtitle">{{ alvo.nome }}</p>
+        </div>
         <button
           type="button"
           class="modal-close-btn"
           (click)="acoes().fecharConfirmarDesativar()"
-          aria-label="Fechar confirmação"
+          aria-label="Fechar"
         >
           <span class="icon i-x" aria-hidden="true"></span>
         </button>
       </div>
       <div class="modal-body">
-        <p class="text-body text-ink mb-3">
-          Tem certeza de que deseja desativar o cadastro de
-          <strong>{{ acoes().membroParaDesativar()?.nome }}</strong
-          >?
-        </p>
-        <div class="note-banner note-red">
-          <span class="icon i-alert" aria-hidden="true"></span>
-          <div class="text-xs">
-            Ao desativar, o voluntário deixará de receber convocações para escalas e novos
-            formulários de disponibilidade. O histórico permanece registrado.
-          </div>
+        <div class="opcoes-desativar" role="radiogroup" aria-label="O que fazer">
+          @if (alvo.ativo) {
+            <label class="opcao" [class.sel]="acoes().modoDesativacao() === 'TEMPORARIO'">
+              <input
+                type="radio"
+                name="modo-desativar"
+                [checked]="acoes().modoDesativacao() === 'TEMPORARIO'"
+                (change)="acoes().escolherModo('TEMPORARIO')"
+              />
+              <span>
+                <strong>Desativar por enquanto</strong>
+                <span class="opcao-txt"
+                  >Sai das escalas e dos avisos. Os dados ficam guardados e dá para reativar
+                  depois.</span
+                >
+              </span>
+            </label>
+          }
+          @if (!alvo.anonimizar_em) {
+            <label class="opcao" [class.sel]="acoes().modoDesativacao() === 'DESLIGAR'">
+              <input
+                type="radio"
+                name="modo-desativar"
+                [checked]="acoes().modoDesativacao() === 'DESLIGAR'"
+                (change)="acoes().escolherModo('DESLIGAR')"
+              />
+              <span>
+                <strong>Desligar da pastoral</strong>
+                <span class="opcao-txt"
+                  >Desativa e agenda a anonimização dos dados pessoais no prazo do termo LGPD. Até
+                  lá, ainda dá para cancelar.</span
+                >
+              </span>
+            </label>
+          }
+          @if (acoes().authService.isAdmin()) {
+            <label class="opcao perigo" [class.sel]="acoes().modoDesativacao() === 'REVOGAR'">
+              <input
+                type="radio"
+                name="modo-desativar"
+                [checked]="acoes().modoDesativacao() === 'REVOGAR'"
+                (change)="acoes().escolherModo('REVOGAR')"
+              />
+              <span>
+                <strong>Revogar consentimento e anonimizar agora</strong>
+                <span class="opcao-txt"
+                  >Use quando o titular pedir pela secretaria. Nome, telefone e nascimento são
+                  apagados na hora. As escalas passadas continuam, sem o nome. Não tem volta.</span
+                >
+              </span>
+            </label>
+          }
         </div>
+        @if (acoes().modoDesativacao() === 'REVOGAR') {
+          <label class="confirmar-nome">
+            <span class="text-xs">Para confirmar, digite o nome completo: {{ alvo.nome }}</span>
+            <input
+              class="form-input"
+              type="text"
+              autocomplete="off"
+              [value]="acoes().confirmacaoNome()"
+              (input)="acoes().confirmacaoNome.set($any($event.target).value)"
+            />
+          </label>
+        }
+        @if (acoes().erroDesativacao()) {
+          <div class="note-banner note-red" role="alert" style="margin-top: 12px">
+            <span class="icon i-alert" aria-hidden="true"></span>
+            <div class="text-xs">{{ acoes().erroDesativacao() }}</div>
+          </div>
+        }
       </div>
       <div class="modal-footer">
         <button
@@ -192,18 +256,22 @@
           (click)="acoes().fecharConfirmarDesativar()"
           [disabled]="acoes().isDesativando()"
         >
-          Não
+          Cancelar
         </button>
         <button
           type="button"
           class="btn-danger"
           (click)="acoes().confirmarDesativacao()"
-          [disabled]="acoes().isDesativando()"
+          [disabled]="!acoes().podeConfirmarDesativacao()"
         >
           @if (acoes().isDesativando()) {
-            Desativando...
+            Processando...
+          } @else if (acoes().modoDesativacao() === 'REVOGAR') {
+            Anonimizar agora
+          } @else if (acoes().modoDesativacao() === 'DESLIGAR') {
+            Desligar
           } @else {
-            Sim
+            Desativar
           }
         </button>
       </div>

@@ -1,84 +1,134 @@
-<header class="public-header">
-  <div class="header-content">
-    <div class="wordmark">Paróquia em Rede<small>Santuário N. Sra. de Fátima</small></div>
-    @if (mock) {
-      <span class="mock">Dados simulados</span>
-    }
-    @if (state() === 'ready') {
-      <h1>Você foi escalado para servir no altar</h1>
-      <p>
-        Olá, {{ science()?.membro_nome }}. Confira os detalhes da celebração e confirme que recebeu.
+<div class="dp" data-screen-label="Confirmação de Ciência">
+  @if (state() === 'loading' || state() === 'ready') {
+    <header class="dp-hd">
+      <div class="dp-in">
+        <div class="dp-brand-n">Paróquia em Rede</div>
+        <div class="dp-brand-s">Santuário N. Sra. de Fátima · Convocação oficial</div>
+        @if (state() === 'ready') {
+          <div class="dp-hero">
+            <h1 class="dp-title">Você foi escalado para servir no altar</h1>
+            <p class="dp-lead">
+              Olá, <strong>{{ primeiroNome(science()?.membro_nome) }}</strong
+              >. Confira os detalhes da celebração e confirme que recebeu.
+            </p>
+          </div>
+        } @else {
+          <div class="dp-hero" aria-hidden="true">
+            <div class="dp-sk" style="height: 26px; width: min(420px, 88%)"></div>
+          </div>
+        }
+      </div>
+    </header>
+  }
+
+  @if (state() === 'loading') {
+    <main class="dp-in ci-grid">
+      <p class="dp-loading-msg" role="status">
+        <span class="dp-spin" aria-hidden="true"></span>Carregando a convocação…
       </p>
-      @if (!isScience) {
-        <p>Marque as missas em que você pode servir. {{ data()?.pastoral_nome }}</p>
-      }
-    }
-  </div>
-</header>
-@if (state() === 'loading') {
-  <main class="state-area"><p role="status">Carregando…</p></main>
-}
-@if (state() !== 'loading' && state() !== 'ready') {
-  <main class="state-area">
-    <section
-      class="state-card"
-      [class.expired]="state() === 'expired'"
-      [class.unavailable]="state() === 'unavailable'"
-    >
-      <div class="state-icon" aria-hidden="true">
-        {{ state() === 'invalid' ? '⌑' : state() === 'expired' ? '◷' : '!' }}
+    </main>
+  }
+
+  @if (state() === 'ready') {
+    <main class="dp-in ci-grid">
+      <section class="dp-card ci-ticket" aria-label="Detalhes da celebração">
+        <div class="ticket-hd">
+          <div class="ci-dia" style="font-size: 13px; font-weight: 500; color: #233b63">
+            {{ science()?.missa?.data | date: 'EEEE' : '-0300' }}
+          </div>
+          <div class="ticket-big num">
+            {{ science()?.missa?.data | date: "d 'de' MMMM · HH:mm" : '-0300' }}
+          </div>
+        </div>
+        <div class="ticket-bd">
+          <div class="ticket-r">
+            <span class="ic i-cross"></span>
+            <div>
+              <div class="xs">Celebração</div>
+              <div style="font-weight: 600">{{ science()?.missa?.nome }}</div>
+            </div>
+          </div>
+          <div class="ticket-r">
+            <span class="ic i-map-pin"></span>
+            <div>
+              <div class="xs">Chegada</div>
+              <div style="font-weight: 600" class="num">{{ chegada() }} na sacristia</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="dp-save ci-act">
+        @if (science()?.confirmado_em) {
+          <div class="ci-done" role="status">
+            <div class="ci-done-ic"><span class="ic xl i-check"></span></div>
+            <div style="font-size: 18px; font-weight: 600">Ciência confirmada</div>
+            <div class="small" style="margin-top: 4px; line-height: 1.5">
+              Registrada em {{ science()?.confirmado_em | date: "dd/MM 'às' HH:mm" : '-0300' }}.
+            </div>
+          </div>
+        } @else {
+          <div>
+            <div class="dp-save-hd">
+              <span class="h3">Sua confirmação</span><span class="badge b-gold">Pendente</span>
+            </div>
+            <p class="ci-txt">Confirme que recebeu a convocação.</p>
+            @if (error()) {
+              <div class="note n-red" role="alert" style="margin-bottom: 10px">
+                <span class="ic i-alert"></span>
+                <div>{{ error() }}</div>
+              </div>
+            }
+            <button class="btn btn-primary dp-save-btn" [disabled]="busy()" (click)="save()">
+              @if (busy()) {
+                <span class="dp-spin" aria-hidden="true"></span>Confirmando…
+              } @else {
+                <span class="ic lg i-check"></span>Confirmar ciência
+              }
+            </button>
+          </div>
+        }
+        <div class="fine">
+          Link pessoal, não compartilhe. Para menores, o responsável pode confirmar.
+        </div>
       </div>
-      <h1>
-        {{
-          state() === 'invalid'
-            ? 'Link inválido'
-            : state() === 'expired'
-              ? 'Prazo encerrado'
-              : 'Link indisponível'
-        }}
-      </h1>
-      <p>
-        {{
-          state() === 'invalid'
-            ? 'Este link não foi encontrado. Confira o endereço recebido ou procure a coordenação.'
-            : state() === 'expired'
-              ? 'O prazo para responder terminou. Procure a coordenação da sua pastoral.'
-              : 'Não foi possível carregar sua resposta. Verifique sua conexão e tente novamente.'
-        }}
-      </p>
-      @if (state() === 'unavailable') {
-        <button class="primary" (click)="load()">Tentar novamente</button>
-      }
-    </section>
-  </main>
-}
-@if (state() === 'ready') {
-  <main class="public-content science">
-    <section class="week science-card">
-      <div class="ticket-header">
-        <span>{{ science()?.missa?.data | date: 'EEEE' : '-0300' }}</span>
-        <h2>{{ science()?.missa?.data | date: "d 'de' MMMM · HH:mm" : '-0300' }}</h2>
+    </main>
+  }
+
+  @if (state() === 'invalid' || state() === 'expired' || state() === 'unavailable') {
+    <header class="dp-hd slim">
+      <div class="dp-in">
+        <div>
+          <div class="dp-brand-n">Paróquia em Rede</div>
+          <div class="dp-brand-s">Santuário N. Sra. de Fátima · Convocação oficial</div>
+        </div>
       </div>
-      <div class="ticket-body">
-        <span>Celebração</span>
-        <h3>{{ science()?.missa?.nome }}</h3>
-      </div>
-    </section>
-    <section class="science-action">
-      <h2>Sua confirmação</h2>
-      @if (science()?.confirmado_em) {
-        <p class="success" role="status">
-          Ciência confirmada em
-          {{ science()?.confirmado_em | date: 'dd/MM/yyyy · HH:mm' : '-0300' }}.
-        </p>
-      } @else {
-        <button class="primary" [disabled]="busy()" (click)="save()">
-          {{ busy() ? 'Confirmando…' : 'Confirmar ciência' }}
-        </button>
-      }
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
-    </section>
-  </main>
-}
+    </header>
+    <main class="dp-state-wrap">
+      <section class="dp-state" aria-labelledby="ci-st-t">
+        @if (state() === 'unavailable') {
+          <div class="dp-state-ic t-red"><span class="ic xl i-alert"></span></div>
+          <h1 class="dp-state-t" id="ci-st-t">Não foi possível carregar a convocação</h1>
+          <p class="dp-state-p">Confira sua internet e tente de novo.</p>
+          <button type="button" class="btn btn-primary btn-block" (click)="load()">
+            Tentar novamente
+          </button>
+        } @else if (state() === 'expired') {
+          <div class="dp-state-ic t-gold"><span class="ic xl i-clock"></span></div>
+          <h1 class="dp-state-t" id="ci-st-t">Esta convocação já passou</h1>
+          <p class="dp-state-p">Se precisar, fale com a coordenação da sua pastoral.</p>
+        } @else {
+          <div class="dp-state-ic t-navy"><span class="ic xl i-lock"></span></div>
+          <h1 class="dp-state-t" id="ci-st-t">Este link não é válido</h1>
+          <p class="dp-state-p">
+            Abra de novo o link que você recebeu no WhatsApp, sem alterar nada. Se continuar assim,
+            fale com a coordenação da sua pastoral.
+          </p>
+        }
+        <div class="fine">
+          Link pessoal, não compartilhe. Para menores, o responsável pode confirmar.
+        </div>
+      </section>
+    </main>
+  }
+</div>

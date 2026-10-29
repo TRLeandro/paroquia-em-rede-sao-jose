@@ -1,4 +1,5 @@
 import { MVP_API } from '../services/mvp-api';
+import { MEMBRO_BACKEND } from '../services/membro.service';
 import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -13,6 +14,7 @@ beforeEach(() => {
   stub = authStub('COORDENADOR');
   TestBed.configureTestingModule({
     providers: [
+      { provide: MEMBRO_BACKEND, useValue: { listar: () => of([]) } },
       {
         provide: MVP_API,
         useValue: {
@@ -47,12 +49,10 @@ it.each([SidebarComponent, DashboardComponent, ConfiguracoesComponent])(
     expect(paths).not.toContain('/missa-ultima-hora');
   },
 );
-it.each([SidebarComponent, ConfiguracoesComponent])(
-  'mostra gestão de perfis ao Admin em $name',
-  (component) => {
-    stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
-    const fixture = TestBed.createComponent(component as any);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('a[href="/perfis"]')).not.toBeNull();
-  },
-);
+// Perfis de acesso saiu do menu: virou pop-up em Membros.
+it.each([ConfiguracoesComponent])('mostra gestão de perfis ao Admin em $name', (component) => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
+  const fixture = TestBed.createComponent(component as any);
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('a[href="/perfis"]')).not.toBeNull();
+});

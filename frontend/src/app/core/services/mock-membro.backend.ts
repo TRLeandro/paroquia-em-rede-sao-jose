@@ -153,7 +153,12 @@ export class MockMembroBackend implements MembroBackend {
         ...structuredClone(d),
         id: Math.max(0, ...this.membros.map((m) => m.id)) + 1,
         pastoral: { ...pastorais.find((p) => p.id === d.pastoral_id)! },
-        status_aprovacao: 'PENDENTE',
+        // Pároco e Admin homologam ao cadastrar; o Coordenador envia para homologação.
+        status_aprovacao: this.auth
+          .currentUser()
+          ?.perfis.some((p) => p === 'PAROCO' || p === 'ADMINISTRADOR')
+          ? 'APROVADO'
+          : 'PENDENTE',
         ativo: true,
         data_consentimento_lgpd: null,
       };
@@ -191,6 +196,24 @@ export class MockMembroBackend implements MembroBackend {
         mockError(400, 'Membro deve estar aprovado e ativo.');
       m.ativo = false;
       return of({ id, ativo: false });
+    });
+  }
+  reativar(id: number) {
+    return defer(() => {
+      this.authorize(true);
+      const m = this.find(id);
+      m.ativo = true;
+      return of({ id, ativo: true, anonimizar_em: null });
+    });
+  }
+  revogar(id: number, confirmacao: string) {
+    return defer(() => {
+      this.authorize(true);
+      const m = this.find(id);
+      if (confirmacao.trim().toLowerCase() !== m.nome.trim().toLowerCase())
+        mockError(400, 'Digite o nome completo do membro para confirmar.');
+      m.ativo = false;
+      return of({ id, ativo: false, anonimizado: true });
     });
   }
 }

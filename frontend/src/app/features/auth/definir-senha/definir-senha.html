@@ -14,30 +14,56 @@
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate [attr.aria-busy]="loading()">
       <div class="field">
         <label for="new-password">Nova senha</label>
-        <input
-          id="new-password"
-          type="password"
-          formControlName="password"
-          autocomplete="new-password"
-          [attr.aria-invalid]="invalid('password')"
-          [attr.aria-describedby]="invalid('password') ? 'password-error' : null"
-        />
+        <div class="pw-wrap">
+          <input
+            id="new-password"
+            [type]="verSenha() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="new-password"
+            [attr.aria-invalid]="invalid('password')"
+            [attr.aria-describedby]="invalid('password') ? 'password-error' : null"
+          />
+          <button
+            type="button"
+            class="pw-eye"
+            [attr.aria-label]="verSenha() ? 'Ocultar senha' : 'Mostrar senha'"
+            [attr.aria-pressed]="verSenha()"
+            (click)="verSenha.set(!verSenha())"
+          >
+            <span class="ic" [class.i-eye]="!verSenha()" [class.i-eye-off]="verSenha()"></span>
+          </button>
+        </div>
         @if (invalid('password')) {
           <p id="password-error" class="field-error">Informe sua nova senha.</p>
         }
       </div>
       <div class="field">
         <label for="confirm-password">Confirmar nova senha</label>
-        <input
-          id="confirm-password"
-          type="password"
-          formControlName="confirmation"
-          autocomplete="new-password"
-          [attr.aria-invalid]="invalid('confirmation') || mismatch()"
-          [attr.aria-describedby]="
-            invalid('confirmation') || mismatch() ? 'confirmation-error' : null
-          "
-        />
+        <div class="pw-wrap">
+          <input
+            id="confirm-password"
+            [type]="verConfirmacao() ? 'text' : 'password'"
+            formControlName="confirmation"
+            autocomplete="new-password"
+            [attr.aria-invalid]="invalid('confirmation') || mismatch()"
+            [attr.aria-describedby]="
+              invalid('confirmation') || mismatch() ? 'confirmation-error' : null
+            "
+          />
+          <button
+            type="button"
+            class="pw-eye"
+            [attr.aria-label]="verConfirmacao() ? 'Ocultar confirmação' : 'Mostrar confirmação'"
+            [attr.aria-pressed]="verConfirmacao()"
+            (click)="verConfirmacao.set(!verConfirmacao())"
+          >
+            <span
+              class="ic"
+              [class.i-eye]="!verConfirmacao()"
+              [class.i-eye-off]="verConfirmacao()"
+            ></span>
+          </button>
+        </div>
         @if (invalid('confirmation') || mismatch()) {
           <p id="confirmation-error" class="field-error">
             {{ invalid('confirmation') ? 'Confirme sua nova senha.' : 'As senhas não coincidem.' }}

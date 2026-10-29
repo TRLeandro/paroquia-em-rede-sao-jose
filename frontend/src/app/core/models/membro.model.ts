@@ -16,6 +16,8 @@ export interface MembroDTO {
   data_consentimento_lgpd?: string | null;
   status_aprovacao?: StatusAprovacao;
   ativo?: boolean;
+  anonimizar_em?: string | null;
+  anonimizado?: boolean;
 }
 
 // A API retorna a pastoral aninhada no detalhe, mas recebe pastoral_id na escrita.
@@ -34,6 +36,8 @@ export interface MembroResumo {
   status_aprovacao: StatusAprovacao;
   ativo: boolean;
   responsavel: Pick<ResponsavelLegal, 'nome' | 'telefone'> | null;
+  anonimizar_em?: string | null;
+  anonimizado?: boolean;
 }
 
 export type MembroEscrita = Pick<
@@ -44,9 +48,12 @@ export interface DecisaoMembro {
   id: number;
   status_aprovacao: StatusAprovacao;
 }
+export type ModoDesativacao = 'TEMPORARIO' | 'DESLIGAR' | 'REVOGAR';
 export interface DesativacaoMembro {
   id: number;
   ativo: boolean;
+  anonimizar_em?: string | null;
+  anonimizado?: boolean;
 }
 
 // O catálogo associa o ID da pastoral ao nome recebido no resumo da API.

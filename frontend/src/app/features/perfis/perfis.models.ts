@@ -23,11 +23,12 @@ export function isCoordinator(pessoa: PessoaPerfil): boolean {
   return pessoa.usuario?.perfis.includes('COORDENADOR') ?? false;
 }
 export function isEligible(pessoa: PessoaPerfil): boolean {
-  // Admin só opera o sistema; não participa das pastorais.
+  // Admin só opera o sistema e o Pároco não vira Coordenador: nenhum dos dois é promovível.
   return (
     pessoa.ativo &&
     !isCoordinator(pessoa) &&
-    !(pessoa.usuario?.perfis.includes('ADMINISTRADOR') ?? false)
+    !(pessoa.usuario?.perfis.includes('ADMINISTRADOR') ?? false) &&
+    !(pessoa.usuario?.perfis.includes('PAROCO') ?? false)
   );
 }
 export function isLastCoordinator(pessoa: PessoaPerfil, pessoas: PessoaPerfil[]): boolean {

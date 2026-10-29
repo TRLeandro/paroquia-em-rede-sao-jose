@@ -4,7 +4,6 @@ export const SENHA = 'Senha-Forte-2026';
 export const pastorais = [
   { id: 1, nome: 'Coroinhas' },
   { id: 2, nome: 'Acólitos' },
-  { id: 3, nome: 'Cerimoniários' },
 ];
 export const usuarios: AuthUser[] = [
   {

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { forkJoin } from 'rxjs';
@@ -23,6 +23,8 @@ import { AlterarPerfilComponent } from './alterar-perfil/alterar-perfil';
   styleUrl: './perfis.css',
 })
 export class PerfisComponent {
+  /** Fecha o pop-up (aberto pela tela de Membros). */
+  readonly fechar = output<void>();
   private readonly api = inject(PERFIS_API);
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(MatDialog);

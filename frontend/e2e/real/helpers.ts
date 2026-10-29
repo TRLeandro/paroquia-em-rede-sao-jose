@@ -49,9 +49,14 @@ export function control(action: string, ...ids: number[]) {
   });
 }
 export async function confirm(page: Page) {
-  const dialog = page.getByRole('dialog').filter({has:page.getByRole('button', {name:'Sim',exact:true})}).last();
+  // Aceita "Sim" e variações do protótipo como "Sim, homologar" e "Sim, convocar".
+  const sim = { name: /^Sim(,|$)/ };
+  const dialog = page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('button', sim) })
+    .last();
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', {name:'Sim',exact:true}).click();
+  await dialog.getByRole('button', sim).click();
   await expect(dialog).toHaveCount(0);
 }
 export async function noOverflow(page: Page) {

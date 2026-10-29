@@ -42,7 +42,7 @@ com screenshots verdes.
 | Perfil | Sem histórico de serviço, log de acessos e arquivo LGPD ausentes do contrato. |
 | Homologação | Sem formação/arquivo LGPD fictícios; aprovação/recusa persistem no servidor. |
 | Escalas | Calendário e ocupação reais; publicação só após envio ao pároco, conforme servidor. |
-| Missas | Catálogo inclui Cerimoniários; mês/estado reais e grade inteira, sem dados fixos. |
+| Missas | Catálogo vem da API (pastorais cadastradas); mês/estado reais e grade inteira, sem dados fixos. |
 | Última hora | Vagas de todas as pastorais e seleção do mês; hora/minuto em listas. |
 | Perfis | Todas as Pessoas elegíveis da API, chips e busca; sem tempo de serviço inventado. |
 | Disponibilidade | Prazo real, sem regra fixa de cinco dias; sem quantidade de postos que a resposta pública não fornece. |

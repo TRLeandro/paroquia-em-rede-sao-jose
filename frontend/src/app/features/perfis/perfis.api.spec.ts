@@ -30,8 +30,8 @@ it('promove pessoas ativas sem exigir idade ou conta prévia', () => {
   expect(isEligible(pessoas[4])).toBe(true);
   expect(isEligible(pessoas[5])).toBe(false);
   expect(isEligible(pessoas[2])).toBe(false);
-  // Pároco pode ser promovido; Admin não participa das pastorais.
-  expect(isEligible(pessoas[0])).toBe(true);
+  // Pároco não pode ser promovido; Admin não participa das pastorais.
+  expect(isEligible(pessoas[0])).toBe(false);
   expect(isEligible(pessoas[1])).toBe(false);
 });
 it('permite vários coordenadores na mesma pastoral e cria conta com id independente', async () => {

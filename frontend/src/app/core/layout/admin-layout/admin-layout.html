@@ -1,26 +1,20 @@
 <a href="#main-content" class="sr-only focus:not-sr-only">Pular para o conteúdo principal</a>
-<div class="admin-shell">
+<div class="shell">
   <app-sidebar />
-  <main id="main-content" tabindex="-1">
-    <div class="global-tools">
-      @if (mock) {
-        <span class="mock-badge">Dados simulados</span>
-      }
+  <div class="main">
+    <main id="main-content" class="content" tabindex="-1">
       <button
-        class="help-button"
+        class="icon-btn help-btn layout-help"
         type="button"
         title="Como funciona"
         aria-label="Como funciona esta tela"
         (click)="help.set(true)"
       >
-        ⓘ
+        <span class="ic lg i-info" aria-hidden="true"></span>
       </button>
-    </div>
-    @if (auth.notice()) {
-      <p role="alert">{{ auth.notice() }}</p>
-    }
-    <router-outlet />
-  </main>
+      <router-outlet />
+    </main>
+  </div>
   <app-toast />
 </div>
 @if (help()) {

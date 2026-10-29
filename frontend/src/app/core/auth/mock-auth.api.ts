@@ -30,6 +30,10 @@ export class MockAuthApi implements AuthApi {
       return mockError(401, 'Sessão inválida.');
     }
   }
+  // O mock não usa segundo fator; existe só para cumprir a interface.
+  loginCodigo() {
+    return mockError(401, 'Código inválido.');
+  }
   login(credentials: Credentials) {
     return defer(() => {
       const pessoa = this.pessoas.find(

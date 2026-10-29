@@ -16,17 +16,4 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'calendar',
     route: '/missas',
   },
-  {
-    label: 'Missa de última hora',
-    shortLabel: 'Última hora',
-    icon: 'zap',
-    route: '/missa-ultima-hora',
-  },
-  { label: 'Homologar cadastro', shortLabel: 'Homologar', icon: 'shield', route: '/homologacao' },
-  {
-    label: 'Perfis de acesso',
-    shortLabel: 'Perfis',
-    icon: 'shield',
-    route: '/perfis',
-  },
 ];

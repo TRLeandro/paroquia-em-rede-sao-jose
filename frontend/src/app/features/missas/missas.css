@@ -1,0 +1,38 @@
+:host {
+  display: block;
+}
+.dlg-hd {
+  padding: 20px 20px 4px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.day-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mcell.today .day-btn {
+  background: var(--navy);
+  color: #fff;
+}
+.mcell.quiet .day-btn {
+  color: #98a2b3;
+  font-weight: 500;
+}
+form.dialog {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .grade-row {
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+  }
+}
+.dialog.grade-dlg {
+  max-width: 880px;
+}

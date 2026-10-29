@@ -3,13 +3,11 @@ import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MVP_API } from '../../core/services/mvp-api';
 import { Ciencia, Disponibilidade } from '../../core/models/mvp.model';
-import { environment } from '../../../environments/environment';
 @Directive()
 export class PublicLinkPage implements OnInit {
   private api = inject(MVP_API);
   private route = inject(ActivatedRoute);
   readonly isScience: boolean = false;
-  readonly mock = environment.useMock;
   private token = this.route.snapshot.paramMap.get('token') ?? '';
   readonly data = signal<Disponibilidade | null>(null);
   readonly science = signal<Ciencia | null>(null);
@@ -48,7 +46,87 @@ export class PublicLinkPage implements OnInit {
     );
     const days = Math.floor(minutes / 1440),
       hours = Math.floor((minutes % 1440) / 60);
-    return days ? `${days} dias e ${hours} horas` : hours ? `${hours} horas` : `${minutes} minutos`;
+    const dd = `${days} ${days === 1 ? 'dia' : 'dias'}`;
+    const hh = `${hours} ${hours === 1 ? 'hora' : 'horas'}`;
+    return days
+      ? `${dd} e ${hh}`
+      : hours
+        ? hh
+        : `${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`;
+  }
+  /** Coleta dura 5 dias (RF 6.4): o medidor mostra quanto do prazo já passou. */
+  private readonly janelaMs = 5 * 24 * 60 * 60 * 1000;
+  private get fim() {
+    return new Date(this.data()?.fim_coleta ?? '').getTime();
+  }
+  get prazoPct() {
+    const restante = Math.max(0, this.fim - Date.now());
+    return Math.min(100, Math.max(0, 100 - (100 * restante) / this.janelaMs));
+  }
+  get prazoTexto() {
+    const restante = Math.max(0, this.fim - Date.now());
+    const dia = Math.min(5, Math.max(1, 5 - Math.floor(restante / 86400000)));
+    return `Dia ${dia} de 5. Depois disso o link expira e a escala é montada.`;
+  }
+  get prazoDia() {
+    const f = new Date(this.fim);
+    return isNaN(f.getTime())
+      ? ''
+      : f.toLocaleDateString('pt-BR', {
+          day: '2-digit',
+          month: '2-digit',
+          timeZone: 'America/Sao_Paulo',
+        });
+  }
+  get prazoCurto() {
+    const f = new Date(this.fim);
+    if (isNaN(f.getTime())) return '';
+    const hora = f
+      .toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'America/Sao_Paulo',
+      })
+      .replace(':', 'h');
+    return `${this.prazoDia}, ${hora}`;
+  }
+  get mesAno() {
+    const d = this.data();
+    if (!d) return '';
+    const m = this.monthName;
+    return `${m.charAt(0).toUpperCase() + m.slice(1)} ${d.ano}`;
+  }
+  /** Chegada 30 minutos antes da celebração, como nos avisos da pastoral. */
+  chegada() {
+    const d = new Date(this.science()?.missa?.data ?? '');
+    if (isNaN(d.getTime())) return '';
+    return new Date(d.getTime() - 30 * 60000).toLocaleTimeString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'America/Sao_Paulo',
+    });
+  }
+  primeiroNome(nome?: string | null) {
+    return (nome ?? '').trim().split(/\s+/)[0] ?? '';
+  }
+  dow(data: string) {
+    const d = new Date(data).toLocaleDateString('pt-BR', {
+      weekday: 'short',
+      timeZone: 'America/Sao_Paulo',
+    });
+    return (d.charAt(0).toUpperCase() + d.slice(1)).replace('.', '');
+  }
+  intervalo(semana: number) {
+    const d = this.data();
+    if (!d) return '';
+    const offset = new Date(d.ano, d.mes - 1, 1).getDay();
+    const ultimo = new Date(d.ano, d.mes, 0).getDate();
+    const ini = Math.max(1, semana * 7 - offset + 1);
+    const fim = Math.min(ultimo, semana * 7 - offset + 7);
+    const mes = new Date(d.ano, d.mes - 1)
+      .toLocaleDateString('pt-BR', { month: 'short' })
+      .replace('.', '');
+    return `${ini} a ${fim} ${mes}`;
   }
   hasMass(day: number) {
     return this.data()?.missas.some((m) => Number(m.data.slice(8, 10)) === day) ?? false;

@@ -7,12 +7,14 @@ import {
   AuthUser,
   Credentials,
   DetailResponse,
+  MfaChallenge,
   PasswordDefinition,
   RefreshResponse,
 } from './auth.models';
 export const BYPASS_AUTH = new HttpContextToken<boolean>(() => false);
 export interface AuthApi {
-  login(credentials: Credentials): Observable<AuthResponse>;
+  login(credentials: Credentials): Observable<AuthResponse | MfaChallenge>;
+  loginCodigo(desafio: string, codigo: string): Observable<AuthResponse>;
   refresh(refresh: string): Observable<RefreshResponse>;
   me(access: string): Observable<AuthUser>;
   recover(email: string): Observable<DetailResponse>;
@@ -32,7 +34,18 @@ export class HttpAuthApi implements AuthApi {
     return { context: new HttpContext().set(BYPASS_AUTH, true) };
   }
   login(credentials: Credentials) {
-    return this.http.post<AuthResponse>(`${this.base}/auth/login/`, credentials, this.options());
+    return this.http.post<AuthResponse | MfaChallenge>(
+      `${this.base}/auth/login/`,
+      credentials,
+      this.options(),
+    );
+  }
+  loginCodigo(desafio: string, codigo: string) {
+    return this.http.post<AuthResponse>(
+      `${this.base}/auth/login/codigo/`,
+      { desafio, codigo },
+      this.options(),
+    );
   }
   refresh(refresh: string) {
     return this.http.post<RefreshResponse>(

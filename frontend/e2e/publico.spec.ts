@@ -9,16 +9,16 @@ for (const width of [360, 720, 1024, 1440])
     await page.keyboard.press('Space');
     await expect(row).toHaveAttribute('aria-checked', 'true');
     await page.getByRole('button', { name: 'Salvar minha disponibilidade' }).click();
-    await expect(page.getByRole('status')).toContainText('salva com sucesso');
+    await expect(page.getByRole('status')).toContainText('Resposta salva');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
     await page.screenshot({ path: info.outputPath('disponibilidade.png'), fullPage: true });
   });
 for (const [token, title] of [
-  ['invalido', 'Link inválido'],
-  ['encerrado', 'Prazo encerrado'],
-  ['indisponivel', 'Link indisponível'],
+  ['invalido', 'Este link não é válido'],
+  ['encerrado', 'O prazo de envio terminou'],
+  ['indisponivel', 'Não foi possível carregar o formulário'],
 ])
   test(`Disponibilidade: ${title}`, async ({ page }) => {
     await page.goto('/d/' + token);

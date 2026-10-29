@@ -31,7 +31,8 @@ describe('MembrosComponent integrado', () => {
   it('preserva a rota de novo membro e usa pastorais do catálogo', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('a[href="/membros/novo"]')).toBeTruthy();
-    expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
+    expect(el.querySelectorAll('[role="tab"]')).toHaveLength(4);
+    expect(el.querySelector('.esc-past-btn')).toBeTruthy();
     expect(component.todosMembros()).toHaveLength(5);
   });
   it('filtra o resumo HTTP sem depender de pastoral_id ausente nem IDs fixos', () => {
@@ -61,28 +62,30 @@ describe('MembrosComponent integrado', () => {
     expect(component.searchQuery()).toBe('');
     expect(component.membrosFiltrados()).toHaveLength(5);
   });
-  it('oculta desativação para Coordenador e permite edição ao Pároco', () => {
+  it('lista não oferece desativação (fica no perfil) e permite edição ao Pároco', () => {
     auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
     fixture.detectChanges();
     component.carregarMembros();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.action-btn-danger')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('[aria-label="Desativar membro"]')).toHaveLength(
+      0,
+    );
     auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
     fixture.detectChanges();
     component.carregarMembros();
     fixture.detectChanges();
-    expect(
-      fixture.nativeElement.querySelectorAll('a[aria-label="Editar membro"]').length,
-    ).toBeGreaterThan(0);
-    expect(fixture.nativeElement.querySelectorAll('.action-btn-danger').length).toBeGreaterThan(0);
+    expect(fixture.nativeElement.querySelectorAll('a.link-membro').length).toBeGreaterThan(0);
+    expect(fixture.nativeElement.querySelectorAll('[aria-label="Desativar membro"]')).toHaveLength(
+      0,
+    );
   });
   it('encaminha edição ao formulário existente', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     component.abrirEditarMembro(component.todosMembros()[0]);
     expect(navigate).toHaveBeenCalledWith(['/membros', 1, 'editar']);
   });
-  it('mantém cards mobile e contador de caracteres do aviso', () => {
-    expect(fixture.nativeElement.querySelectorAll('.member-mobile-card')).toHaveLength(5);
+  it('lista todos os membros e mantém o contador de caracteres do aviso', () => {
+    expect(fixture.nativeElement.querySelectorAll('.tr-membro')).toHaveLength(5);
     component.abrirModalAviso(component.todosMembros()[0]);
     component.aplicarTemplateAviso(component.templatesAviso[0]);
     expect(component.caracteresRestantes()).toBe(300 - component.avisoTexto().length);
@@ -131,7 +134,7 @@ describe('MembrosComponent integrado', () => {
     expect(component.pastoraisVisiveis().map((p) => p.id)).toEqual([1]);
     expect(component.selectedPastoralId()).toBe(1);
     expect(component.membrosFiltrados().every((m) => m.pastoral_id === 1)).toBe(true);
-    expect(fixture.nativeElement.querySelectorAll('[role="tab"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.esc-past-btn')).toBeNull();
     component.selecionarPastoral(2);
     expect(component.selectedPastoralId()).toBe(1);
   });
@@ -149,9 +152,8 @@ describe('MembrosComponent integrado', () => {
     auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
     component.carregarMembros();
     fixture.detectChanges();
-    expect(
-      fixture.nativeElement.querySelectorAll('.action-btn-aviso, .mobile-action-aviso').length,
-    ).toBeGreaterThan(0);
+    // O aviso é enviado pelo perfil do membro; a linha da lista só abre o perfil.
+    expect(fixture.nativeElement.querySelectorAll('.action-btn-aviso').length).toBe(0);
     const send = vi.spyOn(service, 'enviarAviso');
     component.abrirModalAviso(component.todosMembros()[0]);
     component.avisoTexto.set('Teste');

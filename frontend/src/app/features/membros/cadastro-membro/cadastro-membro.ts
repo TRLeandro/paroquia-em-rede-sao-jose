@@ -1,3 +1,5 @@
+import { RouterLink } from '@angular/router';
+import { ToastService } from '../../../shared/services/toast.service';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -19,7 +21,7 @@ import { dataNascimentoValidator } from '../../../shared/validators/date.validat
 @Component({
   selector: 'app-cadastro-membro',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, PhoneMaskDirective, DateMaskDirective],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, PhoneMaskDirective, DateMaskDirective],
   templateUrl: './cadastro-membro.html',
   styleUrl: './cadastro-membro.css',
 })
@@ -27,6 +29,7 @@ export class CadastroMembroComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly membroService = inject(MembroService);
   private readonly authService = inject(AuthService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -299,9 +302,29 @@ export class CadastroMembroComponent implements OnInit {
         finalize(() => this.salvando.set(false)),
       )
       .subscribe({
-        next: () => this.salvoComSucesso.set(true),
+        next: () => {
+          this.salvoComSucesso.set(true);
+          this.toast.success(
+            this.modoEdicao
+              ? 'Alterações salvas.'
+              : this.homologaDireto()
+                ? 'Membro cadastrado.'
+                : 'Cadastro enviado ao pároco para homologação.',
+          );
+          // Depois de salvar, volta sozinho: edição para o perfil, cadastro para a lista.
+          void this.router.navigate(this.membroId ? ['/membros', this.membroId] : ['/membros']);
+        },
         error: () => this.erro.set('Não foi possível salvar. Confira os dados e tente novamente.'),
       });
+  }
+
+  /** Pároco e Admin homologam ao cadastrar: não há "enviar ao pároco". */
+  homologaDireto(): boolean {
+    return hasRole(this.authService.currentUser(), ['PAROCO', 'ADMINISTRADOR']);
+  }
+  textoSalvar(): string {
+    if (this.modoEdicao) return 'Salvar alterações';
+    return this.homologaDireto() ? 'Salvar' : 'Salvar e enviar ao pároco';
   }
 
   voltar(): void {

@@ -427,7 +427,7 @@ test('membros HTTP: erro não vira lista vazia e cadastro envia DTO sem aceite L
   await expect(
     page
       .locator('.tr-membro:visible, .member-mobile-card:visible')
-      .filter({ hasText: 'Cadastro H.' }),
+      .filter({ hasText: 'Cadastro HTTP' }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Homologar', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Cadastrar membro' }).click();
@@ -614,15 +614,16 @@ test('Missas HTTP envia campos do contrato, homologa por POST e trava o mês', a
   });
   await login(page, '/missas');
   await page.getByRole('button', { name: 'Nova missa', exact: true }).click();
-  await page.getByRole('button', { name: 'Missa avulsa', exact: true }).click();
-  await page.getByLabel('Nome', { exact: true }).fill('Missa HTTP');
+  await page.getByRole('button', { name: /^Missa avulsa/ }).click();
+  await page.getByLabel('Título litúrgico').fill('Missa HTTP');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.locator('.mass')).toHaveCount(1);
+  await expect(page.locator('.mslot')).toHaveCount(1);
   expect(posts).toBe(1);
   await page.getByRole('button', { name: 'Homologar calendário', exact: true }).click();
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Sim', exact: true }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Sim, homologar' }).click();
   await expect(page.getByText('Calendário homologado', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Nova missa', exact: true })).toHaveCount(0);
+  // Homologado, "Nova missa" só oferece a Missa de última hora.
+  await expect(page.getByRole('button', { name: 'Homologar calendário', exact: true })).toHaveCount(0);
 });
 test('Missas HTTP falha sem fallback e permite tentar novamente', async ({ page }) => {
   await backend(page);
@@ -632,7 +633,7 @@ test('Missas HTTP falha sem fallback e permite tentar novamente', async ({ page 
   );
   await login(page, '/missas');
   await expect(page.getByRole('alert')).toContainText('Serviço indisponível');
-  expect(await page.locator('.mass').count()).toBe(0);
+  expect(await page.locator('.mslot').count()).toBe(0);
   failed = false;
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -701,8 +702,8 @@ test('Falha do catálogo mantém erro e recarrega as vagas ao tentar novamente',
   fail = false;
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
   await page.getByRole('button', { name: 'Nova missa', exact: true }).click();
-  await page.getByRole('button', { name: 'Missa avulsa', exact: true }).click();
-  await expect(page.getByLabel('Cerimoniários', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Missa avulsa/ }).click();
+  await expect(page.getByLabel('Acólitos', { exact: true })).toBeVisible();
 });
 test('Missa gravada não é reenviada quando a atualização da grade falha', async ({ page }) => {
   await backend(page);
@@ -732,13 +733,13 @@ test('Missa gravada não é reenviada quando a atualização da grade falha', as
   });
   await login(page, '/missas');
   await page.getByRole('button', { name: 'Nova missa', exact: true }).click();
-  await page.getByRole('button', { name: 'Missa avulsa', exact: true }).click();
-  await page.getByLabel('Nome', { exact: true }).fill('Missa persistida');
+  await page.getByRole('button', { name: /^Missa avulsa/ }).click();
+  await page.getByLabel('Título litúrgico').fill('Missa persistida');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('alert')).toContainText('Grade indisponível');
   fail = false;
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
-  await expect(page.locator('.mass')).toHaveCount(1);
+  await expect(page.locator('.mslot')).toHaveCount(1);
   expect(posts).toBe(1);
 });

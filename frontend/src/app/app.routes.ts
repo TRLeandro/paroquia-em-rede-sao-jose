@@ -1,11 +1,7 @@
-import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
-import {
-  ADMINISTRATIVE_ROLES,
-  MANAGER_ROLES,
-  MEMBER_EDITOR_ROLES,
-  PROFILE_MANAGER_ROLES,
-} from './core/auth/permissions';
-import { Routes, UrlMatcher } from '@angular/router';
+import { authGuard, guestGuard, lgpdGuard, roleGuard } from './core/auth/auth.guards';
+import { ADMINISTRATIVE_ROLES, MANAGER_ROLES, MEMBER_EDITOR_ROLES } from './core/auth/permissions';
+import { Router, Routes, UrlMatcher } from '@angular/router';
+import { inject } from '@angular/core';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
 
 // Um único registro de rota preserva o formulário ao passar de criação para edição.
@@ -24,6 +20,17 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/disponibilidade/disponibilidade').then((m) => m.DisponibilidadeComponent),
     data: { kind: 'disponibilidade' },
+  },
+  {
+    path: 'l/:token',
+    loadComponent: () => import('./features/lgpd/aceite-lgpd').then((m) => m.AceiteLgpdComponent),
+    data: { modo: 'publico' },
+  },
+  {
+    path: 'aceite-lgpd',
+    canActivate: [lgpdGuard],
+    loadComponent: () => import('./features/lgpd/aceite-lgpd').then((m) => m.AceiteLgpdComponent),
+    data: { modo: 'usuario' },
   },
   {
     path: 'c/:token',
@@ -67,11 +74,10 @@ export const routes: Routes = [
     canActivate: [authGuard],
     canActivateChild: [authGuard],
     children: [
+      // Perfis de acesso virou pop-up na tela de Membros (botão ao lado de Cadastrar membro).
       {
         path: 'perfis',
-        canActivate: [roleGuard],
-        data: { breadcrumb: 'Perfis de acesso', roles: PROFILE_MANAGER_ROLES },
-        loadComponent: () => import('./features/perfis/perfis').then((m) => m.PerfisComponent),
+        redirectTo: () => inject(Router).parseUrl('/membros?perfis=1'),
       },
       {
         path: '',
@@ -135,12 +141,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/missas/missas').then((m) => m.MissasComponent),
         data: { breadcrumb: 'Missas', roles: MANAGER_ROLES, mode: 'missas' },
       },
+      // Missa de última hora virou pop-up em Missas (Nova missa > Missa de última hora).
       {
         matcher: missaUltimaHoraMatcher,
-        canActivate: [roleGuard],
-        data: { breadcrumb: 'Missa de última hora', roles: MANAGER_ROLES, mode: 'ultima' },
-        loadComponent: () =>
-          import('./features/ultima-hora/ultima-hora').then((m) => m.UltimaHoraComponent),
+        redirectTo: () => inject(Router).parseUrl('/missas?ultima=1'),
       },
       {
         path: 'homologacao',

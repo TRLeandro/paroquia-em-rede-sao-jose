@@ -19,6 +19,7 @@ export class AuthPerfilService {
   readonly visaoGlobal = computed(() => hasRole(this.usuario(), MANAGER_ROLES));
   readonly pastoralId = computed(() => this.usuario()?.pastoral_id ?? null);
   readonly canDesativar = this.visaoGlobal;
+  readonly isAdmin = computed(() => hasRole(this.usuario(), ['ADMINISTRADOR']));
   readonly canEditar = computed(() =>
     hasRole(this.usuario(), ['PAROCO', 'ADMINISTRADOR', 'COORDENADOR']),
   );

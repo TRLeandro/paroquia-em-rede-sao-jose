@@ -27,7 +27,7 @@ export function providersMembros(auth = authMembros()) {
         pastorais: () =>
           of([
             { id: 1, nome: 'Coroinhas' },
-            { id: 2, nome: 'Acólitos & Cerimoniários' },
+            { id: 2, nome: 'Acólitos' },
           ]),
       },
     },

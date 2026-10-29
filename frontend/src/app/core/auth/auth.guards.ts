@@ -6,15 +6,27 @@ import { hasRole } from './permissions';
 export const authGuard: CanActivateFn & CanActivateChildFn = (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  return auth
-    .ensureSession()
-    .pipe(
-      map((user) =>
-        hasRole(user)
-          ? true
-          : router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } }),
-      ),
-    );
+  return auth.ensureSession().pipe(
+    map((user) => {
+      if (!hasRole(user))
+        return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+      // Sem o aceite do termo LGPD, nenhuma outra tela abre.
+      if (user?.precisa_aceitar_lgpd)
+        return router.createUrlTree(['/aceite-lgpd'], { queryParams: { returnUrl: state.url } });
+      return true;
+    }),
+  );
+};
+export const lgpdGuard: CanActivateFn = (_route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.ensureSession().pipe(
+    map((user) => {
+      if (!hasRole(user))
+        return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+      return user?.precisa_aceitar_lgpd ? true : router.createUrlTree(['/dashboard']);
+    }),
+  );
 };
 export const roleGuard: CanActivateFn = (route, state) => {
   const auth = inject(AuthService);

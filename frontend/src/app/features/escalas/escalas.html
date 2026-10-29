@@ -1,58 +1,50 @@
-<header class="page-heading">
-  <div class="heading-title">
-    <h1>{{ title() }} de {{ monthName }}</h1>
-    <span class="badge">{{
-      monthState()?.status_calendario === 'HOMOLOGADO' ? 'Calendário homologado' : 'Em elaboração'
-    }}</span>
-    @if (mode() === 'escalas') {
-      <span class="badge">{{ statusLabel(monthState()?.status_escala || 'RASCUNHO') }}</span>
-    }
-  </div>
-  <div class="actions">
-    @if (mode() === 'missas' && !locked() && pastorals().length > 0) {
-      <button class="btn btn-primary" (click)="choice = true" [disabled]="busy()">
-        Nova missa
-      </button>
-    }
-    @if (mode() === 'missas' && !locked()) {
-      <button
-        class="btn btn-gold"
-        [disabled]="busy() || !hasMasses()"
-        (click)="
-          action(
-            'homologar-calendario',
-            'Homologar o calendário? As missas deste mês não poderão ser alteradas.'
-          )
-        "
-      >
-        Homologar calendário
-      </button>
-    }
-  </div>
-  @if (mode() === 'escalas') {
-    <div class="actions scale-actions">
-      @if (manager() && locked() && monthState()?.status_escala === 'RASCUNHO') {
-        <button class="btn btn-primary" (click)="opening = true">Abrir coleta</button>
+<div data-screen-label="Escalas Litúrgicas">
+  <div class="page-hd">
+    <div>
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+        <h1 class="h1">Escala de {{ monthName }}</h1>
+        <span class="badge" [class]="'badge ' + statusBadge().cls"
+          ><span class="dot"></span>{{ statusBadge().label }}</span
+        >
+      </div>
+    </div>
+    <div class="hd-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+      @if (monthState() && schedule().length > 0) {
+        <button class="btn btn-secondary" [disabled]="busy()" (click)="download()">
+          <span class="ic i-download"></span>Baixar PDF
+        </button>
       }
-      @if (collectionClosed()) {
+      @if (manager() && locked() && monthState()?.status_escala === 'RASCUNHO') {
+        <button class="btn btn-primary esc-adv-btn" (click)="abrirPrazo()">
+          <span class="ic i-send"></span>Abrir coleta
+        </button>
+      }
+      @if (collectionClosed() && monthState()?.status_escala === 'EM_COLETA') {
         <button
-          class="btn btn-primary"
+          class="btn btn-primary esc-adv-btn"
           (click)="action('gerar-escala-previa', 'Gerar a escala prévia deste mês?')"
         >
-          Gerar escala prévia
+          <span class="ic i-list"></span>Gerar escala prévia
         </button>
       }
       @if (!manager() && monthState()?.status_escala === 'EM_MONTAGEM') {
         <button
-          class="btn btn-primary"
+          class="btn btn-primary esc-adv-btn"
+          [disabled]="vagasAbertas() > 0"
+          [title]="vagasAbertas() > 0 ? 'Preencha todas as vagas antes de enviar' : ''"
           (click)="action('enviar-ao-paroco', 'Enviar a escala ao pároco para aprovação?')"
         >
-          Enviar ao pároco
+          <span class="ic i-send"></span>Enviar ao pároco
         </button>
       }
-      @if (manager() && monthState()?.status_escala === 'AGUARDANDO_PAROCO') {
+      @if (
+        manager() &&
+        (monthState()?.status_escala === 'AGUARDANDO_PAROCO' ||
+          monthState()?.status_escala === 'EM_MONTAGEM')
+      ) {
         <button
-          class="btn btn-primary"
+          class="btn btn-primary esc-adv-btn"
+          [disabled]="busy()"
           (click)="
             action(
               'publicar',
@@ -60,167 +52,403 @@
             )
           "
         >
-          Aprovar e publicar
+          <span class="ic i-check"></span>Aprovar e publicar
         </button>
       }
       @if (monthState()?.status_escala === 'PUBLICADA') {
-        <button class="btn" [disabled]="busy()" (click)="download()">Baixar PDF</button>
-      }
-    </div>
-  }
-</header>
-@if (error()) {
-  <p class="note error" role="alert">
-    {{ error() }} <button class="btn" (click)="load()">Tentar novamente</button>
-  </p>
-}
-<section class="calendar-panel panel">
-  <div class="month-toolbar">
-    <button class="btn" aria-label="Mês anterior" (click)="move(-1)" [disabled]="busy()">‹</button>
-    <h2>{{ monthLabel }}</h2>
-    <button class="btn" aria-label="Próximo mês" (click)="move(1)" [disabled]="busy()">›</button>
-  </div>
-  @if (manager()) {
-    <div class="chips" aria-label="Filtrar por pastoral">
-      <button class="btn" [class.active]="pastoral === 0" (click)="filter(0)">Todas</button>
-      @for (p of pastorals(); track p.id) {
-        <button class="btn" [class.active]="pastoral === p.id" (click)="filter(p.id)">
-          {{ p.nome }}
+        <button class="btn btn-primary esc-adv-btn" disabled>
+          <span class="ic i-check"></span>Publicada
         </button>
       }
     </div>
-  }
-  @if (busy()) {
-    <p role="status">Carregando…</p>
+  </div>
+
+  @if (error()) {
+    <div class="note n-red" role="alert" style="margin-bottom: 16px; align-items: center">
+      <span class="ic i-alert"></span>
+      <div style="flex: 1">{{ error() }}</div>
+      <button class="btn btn-secondary btn-sm" (click)="load()">Tentar novamente</button>
+    </div>
   }
 
-  <div class="calendar scale-calendar" aria-label="Grade mensal">
-    @for (w of weekdays; track w) {
-      <div class="weekday">{{ w }}</div>
-    }
-    @for (day of cells; track $index) {
-      <div class="day" [class.empty]="!day">
-        @if (day) {
-          @if (mode() === 'missas' && !locked()) {
-            <button
-              class="day-number add-day"
-              [attr.aria-label]="'Criar missa dia ' + day"
-              (click)="openDay(day)"
-            >
-              {{ day }}
-            </button>
-          } @else {
-            <span class="day-number">{{ day }}</span>
-          }
-          @for (m of slots(day); track m.id) {
-            <button
-              type="button"
-              class="mass"
-              [class.vacant]="mode() === 'escalas' && filled(m) < vacancy(m)"
-              [class.solemn]="m.tipo_missa === 'SOLENE'"
-              (click)="open(m)"
-              [attr.aria-label]="
-                time(m.data) +
-                ' ' +
-                (mode() === 'escalas' ? filled(m) + '/' : '') +
-                vacancy(m) +
-                ' · ' +
-                m.nome +
-                ' dia ' +
-                day
-              "
-            >
-              <span>{{ time(m.data) }}</span
-              ><span
-                >{{ ' ' }}{{ mode() === 'escalas' ? filled(m) + '/' : '' }}{{ vacancy(m) }}</span
-              >
-            </button>
-          }
+  <div class="panel">
+    <div class="panel-hd" style="padding: 12px 16px">
+      <div class="esc-tools">
+        <div class="month-nav">
+          <button class="icon-btn" aria-label="Mês anterior" (click)="move(-1)" [disabled]="busy()">
+            <span class="ic sm i-chevron-right" style="transform: rotate(180deg)"></span>
+          </button>
+          <span class="h3 month-lbl">{{ monthTitle }}</span>
+          <button class="icon-btn" aria-label="Próximo mês" (click)="move(1)" [disabled]="busy()">
+            <span class="ic sm i-chevron-right"></span>
+          </button>
+        </div>
+        @if (manager()) {
+          <button
+            type="button"
+            class="btn btn-secondary esc-past-btn"
+            aria-haspopup="dialog"
+            [title]="pastoralFull()"
+            (click)="pastoralDlg.set(true)"
+          >
+            <span class="esc-dot" [class]="'esc-dot ' + statusBadge().dot"></span
+            ><span class="lbl-k">Pastoral:</span><span class="esc-v">{{ pastoralShort() }}</span
+            ><span class="ic sm i-chevron-down"></span>
+          </button>
         }
+        <div class="esc-dd">
+          <button
+            type="button"
+            class="btn btn-secondary esc-filt-btn"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="filtroAberto()"
+            (click)="filtroAberto.set(!filtroAberto())"
+          >
+            <span class="ic sm i-list"></span><span class="lbl-k">Filtro:</span
+            ><span class="esc-v">{{ filtroAtual().label }}</span
+            ><span class="num" style="opacity: 0.6">{{ filtroAtual().n }}</span
+            ><span class="ic sm i-chevron-down"></span>
+          </button>
+          @if (filtroAberto()) {
+            <div class="esc-menu-bd" (click)="filtroAberto.set(false)"></div>
+            <div class="menu esc-menu" role="menu">
+              @for (f of filtros(); track f.id) {
+                <button
+                  type="button"
+                  class="menu-i"
+                  [class.on]="filtro() === f.id"
+                  role="menuitemradio"
+                  [attr.aria-checked]="filtro() === f.id"
+                  (click)="filtro.set(f.id); filtroAberto.set(false)"
+                >
+                  <span>{{ f.label }}</span
+                  ><span class="num" style="opacity: 0.7">{{ f.n }}</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
       </div>
-    }
-  </div>
-  <div class="scale-agenda">
-    @for (day of days; track day) {
-      @if (slots(day).length) {
-        <section class="agenda-day">
-          <h3>{{ dayLabel(day) }}</h3>
-          <div>
+    </div>
+    <div class="mgrid-h">
+      @for (w of weekdays; track w) {
+        <div>{{ w }}</div>
+      }
+    </div>
+    <div class="mgrid" aria-label="Grade mensal">
+      @for (day of cells; track $index) {
+        @if (!day) {
+          <div class="mcell blank"></div>
+        } @else {
+          <div class="mcell" [class.quiet]="!slots(day).length" [class.today]="isToday(day)">
+            <div class="mcell-d num">{{ day }}</div>
             @for (m of slots(day); track m.id) {
               <button
                 type="button"
-                class="agenda-slot"
-                [class.vacant]="filled(m) < vacancy(m)"
+                class="mslot"
+                [class.vaga]="filled(m) < vacancy(m)"
+                [class.solene]="m.tipo_missa === 'SOLENE'"
+                [class.sel]="selected()?.id === m.id"
+                [class.dim]="!combina(m)"
+                [title]="m.nome"
+                [attr.aria-label]="
+                  time(m.data) + ' ' + filled(m) + '/' + vacancy(m) + ' · ' + m.nome + ' dia ' + day
+                "
                 (click)="open(m)"
               >
-                <strong>{{ time(m.data) }}</strong
-                ><span>{{ m.nome }}</span
-                ><b>{{ filled(m) }}/{{ vacancy(m) }}</b>
+                <span class="num">{{ time(m.data) }}</span
+                ><span class="mslot-f num">{{ filled(m) }}/{{ vacancy(m) }}</span>
               </button>
             }
           </div>
-        </section>
+        }
       }
+    </div>
+    <div class="esc-agenda">
+      @for (day of diasAgenda(); track day) {
+        <div class="ag-day" [class.today]="isToday(day)">
+          <div class="ag-d">
+            <b class="num">{{ day < 10 ? '0' + day : day }}</b
+            ><span>{{ dow(day) }}</span>
+          </div>
+          <div class="ag-slots">
+            @for (m of slots(day); track m.id) {
+              @if (combina(m)) {
+                <button
+                  type="button"
+                  class="ag-slot"
+                  [class.vaga]="filled(m) < vacancy(m)"
+                  [class.solene]="m.tipo_missa === 'SOLENE'"
+                  (click)="open(m)"
+                >
+                  <b class="num">{{ time(m.data) }}</b
+                  ><span class="ag-t">{{ m.nome }}</span
+                  ><span class="ag-f num">{{ filled(m) }}/{{ vacancy(m) }}</span
+                  ><span class="ic sm i-chevron-right"></span>
+                </button>
+              }
+            }
+          </div>
+        </div>
+      } @empty {
+        <div class="list-empty">Nenhuma missa neste filtro.</div>
+      }
+    </div>
+    @if (busy()) {
+      <div class="list-empty" role="status">Carregando…</div>
+    } @else if (schedule().length === 0) {
+      <div class="list-empty">Nenhuma missa neste mês.</div>
     }
   </div>
-  @if (!busy() && (mode() === 'escalas' ? schedule().length : masses().length) === 0) {
-    <p class="note">Nenhuma missa neste mês.</p>
-  }
-</section>
+</div>
 
 @if (selected(); as m) {
-  <app-mvp-dialog
-    [error]="error()"
-    [title]="m.nome + ' · ' + time(m.data)"
-    (closed)="selected.set(null)"
-    ><p>{{ m.data | date: 'fullDate' : '-0300' }}</p>
-    <p>{{ m.escalados.length }} de {{ vacancy(m) }} vagas preenchidas</p>
-    <progress
-      aria-label="Vagas preenchidas"
-      [value]="m.escalados.length"
-      [max]="vacancy(m) || 1"
-    ></progress>
-    <h3>Escalados</h3>
-    @for (p of m.escalados; track p.membro_id) {
-      <div class="member-row">
-        {{ p.nome }}
-        @if (editableScale()) {
-          <button class="btn danger" [disabled]="busy()" (click)="assign(p.membro_id, true)">
-            Remover
+  <div class="scrim" (click)="selected.set(null)">
+    <div
+      class="dialog esc-dlg"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="esc-t"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="selected.set(null)"
+    >
+      <div
+        style="
+          padding: 20px 20px 4px 24px;
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 12px;
+        "
+      >
+        <div>
+          <div class="xs num esc-date">{{ m.data | date: 'EEEE, dd/MM · HH:mm' : '-0300' }}</div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+            <h2 class="h2" id="esc-t" style="font-size: 18px">{{ m.nome }}</h2>
+            <span
+              class="badge num"
+              [class.b-green]="filled(m) >= vacancy(m)"
+              [class.b-gold]="filled(m) < vacancy(m)"
+              >{{ filled(m) }}/{{ vacancy(m) }}</span
+            >
+          </div>
+        </div>
+        <div style="display: flex; gap: 2px">
+          <button
+            class="icon-btn dlg-info"
+            [class.on]="infoAberta()"
+            aria-label="Informações"
+            title="Informações"
+            (click)="infoAberta.set(!infoAberta())"
+          >
+            <span class="ic lg i-info"></span>
+          </button>
+          <button class="icon-btn" aria-label="Fechar" (click)="selected.set(null)">
+            <span class="ic lg i-x"></span>
+          </button>
+        </div>
+      </div>
+      @if (infoAberta()) {
+        <div class="dlg-note">
+          Escale primeiro quem marcou disponibilidade para esta missa. Quem não marcou também pode
+          ser escalado e recebe a convocação manual pelo WhatsApp.
+        </div>
+      }
+      <div class="esc-bd">
+        <div class="hbar" style="margin-bottom: 16px">
+          <div [style.width.%]="vacancy(m) ? (100 * filled(m)) / vacancy(m) : 0"></div>
+        </div>
+        @if (!editableScale()) {
+          <div class="note n-navy" style="margin-bottom: 12px; font-size: 13px">
+            <span class="ic i-lock"></span>
+            <div>{{ notaBloqueio() }}</div>
+          </div>
+        }
+        <div class="xs" style="font-weight: 500; margin-bottom: 6px">Escalados</div>
+        @for (p of m.escalados; track p.membro_id) {
+          <div class="who" style="padding: 6px 0">
+            <div class="avatar" style="width: 26px; height: 26px; font-size: 11px">
+              {{ ini(p.nome) }}
+            </div>
+            <div class="who-n" style="font-size: 13.5px; flex: 1">{{ p.nome }}</div>
+            @if (editableScale()) {
+              <button
+                class="btn btn-ghost btn-sm esc-rm"
+                [disabled]="busy()"
+                [attr.aria-label]="'Remover ' + p.nome + ' desta missa'"
+                (click)="assign(p.membro_id, true)"
+              >
+                <span class="ic sm i-x"></span>Remover
+              </button>
+            }
+          </div>
+        } @empty {
+          <div class="small" style="padding: 6px 0">Ninguém escalado ainda.</div>
+        }
+        @if (filled(m) < vacancy(m) || editableScale()) {
+          <div>
+            <div class="divider" style="margin: 14px 0"></div>
+            <div class="xs" style="font-weight: 500; margin-bottom: 6px">
+              Marcaram disponibilidade
+            </div>
+            @for (p of m.disponiveis; track p.membro_id) {
+              <div style="display: flex; gap: 10px; align-items: center; padding: 6px 0">
+                <div class="avatar gold" style="width: 26px; height: 26px; font-size: 11px">
+                  {{ ini(p.nome) }}
+                </div>
+                <div style="flex: 1; min-width: 0">
+                  <div class="who-n" style="font-size: 13.5px">{{ p.nome }}</div>
+                </div>
+                @if (editableScale()) {
+                  <button
+                    class="btn btn-primary btn-sm"
+                    [disabled]="busy()"
+                    (click)="assign(p.membro_id)"
+                  >
+                    Escalar
+                  </button>
+                }
+              </div>
+            } @empty {
+              <div class="small" style="padding: 6px 0">Ninguém marcou disponibilidade.</div>
+            }
+            <div class="xs" style="font-weight: 500; margin: 12px 0 6px">Outros membros</div>
+            @for (p of m.outros; track p.membro_id) {
+              <div style="display: flex; gap: 10px; align-items: center; padding: 6px 0">
+                <div class="avatar" style="width: 26px; height: 26px; font-size: 11px">
+                  {{ ini(p.nome) }}
+                </div>
+                <div style="flex: 1; min-width: 0">
+                  <div class="who-n" style="font-size: 13.5px">{{ p.nome }}</div>
+                </div>
+                @if (editableScale()) {
+                  <button
+                    class="btn btn-secondary btn-sm"
+                    [disabled]="busy()"
+                    (click)="assign(p.membro_id)"
+                  >
+                    Escalar
+                  </button>
+                }
+              </div>
+            } @empty {
+              <div class="small" style="padding: 6px 0">Nenhum outro membro disponível.</div>
+            }
+          </div>
+        }
+      </div>
+      <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
+        <button class="btn btn-secondary" (click)="selected.set(null)">Fechar</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (pastoralDlg()) {
+  <div class="scrim" (click)="pastoralDlg.set(false)">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="escp-t"
+      style="max-width: 440px"
+      (click)="$event.stopPropagation()"
+    >
+      <div
+        style="
+          padding: 20px 20px 12px 24px;
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 12px;
+        "
+      >
+        <div>
+          <h2 class="h2" id="escp-t" style="font-size: 18px">Escolher pastoral</h2>
+          <p class="sub" style="margin-top: 2px">
+            Cada pastoral tem a própria escala de {{ monthName }}.
+          </p>
+        </div>
+        <button class="icon-btn" aria-label="Fechar" (click)="pastoralDlg.set(false)">
+          <span class="ic lg i-x"></span>
+        </button>
+      </div>
+      <div class="past-list">
+        <button
+          type="button"
+          class="past-opt"
+          [class.on]="pastoral === 0"
+          [attr.aria-pressed]="pastoral === 0"
+          (click)="escolherPastoral(0)"
+        >
+          <span><b>Todas as pastorais</b></span>
+        </button>
+        @for (p of pastorals(); track p.id) {
+          <button
+            type="button"
+            class="past-opt"
+            [class.on]="pastoral === p.id"
+            [attr.aria-pressed]="pastoral === p.id"
+            (click)="escolherPastoral(p.id)"
+          >
+            <span
+              ><b>Pastoral dos {{ p.nome }}</b></span
+            >
+            <span class="badge" [class]="'badge ' + statusBadge().cls"
+              ><span class="dot"></span>{{ statusBadge().label }}</span
+            >
           </button>
         }
       </div>
-    }
-    <h3>Marcaram disponibilidade</h3>
-    @for (p of m.disponiveis; track p.membro_id) {
-      <div class="member-row">
-        {{ p.nome }}
-        @if (editableScale()) {
-          <button class="btn" [disabled]="busy()" (click)="assign(p.membro_id)">Escalar</button>
-        }
-      </div>
-    }
-    <h3>Outros membros</h3>
-    @for (p of m.outros; track p.membro_id) {
-      <div class="member-row">
-        {{ p.nome }}
-        @if (editableScale()) {
-          <button class="btn" [disabled]="busy()" (click)="assign(p.membro_id)">Escalar</button>
-        }
-      </div>
-    }
-  </app-mvp-dialog>
+    </div>
+  </div>
 }
+
 @if (opening) {
   <app-mvp-dialog
     [error]="error()"
     title="Abrir coleta de disponibilidade"
     (closed)="opening = false"
-    ><label
-      >Prazo para resposta<input type="datetime-local" [(ngModel)]="deadline" required
-    /></label>
+    ><div class="grid-2 prazo">
+      <div>
+        <span class="label" id="prazo-l">Prazo para resposta<span class="req">*</span></span>
+        <input
+          class="input num"
+          type="date"
+          aria-label="Prazo para resposta"
+          [ngModel]="prazoData"
+          (ngModelChange)="prazoData = $event; montarPrazo()"
+        />
+      </div>
+      <div>
+        <span class="label">Horário<span class="req">*</span></span>
+        <div class="hm">
+          <select
+            class="input num"
+            aria-label="Hora do prazo"
+            [ngModel]="prazoHora"
+            (ngModelChange)="prazoHora = $event; montarPrazo()"
+          >
+            @for (h of hours; track h) {
+              <option>{{ h }}</option>
+            }
+          </select>
+          <span class="hm-sep">:</span>
+          <select
+            class="input num"
+            aria-label="Minutos do prazo"
+            [ngModel]="prazoMin"
+            (ngModelChange)="prazoMin = $event; montarPrazo()"
+          >
+            @for (m of minutes; track m) {
+              <option>{{ m }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
     <footer>
-      <button class="btn" (click)="opening = false">Cancelar</button
+      <button class="btn btn-secondary" (click)="opening = false">Cancelar</button
       ><button
         class="btn btn-primary"
         [disabled]="!deadline || busy()"
@@ -235,7 +463,7 @@
   <app-mvp-dialog [error]="error()" title="Confirmar ação" (closed)="confirmation = null"
     ><p>{{ c.text }}</p>
     <footer>
-      <button class="btn" (click)="confirmation = null">Não</button
+      <button class="btn btn-secondary" (click)="confirmation = null">Não</button
       ><button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Sim</button>
     </footer></app-mvp-dialog
   >

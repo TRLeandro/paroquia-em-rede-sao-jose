@@ -28,15 +28,14 @@ export class MockMvpApi implements MvpApi {
   private catalog = [
     { id: 1, nome: 'Coroinhas' },
     { id: 2, nome: 'Acólitos' },
-    { id: 3, nome: 'Cerimoniários' },
   ];
   private people = [
     { membro_id: 1, nome: 'Lucas Oliveira', pastoral_id: 1 },
     { membro_id: 2, nome: 'Ana Santos', pastoral_id: 1 },
     { membro_id: 3, nome: 'Pedro Almeida', pastoral_id: 2 },
     { membro_id: 4, nome: 'Maria Costa', pastoral_id: 2 },
-    { membro_id: 5, nome: 'João Lima', pastoral_id: 3 },
-    { membro_id: 6, nome: 'Clara Souza', pastoral_id: 3 },
+    { membro_id: 5, nome: 'João Lima', pastoral_id: 2 },
+    { membro_id: 6, nome: 'Clara Souza', pastoral_id: 1 },
   ];
   constructor() {
     this.weekly = [0, 2, 4, 6].map((dia_semana, i) => ({
@@ -54,7 +53,7 @@ export class MockMvpApi implements MvpApi {
       vagas: this.catalog.map((p) => ({
         pastoral_id: p.id,
         pastoral_nome: p.nome,
-        vagas: p.id === 3 ? 1 : 2,
+        vagas: 2,
       })),
     }));
   }

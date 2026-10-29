@@ -5,6 +5,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DashboardComponent } from './dashboard';
 import { provideRouter } from '@angular/router';
+import { MEMBRO_BACKEND } from '../../core/services/membro.service';
 
 describe('DashboardComponent', () => {
   let component: DashboardComponent;
@@ -31,6 +32,7 @@ describe('DashboardComponent', () => {
           },
         },
         { provide: AuthService, useValue: authStub() },
+        { provide: MEMBRO_BACKEND, useValue: { listar: () => of([]) } },
         provideRouter([]),
       ],
     }).compileComponents();
@@ -43,7 +45,8 @@ describe('DashboardComponent', () => {
   it('mostra o cabeçalho e os painéis operacionais', () => {
     expect(component).toBeTruthy();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Cadastrar membro');
+    expect(compiled.textContent).not.toContain('Cadastrar membro');
+    expect(compiled.textContent).toContain('Notificações');
     expect(compiled.textContent).toContain('Pastorais');
     expect(compiled.textContent).toContain('Próximas celebrações');
   });
