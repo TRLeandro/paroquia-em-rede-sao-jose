@@ -33,20 +33,20 @@ com screenshots verdes.
 
 ## Diferenças e pendências por tela
 
-| Tela | Conferência |
-| --- | --- |
-| Login | Estrutura revisada; removidas instruções de login simulado e índice do protótipo. |
-| Painel | Indicadores e ciclo refletem API; sem contagens de ciência/cadastros não fornecidas pelo dashboard. |
-| Membros | Chips seguem o catálogo real; filtros de aprovação/situação existentes ainda diferem das abas de estado do protótipo. |
+| Tela            | Conferência                                                                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Login           | Estrutura revisada; removidas instruções de login simulado e índice do protótipo.                                      |
+| Painel          | Indicadores e ciclo refletem API; sem contagens de ciência/cadastros não fornecidas pelo dashboard.                    |
+| Membros         | Chips seguem o catálogo real; filtros de aprovação/situação existentes ainda diferem das abas de estado do protótipo.  |
 | Cadastro/edição | Responsável condicional e contrato preservados; ainda há dicas fixas nos campos que precisam ser movidas para a ajuda. |
-| Perfil | Sem histórico de serviço, log de acessos e arquivo LGPD ausentes do contrato. |
-| Homologação | Sem formação/arquivo LGPD fictícios; aprovação/recusa persistem no servidor. |
-| Escalas | Calendário e ocupação reais; publicação só após envio ao pároco, conforme servidor. |
-| Missas | Catálogo vem da API (pastorais cadastradas); mês/estado reais e grade inteira, sem dados fixos. |
-| Última hora | Vagas de todas as pastorais e seleção do mês; hora/minuto em listas. |
-| Perfis | Todas as Pessoas elegíveis da API, chips e busca; sem tempo de serviço inventado. |
-| Disponibilidade | Prazo real, sem regra fixa de cinco dias; sem quantidade de postos que a resposta pública não fornece. |
-| Ciência | Sem equipe/horário de chegada ausentes da resposta pública; confirmação real. |
+| Perfil          | Sem histórico de serviço, log de acessos e arquivo LGPD ausentes do contrato.                                          |
+| Homologação     | Sem formação/arquivo LGPD fictícios; aprovação/recusa persistem no servidor.                                           |
+| Escalas         | Calendário e ocupação reais; publicação só após envio ao pároco, conforme servidor.                                    |
+| Missas          | Catálogo vem da API (pastorais cadastradas); mês/estado reais e grade inteira, sem dados fixos.                        |
+| Última hora     | Vagas de todas as pastorais e seleção do mês; hora/minuto em listas.                                                   |
+| Perfis          | Todas as Pessoas elegíveis da API, chips e busca; sem tempo de serviço inventado.                                      |
+| Disponibilidade | Prazo real, sem regra fixa de cinco dias; sem quantidade de postos que a resposta pública não fornece.                 |
+| Ciência         | Sem equipe/horário de chegada ausentes da resposta pública; confirmação real.                                          |
 
 Além da massa de dados comum, permanece a necessidade de concluir a revisão
 estrita de todos os textos/controles contra o protótipo; em particular a barra

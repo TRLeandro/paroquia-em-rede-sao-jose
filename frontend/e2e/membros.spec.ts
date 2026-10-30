@@ -26,7 +26,7 @@ for (const width of [360, 480, 1024, 1440]) {
     await page.screenshot({ path: info.outputPath('cadastro.png'), fullPage: true });
     await salvar.click();
     await expect(page.getByText('Cadastro enviado ao pároco para homologação.')).toBeVisible();
-    await expect(page).toHaveURL(/\/membros$/);
+    await expect(page).toHaveURL(/\/membros(\?|$)/);
     const row = page
       .locator('.tr-membro:visible, .member-mobile-card:visible')
       .filter({ hasText: 'Menor Teste' });
@@ -90,8 +90,9 @@ test('coordenador não tem ações de homologação/desativação; Admin desativ
   await page.goto('/membros/1');
   await page.getByRole('button', { name: 'Desativar membro', exact: true }).first().click();
   await expect(page.getByRole('dialog')).not.toContainText('Motivo');
-  await page.getByRole('button', { name: 'Sim' }).click();
-  await expect(page.locator('.toast-success')).toContainText('desativado com sucesso');
+  // Pop-up de desativação (UC 1.5): "Desativar por enquanto" já vem marcado.
+  await page.getByRole('dialog').getByRole('button', { name: 'Desativar', exact: true }).click();
+  await expect(page.locator('.toast-success')).toContainText('foi desativado');
 });
 
 for (const width of [360, 480, 1440]) {

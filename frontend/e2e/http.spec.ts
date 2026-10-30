@@ -623,7 +623,9 @@ test('Missas HTTP envia campos do contrato, homologa por POST e trava o mês', a
   await page.getByRole('dialog').last().getByRole('button', { name: 'Sim, homologar' }).click();
   await expect(page.getByText('Calendário homologado', { exact: true })).toBeVisible();
   // Homologado, "Nova missa" só oferece a Missa de última hora.
-  await expect(page.getByRole('button', { name: 'Homologar calendário', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Homologar calendário', exact: true })).toHaveCount(
+    0,
+  );
 });
 test('Missas HTTP falha sem fallback e permite tentar novamente', async ({ page }) => {
   await backend(page);
