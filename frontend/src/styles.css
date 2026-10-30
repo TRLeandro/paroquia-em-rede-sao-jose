@@ -1,0 +1,400 @@
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+@import 'tailwindcss';
+@import './styles/icons.css';
+@import './styles/prototipo.css';
+@plugin "@tailwindcss/forms" {
+  strategy: 'class';
+}
+
+/* Tokens com os mesmos nomes de docs/design/DESIGN.md (Tailwind v4). */
+@theme {
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8f9fb;
+  --color-line: #e3e6eb;
+  --color-line-2: #d0d5dd;
+  --color-ink: #0e1a2e;
+  --color-ink-2: #344054;
+  --color-muted: #5b6576;
+  --color-placeholder: #6b7483;
+  --color-navy: #16305a;
+  --color-navy-h: #0f2446;
+  --color-navy-side: #12284c;
+  --color-navy-50: #eef2f8;
+  --color-navy-100: #dce3ef;
+  --color-gold: #c99a3f;
+  --color-gold-ink: #855e12;
+  --color-gold-50: #fbf5e8;
+  --color-gold-200: #edddb6;
+  --color-green: #16794a;
+  --color-green-50: #ebf6f0;
+  --color-green-200: #c3e4d2;
+  --color-red: #b42318;
+  --color-red-h: #9a1d14;
+  --color-red-50: #fef1ef;
+  --color-red-200: #f6cec8;
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-nav: 7px;
+  --radius-md: 8px;
+  --radius-seg: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-full: 999px;
+  --spacing: 4px;
+  --breakpoint-form: 1100px;
+  --shadow-sh-1: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-sh-2: 0 4px 12px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.05);
+  --shadow-sh-3: 0 20px 40px -8px rgb(14 26 46 / 0.25), 0 8px 16px -8px rgb(14 26 46 / 0.15);
+  --text-display: 28px;
+  --text-display--line-height: 36px;
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.02em;
+  --text-headline: 24px;
+  --text-headline--line-height: 32px;
+  --text-headline--font-weight: 600;
+  --text-headline--letter-spacing: -0.018em;
+  --text-headline-mobile: 22px;
+  --text-headline-mobile--line-height: 28px;
+  --text-headline-mobile--font-weight: 600;
+  --text-headline-mobile--letter-spacing: -0.018em;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.006em;
+  --text-title-sm: 14px;
+  --text-title-sm--line-height: 20px;
+  --text-title-sm--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 1.5;
+  --text-body--font-weight: 400;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 20px;
+  --text-body-lg--font-weight: 600;
+  --text-label: 13px;
+  --text-label--line-height: 1.5;
+  --text-label--font-weight: 500;
+  --text-caption: 12.5px;
+  --text-caption--line-height: 1.5;
+  --text-caption--font-weight: 400;
+  --text-stat: 24px;
+  --text-stat--line-height: 32px;
+  --text-stat--font-weight: 600;
+  --text-stat--letter-spacing: -0.02em;
+  --text-mono: 12.5px;
+  --text-mono--line-height: 1.5;
+  --text-mono--font-weight: 400;
+}
+
+@layer base {
+  html,
+  body {
+    min-height: 100%;
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    background: var(--color-bg);
+    color: var(--color-ink);
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  ::selection {
+    background: var(--color-navy-100);
+    color: var(--color-navy);
+  }
+  ::placeholder {
+    color: var(--color-placeholder);
+    opacity: 1;
+  }
+  :focus-visible {
+    outline: 3px solid rgb(22 48 90 / 0.28);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sh-1);
+  }
+  .button-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    background: var(--color-navy);
+    color: var(--color-surface);
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow-sh-1);
+    text-decoration: none;
+  }
+  .button-primary:hover {
+    background: var(--color-navy-h);
+  }
+  .button-primary:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px white;
+  }
+  .note-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    font-size: 13.5px;
+    line-height: 1.4;
+    border: 1px solid transparent;
+  }
+  .note-gold {
+    background: var(--color-gold-50);
+    border-color: var(--color-gold-200);
+    color: var(--color-gold-ink);
+  }
+  .note-blue {
+    background: var(--color-navy-50);
+    border-color: var(--color-navy-100);
+    color: var(--color-navy);
+  }
+  .note-red {
+    background: var(--color-red-50);
+    border-color: var(--color-red-200);
+    color: var(--color-red-h);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .badge-green {
+    background: var(--color-green-50);
+    color: var(--color-green);
+    border: 1px solid var(--color-green-200);
+  }
+  .badge-subtle-green {
+    background: var(--color-green-50);
+    color: var(--color-green);
+  }
+  .badge-gold {
+    background: var(--color-gold-50);
+    color: var(--color-gold-ink);
+    border: 1px solid var(--color-gold-200);
+  }
+  .badge-red {
+    background: var(--color-red-50);
+    color: var(--color-red);
+    border: 1px solid var(--color-red-200);
+  }
+  .badge-muted {
+    background: #f2f4f7;
+    color: var(--color-muted);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.profile-dialog .mat-mdc-dialog-surface {
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sh-3);
+}
+.profile-dialog-backdrop {
+  background: rgba(14, 26, 46, 0.48);
+}
+
+/* Títulos de modal seguem o design (600), não o padrão do Material (400). */
+html {
+  --mat-dialog-subhead-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Reserve o canto da ajuda sem criar barra superior no desktop. */
+.perfil-header,
+.profiles-heading,
+.membros-container > header {
+  padding-right: 48px;
+}
+
+progress {
+  appearance: none;
+  height: 8px;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #edeff3;
+}
+progress::-webkit-progress-bar {
+  background: #edeff3;
+  border-radius: 99px;
+}
+progress::-webkit-progress-value {
+  background: #16305a;
+  border-radius: 99px;
+}
+progress::-moz-progress-bar {
+  background: #16305a;
+  border-radius: 99px;
+}
+
+/* Links com aparência de botão ou linha não ganham sublinhado (o protótipo usa <button>). */
+a.btn:hover,
+a.tr:hover,
+a.nav-i:hover {
+  text-decoration: none;
+}
+
+/* Diálogos (app-mvp-dialog) com o visual de .dialog do protótipo. */
+dialog.mvp-dlg {
+  max-height: calc(100dvh - 48px);
+  border: 0;
+  border-radius: 14px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--sh-3);
+  overflow: auto;
+}
+dialog.mvp-dlg::backdrop {
+  background: rgba(14, 26, 46, 0.48);
+}
+dialog.mvp-dlg.nested::backdrop {
+  background: rgba(14, 26, 46, 0.32);
+}
+.mvp-dlg-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 20px 4px 24px;
+}
+.mvp-dlg-hd .h2 {
+  font-size: 18px;
+}
+.mvp-dlg-bd {
+  padding: 12px 24px 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.mvp-dlg-bd > p {
+  margin: 0 0 8px;
+}
+.mvp-dlg-bd footer,
+.mvp-dlg-bd .action-row {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px -24px -20px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.mvp-dlg-bd label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.mvp-dlg-bd label > input:not([type='checkbox']):not([type='radio']),
+.mvp-dlg-bd label > select,
+.mvp-dlg-bd label > textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: var(--sh-1);
+}
+
+/* Todos os pop-ups ficam no centro da tela (vertical e horizontal), no computador e no celular. */
+dialog.mvp-dlg {
+  margin: auto;
+  inset: 0;
+  position: fixed;
+}
+.scrim,
+.scrim.scrim-2 {
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+@media (max-width: 760px) {
+  .scrim,
+  .scrim.scrim-2 {
+    padding: 16px 12px;
+  }
+}
+.scrim > .dialog {
+  margin: auto;
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+/* Lista aberta de <select> usa a fonte do sistema (Inter), não a serifada padrão do navegador. */
+select,
+option,
+optgroup {
+  font-family: var(--font-sans);
+}
+/* Barra lateral (e o painel de notificações dela) fica acima do conteúdo das telas. */
+.side {
+  z-index: 30;
+}
+
+/* Botão primário das telas de acesso (Entrar, Enviar instruções): texto branco sobre o azul. */
+.button-primary,
+.button-primary:hover {
+  color: #fff;
+}
+
+/* Olho riscado (senha visível) para o botão de mostrar/ocultar senha. */
+.i-eye-off {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%203l18%2018'/%3E%3Cpath%20d='M10.6%206.1A9.8%209.8%200%200%201%2012%206c5.5%200%209%206%209%206a15.6%2015.6%200%200%201-2.7%203.4'/%3E%3Cpath%20d='M6.3%207.3C4.2%208.9%203%2012%203%2012s3.5%206%209%206a9.2%209.2%200%200%200%204.4-1.1'/%3E%3Cpath%20d='M9.9%209.9a3%203%200%200%200%204.2%204.2'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%203l18%2018'/%3E%3Cpath%20d='M10.6%206.1A9.8%209.8%200%200%201%2012%206c5.5%200%209%206%209%206a15.6%2015.6%200%200%201-2.7%203.4'/%3E%3Cpath%20d='M6.3%207.3C4.2%208.9%203%2012%203%2012s3.5%206%209%206a9.2%209.2%200%200%200%204.4-1.1'/%3E%3Cpath%20d='M9.9%209.9a3%203%200%200%200%204.2%204.2'/%3E%3C/svg%3E");
+}

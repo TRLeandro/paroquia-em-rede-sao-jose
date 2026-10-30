@@ -1,0 +1,29 @@
+:host {
+  display: block;
+}
+.month-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+}
+.month-lbl {
+  min-width: 120px;
+  text-align: center;
+}
+.menu-i {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+}
+.esc-dot:not(.d-navy):not(.d-gold):not(.d-green) {
+  background: var(--line-2);
+}
+.esc-date::first-letter {
+  text-transform: uppercase;
+}
+.prazo {
+  gap: 12px;
+}

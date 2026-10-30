@@ -1,0 +1,17 @@
+:host {
+  display: block;
+}
+.crumb a {
+  text-decoration: none;
+}
+.perfil-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .perfil-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,6 @@
+-r requirements.txt
+freezegun>=1.5
+pypdf>=4.0
+ruff==0.16.8
+pytest==9.2.0
+pytest-django==4.14.0

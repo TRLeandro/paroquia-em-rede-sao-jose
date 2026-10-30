@@ -1,0 +1,158 @@
+<div data-screen-label="Perfil do Membro">
+  <div class="crumb">
+    <a routerLink="/membros">Membros</a><span class="ic sm i-chevron-right"></span
+    ><span>{{ perfil()?.nome || 'Perfil' }}</span>
+  </div>
+  @if (carregando()) {
+    <p class="small" role="status">Carregando perfil…</p>
+  }
+  @if (erro()) {
+    <div class="note n-red" role="alert" style="align-items: center">
+      <span class="ic i-alert"></span>
+      <div style="flex: 1">{{ erro() }}</div>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="tentarNovamente()">
+        Tentar novamente
+      </button>
+    </div>
+  }
+  @if (perfil(); as membro) {
+    <div class="page-hd" style="align-items: center">
+      <div style="display: flex; gap: 16px; align-items: center">
+        <div class="avatar lg" aria-hidden="true">{{ obterIniciais(membro.nome) }}</div>
+        <div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+            <h1 class="h1">{{ membro.nome }}</h1>
+            @if (membro.status_aprovacao === 'PENDENTE') {
+              <span class="badge b-gold"><span class="dot"></span>Aguardando homologação</span>
+            } @else if (membro.status_aprovacao === 'RECUSADO') {
+              <span class="badge b-red"><span class="dot"></span>Recusado</span>
+            } @else if (membro.anonimizado) {
+              <span class="badge b-muted"><span class="dot"></span>Anonimizado</span>
+            } @else if (membro.anonimizar_em) {
+              <span class="badge b-red"
+                ><span class="dot"></span>Anonimização em
+                {{ membro.anonimizar_em | date: "dd/MM 'às' HH:mm" }}</span
+              >
+            } @else if (membro.ativo) {
+              <span class="badge b-green"><span class="dot"></span>Ativo</span>
+            } @else {
+              <span class="badge b-muted"><span class="dot"></span>Inativo</span>
+            }
+          </div>
+          <p class="sub" style="margin-top: 2px">
+            {{ funcao(membro.pastoral.nome) }} · {{ membro.pastoral.nome }} ·
+            <span class="mono">{{ codigo(membro) }}</span>
+          </p>
+        </div>
+      </div>
+      @if (resumo(); as dados) {
+        <div class="hd-actions" style="display: flex; gap: 8px">
+          @if (
+            authService.canDesativar() &&
+            !dados.anonimizado &&
+            dados.status_aprovacao === 'APROVADO'
+          ) {
+            @if (!dados.ativo) {
+              <button
+                type="button"
+                class="btn btn-secondary"
+                [disabled]="isReativando()"
+                (click)="reativar(dados)"
+              >
+                {{ dados.anonimizar_em ? 'Cancelar desligamento' : 'Reativar' }}
+              </button>
+            }
+            @if (dados.ativo || !dados.anonimizar_em || authService.isAdmin()) {
+              <button
+                type="button"
+                class="btn btn-danger-soft"
+                aria-label="Desativar membro"
+                (click)="abrirConfirmarDesativar(dados)"
+              >
+                {{ dados.ativo ? 'Desativar' : 'Desligar' }}
+              </button>
+            }
+          }
+          @if (authService.podeEditarMembro(dados)) {
+            <a
+              class="btn btn-secondary"
+              aria-label="Editar membro"
+              [routerLink]="['/membros', membro.id, 'editar']"
+              ><span class="ic i-pencil"></span>Editar</a
+            >
+          }
+          @if (authService.podeAvisar(dados)) {
+            <button type="button" class="btn btn-primary" (click)="abrirModalAviso(dados)">
+              <span class="ic i-message"></span>Enviar aviso
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="perfil-grid">
+      <div class="panel" aria-labelledby="dados-title">
+        <div class="panel-hd"><h2 class="h2" id="dados-title">Dados cadastrais</h2></div>
+        <div class="panel-bd">
+          <dl class="kv">
+            <div>
+              <dt>Nome completo</dt>
+              <dd>{{ membro.nome }}</dd>
+            </div>
+            <div>
+              <dt>Data de nascimento</dt>
+              <dd class="num">
+                {{ membro.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }}
+                @if (idade(membro) !== null) {
+                  ({{ idade(membro) }} anos)
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Telefone / WhatsApp</dt>
+              <dd class="num">{{ telefone(membro.telefone) || 'Não informado' }}</dd>
+            </div>
+            @if (membro.responsavel; as responsavel) {
+              <div>
+                <dt>Responsável legal</dt>
+                <dd class="responsavel">{{ responsavel.nome }}</dd>
+              </div>
+              <div>
+                <dt>Telefone do responsável</dt>
+                <dd class="num">{{ telefone(responsavel.telefone) }}</dd>
+              </div>
+              <div>
+                <dt>Nascimento do responsável</dt>
+                <dd class="num">{{ responsavel.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }}</dd>
+              </div>
+            } @else {
+              <div>
+                <dt>Pastoral</dt>
+                <dd>{{ membro.pastoral.nome }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Situação</dt>
+              <dd>{{ situacao(membro) }}</dd>
+            </div>
+          </dl>
+          <div class="divider"></div>
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span class="ic lg i-file" style="color: var(--muted)"></span>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-weight: 500">Consentimento LGPD</div>
+              <div class="xs">
+                @if (membro.data_consentimento_lgpd) {
+                  Termo aceito em {{ membro.data_consentimento_lgpd | date: 'dd/MM/yyyy' : 'UTC' }}
+                } @else {
+                  Aceite pendente: o membro (ou o responsável) aceita no primeiro Magic Link
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>
+<app-membro-dialogos [acoes]="this" />

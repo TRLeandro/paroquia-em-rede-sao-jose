@@ -1,0 +1,153 @@
+<div class="dp" data-screen-label="Aceite do termo LGPD">
+  @if (state() === 'loading' || state() === 'ready') {
+    <header class="dp-hd">
+      <div class="dp-in">
+        <div class="dp-brand-n">Paróquia em Rede</div>
+        <div class="dp-brand-s">Santuário N. Sra. de Fátima · Proteção de dados</div>
+        @if (state() === 'ready') {
+          <div class="dp-hero">
+            <h1 class="dp-title">Termo de consentimento de dados</h1>
+            <p class="dp-lead">
+              Olá, <strong>{{ primeiroNome }}</strong
+              >.
+              @if (publico && dados()?.menor) {
+                Antes de <strong>{{ dados()?.membro_nome }}</strong> participar das escalas, leia
+                como os dados serão usados e dê o seu aceite como responsável.
+              } @else if (publico) {
+                Antes de participar das escalas, leia como os seus dados serão usados.
+              } @else {
+                Antes de usar o sistema, leia como os seus dados e os dos membros são tratados.
+              }
+            </p>
+          </div>
+        } @else {
+          <div class="dp-hero" aria-hidden="true">
+            <div class="dp-sk" style="height: 26px; width: min(420px, 88%)"></div>
+          </div>
+        }
+      </div>
+    </header>
+  }
+
+  @if (state() === 'loading') {
+    <main class="dp-in ci-grid">
+      <p class="dp-loading-msg" role="status">
+        <span class="dp-spin" aria-hidden="true"></span>Carregando o termo…
+      </p>
+    </main>
+  }
+
+  @if (state() === 'ready') {
+    <main class="dp-in ci-grid">
+      <section class="dp-card ci-ticket" aria-label="Resumo do termo">
+        <div class="ticket-hd">
+          <div class="xs">Termo de ciência e consentimento · Versão 1</div>
+          <div class="lg-tit">O que fazemos com seus dados</div>
+        </div>
+        <div class="ticket-bd">
+          @for (item of itens; track item.titulo) {
+            <div class="ticket-r">
+              <span class="ic {{ item.icone }}"></span>
+              <div>
+                <div class="lg-rot">{{ item.titulo }}</div>
+                <div class="lg-txt">{{ item.texto }}</div>
+              </div>
+            </div>
+          }
+        </div>
+        <div class="lg-pdf">
+          <a class="btn btn-block" [href]="termoUrl()" target="_blank" rel="noopener">
+            <span class="ic i-file"></span>Ler o termo completo (PDF)
+          </a>
+        </div>
+      </section>
+
+      <div class="dp-save ci-act">
+        @if (dados()?.aceito_em) {
+          <div class="ci-done" role="status">
+            <div class="ci-done-ic"><span class="ic xl i-check"></span></div>
+            <div style="font-size: 18px; font-weight: 600">Termo aceito</div>
+            <div class="small" style="margin-top: 4px; line-height: 1.5">
+              Registrado em {{ dados()?.aceito_em | date: "dd/MM 'às' HH:mm" : '-0300' }}. Você já
+              pode fechar esta página.
+            </div>
+          </div>
+        } @else {
+          <div>
+            <div class="dp-save-hd">
+              <span class="h3">Seu aceite</span><span class="badge b-gold">Pendente</span>
+            </div>
+            <label class="lg-check">
+              <input type="checkbox" [checked]="marcado()" (change)="alternar($event)" />
+              <span>
+                Li o termo e autorizo o uso
+                @if (publico && dados()?.menor) {
+                  dos dados do menor pelo qual sou responsável,
+                } @else {
+                  dos meus dados,
+                }
+                incluindo o vínculo com a pastoral e o contato pelo WhatsApp.
+              </span>
+            </label>
+            @if (error()) {
+              <div class="note n-red" role="alert" style="margin-bottom: 10px">
+                <span class="ic i-alert"></span>
+                <div>{{ error() }}</div>
+              </div>
+            }
+            <button class="btn btn-primary dp-save-btn" [disabled]="busy()" (click)="aceitar()">
+              @if (busy()) {
+                <span class="dp-spin" aria-hidden="true"></span>Registrando…
+              } @else {
+                <span class="ic lg i-check"></span>Aceitar e continuar
+              }
+            </button>
+            @if (!publico) {
+              <button type="button" class="btn btn-block lg-sair" (click)="sair()">
+                Agora não, sair
+              </button>
+            }
+          </div>
+        }
+        <div class="fine">
+          @if (publico) {
+            Link pessoal, não compartilhe. Para menores, o responsável faz o aceite.
+          } @else {
+            O aceite é registrado com data e hora e vale para o seu acesso.
+          }
+        </div>
+      </div>
+    </main>
+  }
+
+  @if (state() === 'invalid' || state() === 'unavailable') {
+    <header class="dp-hd slim">
+      <div class="dp-in">
+        <div>
+          <div class="dp-brand-n">Paróquia em Rede</div>
+          <div class="dp-brand-s">Santuário N. Sra. de Fátima · Proteção de dados</div>
+        </div>
+      </div>
+    </header>
+    <main class="dp-state-wrap">
+      <section class="dp-state" aria-labelledby="lg-st-t">
+        @if (state() === 'unavailable') {
+          <div class="dp-state-ic t-red"><span class="ic xl i-alert"></span></div>
+          <h1 class="dp-state-t" id="lg-st-t">Não foi possível carregar o termo</h1>
+          <p class="dp-state-p">Confira sua internet e tente de novo.</p>
+          <button type="button" class="btn btn-primary btn-block" (click)="load()">
+            Tentar novamente
+          </button>
+        } @else {
+          <div class="dp-state-ic t-navy"><span class="ic xl i-lock"></span></div>
+          <h1 class="dp-state-t" id="lg-st-t">Este link não é válido</h1>
+          <p class="dp-state-p">
+            Abra de novo o link que você recebeu no WhatsApp, sem alterar nada. Se continuar assim,
+            fale com a coordenação da sua pastoral.
+          </p>
+        }
+        <div class="fine">Link pessoal, não compartilhe.</div>
+      </section>
+    </main>
+  }
+</div>

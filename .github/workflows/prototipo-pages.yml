@@ -1,0 +1,77 @@
+# Publica o protótipo navegável no GitHub Pages.
+#
+# O protótipo É o frontend: o mesmo código do sistema, compilado no modo de demonstração
+# (configuração "mock": dados fictícios em memória, sem backend). Assim ele nunca fica
+# desatualizado em relação às telas reais.
+#
+# Roda a cada push na develop que altere o frontend, ou manualmente em Actions.
+# Endereço: https://<dono>.github.io/<repo>/prototipo/
+# Acesso: padre@paroquia.org, admin@paroquia.org ou coord@paroquia.org, senha Senha-Forte-2026.
+
+name: prototipo
+
+on:
+  push:
+    branches: [develop]
+    paths: ["frontend/**", ".github/workflows/prototipo-pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: publicar protótipo
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}prototipo/
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Compilar o frontend em modo de demonstração
+        run: npx ng build --configuration production,mock --base-href "/${{ github.event.repository.name }}/prototipo/"
+
+      - name: Montar o site
+        run: |
+          mkdir -p ../_site/prototipo
+          cp -r dist/frontend/browser/. ../_site/prototipo/
+          # Links diretos (ex.: /prototipo/membros) abrem o app em vez de 404.
+          cp ../_site/prototipo/index.html ../_site/prototipo/404.html
+          # Protótipo não deve aparecer em buscadores.
+          printf 'User-agent: *\nDisallow: /\n' > ../_site/robots.txt
+          cat > ../_site/index.html <<'HTML'
+          <!doctype html>
+          <meta charset="utf-8">
+          <meta name="robots" content="noindex">
+          <meta http-equiv="refresh" content="0; url=prototipo/">
+          <title>Paróquia em Rede</title>
+          <a href="prototipo/">Abrir o protótipo</a>
+          HTML
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

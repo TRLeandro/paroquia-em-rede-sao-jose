@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+input[type='search']::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+.dialog.perfis-dlg {
+  max-width: 980px;
+  display: flex;
+  flex-direction: column;
+}
+.perfis-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 12px 24px;
+}
+.perfis-bd {
+  padding: 4px 24px 24px;
+  overflow-y: auto;
+}
+.perfis-bd .profiles-grid {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)) !important;
+}

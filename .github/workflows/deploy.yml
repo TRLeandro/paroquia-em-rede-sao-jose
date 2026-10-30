@@ -1,0 +1,45 @@
+# Deploy do backend na VM do Azure a cada push na master que mexa no backend ou no deploy.
+# O frontend é publicado pelo Cloudflare Pages direto do GitHub (não passa por aqui).
+#
+# Secrets do repositório: SSH_HOST (IP ou domínio da VM), SSH_USER (azureuser), SSH_PRIVATE_KEY.
+
+name: deploy
+
+on:
+  push:
+    branches: [master]
+    paths: ["backend/**", "deploy/**", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: producao
+    steps:
+      - name: Atualizar e subir os containers na VM
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 20m
+          script: |
+            set -e
+            cd /opt/paroquia
+            git fetch --depth 1 origin master
+            git reset --hard origin/master
+            docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build --remove-orphans
+            docker image prune -f
+            # Espera a API responder antes de dar o deploy como concluído.
+            # Checagem por dentro da VM: a API só aceita conexões vindas do Cloudflare.
+            for i in $(seq 1 30); do
+              if docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T api python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=4)" 2>/dev/null; then
+                echo "API no ar."; exit 0
+              fi
+              sleep 5
+            done
+            echo "A API não respondeu em 150 s."; docker compose -f deploy/docker-compose.prod.yml logs --tail 80 api; exit 1

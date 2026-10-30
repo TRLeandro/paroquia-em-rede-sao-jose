@@ -1,0 +1,50 @@
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$green-palette,
+      ),
+      typography: Inter,
+      density: 0,
+    )
+  );
+
+  // Mesmo design system usado pelos componentes nativos e pelo Tailwind.
+  // Overrides do Material evitam depender da precedência das suas classes CSS.
+  @include mat.theme-overrides(
+    (
+      primary: #16305a,
+      on-primary: #ffffff,
+      primary-container: #eef2f8,
+      on-primary-container: #16305a,
+      secondary: #855e12,
+      on-secondary: #ffffff,
+      secondary-container: #fbf5e8,
+      on-secondary-container: #855e12,
+      tertiary: #16794a,
+      on-tertiary: #ffffff,
+      tertiary-container: #ebf6f0,
+      on-tertiary-container: #16794a,
+      error: #b42318,
+      on-error: #ffffff,
+      error-container: #fef1ef,
+      on-error-container: #b42318,
+      background: #f4f5f7,
+      on-background: #0e1a2e,
+      surface: #ffffff,
+      surface-container-lowest: #ffffff,
+      surface-container-low: #f4f5f7,
+      surface-container: #f8f9fb,
+      surface-container-high: #e3e6eb,
+      surface-container-highest: #d0d5dd,
+      on-surface: #0e1a2e,
+      on-surface-variant: #5b6576,
+      outline: #d0d5dd,
+      outline-variant: #e3e6eb,
+    )
+  );
+}

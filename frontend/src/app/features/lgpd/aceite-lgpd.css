@@ -1,0 +1,132 @@
+/* Mesmo layout da confirmação de ciência: styles/prototipo.css (.ci-grid, .ticket, .dp-save). */
+:host {
+  display: block;
+}
+.lg-tit {
+  margin-top: 4px;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--navy);
+}
+.lg-txt {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.ticket-r .ic {
+  margin-top: 2px;
+  color: var(--navy);
+  flex: none;
+}
+.ticket-r + .ticket-r {
+  border-top: 1px solid var(--line);
+}
+.lg-pdf {
+  padding: 4px 16px 16px;
+}
+.lg-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.lg-check input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--navy);
+  cursor: pointer;
+}
+.lg-sair {
+  margin-top: 8px;
+  height: 44px;
+  border-radius: 12px;
+}
+.lg-rot {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+/* Celular: o aceite vira um cartão normal no fim da página (não a faixa fixa colada nas bordas). */
+@media (max-width: 719px) {
+  .ci-grid {
+    padding-bottom: 24px;
+  }
+  .ci-act.dp-save {
+    position: static;
+    margin: 0;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--sh-1);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .ci-act .dp-save-hd {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .ci-act .note {
+    position: static;
+    box-shadow: none;
+  }
+  .ci-act .fine {
+    text-align: left;
+  }
+  .lg-tit {
+    font-size: 17px;
+  }
+  .lg-check {
+    padding: 12px;
+    margin: 0 -4px 14px;
+    border-radius: 10px;
+    background: var(--navy-50);
+  }
+  .lg-check input {
+    width: 22px;
+    height: 22px;
+    margin-top: 0;
+  }
+}
+/* Cabeçalho com mais respiro: título menor e mais afastado das bordas. */
+.dp-hd .dp-in {
+  padding-top: 20px;
+  padding-bottom: 28px;
+}
+.dp-hero {
+  margin-top: 22px;
+}
+.dp-title {
+  font-size: 22px;
+  line-height: 30px;
+  letter-spacing: -0.01em;
+}
+.dp-lead {
+  margin-top: 8px;
+  max-width: 52ch;
+}
+@media (max-width: 719px) {
+  .dp-hd .dp-in {
+    padding: 22px 20px 30px;
+  }
+  .dp-title {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  .dp-lead {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+}

@@ -1,0 +1,223 @@
+<div class="dp" data-screen-label="Formulário de Disponibilidade">
+  @if (state() === 'loading' || state() === 'ready') {
+    <header class="dp-hd">
+      <div class="dp-in">
+        <div class="dp-brand-n">Paróquia em Rede</div>
+        <div class="dp-brand-s">Santuário N. Sra. de Fátima</div>
+        @if (state() === 'loading') {
+          <div class="dp-hero" aria-hidden="true">
+            <div class="dp-sk" style="height: 26px; width: min(420px, 88%)"></div>
+            <div class="dp-sk" style="height: 14px; width: min(520px, 96%); margin-top: 12px"></div>
+          </div>
+        } @else {
+          <div class="dp-hero">
+            <h1 class="dp-title">Quando você pode servir em {{ monthName }}?</h1>
+            <p class="dp-lead">
+              Olá, <strong>{{ primeiroNome(data()?.membro_nome) }}</strong
+              >. Marque as missas em que pode estar. Dá para mudar até o fim do prazo.
+            </p>
+          </div>
+        }
+      </div>
+    </header>
+  }
+
+  @if (state() === 'loading') {
+    <main class="dp-in dp-grid dp-loading-grid" aria-busy="true">
+      <p class="dp-loading-msg" role="status">
+        <span class="dp-spin" aria-hidden="true"></span>Carregando as celebrações do mês…
+      </p>
+    </main>
+  }
+
+  @if (state() === 'ready') {
+    <main class="dp-in dp-grid">
+      <div class="dp-side">
+        <section class="dp-card dp-prazo" aria-label="Prazo para responder">
+          <div class="dp-prazo-row">
+            <div class="dp-prazo-t">Faltam {{ remaining }}</div>
+            <div class="dp-prazo-d num">até {{ prazoCurto }}</div>
+          </div>
+          <div class="meter"><div [style.width.%]="prazoPct"></div></div>
+          <div class="dp-prazo-s">{{ prazoTexto }}</div>
+        </section>
+
+        <section class="dp-card dp-cal" aria-label="Resumo do mês">
+          <div class="dp-cal-hd">
+            <h2 class="h3">{{ mesAno }}</h2>
+            <span
+              class="badge num"
+              [class.b-navy]="selected().length > 0"
+              [class.b-neutral]="selected().length === 0"
+              >{{ selected().length }} {{ selected().length === 1 ? 'marcada' : 'marcadas' }}</span
+            >
+          </div>
+          <div aria-hidden="true">
+            <div class="cal" style="margin-bottom: 6px">
+              @for (d of ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']; track $index) {
+                <div class="cal-h">{{ d }}</div>
+              }
+            </div>
+            <div class="cal">
+              @for (day of calendar; track $index) {
+                @if (day) {
+                  <div
+                    class="cal-d num"
+                    [class.none]="!hasMass(day)"
+                    [class.free]="hasMass(day) && !marked(day)"
+                    [class.picked]="marked(day)"
+                    (click)="hasMass(day) && scrollToDay(day)"
+                  >
+                    {{ day }}
+                  </div>
+                } @else {
+                  <div></div>
+                }
+              }
+            </div>
+            <div class="dp-legend">
+              <span><i class="lg-free"></i>Dia com missa (toque para ir até ele)</span
+              ><span><i class="lg-pick"></i>Dia com missa marcada</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="dp-save">
+          <div class="dp-save-hd">
+            <span class="h3">Sua resposta</span
+            ><span class="small num"
+              >{{ selected().length }}
+              {{ selected().length === 1 ? 'missa marcada' : 'missas marcadas' }}</span
+            >
+          </div>
+          @if (saved()) {
+            <div class="note n-green" role="status">
+              <span class="ic i-check"></span>
+              <div><b>Resposta salva.</b> Você pode mudar até {{ prazoDia }}.</div>
+            </div>
+          }
+          @if (error()) {
+            <div class="note n-red" role="alert">
+              <span class="ic i-alert"></span>
+              <div>
+                <b>Não foi possível salvar.</b> Suas marcações foram mantidas. Confira a conexão e
+                tente de novo.
+              </div>
+            </div>
+          }
+          <button
+            type="button"
+            class="btn btn-primary dp-save-btn"
+            [disabled]="busy()"
+            (click)="save()"
+          >
+            @if (busy()) {
+              <span class="dp-spin" aria-hidden="true"></span>Salvando…
+            } @else {
+              Salvar minha disponibilidade
+            }
+          </button>
+          <div class="fine">Link pessoal e sem senha. Serve só para informar disponibilidade.</div>
+        </div>
+      </div>
+
+      <div class="dp-main">
+        @for (week of weeks; track week.id) {
+          <section
+            class="dp-wk"
+            [id]="'semana-' + week.id"
+            [attr.aria-label]="'Semana ' + (week.id + 1)"
+          >
+            <div class="wk">
+              <h2 class="wk-t" style="margin: 0">Semana {{ week.id + 1 }}</h2>
+              <div class="xs num">{{ intervalo(week.id) }}</div>
+            </div>
+            <div class="dp-list">
+              @for (m of week.missas; track m.id) {
+                <button
+                  type="button"
+                  class="m-row dp-row"
+                  role="checkbox"
+                  [class.on]="selected().includes(m.id)"
+                  [attr.aria-checked]="selected().includes(m.id)"
+                  [attr.aria-label]="(m.data | date: 'dd/MM HH:mm' : '-0300') + ' ' + m.nome"
+                  [disabled]="busy()"
+                  (click)="toggle(m.id)"
+                >
+                  <span class="m-date"
+                    ><b class="num">{{ m.data | date: 'dd' : '-0300' }}</b
+                    ><span>{{ dow(m.data) }}</span></span
+                  >
+                  <span class="m-what"
+                    ><b class="num">{{ m.data | date: 'HH:mm' : '-0300' }}</b
+                    ><span class="dp-row-sub">{{ m.nome }}</span></span
+                  >
+                  <span class="box"><span class="ic i-check"></span></span>
+                </button>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    </main>
+  }
+
+  @if (state() === 'invalid' || state() === 'expired' || state() === 'unavailable') {
+    <header class="dp-hd slim">
+      <div class="dp-in">
+        <div>
+          <div class="dp-brand-n">Paróquia em Rede</div>
+          <div class="dp-brand-s">Santuário N. Sra. de Fátima</div>
+        </div>
+      </div>
+    </header>
+    <main class="dp-state-wrap">
+      @if (state() === 'invalid') {
+        <section class="dp-state" aria-labelledby="dp-st-t">
+          <div class="dp-state-ic t-navy"><span class="ic xl i-lock"></span></div>
+          <h1 class="dp-state-t" id="dp-st-t">Este link não é válido</h1>
+          <p class="dp-state-p">
+            Não encontramos um formulário para este endereço. O link pode estar incompleto ou ter
+            sido copiado com algum erro.
+          </p>
+          <p class="dp-state-p">
+            Abra de novo o link que você recebeu no WhatsApp, sem alterar nada. Se continuar assim,
+            fale com a coordenação da sua pastoral.
+          </p>
+          <div class="fine">Link pessoal e sem senha. Serve só para informar disponibilidade.</div>
+        </section>
+      }
+      @if (state() === 'unavailable') {
+        <section class="dp-state" aria-labelledby="dp-st-t">
+          <div class="dp-state-ic t-red"><span class="ic xl i-alert"></span></div>
+          <h1 class="dp-state-t" id="dp-st-t">Não foi possível carregar o formulário</h1>
+          <p class="dp-state-p">
+            Pode ser uma falha de conexão ou uma instabilidade momentânea. Confira sua internet e
+            tente de novo.
+          </p>
+          <button type="button" class="btn btn-primary btn-block" (click)="load()">
+            Tentar novamente
+          </button>
+          <div class="fine">Link pessoal e sem senha. Serve só para informar disponibilidade.</div>
+        </section>
+      }
+      @if (state() === 'expired') {
+        <section class="dp-state" aria-labelledby="dp-st-t">
+          <div class="dp-state-ic t-gold"><span class="ic xl i-clock"></span></div>
+          <h1 class="dp-state-t" id="dp-st-t">O prazo de envio terminou</h1>
+          <p class="dp-state-p">
+            O período para informar sua disponibilidade deste mês foi encerrado e a escala já está
+            sendo montada.
+          </p>
+          <div class="note n-gold">
+            <span class="ic i-info"></span>
+            <div>
+              Precisa avisar alguma mudança? Fale diretamente com a coordenação da sua pastoral.
+            </div>
+          </div>
+          <div class="fine">Link pessoal e sem senha. Serve só para informar disponibilidade.</div>
+        </section>
+      }
+    </main>
+  }
+</div>

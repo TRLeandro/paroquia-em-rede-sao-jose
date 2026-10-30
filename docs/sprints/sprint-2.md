@@ -30,51 +30,60 @@
     - Request: `{"ano": 2026, "mes": 11, "descricao": "Mês de Finados e Solenidade de Cristo Rei"}`
     - Response (201): `{"id": 3, "ano": 2026, "mes": 11, "status": "RASCUNHO", "criado_por": "Coordenador"}`
   - `GET /api/calendarios/?ano=2026`
+    - `ano` é opcional e deve ser inteiro; valor inválido retorna 400 com erro no campo `ano`. Sem o parâmetro, lista sem filtro de ano.
     - Response (200): `{"results": [{"id": 3, "ano": 2026, "mes": 11, "status": "RASCUNHO", "total_missas": 0}]}`
   - `GET /api/calendarios/{id}/`
-  - `PUT /api/calendarios/{id}/` (Edição enquanto em rascunho)
-  - `DELETE /api/calendarios/{id}/` (Exclusivo Pároco)
-  - `PATCH /api/calendarios/{id}/homologar/` (Exclusivo Pároco)
+  - `PUT /api/calendarios/{id}/` (Coordenador, Pároco ou Admin; somente em `RASCUNHO`)
+    - Atualiza `ano`, `mes` e `descricao` do calendário mensal; a edição de celebrações tem contrato próprio.
+    - Calendários pendentes, publicados ou cancelados não podem ser editados por nenhum perfil.
+  - `DELETE /api/calendarios/{id}/` (Pároco ou Admin)
+  - `PATCH /api/calendarios/{id}/homologar/` (Pároco ou Admin)
     - Request: `{"acao": "APROVAR"}`
     - Response (200): `{"id": 3, "status": "PUBLICADO", "aprovado_por": "Pe. Geraldo", "aprovado_em": "2026-10-06T14:30:00Z"}`
 - **Checklist de Tarefas:**
   - [ ] Implementar modelo `CalendarioLiturgico` (`ano`, `mes`, `descricao`, `status`: RASCUNHO, PENDENTE_APROVACAO, PUBLICADO, CANCELADO).
   - [ ] Garantir restrição de unicidade por par `(ano, mes)`.
   - [ ] Restringir ação de homologação estritamente para `IsPadreOrAdmin`.
-  - [ ] Restringir exclusão de calendário apenas para o Pároco.
+  - [ ] Restringir exclusão de calendário ao Pároco e ao Admin.
   - [ ] Testes automatizados cobrindo tentativas de exclusão por coordenadores e idempotência de aprovação.
 - **Critérios de Aceite:**
   - Não permite criar dois calendários para o mesmo mês/ano.
-  - Apenas o Pároco consegue homologar e publicar o calendário.
+  - Apenas o Pároco ou o Admin consegue homologar e publicar o calendário.
 
 ---
 
 ### Issue #S2-FE-01: [Frontend] Interface de Criação, Edição e Visualização do Calendário Litúrgico com Aprovação do Pároco
+
 - **Responsável:** Equipe Frontend
 - **Casos de Uso:** U.C 3.1, U.C 3.2, U.C 3.3, U.C 3.4
-- **Contexto:** Interface para visualizar a lista de calendários do ano, criar um novo mês, editar celebrações especiais e, para o perfil do Pároco, botões de ação para homologar ou solicitar ajustes.
-- **Contrato Consumido (DTO TypeScript):**
-  ```typescript
-  export interface CalendarioLiturgicoDTO {
-    id: number;
-    ano: number;
-    mes: number;
-    descricao?: string;
-    status: 'RASCUNHO' | 'PENDENTE_APROVACAO' | 'PUBLICADO';
-    aprovado_em?: string;
-    total_missas?: number;
-  }
-  ```
-- **Checklist de Tarefas:**
-  - [ ] Criar `CalendarioService` com mock e chamadas HTTP REST.
-  - [ ] Construir tela de listagem de calendários com cards mensais e status pills coloridas.
-  - [ ] Modal/Formulário para criação de novo mês com seletores de Ano e Mês.
-  - [ ] Banner de ação para o Coordenador: "Submeter para Homologação do Pároco".
-  - [ ] Banner de aprovação para o Pároco: botão "Aprovar Calendário Litúrgico" com modal de confirmação.
-- **Critérios de Aceite:**
-  - Coordenador não visualiza botão de homologação oficial.
-  - Pároco visualiza status atualizado e gatilho de homologação.
-  - Design responsivo em smartphones e desktops.
+- **Escopo revisado — decisão do mantenedor em 25/10/2026:** A tela segue a grade mensal e o painel de celebrações do [protótipo publicado](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#calendario). Essa decisão substitui a descrição anterior de cards anuais e formulário separado com seletores de ano/mês. O formulário fica abaixo da grade no celular; a homologação é oculta para coordenadores, conforme a issue.
+- **Contexto:** Navegar entre meses, abrir um calendário inexistente, consultar e ajustar suas celebrações no frontend com mock, submeter a proposta pelo coordenador e homologar pelo Pároco/Administrador com confirmação.
+- **Contratos e dados:** Ver [contrato do calendário](../contracts/calendario-liturgico.md) e [modelos do frontend](../../frontend/src/app/core/models/calendario.model.ts). Listagem, abertura de mês e homologação usam os endpoints existentes. Submissão e gestão de celebrações funcionam no mock; a integração HTTP dessas operações depende da definição dos contratos do backend.
+
+**Checklist de tarefas:**
+
+- [ ] Manter `CalendarioService` com mock explícito e adaptador HTTP separado, sem fallback para mock em falhas da API.
+- [ ] Exibir grade diária do mês com navegação entre meses e anos, status, horários, postos e destaque para solenidades e celebração selecionada.
+- [ ] Exibir o painel de criação/edição com data, horário, título litúrgico, cor litúrgica, servidores, categoria e seleção de Coroinhas/Acólitos.
+- [ ] Permitir criar, editar e excluir celebrações no mock; confirmar a exclusão e atualizar a grade e os totais após sucesso.
+- [ ] Exibir “Abrir mês” no cabeçalho quando o mês selecionado ainda não existir.
+- [ ] Exibir “Submeter para o Pároco” no cabeçalho do coordenador para calendários em elaboração.
+- [ ] Exibir “Homologar calendário” para Pároco/Administrador, com modal de confirmação e atualização do status após sucesso.
+- [ ] Seguir o [design system](../design/DESIGN.md), com painel lateral de 320 px no desktop e formulário abaixo da grade no celular.
+
+**Critérios de aceite:**
+
+- Coordenador não visualiza o botão de homologação; Pároco/Administrador pode confirmar ou cancelar a homologação.
+- A navegação mensal funciona inclusive na mudança de ano; meses inexistentes podem ser abertos em elaboração.
+- No mock, criar, editar e excluir celebrações preserva os campos e atualiza a grade e os totais; cancelar a exclusão não remove dados.
+- O formulário exige título, data válida no mês selecionado, horário válido, quantidade inteira positiva de servidores e pelo menos uma pastoral.
+- Calendários fora de `RASCUNHO` permitem somente consulta das celebrações.
+- No mock, a submissão muda `RASCUNHO` para `PENDENTE_APROVACAO`; a homologação muda o calendário para `PUBLICADO`.
+- No modo HTTP, operações sem contrato ficam indisponíveis com aviso, sem requisições inventadas ou simulação de sucesso. Essa dependência não impede o aceite do frontend com mock; a integração será validada quando os contratos estiverem disponíveis.
+- A tela funciona no desktop e em celulares de 360–480 px, sem rolagem horizontal da página.
+- Os testes cobrem os fluxos com mock e os contratos HTTP disponíveis; HTTP interceptado não comprova integração com banco real.
+
+**Limites e divisão com outras issues:** A grade e o formulário desta entrega atendem à interface aprovada do protótipo. S2-FE-02 continua responsável por alternância lista/calendário, filtros e contadores de vagas por pastoral. S2-FE-03 continua responsável pelos fluxos específicos de missa manual/esporádica e convocação de última hora, incluindo seleção de membros e mensagem de urgência. A interface aqui não representa a conclusão dessas issues. Geração automática, persistência e autorização no servidor permanecem nas issues de backend. Solicitação/devolução para ajustes não integra este recorte aprovado.
 
 ---
 
@@ -171,7 +180,7 @@
       ```
     - Response (201): `{"id": 150, "titulo": "Missa de Sétimo Dia", "esporadica": true}`
   - `PUT /api/missas/{id}/` e `DELETE /api/missas/{id}/`
-  - `POST /api/missas/{id}/convocar-ultima-hora/` (Exclusivo Pároco)
+  - `POST /api/missas/{id}/convocar-ultima-hora/` (Pároco ou Admin)
     - Request:
       ```json
       {
@@ -198,14 +207,22 @@
 ---
 
 ### Issue #S2-FE-03: [Frontend] Formulário de Missa Manual/Esporádica e Modal de Convocação Rápida de Última Hora
-- **Responsável:** Equipe Frontend
-- **Casos de Uso:** U.C 4.2, U.C 4.3, U.C 4.5, U.C 4.6
-- **Contexto:** Tela/Modal para adicionar uma nova missa avulsa e interface simplificada para o Pároco convocar membros diretamente em missas de última hora.
-- **Checklist de Tarefas:**
-  - [ ] Modal de cadastro de missa: Título, Data/Hora, Quantidade de vagas (Coroinhas/Acólitos), Solenidade (Sim/Não).
-  - [ ] Seletor rápido de membros para convocação direta em missas de última hora (com autocomplete e indicação se o membro já tem número confirmado).
-  - [ ] Campo para mensagem personalizada de urgência.
-  - [ ] Confirmação de exclusão com alerta de impacto.
-- **Critérios de Aceite:**
-  - Formulário valida data no futuro e quantidade positiva de vagas.
-  - Pároco visualiza lista de membros habilitados para seleção múltipla e envio.
+
+- **Casos de Uso:** UC4.2, UC4.3, UC4.5 e UC4.6.
+- **Escopo revisado — decisão do mantenedor em 25/10/2026:** página própria de cadastro, edição e convocação, seguindo a composição do protótipo; exclusão com confirmação. Solenidade e vagas por pastoral substituem categoria e total editável de servidores. A decisão substitui o modal do checklist original.
+- **Permissões:** Pároco ou Administrador, inclusive perfis combinados; Coordenador mantém apenas a consulta de missas.
+- **Fluxo:** cadastro isolado ou seguido de convocação direta; mensagem opcional de urgência; seleção por vagas de Coroinhas/Acólitos, sem exigir disponibilidade prévia. Após falha no envio, preservar cadastro e seleção. Envios são explicitamente simulados no mock.
+- **Proteções:** datas futuras, título obrigatório, vagas inteiras não negativas com total positivo; calendário do mês existente. Bloquear exclusão com escalados ou após realização, horário de escala publicada e mudanças de vagas que exijam notificar escalados; impedir vagas abaixo da ocupação.
+- **Dados:** mock compartilhado entre consulta e formulário, com edições, exclusões e alocações em memória. Gestão de celebrações do calendário permanece independente. HTTP preparado, com capacidades pendentes desabilitadas e sem fallback para mock.
+- **Referência de contrato e limites:** [Missas manuais e convocação](../contracts/missas-manuais.md), incluindo divergência do teste antigo que proíbe convocação por Admin e dependências futuras de backend.
+
+**Critérios de aceite frontend:**
+
+- Validar campos obrigatórios, data/hora futura e vagas por pastoral.
+- Pároco e Admin criam, editam, excluem quando permitido e convocam com feedback individual no mock explícito.
+- Cadastro bem-sucedido não é repetido quando a convocação falha; não repetir automaticamente envios com resultado incerto.
+- Exibir missas esporádicas na consulta e atualizar os totais após operações bem-sucedidas.
+- Seguir tokens e composição do protótipo em desktop e celular, com busca, foco, teclado e mensagens acessíveis.
+- No HTTP, informar indisponibilidade das capacidades pendentes sem chamadas inventadas, gravação fictícia ou fallback.
+
+A validação frontend não comprova persistência real, fila, autorização no servidor ou entrega de WhatsApp. Checklists de planejamento não substituem execução dos testes.

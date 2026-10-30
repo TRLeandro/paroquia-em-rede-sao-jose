@@ -1,0 +1,213 @@
+@startuml administrativo
+
+abstract class DefaultEntity <<MappedSuperclass>> {
+    - id: Long
+    - dataCadastro: LocalDateTime
+    - dataAtualizacao: LocalDateTime
+    - version: Long
+}
+
+note bottom of DefaultEntity
+  DefaultEntity será herdada pelas entidades.
+end note
+
+class Pessoa {
+    - nomeCompleto: String
+    - telefone: String
+    - dataNascimento: LocalDate
+    - ativo: boolean
+    - dataConsentimentoLgpd: LocalDateTime
+    - anonimizarEm: LocalDateTime
+    - anonimizado: Boolean
+}
+
+class Usuario {
+    - email: String
+    - senhaHash: String
+    - perfis: Set<Perfil>
+}
+
+class Membro {
+    - statusAprovacao: StatusAprovacao
+}
+
+class Responsavel {
+}
+
+class Pastoral {
+    - nome: String
+}
+
+class TermoLgpd {
+    - dataPublicacao: LocalDateTime
+    - arquivo: String
+}
+
+note bottom of TermoLgpd
+  Termo vigente = maior dataPublicacao já alcançada.
+  Nunca é editado nem apagado depois de publicado.
+  Pessoa tem aceite vigente quando dataConsentimentoLgpd
+  >= dataPublicacao do termo vigente.
+end note
+
+class EscalaMes {
+    - mes: int
+    - ano: int
+    - statusCalendario: StatusCalendario
+    - statusEscala: StatusEscala
+    - inicioColeta: LocalDateTime
+    - fimColeta: LocalDateTime
+}
+
+class Missa {
+    - nome: String
+    - corLiturgica: CorLiturgica
+    - data: LocalDateTime
+    - tipoMissa: TipoMissa
+}
+
+class HorarioSemanal {
+    - diaSemana: DayOfWeek
+    - hora: LocalTime
+    - nome: String
+    - corLiturgica: CorLiturgica
+    - tipoMissa: TipoMissa
+}
+
+note bottom of HorarioSemanal
+  Grade fixa da paróquia. "Gerar missas do mês"
+  cria uma Missa por ocorrência no mês, copiando
+  nome, cor, tipo e as vagas por pastoral.
+end note
+
+class VagasPastoral {
+    - vagas: int
+}
+
+note bottom of VagasPastoral
+  Vagas da pastoral naquela missa ou horário.
+  Ao criar, vem preenchido com
+  ConfiguracaoTipoMissa.quantidadeMembrosSugerida.
+end note
+
+class Disponibilidade {
+    - dataResposta: LocalDateTime
+}
+
+class Escalacao {
+    - dataEscalacao: LocalDateTime
+    - lembreteEnviadoEm: LocalDateTime
+    - convocacaoDireta: Boolean
+}
+
+class ConfiguracaoTipoMissa {
+    - tipoMissa: TipoMissa
+    - quantidadeMembrosSugerida: int
+}
+
+enum StatusEscala {
+    RASCUNHO
+    EM_COLETA
+    EM_MONTAGEM
+    AGUARDANDO_PAROCO
+    PUBLICADA
+    CANCELADA
+}
+
+enum TipoMissa {
+    DOMINICAL
+    COMUM
+    SOLENE
+}
+
+enum Perfil {
+    ADMINISTRADOR
+    PAROCO
+    COORDENADOR
+}
+
+enum StatusAprovacao {
+    PENDENTE
+    APROVADO
+    RECUSADO
+}
+
+enum CorLiturgica {
+    VERDE
+    BRANCO
+    VERMELHO
+    ROXO
+    ROSA
+}
+
+enum StatusCalendario {
+    EM_ELABORACAO
+    AGUARDANDO_PAROCO
+    HOMOLOGADO
+    CANCELADO
+}
+
+' =========================
+' HERANÇA
+' =========================
+
+Pessoa <|-- Membro
+Pessoa <|-- Responsavel
+
+' =========================
+' USUARIO
+' =========================
+
+Pessoa "1" -- "0..1" Usuario : possui
+Usuario "0..*" -- "0..1" Pastoral : coordena
+
+' =========================
+' PASTORAL
+' =========================
+
+Pastoral "1" <-- "*" Membro
+Pastoral "1" -- "0..*" ConfiguracaoTipoMissa
+Missa "0..*" -- "0..*" Pastoral : participa
+(Missa, Pastoral) .. VagasPastoral
+
+' =========================
+' HORÁRIOS SEMANAIS
+' =========================
+
+HorarioSemanal "0..*" -- "0..*" Pastoral : participa
+(HorarioSemanal, Pastoral) .. VagasPastoral
+
+' =========================
+' RESPONSÁVEL
+' =========================
+
+Responsavel "0..1" <-- "0..*" Membro
+
+' =========================
+' ESCALA
+' =========================
+
+EscalaMes "1" -- "0..*" Missa
+
+' =========================
+' DISPONIBILIDADE
+' =========================
+
+Membro "1" <-- "*" Disponibilidade
+Missa "1" <-- "*" Disponibilidade
+
+note right of Disponibilidade
+  Missa de última hora: não há coleta. O membro é
+  convocado direto (Escalacao) e a confirmação de
+  ciência é registrada como Disponibilidade nessa
+  missa (dataResposta = momento da confirmação).
+end note
+
+' =========================
+' ESCALAÇÃO
+' =========================
+
+Membro "1" <-- "*" Escalacao
+Missa "1" <-- "*" Escalacao
+
+@enduml

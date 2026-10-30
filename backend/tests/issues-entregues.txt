@@ -1,0 +1,32 @@
+# Issues de backend já entregues — o CI roda os testes destas etiquetas e BLOQUEIA o merge se falharem.
+# Ao abrir o PR de uma issue, acrescente a etiqueta dela aqui (uma por linha, em minúsculas).
+# As que ainda não estão aqui também rodam no CI, mas só como informação (não bloqueiam).
+#
+# s1-be-01
+# s1-be-02
+# s1-be-03
+# s1-be-04
+# s2-be-01
+# s2-be-02
+# s2-be-03
+# s3-be-01
+# s3-be-02
+# s3-be-03
+# s4-be-01
+# s4-be-02
+# s4-be-03
+
+s1-be-01
+s1-be-02
+s1-be-03
+s1-be-04
+s2-be-01
+s2-be-02
+s2-be-03
+s3-be-01
+s3-be-02
+s3-be-03
+s4-be-01
+s4-be-02
+s4-be-03
+mvp-backend

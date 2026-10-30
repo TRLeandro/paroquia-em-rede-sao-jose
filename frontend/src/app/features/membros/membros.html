@@ -1,0 +1,217 @@
+<div data-screen-label="Gestão de Membros" class="membros-container">
+  <div class="page-hd">
+    <div>
+      <h1 class="h1">Membros</h1>
+    </div>
+    <div class="hd-actions" style="display: flex; gap: 8px; align-items: center">
+      @if (podeGerirPerfis()) {
+        <button type="button" class="btn btn-secondary" (click)="perfisAberto.set(true)">
+          <span class="ic i-shield"></span>Perfis de acesso
+        </button>
+      }
+      @if (authService.canEditar()) {
+        <a routerLink="/membros/novo" class="btn btn-primary"
+          ><span class="ic i-user-plus"></span>Cadastrar membro</a
+        >
+      }
+    </div>
+  </div>
+
+  @if (authService.visaoGlobal()) {
+    <div class="pfilter">
+      <div class="esc-tools">
+        <div class="esc-dd">
+          <button
+            type="button"
+            class="btn btn-secondary esc-past-btn"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="pastoralMenu()"
+            (click)="pastoralMenu.set(!pastoralMenu())"
+          >
+            <span class="ic sm i-users"></span><span class="lbl-k">Pastoral:</span
+            ><span class="esc-v">{{ pastoralAtualNome() }}</span
+            ><span class="ic sm i-chevron-down"></span>
+          </button>
+          @if (pastoralMenu()) {
+            <div class="esc-menu-bd" (click)="pastoralMenu.set(false)"></div>
+            <div class="menu esc-menu" role="menu">
+              <button
+                type="button"
+                role="menuitemradio"
+                class="menu-i"
+                [class.on]="selectedPastoralId() === null"
+                [attr.aria-checked]="selectedPastoralId() === null"
+                (click)="selecionarPastoral(null); pastoralMenu.set(false)"
+              >
+                Todas<span class="num xs">{{ todosMembros().length }}</span>
+              </button>
+              @for (pastoral of pastoraisVisiveis(); track pastoral.id) {
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  class="menu-i"
+                  [class.on]="selectedPastoralId() === pastoral.id"
+                  [attr.aria-checked]="selectedPastoralId() === pastoral.id"
+                  (click)="selecionarPastoral(pastoral.id); pastoralMenu.set(false)"
+                >
+                  {{ pastoral.nome }}<span class="num xs">{{ contarPastoral(pastoral.nome) }}</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (erro()) {
+    <div role="alert" class="note n-red" style="margin-bottom: 16px; align-items: center">
+      <span class="ic i-alert"></span>
+      <div style="flex: 1">{{ erro() }}</div>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="carregarMembros()">
+        Tentar novamente
+      </button>
+    </div>
+  }
+
+  <div class="panel">
+    <div
+      style="
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--line);
+        flex-wrap: wrap;
+      "
+    >
+      <div class="tabs" role="tablist" aria-label="Filtrar por situação">
+        @for (t of abas(); track t.id) {
+          <button
+            type="button"
+            role="tab"
+            class="tab"
+            [class.on]="abaAtual() === t.id"
+            [attr.aria-selected]="abaAtual() === t.id"
+            (click)="filtrarAba(t.id)"
+          >
+            {{ t.label }}
+            <span
+              class="count num"
+              [style.background]="t.id === 'PENDENTES' ? 'var(--gold-50)' : null"
+              [style.color]="t.id === 'PENDENTES' ? 'var(--gold-ink)' : null"
+              >{{ t.n }}</span
+            >
+          </button>
+        }
+      </div>
+      <div class="search" style="margin-left: auto; width: 260px">
+        <span class="ic i-search"></span
+        ><input
+          class="input"
+          placeholder="Buscar por nome"
+          aria-label="Buscar membros por nome"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="onSearchInput($event)"
+        />
+      </div>
+    </div>
+    @if (isLoading()) {
+      <div class="list-empty" role="status">Carregando membros…</div>
+    } @else {
+      <div class="tbl" role="table" aria-label="Lista de membros">
+        <div class="tr th" role="row" style="grid-template-columns: var(--cols-membros)">
+          <div role="columnheader">Membro</div>
+          <div role="columnheader">Idade</div>
+          <div role="columnheader">Pastoral</div>
+          <div role="columnheader">Tempo de serviço</div>
+          <div role="columnheader">Situação</div>
+        </div>
+        @for (membro of membrosPagina(); track membro.id) {
+          <div
+            class="tr tr-membro clicavel"
+            role="row"
+            [class.muted]="!membro.ativo"
+            style="grid-template-columns: var(--cols-membros)"
+          >
+            <div class="who" role="cell">
+              <div class="avatar" [class.gold]="membro.status_aprovacao === 'PENDENTE'">
+                {{ obterIniciais(membro.nome) }}
+              </div>
+              <div style="min-width: 0">
+                <a
+                  class="who-n link-membro"
+                  [routerLink]="['/membros', membro.id]"
+                  [attr.aria-label]="'Ver perfil de ' + membro.nome"
+                  >{{ membro.nome }}</a
+                >
+                <div class="who-s mono">{{ codigo(membro) }}</div>
+              </div>
+            </div>
+            <div class="num" role="cell">
+              {{ membro.idade !== null ? membro.idade + ' anos' : 'Não informada' }}
+            </div>
+            <div role="cell">{{ membro.pastoral }}</div>
+            <div role="cell">{{ tempoServico(membro) }}</div>
+            <div role="cell">
+              @if (membro.status_aprovacao === 'PENDENTE') {
+                @if (authService.visaoGlobal()) {
+                  <a class="btn btn-gold btn-sm acima-link" routerLink="/homologacao"
+                    ><span class="ic sm i-clock"></span>Homologar</a
+                  >
+                } @else {
+                  <span class="badge b-gold"><span class="dot"></span>Pendente</span>
+                }
+              } @else if (membro.status_aprovacao === 'RECUSADO') {
+                <span class="badge b-red"><span class="dot"></span>Recusado</span>
+              } @else if (!membro.ativo) {
+                <span class="badge b-muted"><span class="dot"></span>Inativo</span>
+              } @else {
+                <span class="badge b-green"><span class="dot"></span>Ativo</span>
+              }
+            </div>
+          </div>
+        } @empty {
+          <div class="list-empty">
+            Nenhum membro encontrado.
+            @if (searchQuery() || abaAtual() !== 'TODOS') {
+              <button type="button" class="btn btn-ghost btn-sm" (click)="limparFiltros()">
+                Limpar filtros
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+    <div class="panel-ft">
+      <div class="small">
+        Mostrando <b class="num" style="color: var(--ink)">{{ membrosPagina().length }}</b> de
+        <span class="num">{{ totalFiltradoCount() }}</span>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          [disabled]="pagina() === 0"
+          (click)="pagina.set(pagina() - 1)"
+        >
+          Anterior
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          [disabled]="(pagina() + 1) * porPagina >= totalFiltradoCount()"
+          (click)="pagina.set(pagina() + 1)"
+        >
+          Próxima
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<app-membro-dialogos [acoes]="this" />
+
+@if (perfisAberto()) {
+  <app-perfis (fechar)="fecharPerfis()" />
+}

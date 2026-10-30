@@ -25,12 +25,82 @@ Atualmente, a elaboração da escala mensal consome cerca de 24 horas de esforç
 
 ## 🛠 Tecnologias e Arquitetura
 
-- **Frontend:** Angular 17+ (TypeScript, TailwindCSS), com foco em Mobile-First.
+- **Frontend:** Angular 22 (Standalone, Zoneless, Vitest), Angular Material M3 (tema personalizado com as cores do Santuário: Azul-Marinho `#102F5D`, Dourado `#FDC204`, Verde `#057D36`), TailwindCSS v4, com foco Mobile-First.
 - **Backend:** Python com Django REST Framework.
 - **Banco de Dados:** PostgreSQL 16+.
 - **Fila e Background Jobs:** Celery & Redis 7+ para tarefas assíncronas (geração de escalas e disparos de mensagens).
 - **Integração Externa:** Gateway WhatsApp (Evolution API / Baileys).
 - **Hospedagem:** Preparado para servidores Linux (Oracle Cloud Free Tier / VPS em Docker).
+
+### 💻 Executando o Frontend Localmente
+
+O frontend está localizado no diretório `/frontend`.
+
+```bash
+# 1. Acesse o diretório do frontend
+cd frontend
+
+# 2. Instale as dependências (caso ainda não tenham sido instaladas)
+npm install
+
+# 3. Inicie o servidor de desenvolvimento (com proxy configurado para http://localhost:8000)
+npm start
+# ou: npx ng serve
+```
+A aplicação estará disponível em `http://localhost:4200/`.
+
+#### Testes Unitários
+```bash
+npm test -- --watch=false
+# ou: npx ng test --watch=false
+```
+
+#### Build de Produção
+```bash
+npm run build
+```
+
+
+### 🐍 Executando o Backend Localmente
+
+O backend está localizado no diretório `/backend` (Python 3.12, Django REST Framework e PostgreSQL 16 via Docker).
+
+```bash
+# 1. Acesse o diretório do backend
+cd backend
+
+# 2. Crie o arquivo de ambiente a partir do exemplo
+cp .env.example .env          # no Windows: copy .env.example .env
+
+# 3. Suba o PostgreSQL 16
+docker compose up -d
+
+# 4. Crie o ambiente virtual e instale as dependências
+python -m venv .venv
+.venv\Scripts\activate         # no Linux/macOS: source .venv/bin/activate
+pip install -r requirements-dev.txt
+
+# 5. Aplique as migrations e inicie o servidor
+python manage.py migrate
+python manage.py runserver
+```
+A API estará disponível em `http://localhost:8000/` e a documentação Swagger em `http://localhost:8000/api/docs/`.
+
+#### Testes
+```bash
+python manage.py test tests --tag=s1-be-01     # testes de uma issue
+python manage.py test tests                    # suíte inteira
+```
+Mais detalhes em [`backend/tests/README.md`](backend/tests/README.md).
+
+## Contribuição, revisão e segurança
+
+As orientações para agentes e revisores estão em [`AGENTS.md`](AGENTS.md), com
+regras específicas em [`backend/AGENTS.md`](backend/AGENTS.md) e
+[`frontend/AGENTS.md`](frontend/AGENTS.md). Consulte
+[`docs/codex-review.md`](docs/codex-review.md) para configurar e usar a revisão
+de PRs do Codex e [`SECURITY.md`](SECURITY.md) para reporte de vulnerabilidades
+e contexto de segurança.
 
 ## 📅 Status do Projeto e Sprints
 O projeto está sendo desenvolvido como requisito prático da disciplina de **Projeto Integrador** no curso de Sistemas de Informação da **UNITINS — Universidade Estadual do Tocantins** (segundo semestre letivo de 2026).

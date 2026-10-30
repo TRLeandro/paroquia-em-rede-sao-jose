@@ -1,0 +1,36 @@
+.crumb a {
+  text-decoration: none;
+}
+.homolog-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.pdf-ic {
+  width: 36px;
+  height: 46px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--red);
+  font-size: 11px;
+  font-weight: 700;
+  flex: 0 0 36px;
+}
+.empty-state-card {
+  max-width: 460px;
+  margin: 72px auto;
+  text-align: center;
+}
+@media (max-width: 1000px) {
+  .homolog-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .homolog-layout aside {
+    position: static !important;
+  }
+}

@@ -1,0 +1,183 @@
+"""Aceite do termo de consentimento LGPD.
+
+Membro (ou o responsável, se menor) aceita pelo link enviado no WhatsApp.
+Pároco e Coordenador aceitam no primeiro acesso. O Administrador é isento.
+Sem aceite, o membro não entra em coleta, escala nem convocação.
+"""
+from django.conf import settings
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import Membro, Perfil, Pessoa, StatusAprovacao
+from .permissions import IsAdmin, IsAdminOrCoordenadorOfPastoral, IsPadreOrAdmin
+from .services.anonimizacao import anonimizar
+from .services.magic_link import TokenInvalido, ler_token
+from .utils import calcular_idade
+
+TERMO_URL = "/termos/termo-lgpd-v2.pdf"
+
+
+def precisa_aceitar(usuario):
+    return Perfil.ADMINISTRADOR not in usuario.perfis and usuario.pessoa.data_consentimento_lgpd is None
+
+
+def registrar_aceite(pessoa):
+    agora = timezone.now()
+    Pessoa.objects.filter(pk=pessoa.pk).update(data_consentimento_lgpd=agora)
+    return agora
+
+
+def agendar_link(membro):
+    """Envia o link de aceite após o commit, se o membro estiver apto a recebê-lo."""
+    if membro.ativo and membro.status_aprovacao == StatusAprovacao.APROVADO and not membro.data_consentimento_lgpd:
+        from . import tasks
+        transaction.on_commit(lambda: tasks.enviar_link_lgpd.delay(membro.pk))
+
+
+class AceiteSerializer(serializers.Serializer):
+    aceito = serializers.BooleanField()
+
+    def validate_aceito(self, valor):
+        if not valor:
+            raise ValidationError("Marque a caixa de aceite para continuar.")
+        return valor
+
+
+class LgpdPublicaView(APIView):
+    """GET/POST /api/publico/lgpd/<token>/"""
+
+    throttle_scope = "publico"
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def membro(self, token):
+        try:
+            dados = ler_token(token, "lgpd")
+            membro = Membro.objects.select_related("responsavel").filter(
+                pk=dados["membro"], ativo=True, status_aprovacao=StatusAprovacao.APROVADO).first()
+        except (TokenInvalido, KeyError, TypeError, ValueError):
+            membro = None
+        if not membro:
+            raise NotFound({"detail": "Link inválido.", "code": "link_invalido"})
+        return membro
+
+    def resposta(self, m):
+        menor = calcular_idade(m.data_nascimento) < 18
+        return Response({
+            "membro_nome": m.nome_completo,
+            "menor": menor,
+            "responsavel_nome": m.responsavel.nome_completo if menor and m.responsavel else None,
+            "aceito_em": m.data_consentimento_lgpd,
+            "termo_url": TERMO_URL,
+        })
+
+    @extend_schema(responses={200: inline_serializer("LgpdPublico", {"membro_nome": serializers.CharField()})})
+    def get(self, request, token):
+        return self.resposta(self.membro(token))
+
+    @extend_schema(request=AceiteSerializer)
+    @transaction.atomic
+    def post(self, request, token):
+        m = self.membro(token)
+        AceiteSerializer(data=request.data).is_valid(raise_exception=True)
+        if not m.data_consentimento_lgpd:
+            m.data_consentimento_lgpd = registrar_aceite(m)
+            if m.responsavel_id and calcular_idade(m.data_nascimento) < 18:
+                registrar_aceite(m.responsavel)
+        return self.resposta(m)
+
+
+class AceiteUsuarioView(APIView):
+    """POST /api/auth/aceitar-lgpd/: aceite do Pároco e do Coordenador no primeiro acesso."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(request=AceiteSerializer)
+    def post(self, request):
+        AceiteSerializer(data=request.data).is_valid(raise_exception=True)
+        pessoa = request.user.pessoa
+        if not pessoa.data_consentimento_lgpd:
+            pessoa.data_consentimento_lgpd = registrar_aceite(pessoa)
+        return Response({"aceito_em": pessoa.data_consentimento_lgpd, "termo_url": TERMO_URL})
+
+
+class ReenviarLinkLgpdView(APIView):
+    """POST /api/membros/<pk>/reenviar-lgpd/: reenvia o link de aceite pelo WhatsApp."""
+
+    permission_classes = [IsAdminOrCoordenadorOfPastoral]
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request, pk):
+        membro = get_object_or_404(Membro, pk=pk)
+        self.check_object_permissions(request, membro)
+        if membro.data_consentimento_lgpd:
+            raise ValidationError({"detail": "Este membro já aceitou o termo."})
+        if not (membro.ativo and membro.status_aprovacao == StatusAprovacao.APROVADO):
+            raise ValidationError({"detail": "Somente membros aprovados e ativos recebem o link."})
+        agendar_link(membro)
+        return Response({"status": "agendado"})
+
+
+def link_publico(token):
+    return f"{settings.FRONTEND_URL.rstrip('/')}/l/{token}"
+
+
+class ReativarMembroView(APIView):
+    """PATCH /api/membros/<pk>/reativar/: desfaz a desativação ou cancela o desligamento agendado."""
+
+    permission_classes = [IsPadreOrAdmin]
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    def patch(self, request, pk):
+        membro = get_object_or_404(Membro, pk=pk)
+        if membro.anonimizado:
+            raise ValidationError({"detail": "Os dados deste membro já foram anonimizados; não é possível reativar."})
+        if membro.ativo:
+            raise ValidationError({"detail": "Este membro já está ativo."})
+        membro.ativo = True
+        membro.anonimizar_em = None
+        membro.save(update_fields=["ativo", "anonimizar_em", "data_atualizacao"])
+        return Response({"id": membro.pk, "ativo": True, "anonimizar_em": None})
+
+
+class RevogarConsentimentoView(APIView):
+    """POST /api/membros/<pk>/revogar-consentimento/ {confirmacao: <nome completo>}.
+
+    Só o Administrador, a pedido do titular pela secretaria. Anonimiza na hora.
+    """
+
+    permission_classes = [IsAdmin]
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request, pk):
+        membro = get_object_or_404(Membro, pk=pk)
+        if membro.anonimizado:
+            raise ValidationError({"detail": "Este membro já foi anonimizado."})
+        confirmacao = str((request.data or {}).get("confirmacao", "")).strip().casefold()
+        if confirmacao != membro.nome_completo.strip().casefold():
+            raise ValidationError({"detail": "Digite o nome completo do membro para confirmar."})
+        membro = anonimizar(membro)
+        return Response({"id": membro.pk, "ativo": False, "anonimizado": True, "nome": membro.nome_completo})
+
+
+class HealthView(APIView):
+    """GET /api/health/: usado pelo Docker e pelo Caddy para saber se a API está de pé."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        from django.db import connection
+        with connection.cursor() as c:
+            c.execute("SELECT 1")
+        return Response({"status": "ok"})

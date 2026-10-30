@@ -1,0 +1,8 @@
+# Regras do lint (ruff) usadas no CI.
+line-length = 140
+target-version = "py312"
+# Migrations são geradas pelo Django: não passam pelo lint.
+extend-exclude = ["*/migrations/*"]
+
+[lint]
+select = ["E", "F", "I", "W"]

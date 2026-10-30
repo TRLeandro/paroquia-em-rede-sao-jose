@@ -140,13 +140,13 @@ Telas de autenticação, armazenamento seguro de token JWT no navegador, interce
 - [ ] Criar `AuthService` com métodos `login()`, `refreshToken()`, `logout()`, `currentUser$`.
 - [ ] Criar mock inicial no `AuthService` para login imediato antes da API estar pronta.
 - [ ] Criar `jwtInterceptor` para anexar o token `Bearer` e tratar erros 401.
-- [ ] Criar `authGuard` e `roleGuard` para restringir rotas do Pároco versus Coordenador.
+- [ ] Criar `authGuard` e `roleGuard` para restringir rotas do Pároco/Admin versus Coordenador.
 - [ ] Desenvolver tela de Login responsiva e tela de recuperação de senha.
-- [ ] Modal/Ação na gestão de usuários para o Pároco alterar o perfil de um usuário.
+- [ ] Modal/Ação na gestão de usuários para o Pároco ou o Admin alterar o perfil de um usuário.
 
 ### Critérios de Aceite
 - Usuário não autenticado é redirecionado para `/login`.
-- Coordenador não visualiza botões exclusivos do Pároco.
+- Coordenador não visualiza ações exclusivas do Pároco e do Admin (o menu Perfis de acesso não aparece para ele).
 - Estado de login persiste no reload da página (localStorage)."""
     },
     {
@@ -157,23 +157,23 @@ Telas de autenticação, armazenamento seguro de token JWT no navegador, interce
 RF 1: U.C 1.1 (Cadastrar), U.C 1.2 (Aprovar), U.C 1.3 (Editar), U.C 1.5 (Desativar)
 
 ### Contexto
-Gestão de voluntários das pastorais (Coroinhas e Acólitos). Membros menores de 18 anos exigem nome, telefone do responsável legal e consentimento formal LGPD. Novos membros iniciam como `PENDENTE` e só podem ser escalados após homologação pelo Pároco.
+Gestão de voluntários das pastorais (Coroinhas e Acólitos). Membros maiores de 18 anos exigem o próprio telefone; menores exigem um responsável legal (nome, telefone e data de nascimento), e o telefone do membro passa a ser opcional. O cadastro não trata de LGPD: `data_consentimento_lgpd` nasce vazia e é preenchida quando o próprio membro (ou o responsável) aceita o termo no Magic Link (#S4-BE-04). Novos membros iniciam com `status_aprovacao` `PENDENTE` e só podem ser escalados após homologação pelo Pároco. Ativo/desativado é o campo `ativo` de `Pessoa`.
 
 ### Contrato de API
 - `POST /api/membros/` (Cadastro pelo coordenador)
 - `GET /api/membros/{id}/` e `PUT /api/membros/{id}/`
-- `PATCH /api/membros/{id}/homologar/` (Exclusivo Pároco: APROVAR ou REPROVAR)
-- `PATCH /api/membros/{id}/desativar/` (Coordenador ou Pároco com motivo)
+- `PATCH /api/membros/{id}/homologar/` (Pároco ou Admin: `{"acao": "APROVAR" | "RECUSAR"}`)
+- `PATCH /api/membros/{id}/desativar/` (Pároco ou Admin, sem corpo: `ativo = false`)
 
 ### Checklist de Tarefas
-- [ ] Implementar modelos `Pessoa`, `Membro` e `ResponsavelLegal`.
-- [ ] Validação no Serializer: se menor de idade, dados do responsável e `consentimento_lgpd=True` são obrigatórios.
-- [ ] Máquina de status: `PENDENTE`, `ATIVO`, `INATIVO`, `REJEITADO`.
+- [ ] Implementar modelos `Pessoa`, `Membro` e `Responsavel` (os dois herdam de `Pessoa`), conforme o diagrama de classes.
+- [ ] Validação no Serializer: maior de 18 anos exige o telefone do membro; menor exige os dados do responsável (com telefone), e o telefone do membro é opcional.
+- [ ] `status_aprovacao`: `PENDENTE`, `APROVADO`, `RECUSADO`.
 - [ ] Endpoint de homologação pastoral protegido por `IsPadreOrAdmin`.
 - [ ] Testes automatizados validando bloqueios de segurança e permissões.
 
 ### Critérios de Aceite
-- Membro recém-cadastrado entra com status `PENDENTE`.
+- Membro recém-cadastrado entra com `status_aprovacao` `PENDENTE`.
 - Tentativa de aprovação por coordenador retorna 403.
 - Menor cadastrado sem dados do responsável retorna 400 Bad Request."""
     },
@@ -185,17 +185,16 @@ Gestão de voluntários das pastorais (Coroinhas e Acólitos). Membros menores d
 RF 1: U.C 1.1, U.C 1.2, U.C 1.3, U.C 1.5
 
 ### Contexto
-Formulário dinâmico de cadastro de voluntário. Ao informar data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal com aceite explícito do termo LGPD. Aba do Pároco para aprovação com 1 clique.
+Formulário dinâmico de cadastro de voluntário. Ao informar data de nascimento que caracterize menor de idade, exibe condicionalmente a seção do Responsável Legal e torna o telefone do membro opcional (para adulto, é obrigatório). O formulário não tem nada de LGPD: o próprio membro aceita o termo no Magic Link (#S4-FE-04). Aba do Pároco para aprovação com 1 clique.
 
 ### Checklist de Tarefas
 - [ ] Criar `MembroService` com métodos CRUD e homologação (com mock).
 - [ ] Formulário reativo com cálculo de maioridade pela data de nascimento.
 - [ ] Máscara para telefones (WhatsApp).
-- [ ] Checkbox de consentimento LGPD com modal do termo.
-- [ ] Fila de "Pendentes de Homologação" para o Pároco com botões "Aprovar" e "Recusar".
+- [ ] Fila de "Pendentes de Homologação" para o Pároco e o Admin com botões "Aprovar" e "Recusar".
 
 ### Critérios de Aceite
-- Menor de idade obriga o preenchimento do responsável e o termo LGPD.
+- Menor de idade obriga o preenchimento do responsável; adulto obriga o telefone do membro.
 - Botão de envio desabilitado se dados do menor estiverem incompletos.
 - Pároco aprova membro com atualização visual imediata."""
     },
@@ -210,11 +209,11 @@ RF 1: U.C 1.4 (Visualizar Usuários por Pastoral), U.C 1.6 (Enviar Aviso a Membr
 Listagem de membros com separação por pastoral (Coroinhas / Acólitos) e visibilidade restrita (o coordenador só enxerga membros da sua pastoral; o pároco enxerga todas). Disparo de aviso individual via WhatsApp ao membro ou responsável (se menor).
 
 ### Contrato de API
-- `GET /api/membros/?pastoral_id=1&status=ATIVO&search=Maria`
+- `GET /api/membros/?pastoral_id=1&status_aprovacao=APROVADO&ativo=true&search=Maria`
 - `POST /api/membros/{id}/enviar-aviso/` (Body: `{"mensagem": "..."}`)
 
 ### Checklist de Tarefas
-- [ ] Implementar `MembroViewSet` com filtros por pastoral, status e busca por nome.
+- [ ] Implementar `MembroViewSet` com filtros por pastoral, `status_aprovacao`, `ativo` e busca por nome.
 - [ ] Cálculo dinâmico da idade na serialização.
 - [ ] Isolamento no queryset: coordenador só acessa membros da sua pastoral.
 - [ ] Action `enviar-aviso`: se for menor, direciona ao telefone do responsável.
@@ -235,7 +234,7 @@ Tabela moderna com abas por pastoral (Coroinhas / Acólitos), badges de status, 
 
 ### Checklist de Tarefas
 - [ ] Abas para alternar entre "Coroinhas" e "Acólitos".
-- [ ] Barra de busca rápida por nome e filtros de status.
+- [ ] Barra de busca rápida por nome e filtros de aprovação (Pendentes, Aprovados, Recusados) e situação (Ativos, Inativos).
 - [ ] Colunas: Nome, Idade, Contato, Status e Ações Rápidas.
 - [ ] Modal de Envio de Aviso individual com contagem de caracteres.
 - [ ] Visualização em cards responsivos para smartphones.
@@ -259,18 +258,18 @@ Ciclo do Calendário de Celebrações do mês. O Coordenador propõe a grade do 
 ### Contrato de API
 - `POST /api/calendarios/` (Body: `{"ano": 2026, "mes": 11, "descricao": "..."}`)
 - `GET /api/calendarios/?ano=2026`
-- `PUT /api/calendarios/{id}/` e `DELETE /api/calendarios/{id}/` (Exclusivo Pároco)
-- `PATCH /api/calendarios/{id}/homologar/` (Exclusivo Pároco)
+- `PUT /api/calendarios/{id}/` e `DELETE /api/calendarios/{id}/` (Pároco ou Admin)
+- `PATCH /api/calendarios/{id}/homologar/` (Pároco ou Admin)
 
 ### Checklist de Tarefas
 - [ ] Implementar modelo `CalendarioLiturgico` com unicidade em `(ano, mes)`.
 - [ ] Máquina de status: `RASCUNHO`, `PENDENTE_APROVACAO`, `PUBLICADO`, `CANCELADO`.
-- [ ] Restrições RBAC: homologação e exclusão exclusivas do Pároco.
+- [ ] Restrições RBAC: homologação e exclusão exclusivas do Pároco e do Admin.
 - [ ] Testes de validação de datas e integridade.
 
 ### Critérios de Aceite
 - Não permite duplicar calendário para o mesmo mês/ano.
-- Apenas o Pároco homologa e publica o calendário oficial."""
+- Apenas o Pároco ou o Admin homologa e publica o calendário oficial."""
     },
     {
         "sprint_index": 1,
@@ -287,11 +286,11 @@ Visualização dos calendários litúrgicos mensais com badges de status, fluxo 
 - [ ] Listagem de calendários com cards anuais/mensais.
 - [ ] Formulário de abertura de novo mês.
 - [ ] Ação para Coordenador: "Submeter para o Pároco".
-- [ ] Ação para o Pároco: "Homologar Calendário Oficial".
+- [ ] Ação para o Pároco e o Admin: "Homologar Calendário Oficial".
 
 ### Critérios de Aceite
 - Coordenador não visualiza botão de homologação.
-- Pároco consegue aprovar com modal de confirmação."""
+- Pároco ou Admin consegue aprovar com modal de confirmação."""
     },
     {
         "sprint_index": 1,
@@ -351,7 +350,7 @@ Criação de missas avulsas/esporádicas (casamentos, sétimo dia, solenidades f
 ### Contrato de API
 - `POST /api/missas/` (Com flag `esporadica: true`)
 - `PUT /api/missas/{id}/` e `DELETE /api/missas/{id}/`
-- `POST /api/missas/{id}/convocar-ultima-hora/` (Exclusivo Pároco)
+- `POST /api/missas/{id}/convocar-ultima-hora/` (Pároco ou Admin)
 
 ### Checklist de Tarefas
 - [ ] Suporte a missas esporádicas no modelo `Missa`.
@@ -371,7 +370,7 @@ Criação de missas avulsas/esporádicas (casamentos, sétimo dia, solenidades f
 RF 4: U.C 4.2, U.C 4.3, U.C 4.5, U.C 4.6
 
 ### Contexto
-Modal/Formulário para adicionar missa fora da grade e interface para o Pároco selecionar e convocar rapidamente membros em celebrações urgentes.
+Modal/Formulário para adicionar missa fora da grade e interface para o Pároco ou o Admin selecionar e convocar rapidamente membros em celebrações urgentes.
 
 ### Checklist de Tarefas
 - [ ] Modal de criação de missa manual.
@@ -381,7 +380,7 @@ Modal/Formulário para adicionar missa fora da grade e interface para o Pároco 
 
 ### Critérios de Aceite
 - Validação de campos obrigatórios e datas futuras.
-- Pároco envia convocações de última hora com feedback imediato."""
+- Pároco ou Admin envia convocações de última hora com feedback imediato."""
     },
 
     # ------------------ SPRINT 3 ------------------
@@ -490,7 +489,7 @@ Motor de alocação automática ao fim da coleta de disponibilidades. Ordena dis
 - `POST /api/escalas/` (Criação do rascunho)
 - `POST /api/escalas/{id}/gerar-previa/` (Execução do algoritmo)
 - `PATCH /api/escalas/{id}/submeter/` (Envio ao Pároco)
-- `PATCH /api/escalas/{id}/homologar/` (Exclusivo Pároco: PUBLICAR)
+- `PATCH /api/escalas/{id}/homologar/` (Pároco ou Admin: PUBLICAR)
 
 ### Checklist de Tarefas
 - [ ] Implementar modelo `EscalaMes` com ciclo de status.
@@ -501,7 +500,7 @@ Motor de alocação automática ao fim da coleta de disponibilidades. Ordena dis
 ### Critérios de Aceite
 - Membros com menos escalas têm prioridade na alocação.
 - Desempate FIFO prioriza quem respondeu antes no WhatsApp.
-- Escala só é publicada após homologação do Pároco."""
+- Escala só é publicada após homologação do Pároco ou do Admin."""
     },
     {
         "sprint_index": 2,
@@ -518,7 +517,7 @@ Visualizador completo da escala mensal. Coordenador revisa o resultado do algori
 - [ ] Visualizador de escala mensal em formato de tabela e cartões.
 - [ ] Destaque para celebrações com vagas não preenchidas.
 - [ ] Botão do Coordenador: "Submeter para Homologação".
-- [ ] Botão do Pároco: "Homologar e Publicar Escala Oficial".
+- [ ] Botão do Pároco e do Admin: "Homologar e Publicar Escala Oficial".
 
 ### Critérios de Aceite
 - Coordenador não publica diretamente.
@@ -588,7 +587,7 @@ Métricas de gestão para o Pároco e Coordenadores: total de voluntários por p
 ### Checklist de Tarefas
 - [ ] Queries de agregação no Django para cálculo de rankings e lacunas.
 - [ ] Endpoint de exportação de PDF formatado para folha A4.
-- [ ] Permissões de relatório (coordenador vê pastoral própria, pároco vê global).
+- [ ] Permissões de relatório (coordenador vê pastoral própria, pároco e admin veem global).
 - [ ] Testes de cálculo e performance.
 
 ### Critérios de Aceite
@@ -650,6 +649,77 @@ Polimento geral de interface, validação com voluntários reais em dispositivos
 ### Critérios de Aceite
 - Aplicação fluida, sem erros de console e responsiva em telas móveis.
 - MVP pronto para uso em produção no Santuário."""
+    },
+    {
+        "sprint_index": 3,
+        "title": "Issue #S4-BE-04: [Backend] Termo LGPD Vigente, Aceite pelo Titular, Reaceite e Revogação com Anonimização",
+        "labels": ["backend", "sprint-4", "lgpd", "api"],
+        "body": """### Casos de Uso
+U.C 1.1 (Cadastrar), U.C 1.5 (Desativar), U.C 6.1 (Responder Disponibilidade), RNF 1.3
+
+### Contexto
+Participar de uma pastoral revela convicção religiosa, que é dado pessoal sensível (LGPD, art. 5º, II e art. 11); a base legal é o consentimento específico e destacado do titular (ou do responsável, no caso de menor). O consentimento precisa ser dado pelo próprio titular e o controlador precisa conseguir provar qual texto foi aceito. Para isso, os termos ficam guardados no banco com a data de publicação e a pessoa guarda só a data do seu aceite: o termo que ela aceitou é o que estava vigente nessa data. Quando um termo novo é publicado, todos precisam aceitar de novo e ficam bloqueados até aceitar.
+
+### Modelo (diagrama de classes)
+- Nova entidade `TermoLgpd` (`dataPublicacao`, `arquivo` PDF). Publicada pelo Admin; nunca é editada nem apagada depois de publicada (um termo novo substitui o anterior). O vigente é o de maior `dataPublicacao` já alcançada.
+- `Pessoa.dataConsentimentoLgpd` (já existe). A pessoa tem aceite vigente quando essa data é igual ou posterior à publicação do termo vigente.
+
+### Cadastro (já feito na S1-BE-03)
+o cadastro de membro não tem campo de LGPD; `data_consentimento_lgpd` nasce vazia. O Coordenador não aceita nada pelo membro, só o termo dele mesmo, no login.
+
+### Contrato de API
+- `GET /api/termo-lgpd/vigente/` (público) → `{"id": 2, "data_publicacao": "2026-11-01T00:00:00Z", "url": "/api/termo-lgpd/vigente/arquivo/"}`
+- `GET /api/termo-lgpd/vigente/arquivo/` (público) → PDF do termo vigente
+- Publicação de termo novo: pelo Django Admin (só perfil Administrador), com upload do PDF.
+- Login (`POST /api/auth/login/`): o objeto `user` passa a trazer `precisa_aceitar_termo: true|false`.
+- `POST /api/auth/aceitar-termo/` (usuário logado) → grava a data na `Pessoa` do usuário. Enquanto houver termo pendente, as demais rotas autenticadas respondem 403 com `{"code": "termo_pendente"}`.
+- `GET /api/public/disponibilidade/{token}/` passa a trazer `precisa_aceitar_termo` e o link do termo vigente.
+- `POST /api/public/termo/{token}/aceitar/` → grava a data no membro e, se ele for menor, também no responsável (que aceita pelo menor). Enquanto não aceitar, `POST /api/public/disponibilidade/{token}/` responde 403.
+- `POST /api/membros/{id}/revogar-consentimento/` (Admin, a pedido do titular pelo canal de contato do termo) → desativa e anonimiza o membro.
+
+### Anonimização na revogação
+nome passa a "Membro removido #id", telefone vazio, data de nascimento e data do consentimento apagadas (ou substituídas por valor neutro), `ativo = false`. O responsável é anonimizado também, se não estiver ligado a outro membro. Escalas e disponibilidades passadas continuam no banco, apontando para o registro anonimizado, para não quebrar relatórios.
+
+### Bloqueio
+quem não tem aceite vigente não recebe convocação, não pode ser escalado (nem à força) e não envia disponibilidade.
+
+### Checklist de Tarefas
+- [ ] Criar a entidade `TermoLgpd` com upload do PDF no Django Admin (arquivo no disco da VM, servido só pela rota do termo vigente).
+- [ ] Regra "aceite vigente" reutilizável (ex.: `pessoa_tem_aceite_vigente(pessoa)`).
+- [ ] Aceite e reaceite no login e no Magic Link, com bloqueio enquanto pendente.
+- [ ] Revogação com anonimização, exclusiva do Admin.
+- [ ] Excluir pessoas sem aceite vigente da coleta, da escalação e dos disparos de WhatsApp.
+- [ ] Testes automatizados de cada regra acima.
+
+### Critérios de Aceite
+- Publicar um termo novo faz todas as pessoas voltarem a precisar aceitar, sem mexer em nenhum outro registro.
+- Membro recém-cadastrado só fica com `data_consentimento_lgpd` preenchida depois de aceitar no Magic Link.
+- Para um menor, o aceite no Magic Link grava a data no membro e no responsável.
+- Com termo pendente, o usuário logado recebe 403 `termo_pendente` e o Magic Link não aceita disponibilidade.
+- Após a revogação, nenhum dado pessoal do membro aparece na API, e as escalas passadas continuam íntegras.
+- Dado o aceite de uma pessoa, é possível saber qual PDF ela aceitou."""
+    },
+    {
+        "sprint_index": 3,
+        "title": "Issue #S4-FE-04: [Frontend] Termo de Consentimento LGPD: PDF, Aceite no Magic Link e no Login",
+        "labels": ["frontend", "sprint-4", "lgpd"],
+        "body": """### Casos de Uso
+U.C 1.1 (Cadastrar), U.C 6.1 (Responder Disponibilidade), RNF 1.3
+
+### Contexto
+O termo LGPD é um único PDF, publicado pelo Admin (#S4-BE-04). Ninguém assina nem envia arquivo: o próprio titular aceita, e o sistema guarda a data. Membro e responsável aceitam na página do Magic Link; Coordenador, Pároco e Admin aceitam, cada um por si, num modal logo após o login. O cadastro de membro não tem nada de LGPD. Quando um termo novo é publicado, o aceite é pedido de novo e a pessoa fica bloqueada até aceitar.
+
+### Checklist de Tarefas
+- [ ] Redigir o texto do termo com a paróquia e gerar o PDF. O texto precisa ter: aviso em destaque de que a participação na pastoral revela convicção religiosa (dado sensível); finalidades (escalas e avisos); quem acessa os dados; compartilhamento com o WhatsApp (Meta) e com a hospedagem (Oracle); por quanto tempo os dados ficam guardados; direitos do titular (acesso, correção, eliminação, revogação); canal de contato da paróquia para exercer esses direitos.
+- [ ] Publicar o PDF pelo Django Admin (#S4-BE-04).
+- [ ] Página do Magic Link: antes do formulário de disponibilidade, tela de aceite com o botão "Ler o termo" e checkbox próprio e destacado; para menor, o texto deixa claro que é o responsável quem aceita.
+- [ ] Modal de aceite logo após o login, sem como fechar até aceitar (ou sair).
+- [ ] Botões "Ver termo" do perfil e da homologação abrindo o PDF vigente.
+
+### Critérios de Aceite
+- O titular (ou o responsável) consegue ler o PDF e aceitar pelo celular, no Magic Link.
+- Com termo pendente, o formulário de disponibilidade e o sistema administrativo ficam bloqueados até o aceite.
+- O texto do termo foi aprovado pela paróquia."""
     }
 ]
 

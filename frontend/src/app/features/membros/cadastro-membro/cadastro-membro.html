@@ -1,0 +1,249 @@
+<div class="page-container" data-screen-label="Cadastro de Membro">
+  <div class="crumb">
+    <a routerLink="/membros">Membros</a><span class="ic sm i-chevron-right"></span
+    ><span>{{ modoEdicao ? 'Editar cadastro' : 'Novo cadastro' }}</span>
+  </div>
+  <div class="page-hd">
+    <div>
+      <h1 class="h1">
+        {{ modoEdicao ? 'Editar cadastro de membro' : 'Cadastrar novo membro' }}
+      </h1>
+    </div>
+  </div>
+
+  <div style="max-width: 900px">
+    <div>
+      <!-- Banner de Erros Consolidado -->
+      @if (submetido() && formMembro.invalid) {
+        <div class="note n-red" style="margin-bottom: 16px" role="alert">
+          <span class="ic i-alert"></span>
+          <div>
+            <b
+              >Não foi possível salvar: {{ obterListaErros().length }} campo(s) precisam de
+              atenção.</b
+            >
+            <div class="error-list mt-1">
+              @for (erro of obterListaErros(); track erro) {
+                <div>{{ erro }}</div>
+              }
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (erro()) {
+        <div class="note n-red" style="margin-bottom: 16px" role="alert">
+          {{ erro() }}
+          @if (!carregado()) {
+            <button type="button" class="btn btn-secondary" (click)="carregar()">
+              Tentar novamente
+            </button>
+          }
+        </div>
+      }
+      @if (carregando()) {
+        <p class="small" role="status">Carregando cadastro…</p>
+      }
+      <form [formGroup]="formMembro" (ngSubmit)="onSubmit()" novalidate>
+        <fieldset
+          class="panel cadastro-fields"
+          [disabled]="carregando() || !carregado() || salvando()"
+        >
+          <!-- Seção 1: Identificação -->
+          <div class="section section-identificacao">
+            <div class="section-aside">
+              <h2 class="h3">Identificação</h2>
+            </div>
+            <div class="section-fields grid-2">
+              <div style="grid-column: 1 / -1">
+                <label for="campo-nome" class="label"
+                  >Nome completo<span class="req">*</span></label
+                >
+                <input
+                  id="campo-nome"
+                  type="text"
+                  formControlName="nome"
+                  class="input"
+                  [class.err]="submetido() && formMembro.get('nome')?.invalid"
+                  placeholder="Ex.: Lucas Oliveira Prado"
+                />
+                @if (submetido() && formMembro.get('nome')?.hasError('required')) {
+                  <div class="field-err">
+                    <span class="ic sm i-alert"></span>
+                    Informe o nome completo do membro.
+                  </div>
+                }
+                @if (submetido() && formMembro.get('nome')?.hasError('minlength')) {
+                  <div class="field-err">
+                    <span class="ic sm i-alert"></span>
+                    O nome deve ter pelo menos 3 caracteres.
+                  </div>
+                }
+              </div>
+
+              <div>
+                <label for="campo-data-nasc" class="label"
+                  >Data de nascimento<span class="req">*</span></label
+                >
+                <input
+                  id="campo-data-nasc"
+                  type="text"
+                  formControlName="dataNascimento"
+                  appDateMask
+                  maxlength="10"
+                  class="input num"
+                  [class.err]="submetido() && formMembro.get('dataNascimento')?.invalid"
+                  placeholder="dd/mm/aaaa"
+                />
+                @if (submetido() && formMembro.get('dataNascimento')?.invalid) {
+                  <div class="field-err">
+                    <span class="ic sm i-alert"></span>
+                    @if (formMembro.get('dataNascimento')?.hasError('dataFutura')) {
+                      A data de nascimento não pode estar no futuro.
+                    } @else if (formMembro.get('dataNascimento')?.hasError('dataInexistente')) {
+                      Data de nascimento inexistente no calendário.
+                    } @else {
+                      Informe uma data de nascimento válida (dd/mm/aaaa).
+                    }
+                  </div>
+                }
+              </div>
+
+              <div>
+                <label for="campo-pastoral" class="label">Pastoral<span class="req">*</span></label>
+                <select id="campo-pastoral" formControlName="pastoral" class="input">
+                  @for (pastoral of pastorais(); track pastoral.id) {
+                    <option [ngValue]="pastoral.id">{{ pastoral.nome }}</option>
+                  }
+                </select>
+              </div>
+
+              <div>
+                <label for="campo-telefone" class="label">
+                  Telefone / WhatsApp<span class="req">{{ isMenor() ? '' : '*' }}</span>
+                </label>
+                <input
+                  id="campo-telefone"
+                  type="tel"
+                  formControlName="telefone"
+                  appPhoneMask
+                  class="input num"
+                  [class.err]="submetido() && formMembro.get('telefone')?.invalid"
+                  placeholder="(63) 9____-____"
+                />
+                @if (submetido() && formMembro.get('telefone')?.invalid) {
+                  <div class="field-err">
+                    <span class="ic sm i-alert"></span>
+                    Informe um telefone válido com DDD. Para menores, o campo pode ficar vazio.
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Seção 2: Responsável Legal (Condicional à Maioridade - desliza suavemente de trás da Identificação) -->
+          <div class="section-responsavel-wrapper visivel">
+            <div class="section-responsavel-inner">
+              <div class="section section-responsavel">
+                <div class="section-aside">
+                  <h2 class="h3">Responsável legal</h2>
+
+                  @if (isMenor()) {
+                    <span class="badge b-gold">Obrigatório</span>
+                  } @else {
+                    <span class="badge b-neutral">Opcional</span>
+                  }
+                </div>
+
+                <div class="section-fields grid-2">
+                  <div>
+                    <label for="campo-resp-nome" class="label"> Nome do responsável </label>
+                    <input
+                      id="campo-resp-nome"
+                      type="text"
+                      formControlName="nomeResponsavel"
+                      class="input"
+                      [class.err]="submetido() && formMembro.get('nomeResponsavel')?.invalid"
+                      placeholder="Ex.: Carlos Oliveira"
+                    />
+                    @if (submetido() && formMembro.get('nomeResponsavel')?.invalid) {
+                      <div class="field-err">
+                        <span class="ic sm i-alert"></span>
+                        Informe o nome do responsável.
+                      </div>
+                    }
+                  </div>
+
+                  <div>
+                    <label for="campo-resp-data-nasc" class="label">
+                      Data de nascimento do responsável
+                    </label>
+                    <input
+                      id="campo-resp-data-nasc"
+                      type="text"
+                      formControlName="dataNascimentoResponsavel"
+                      appDateMask
+                      maxlength="10"
+                      class="input num"
+                      [class.err]="
+                        submetido() && formMembro.get('dataNascimentoResponsavel')?.invalid
+                      "
+                      placeholder="dd/mm/aaaa"
+                    />
+                    @if (submetido() && formMembro.get('dataNascimentoResponsavel')?.invalid) {
+                      <div class="field-err">
+                        <span class="ic sm i-alert"></span>
+                        @if (formMembro.get('dataNascimentoResponsavel')?.hasError('dataFutura')) {
+                          A data do responsável não pode estar no futuro.
+                        } @else if (
+                          formMembro.get('dataNascimentoResponsavel')?.hasError('dataInexistente')
+                        ) {
+                          Data inexistente no calendário.
+                        } @else {
+                          Data de nascimento do responsável é obrigatória para menores.
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <div>
+                    <label for="campo-resp-telefone" class="label">
+                      Telefone do responsável<span class="req">{{ isMenor() ? '*' : '' }}</span>
+                    </label>
+                    <input
+                      id="campo-resp-telefone"
+                      type="tel"
+                      formControlName="telefoneResponsavel"
+                      appPhoneMask
+                      class="input num"
+                      [class.err]="submetido() && formMembro.get('telefoneResponsavel')?.invalid"
+                      placeholder="(63) 9____-____"
+                    />
+                    @if (submetido() && formMembro.get('telefoneResponsavel')?.invalid) {
+                      <div class="field-err">
+                        <span class="ic sm i-alert"></span>
+                        Informe um telefone válido do responsável.
+                      </div>
+                    }
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rodapé de Ações do Formulário -->
+          <div class="panel-ft" style="justify-content: flex-end">
+            <button type="button" class="btn btn-secondary" (click)="voltar()">Cancelar</button>
+            <button
+              type="submit"
+              class="btn btn-primary btn-salvar"
+              [disabled]="salvoComSucesso() || salvando() || !carregado()"
+            >
+              {{ textoSalvar() }}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </div>
+  </div>
+</div>

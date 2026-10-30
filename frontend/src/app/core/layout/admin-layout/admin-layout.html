@@ -1,0 +1,24 @@
+<a href="#main-content" class="sr-only focus:not-sr-only">Pular para o conteúdo principal</a>
+<div class="shell">
+  <app-sidebar />
+  <div class="main">
+    <main id="main-content" class="content" tabindex="-1">
+      <button
+        class="icon-btn help-btn layout-help"
+        type="button"
+        title="Como funciona"
+        aria-label="Como funciona esta tela"
+        (click)="help.set(true)"
+      >
+        <span class="ic lg i-info" aria-hidden="true"></span>
+      </button>
+      <router-outlet />
+    </main>
+  </div>
+  <app-toast />
+</div>
+@if (help()) {
+  <app-mvp-dialog title="Como funciona" (closed)="help.set(false)"
+    ><p>{{ helpText() }}</p></app-mvp-dialog
+  >
+}
