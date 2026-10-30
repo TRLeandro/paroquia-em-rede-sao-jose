@@ -22,7 +22,7 @@ from .services.anonimizacao import anonimizar
 from .services.magic_link import TokenInvalido, ler_token
 from .utils import calcular_idade
 
-TERMO_URL = "/termos/termo-lgpd-v1.pdf"
+TERMO_URL = "/termos/termo-lgpd-v2.pdf"
 
 
 def precisa_aceitar(usuario):
