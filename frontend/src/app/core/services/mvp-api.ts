@@ -46,6 +46,20 @@ export interface MvpApi {
   ciencia(token: string): Observable<Ciencia>;
   confirmar(token: string): Observable<Ciencia>;
   dashboard(ano: number, mes: number, pastoral?: number): Observable<Dashboard>;
+  whatsappStatus(atualizar?: boolean): Observable<WhatsAppStatus>;
+  whatsappReconectar(): Observable<WhatsAppPareamento>;
+}
+
+/** Situação do WhatsApp do sistema (vigiado pelo servidor a cada 5 minutos). */
+export interface WhatsAppStatus {
+  estado: string;
+  conectado: boolean;
+  desde: string;
+  verificado_em: string;
+}
+export interface WhatsAppPareamento extends WhatsAppStatus {
+  qrcode: string;
+  codigo: string;
 }
 @Injectable({ providedIn: 'root' })
 export class HttpMvpApi implements MvpApi {
@@ -137,6 +151,14 @@ export class HttpMvpApi implements MvpApi {
     return this.http.get<Dashboard>(`${this.base}dashboard/`, {
       params: this.params(pastoral).set('ano', ano).set('mes', mes),
     });
+  }
+  whatsappStatus(atualizar = false) {
+    return this.http.get<WhatsAppStatus>(`${this.base}whatsapp/status/`, {
+      params: atualizar ? new HttpParams().set('atualizar', 1) : new HttpParams(),
+    });
+  }
+  whatsappReconectar() {
+    return this.http.post<WhatsAppPareamento>(`${this.base}whatsapp/reconectar/`, {});
   }
 }
 export const MVP_API = new InjectionToken<MvpApi>('MVP_API', { factory: () => inject(HttpMvpApi) });

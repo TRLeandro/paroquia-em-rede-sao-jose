@@ -77,15 +77,27 @@
             }
           </div>
           @for (n of avisos.itens(); track n.id) {
-            <a
-              class="aviso"
-              [routerLink]="n.rota"
-              (click)="avisosAbertos.set(false); mobileOpen.set(false)"
-            >
-              <span [class]="'ic i-' + n.icone + ' tom-' + n.tom"></span>
-              <span class="aviso-t">{{ n.texto }}</span>
-              <span class="ic sm i-chevron-right chev"></span>
-            </a>
+            @if (n.acao === 'reconectar-whatsapp') {
+              <button
+                type="button"
+                class="aviso"
+                (click)="avisosAbertos.set(false); mobileOpen.set(false); reconectando.set(true)"
+              >
+                <span [class]="'ic i-' + n.icone + ' tom-' + n.tom"></span>
+                <span class="aviso-t">{{ n.texto }}</span>
+                <span class="ic sm i-chevron-right chev"></span>
+              </button>
+            } @else {
+              <a
+                class="aviso"
+                [routerLink]="n.rota"
+                (click)="avisosAbertos.set(false); mobileOpen.set(false)"
+              >
+                <span [class]="'ic i-' + n.icone + ' tom-' + n.tom"></span>
+                <span class="aviso-t">{{ n.texto }}</span>
+                <span class="ic sm i-chevron-right chev"></span>
+              </a>
+            }
           } @empty {
             <div class="list-empty">Nenhuma notificação no momento.</div>
           }
@@ -116,3 +128,6 @@
     </div>
   </div>
 </aside>
+@if (reconectando()) {
+  <app-whatsapp-reconectar (fechado)="reconectando.set(false)" />
+}

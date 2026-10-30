@@ -41,6 +41,14 @@ a.nav-i {
   color: var(--ink-2);
   text-decoration: none;
 }
+button.aviso {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .aviso + .aviso {
   border-top: 1px solid var(--line);
 }

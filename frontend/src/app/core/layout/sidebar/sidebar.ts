@@ -5,10 +5,11 @@ import { canSeeNavigation, hasRole, MANAGER_ROLES } from '../../auth/permissions
 import { NAV_ITEMS } from '../../navigation/nav-items';
 import { ToastService } from '../../../shared/services/toast.service';
 import { NotificacoesService } from '../../notificacoes/notificacoes.service';
+import { WhatsappReconectarComponent } from '../../../shared/components/whatsapp-reconectar/whatsapp-reconectar';
 export const DESKTOP_QUERY = '(min-width: 761px)';
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, WhatsappReconectarComponent],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.css',
 })
@@ -18,6 +19,7 @@ export class SidebarComponent {
   readonly mobileOpen = signal(false);
   readonly avisos = inject(NotificacoesService);
   readonly avisosAbertos = signal(false);
+  readonly reconectando = signal(false);
   readonly account = signal(false);
   readonly profiles = signal(false);
   readonly availableProfiles = computed(

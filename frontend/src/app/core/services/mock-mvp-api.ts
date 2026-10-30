@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defer, of, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
-import { MvpApi } from './mvp-api';
+import { MvpApi, WhatsAppPareamento, WhatsAppStatus } from './mvp-api';
 import {
   Ciencia,
   CienciaMembro,
@@ -350,6 +350,26 @@ export class MockMvpApi implements MvpApi {
       disponibilidades_respondidas: 0,
       total_convocados: 3,
       missas_com_vagas_abertas: this.masses.filter((x) => x.escala_mes === m?.id).length,
+    });
+  }
+  whatsappStatus() {
+    const agora = new Date().toISOString();
+    return of<WhatsAppStatus>({
+      estado: 'open',
+      conectado: true,
+      desde: agora,
+      verificado_em: agora,
+    });
+  }
+  whatsappReconectar() {
+    const agora = new Date().toISOString();
+    return of<WhatsAppPareamento>({
+      estado: 'open',
+      conectado: true,
+      desde: agora,
+      verificado_em: agora,
+      qrcode: '',
+      codigo: '',
     });
   }
 }

@@ -4,7 +4,7 @@ import { AuthService } from '../auth/auth.service';
 import { hasRole, MANAGER_ROLES } from '../auth/permissions';
 import { Dashboard, EscalaMes } from '../models/mvp.model';
 import { MembroService } from '../services/membro.service';
-import { MVP_API } from '../services/mvp-api';
+import { MVP_API, WhatsAppStatus } from '../services/mvp-api';
 
 export interface Notificacao {
   id: string;
@@ -12,6 +12,8 @@ export interface Notificacao {
   tom: 'gold' | 'navy' | 'green';
   texto: string;
   rota: string;
+  /** Quando presente, o sino abre uma ação em vez de navegar. */
+  acao?: 'reconectar-whatsapp';
 }
 
 /**
@@ -25,6 +27,8 @@ export class NotificacoesService {
   private readonly membros = inject(MembroService);
   private readonly mes = signal<EscalaMes | null>(null);
   private readonly painel = signal<Dashboard | null>(null);
+  /** Situação do WhatsApp; só Pároco e Admin consultam. */
+  readonly whatsapp = signal<WhatsAppStatus | null>(null);
   private carregando = false;
   private ultima = 0;
   private readonly intervaloMs = 30_000;
@@ -34,6 +38,20 @@ export class NotificacoesService {
     if (!user) return [];
     const global = hasRole(user, MANAGER_ROLES);
     const lista: Notificacao[] = [];
+    const wa = this.whatsapp();
+    if (global && wa && !wa.conectado) {
+      const admin = hasRole(user, ['ADMINISTRADOR']);
+      lista.push({
+        id: 'whatsapp',
+        icone: 'alert',
+        tom: 'gold',
+        texto: admin
+          ? 'WhatsApp desconectado: os avisos não estão sendo enviados. Clique para reconectar'
+          : 'WhatsApp desconectado: os avisos não estão sendo enviados. O administrador já foi avisado',
+        rota: '/dashboard',
+        acao: admin ? 'reconectar-whatsapp' : undefined,
+      });
+    }
     const nomeMes = new Date().toLocaleDateString('pt-BR', { month: 'long' });
     const pend = this.membros.pendentes().length;
     if (pend)
@@ -109,6 +127,10 @@ export class NotificacoesService {
       ]);
       this.mes.set(meses[0] ?? null);
       this.painel.set(painel);
+      if (hasRole(this.auth.currentUser(), MANAGER_ROLES))
+        this.api
+          .whatsappStatus()
+          .subscribe({ next: (s) => this.whatsapp.set(s), error: () => undefined });
     } catch {
       // Sem avisos quando a consulta falha; as telas mostram os próprios erros.
     } finally {

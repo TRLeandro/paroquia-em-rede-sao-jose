@@ -76,6 +76,7 @@ beforeEach(() => {
           login: () =>
             of({ user: usuarios[0], access: token(), refresh: token(Date.now() / 1000 + 86400) }),
           me: () => of(usuarios[0]),
+          logout: () => of(null),
         },
       },
     ],
