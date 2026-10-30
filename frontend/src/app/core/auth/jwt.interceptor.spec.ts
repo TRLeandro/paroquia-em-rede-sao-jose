@@ -29,6 +29,7 @@ beforeEach(async () => {
     definePassword: vi.fn(),
 
     loginCodigo: vi.fn(),
+    logout: vi.fn(() => of({})),
   };
   TestBed.configureTestingModule({
     providers: [

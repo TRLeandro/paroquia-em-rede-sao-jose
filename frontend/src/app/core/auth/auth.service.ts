@@ -184,6 +184,9 @@ export class AuthService {
     return request;
   }
   logout(message = '') {
+    // Avisa o servidor para cancelar o refresh; se falhar, ele expira sozinho em até 12 h.
+    const refresh = this.session?.refresh;
+    if (refresh) this.api.logout(refresh).subscribe({ error: () => undefined });
     this.reset();
     this.notice.set(message);
     void this.router.navigate(['/login']);

@@ -16,6 +16,7 @@ export interface AuthApi {
   login(credentials: Credentials): Observable<AuthResponse | MfaChallenge>;
   loginCodigo(desafio: string, codigo: string): Observable<AuthResponse>;
   refresh(refresh: string): Observable<RefreshResponse>;
+  logout(refresh: string): Observable<unknown>;
   me(access: string): Observable<AuthUser>;
   recover(email: string): Observable<DetailResponse>;
   definePassword(definition: PasswordDefinition): Observable<DetailResponse>;
@@ -53,6 +54,10 @@ export class HttpAuthApi implements AuthApi {
       { refresh },
       this.options(),
     );
+  }
+  /** Cancela o refresh no servidor (lista de bloqueio do simplejwt). */
+  logout(refresh: string) {
+    return this.http.post(`${this.base}/auth/logout/`, { refresh }, this.options());
   }
   recover(email: string) {
     return this.http.post<DetailResponse>(

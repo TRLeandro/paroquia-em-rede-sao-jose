@@ -9,7 +9,7 @@ from administrativo.services.magic_link import gerar_token_lgpd
 from tests import fabricas as f
 from tests.base import BaseAPITest, issue
 
-ROTAS_PUBLICAS = ("health/", "auth/login/", "auth/login/codigo/", "auth/refresh/",
+ROTAS_PUBLICAS = ("health/", "auth/login/", "auth/login/codigo/", "auth/refresh/", "auth/logout/",
                   "auth/recuperar-senha/", "auth/definir-senha/", "publico/")
 
 
@@ -123,3 +123,27 @@ class LinksPublicosTest(BaseAPITest):
         corpo = str(self.cliente().get(f"/api/publico/lgpd/{gerar_token_lgpd(m)}/").data)
         self.assertNotIn("88887777", corpo)
         self.assertNotIn("2000-01-01", corpo)
+
+
+@issue("api")
+class TokensTest(BaseAPITest):
+    def tokens(self):
+        r = self.cliente().post("/api/auth/login/", {"email": "padre@paroquia.org", "password": f.SENHA}, format="json")
+        return r.data["access"], r.data["refresh"]
+
+    def test_refresh_rotativo_cancela_o_anterior(self):
+        _, refresh = self.tokens()
+        r = self.cliente().post("/api/auth/refresh/", {"refresh": refresh}, format="json")
+        self.assertStatus(r, 200)
+        self.assertIn("refresh", r.data)
+        self.assertNotEqual(r.data["refresh"], refresh)
+        self.assertStatus(self.cliente().post("/api/auth/refresh/", {"refresh": refresh}, format="json"), 401)
+
+    def test_sair_cancela_o_refresh_no_servidor(self):
+        _, refresh = self.tokens()
+        self.assertStatus(self.cliente().post("/api/auth/logout/", {"refresh": refresh}, format="json"), 200)
+        self.assertStatus(self.cliente().post("/api/auth/refresh/", {"refresh": refresh}, format="json"), 401)
+
+    def test_refresh_dura_12_horas(self):
+        from django.conf import settings
+        self.assertEqual(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds(), 12 * 3600)

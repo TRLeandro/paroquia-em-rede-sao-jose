@@ -41,6 +41,7 @@ beforeEach(() => {
     definePassword: vi.fn(() => of({ detail: 'Senha definida com sucesso.' })),
 
     loginCodigo: vi.fn(),
+    logout: vi.fn(() => of({})),
   };
 });
 afterEach(() => {

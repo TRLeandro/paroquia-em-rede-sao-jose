@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     # terceiros
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",  # "Sair" e refresh rotativo cancelam tokens no servidor
     "corsheaders",
     "drf_spectacular",
     # projeto
@@ -204,7 +205,10 @@ LOGGING = {
 # ------------------------------------------------------------------ JWT (djangorestframework-simplejwt)
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.getenv("JWT_ACCESS_MINUTOS", "30"))),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.getenv("JWT_REFRESH_DIAS", "1"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(hours=int(os.getenv("JWT_REFRESH_HORAS", "12"))),
+    # Cada renovação gera um refresh novo e cancela o anterior: token copiado vira inútil no próximo uso legítimo.
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
     "UPDATE_LAST_LOGIN": True,
 }

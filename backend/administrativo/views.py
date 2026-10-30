@@ -16,7 +16,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView
 
 from .emails import enviar_boas_vindas_coordenador, enviar_recuperacao_de_senha
 from .mfa import CodigoSerializer, verificar
@@ -79,6 +79,12 @@ class LoginCodigoView(APIView):
         from django.contrib.auth.models import update_last_login
         update_last_login(None, usuario)
         return Response(LoginSerializer.emitir(usuario))
+
+
+class LogoutView(TokenBlacklistView):
+    """POST /api/auth/logout/ {refresh}: cancela o refresh no servidor ao sair."""
+
+    throttle_scope = "login"
 
 
 class UsuarioLogadoView(APIView):
