@@ -35,9 +35,12 @@ from .views import (
     RecuperarSenhaView,
     UsuarioLogadoView,
 )
+from .whatsapp_views import WhatsAppReconectarView, WhatsAppStatusView
 
 urlpatterns = [
     path("health/", HealthView.as_view(), name="health"),
+    path("whatsapp/status/", WhatsAppStatusView.as_view(), name="whatsapp-status"),
+    path("whatsapp/reconectar/", WhatsAppReconectarView.as_view(), name="whatsapp-reconectar"),
     path("auth/login/", LoginView.as_view(), name="auth-login"),
     path("auth/login/codigo/", LoginCodigoView.as_view(), name="auth-login-codigo"),
     path("auth/me/", UsuarioLogadoView.as_view(), name="auth-me"),

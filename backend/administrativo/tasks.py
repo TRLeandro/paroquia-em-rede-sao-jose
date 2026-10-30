@@ -128,3 +128,9 @@ def anonimizar_vencidos():
     if total:
         logger.info("%s membro(s) desligado(s) anonimizado(s).", total)
     return total
+
+
+@shared_task
+def vigiar_whatsapp():
+    from .services.conexao_whatsapp import verificar
+    return verificar()["estado"]

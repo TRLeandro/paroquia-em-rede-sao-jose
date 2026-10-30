@@ -246,6 +246,7 @@ CELERY_BEAT_SCHEDULE = {
     "lembretes-vespera": {"task": "administrativo.tasks.enviar_lembretes_24h", "schedule": 600.0},
     "encerrar-coletas": {"task": "administrativo.tasks.encerrar_coletas_expiradas", "schedule": 60.0},
     "anonimizar-desligados": {"task": "administrativo.tasks.anonimizar_vencidos", "schedule": 60.0},
+    "vigiar-whatsapp": {"task": "administrativo.tasks.vigiar_whatsapp", "schedule": 300.0},
 }
 # Prazo entre o desligamento do membro e a anonimização dos dados (termo LGPD: até 90 dias).
 # 90 dias = 7776000 segundos. Para testar, defina um valor menor no .env.
