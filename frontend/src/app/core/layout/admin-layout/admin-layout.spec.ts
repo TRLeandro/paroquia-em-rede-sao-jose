@@ -28,13 +28,13 @@ describe('AdminLayoutComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should contain navbar, sidebar, bottom-nav and breadcrumb', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('app-navbar')).toBeTruthy();
-    expect(compiled.querySelector('app-sidebar')).toBeTruthy();
-    expect(compiled.querySelector('app-bottom-nav')).toBeTruthy();
-    expect(compiled.querySelector('app-breadcrumb')).toBeTruthy();
-    expect(compiled.querySelector('router-outlet')).toBeTruthy();
+  it('renderiza sidebar, conteúdo e ajuda sem navegação duplicada', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-sidebar')).toBeTruthy();
+    expect(el.querySelector('app-navbar')).toBeNull();
+    expect(el.querySelector('app-bottom-nav')).toBeNull();
+    expect(el.querySelector('router-outlet')).toBeTruthy();
+    expect(el.querySelector('[aria-label="Como funciona esta tela"]')).toBeTruthy();
   });
 
   it('should contain an accessible skip-to-content link', () => {

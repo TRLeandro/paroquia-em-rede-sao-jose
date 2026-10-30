@@ -13,10 +13,10 @@ export class ToastService {
   readonly toasts = signal<ToastMessage[]>([]);
   private nextId = 1;
 
-  show(message: string, type: 'success' | 'error' | 'info' = 'success', durationMs = 4000): void {
+  show(message: string, type: 'success' | 'error' | 'info' = 'success', durationMs = 6000): void {
     const id = this.nextId++;
     const toast: ToastMessage = { id, message, type };
-    this.toasts.update((current) => [...current, toast]);
+    this.toasts.set([toast]);
 
     if (durationMs > 0) {
       setTimeout(() => {
@@ -25,15 +25,15 @@ export class ToastService {
     }
   }
 
-  success(message: string, durationMs = 4000): void {
+  success(message: string, durationMs = 6000): void {
     this.show(message, 'success', durationMs);
   }
 
-  error(message: string, durationMs = 4000): void {
+  error(message: string, durationMs = 6000): void {
     this.show(message, 'error', durationMs);
   }
 
-  info(message: string, durationMs = 4000): void {
+  info(message: string, durationMs = 6000): void {
     this.show(message, 'info', durationMs);
   }
 

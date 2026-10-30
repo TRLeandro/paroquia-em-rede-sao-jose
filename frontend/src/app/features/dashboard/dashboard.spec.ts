@@ -1,8 +1,11 @@
+import { MVP_API } from '../../core/services/mvp-api';
+import { of } from 'rxjs';
 import { authStub } from '../../../testing/auth-stub';
 import { AuthService } from '../../core/auth/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DashboardComponent } from './dashboard';
 import { provideRouter } from '@angular/router';
+import { MEMBRO_BACKEND } from '../../core/services/membro.service';
 
 describe('DashboardComponent', () => {
   let component: DashboardComponent;
@@ -11,7 +14,27 @@ describe('DashboardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DashboardComponent],
-      providers: [{ provide: AuthService, useValue: authStub() }, provideRouter([])],
+      providers: [
+        {
+          provide: MVP_API,
+          useValue: {
+            meses: () => of([]),
+            pastorais: () => of([]),
+            dashboard: () =>
+              of({
+                membros_por_pastoral: [],
+                status_escala: null,
+                status_calendario: null,
+                disponibilidades_respondidas: 0,
+                total_convocados: 0,
+                missas_com_vagas_abertas: 0,
+              }),
+          },
+        },
+        { provide: AuthService, useValue: authStub() },
+        { provide: MEMBRO_BACKEND, useValue: { listar: () => of([]) } },
+        provideRouter([]),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardComponent);
@@ -19,11 +42,12 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should render the page header and module shortcuts', () => {
+  it('mostra o cabeçalho e os painéis operacionais', () => {
     expect(component).toBeTruthy();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Santuário Nossa Senhora de Fátima');
-    expect(compiled.textContent).toContain('Membros');
-    expect(compiled.textContent).toContain('Escalas');
+    expect(compiled.textContent).not.toContain('Cadastrar membro');
+    expect(compiled.textContent).toContain('Notificações');
+    expect(compiled.textContent).toContain('Pastorais');
+    expect(compiled.textContent).toContain('Próximas celebrações');
   });
 });

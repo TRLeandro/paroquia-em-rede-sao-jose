@@ -1,217 +1,141 @@
-"""#S3-BE-03 — Algoritmo de Escala Prévia (Rodízio de Menor Histórico + FIFO) e Homologação.
+"""S3-BE-03: rodízio, FIFO, isolamento e aprovação.
 
-Contrato:
-  POST  /api/escalas/                     {calendario_id, pastoral_id} -> 201 {id, mes_ano, status: RASCUNHO}
-  POST  /api/escalas/{id}/gerar-previa/   -> 200 {mensagem, total_missas, total_vagas, vagas_preenchidas, missas_incompletas}
-  PATCH /api/escalas/{id}/submeter/       -> 200 {id, status: PENDENTE_HOMOLOGACAO}
-  PATCH /api/escalas/{id}/homologar/      (Pároco ou Admin) {acao: PUBLICAR} -> 200 {id, status: PUBLICADA, homologado_em}
-  GET   /api/escalas/{id}/
-Algoritmo (checklist): por missa, disponíveis da pastoral ordenados por
-  (contagem_historico_escalacoes ASC, data_envio_disponibilidade ASC), até o limite de vagas.
-Critérios de aceite:
-  - Membros com menos participações anteriores são priorizados.
-  - Em caso de empate de histórico, o membro que respondeu primeiro ganha a vaga.
-  - Apenas o Pároco ou o Admin consegue homologar a escala para o status PUBLICADA.
-A ordenação pura está em tests/unit/test_alocacao.py.
+O Coordenador monta e envia ao pároco; Pároco e Admin também montam e publicam direto
+da montagem (sem precisar do envio). O Coordenador nunca publica.
 """
-
 from datetime import timedelta
 
 from django.utils import timezone
 
-from .. import fabricas as f
-from ..base import BaseAPITest, issue
-from ..interfaces import carregar
+from administrativo.models import Escalacao
+from tests import fabricas as f
+from tests.base import BaseAPITest, ComWhatsAppFalso, issue
 
 
-class ComCalendario(BaseAPITest):
+@issue("s3-be-03")
+class PreviaTest(ComWhatsAppFalso, BaseAPITest):
     def setUp(self):
         super().setUp()
-        self.cal = f.calendario(2026, 11, status=f.CAL_PUBLICADO)
-        self.m1 = f.missa(self.cal, f.quando(2026, 11, 1, 7), "Missa Dominical", vagas_coroinhas=2)
-        self.m2 = f.missa(self.cal, f.quando(2026, 11, 4, 19), "Missa Semanal", vagas_coroinhas=2)
+        self.cal = f.calendario(status=f.CAL_PUBLICADO)
+        self.cal.status_escala = "EM_COLETA"
+        self.cal.fim_coleta = timezone.now() - timedelta(seconds=1)
+        self.cal.save()
+        self.m1 = f.missa(self.cal, f.quando(2026, 11, 1), vagas_coroinhas=1)
+        self.m2 = f.missa(self.cal, f.quando(2026, 11, 8), vagas_coroinhas=1)
+        self.ana, self.bia = f.membro("Ana", self.cor), f.membro("Bia", self.cor)
+        self.base = f"/api/escalas-mes/{self.cal.pk}/"
+        self.c = self.cliente(self.coord)
 
-    def criar_escala(self, usuario=None, pastoral=None, cal=None):
-        return self.cliente(usuario or self.coord).post(
-            "/api/escalas/", {"calendario_id": (cal or self.cal).pk, "pastoral_id": (pastoral or self.cor).pk},
-            format="json")
+    def responder(self, m, missa, minutos=0):
+        f.disponibilidade(m, missa, timezone.now() + timedelta(minutes=minutos))
 
+    def previa(self):
+        return self.c.post(self.base + "gerar-escala-previa/")
 
-@issue("s3-be-03", "uc5.1", "api")
-class CadastrarEscalaTest(ComCalendario):
-    def test_coordenador_cria_rascunho(self):
-        r = self.criar_escala()
-        self.assertStatus(r, 201)
-        self.assertCampos(r.data, "id", "mes_ano", "status")
-        self.assertEqual((r.data["mes_ano"], r.data["status"]), ("11/2026", f.ESC_RASCUNHO))
+    def test_fifo(self):
+        self.responder(self.ana, self.m1, 10)
+        self.responder(self.bia, self.m1, 0)
+        self.assertStatus(self.previa(), 200)
+        self.assertEqual(Escalacao.objects.get().membro_id, self.bia.pk)
 
-    @issue("uc5.1-rn-07")
-    def test_coordenador_nao_cria_para_outra_pastoral(self):
-        self.assertProibido(self.criar_escala(pastoral=self.aco))
+    def test_historico_prioritario(self):
+        antigo = f.missa(f.calendario(2026, 10), f.quando(2026, 10, 1))
+        f.escalacao(antigo, self.ana)
+        self.responder(self.ana, self.m1, 0)
+        self.responder(self.bia, self.m1, 30)
+        self.previa()
+        self.assertEqual(Escalacao.objects.get(missa=self.m1).membro_id, self.bia.pk)
 
-    @issue("uc5.1-rn-07")
-    def test_admin_cria_para_qualquer_pastoral(self):
-        self.assertStatus(self.criar_escala(usuario=self.admin, pastoral=self.aco), 201)
+    def test_rodizio_acumula_no_mes(self):
+        for m in (self.ana, self.bia):
+            self.responder(m, self.m1)
+            self.responder(m, self.m2)
+        self.previa()
+        self.assertEqual(set(Escalacao.objects.values_list("membro_id", flat=True)), {self.ana.pk, self.bia.pk})
 
-    @issue("uc5.1-rn-08")
-    def test_exige_calendario_aprovado(self):
-        rascunho = f.calendario(2026, 12, status=f.CAL_RASCUNHO)
-        self.assertStatus(self.criar_escala(cal=rascunho), 400)
+    def test_limite_e_idempotencia(self):
+        for m in (self.ana, self.bia):
+            self.responder(m, self.m1)
+        self.previa()
+        primeira = list(Escalacao.objects.values_list("membro_id", flat=True))
+        self.previa()
+        self.assertEqual(list(Escalacao.objects.values_list("membro_id", flat=True)), primeira)
+        self.assertEqual(len(primeira), 1)
 
-    @issue("uc5.1-rn-09")
-    def test_uma_escala_por_pastoral_no_mes(self):
-        self.criar_escala()
-        self.assertStatus(self.criar_escala(), 400, 409)
-        self.assertStatus(self.criar_escala(usuario=self.coord_aco, pastoral=self.aco), 201)
+    def test_nao_aloca_pendentes_inativos(self):
+        for m in (f.membro("Pendente", self.cor, status=f.PENDENTE), f.membro("Inativo", self.cor, ativo=False)):
+            self.responder(m, self.m1)
+        self.previa()
+        self.assertFalse(Escalacao.objects.exists())
 
-    def test_detalhe(self):
-        eid = self.criar_escala().data["id"]
-        r = self.cliente(self.coord).get(f"/api/escalas/{eid}/")
-        self.assertStatus(r, 200)
-        self.assertEqual(r.data["status"], f.ESC_RASCUNHO)
+    def test_preserva_outra_pastoral(self):
+        outro = f.membro("Acólito", self.aco)
+        f.escalacao(self.m1, outro)
+        self.responder(self.ana, self.m1)
+        self.previa()
+        self.assertTrue(Escalacao.objects.filter(membro=outro).exists())
 
+    def test_sem_disponiveis_deixa_vagas_abertas(self):
+        self.previa()
+        self.assertFalse(Escalacao.objects.exists())
+        self.cal.refresh_from_db()
+        self.assertEqual(self.cal.status_escala, "EM_MONTAGEM")
 
-@issue("s3-be-03", "uc5.2", "api")
-class GerarPreviaTest(ComCalendario):
-    def setUp(self):
-        super().setUp()
-        self.escala = f.escala(self.cal, self.cor)
-        self.url = f"/api/escalas/{self.escala.pk}/gerar-previa/"
-        self.t0 = timezone.now() - timedelta(days=3)
+    def test_padre_publica_direto_da_montagem(self):
+        self.previa()
+        self.assertStatus(self.c.post(self.base + "publicar/"), 403)
+        self.assertStatus(self.cliente(self.padre).post(self.base + "publicar/"), 200)
+        self.cal.refresh_from_db()
+        self.assertEqual(self.cal.status_escala, "PUBLICADA")
 
-    def responder(self, membro, missas, minutos):
-        for m in missas:
-            f.disponibilidade(membro, m, self.t0 + timedelta(minutes=minutos))
+    def test_nao_publica_antes_da_montagem(self):
+        self.assertStatus(self.cliente(self.padre).post(self.base + "publicar/"), 400)
 
-    def historico(self, membro, n):
-        """Cria n escalações em um mês anterior (histórico acumulado)."""
-        antigo = f.calendario(2026, 9, status=f.CAL_PUBLICADO)
-        for i in range(n):
-            f.escalacao(f.missa(antigo, f.quando(2026, 9, 1 + i, 7)), membro)
+    def test_envio_e_publicacao(self):
+        self.previa()
+        self.assertStatus(self.c.post(self.base + "enviar-ao-paroco/"), 200)
+        self.assertStatus(self.c.post(self.base + "publicar/"), 403)
+        self.assertStatus(self.cliente(self.padre).post(self.base + "publicar/"), 200)
+        self.cal.refresh_from_db()
+        self.assertEqual(self.cal.status_escala, "PUBLICADA")
 
-    def escalados(self, missa):
-        return set(f.M("Escalacao").objects.filter(missa=missa).values_list("membro__nome", flat=True))
-
-    def test_resposta_do_contrato(self):
-        a, b = f.membro("Ana", self.cor), f.membro("Bia", self.cor)
-        self.responder(a, [self.m1], 1)
-        self.responder(b, [self.m1], 2)
-        r = self.cliente(self.coord).post(self.url)
-        self.assertStatus(r, 200)
-        self.assertCampos(r.data, "mensagem", "total_missas", "total_vagas", "vagas_preenchidas", "missas_incompletas")
-        self.assertEqual((r.data["total_missas"], r.data["total_vagas"]), (2, 4))
-        self.assertEqual((r.data["vagas_preenchidas"], r.data["missas_incompletas"]), (2, 1))
-
-    @issue("uc5.2-rn-10")
-    def test_menor_historico_tem_prioridade(self):
-        """Critério: membros com menos participações anteriores são priorizados."""
-        veterano, novo1, novo2 = f.membro("Veterano", self.cor), f.membro("Novo1", self.cor), f.membro("Novo2", self.cor)
-        self.historico(veterano, 3)
-        self.responder(veterano, [self.m1], 1)  # respondeu primeiro, mas serviu mais
-        self.responder(novo1, [self.m1], 5)
-        self.responder(novo2, [self.m1], 9)
-        self.cliente(self.coord).post(self.url)
-        self.assertEqual(self.escalados(self.m1), {"Novo1", "Novo2"})
-
-    @issue("uc5.2-rn-11")
-    def test_empate_no_historico_vence_quem_respondeu_primeiro(self):
-        """Critério: em empate de histórico, quem respondeu primeiro ganha a vaga."""
-        tarde, cedo, meio = f.membro("Tarde", self.cor), f.membro("Cedo", self.cor), f.membro("Meio", self.cor)
-        self.responder(tarde, [self.m1], 30)
-        self.responder(cedo, [self.m1], 1)
-        self.responder(meio, [self.m1], 10)
-        self.cliente(self.coord).post(self.url)
-        self.assertEqual(self.escalados(self.m1), {"Cedo", "Meio"})
-
-    def test_respeita_o_limite_de_vagas(self):
-        for i in range(5):
-            self.responder(f.membro(f"M{i}", self.cor), [self.m1], i)
-        self.cliente(self.coord).post(self.url)
-        self.assertEqual(len(self.escalados(self.m1)), 2)
-
-    @issue("uc5.2-rn-12")
-    def test_nunca_repete_membro_na_mesma_missa(self):
-        a = f.membro("Ana", self.cor)
-        self.responder(a, [self.m1, self.m2], 1)
-        self.cliente(self.coord).post(self.url)
-        self.cliente(self.coord).post(self.url)  # regerar (UC5.2 5a) não duplica
-        self.assertEqual(f.M("Escalacao").objects.filter(membro=a, missa=self.m1).count(), 1)
-
-    def test_escalacoes_automaticas(self):
-        self.responder(f.membro("Ana", self.cor), [self.m1], 1)
-        self.cliente(self.coord).post(self.url)
-        self.assertEqual(f.M("Escalacao").objects.get(missa=self.m1).tipo_alocacao, f.AUTOMATICA)
-
-    @issue("uc1.2-rn-03", "uc1.5-rn-09")
-    def test_ignora_pendentes_e_inativos(self):
-        self.responder(f.membro("Pend", self.cor, status=f.PENDENTE), [self.m1], 1)
-        self.responder(f.membro("Inat", self.cor, ativo=False), [self.m1], 2)
-        self.responder(f.membro("Ativo", self.cor), [self.m1], 3)
-        self.cliente(self.coord).post(self.url)
-        self.assertEqual(self.escalados(self.m1), {"Ativo"})
-
-    @issue("uc5.1-rn-09")
-    def test_so_aloca_membros_da_pastoral_da_escala(self):
-        self.responder(f.membro("Acólito", self.aco), [self.m1], 1)
-        self.cliente(self.coord).post(self.url)
-        self.assertEqual(self.escalados(self.m1), set())
-
-    def test_coordenador_de_outra_pastoral(self):
-        self.assertProibido(self.cliente(self.coord_aco).post(self.url))
-
-
-@issue("s3-be-03", "uc5.3", "uc5.4", "api")
-class HomologarEscalaTest(ComCalendario):
-    def setUp(self):
-        super().setUp()
-        self.escala = f.escala(self.cal, self.cor)
-        self.base = f"/api/escalas/{self.escala.pk}/"
-
-    def submeter(self, usuario=None):
-        return self.cliente(usuario or self.coord).patch(self.base + "submeter/")
-
-    def homologar(self, usuario):
-        return self.cliente(usuario).patch(self.base + "homologar/", {"acao": "PUBLICAR"}, format="json")
-
-    def test_coordenador_submete(self):
-        r = self.submeter()
-        self.assertStatus(r, 200)
-        self.assertEqual((r.data["id"], r.data["status"]), (self.escala.pk, f.ESC_PENDENTE))
-
-    def test_padre_publica(self):
-        self.submeter()
-        r = self.homologar(self.padre)
-        self.assertStatus(r, 200)
-        self.assertCampos(r.data, "id", "status", "homologado_em")
-        self.assertEqual(r.data["status"], f.ESC_PUBLICADA)
-
-    def test_coordenador_nao_publica(self):
-        """Critério: apenas o Pároco ou o Admin homologa a escala para PUBLICADA."""
-        self.submeter()
-        self.assertProibido(self.homologar(self.coord))
-        self.escala.refresh_from_db()
-        self.assertEqual(self.escala.status, f.ESC_PENDENTE)
-
-    @issue("uc5.4-rn-02")
     def test_admin_publica(self):
-        self.submeter()
-        self.assertStatus(self.homologar(self.admin), 200)
+        self.previa()
+        self.c.post(self.base + "enviar-ao-paroco/")
+        self.assertStatus(self.cliente(self.admin).post(self.base + "publicar/"), 200)
 
-    @issue("uc5.4-rn-16")
-    def test_nao_publica_sem_passar_pelo_coordenador(self):
-        """UC5.4-RN-16: homologação em duas etapas (Coordenador -> Pároco)."""
-        self.assertStatus(self.homologar(self.padre), 400, 409)
+    def test_segundo_envio_rejeitado(self):
+        self.previa()
+        self.c.post(self.base + "enviar-ao-paroco/")
+        self.assertStatus(self.c.post(self.base + "enviar-ao-paroco/"), 400)
 
-    def test_nao_submete_duas_vezes(self):
-        self.submeter()
-        self.assertStatus(self.submeter(), 400, 409)
+    def test_publicacao_nao_duplica_disparo(self):
+        self.responder(self.ana, self.m1)
+        self.previa()
+        self.c.post(self.base + "enviar-ao-paroco/")
+        self.cliente(self.padre).post(self.base + "publicar/")
+        self.assertEqual(len(self.whats.enviadas), 1)
+        self.assertTrue(self.whats.enviadas[0]["arquivo"].startswith(b"%PDF"))
+        self.assertStatus(self.cliente(self.padre).post(self.base + "publicar/"), 400)
+        self.assertEqual(len(self.whats.enviadas), 1)
 
-    @issue("uc5.4-rn-17")
-    def test_publicar_bloqueia_o_formulario(self):
-        """Checklist: ao PUBLICAR, bloqueia novos envios de disponibilidade do mês."""
-        pedro = f.membro("Pedro", self.cor)
-        token = carregar("gerar_token")(pedro, self.escala)
-        self.submeter()
-        self.homologar(self.padre)
-        r = self.cliente().post(f"/api/public/disponibilidade/{token}/", {"missas_ids": [self.m1.pk]}, format="json")
-        self.assertStatus(r, 410)
+    def test_previas_fora_fluxo(self):
+        for estado in ("RASCUNHO", "AGUARDANDO_PAROCO", "PUBLICADA"):
+            self.cal.status_escala = estado
+            self.cal.save()
+            self.assertStatus(self.previa(), 400)
+
+    def test_nao_encerra_coleta_antes_prazo(self):
+        self.cal.fim_coleta = timezone.now() + timedelta(days=1)
+        self.cal.save()
+        self.assertStatus(self.previa(), 400)
+        self.cal.refresh_from_db()
+        self.assertEqual(self.cal.status_escala, "EM_COLETA")
+
+    def test_preserva_convocacao_direta_na_previa(self):
+        f.escalacao(self.m1, self.ana)
+        self.responder(self.ana, self.m1)  # ciência da convocação
+        self.responder(self.bia, self.m2)
+        self.previa()
+        self.assertTrue(Escalacao.objects.filter(missa=self.m1, membro=self.ana).exists())
+        self.assertTrue(Escalacao.objects.filter(missa=self.m2, membro=self.bia).exists())

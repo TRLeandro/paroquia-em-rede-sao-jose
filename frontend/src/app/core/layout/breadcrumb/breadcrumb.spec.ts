@@ -11,10 +11,7 @@ describe('BreadcrumbComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [BreadcrumbComponent],
-      providers: [
-        provideRouter([]),
-        BreadcrumbService,
-      ],
+      providers: [provideRouter([]), BreadcrumbService],
     }).compileComponents();
 
     fixture = TestBed.createComponent(BreadcrumbComponent);
@@ -44,9 +41,7 @@ describe('BreadcrumbComponent', () => {
   });
 
   it('should render home icon link', () => {
-    breadcrumbService.breadcrumbs.set([
-      { label: 'Início', url: '/dashboard', isLast: true },
-    ]);
+    breadcrumbService.breadcrumbs.set([{ label: 'Início', url: '/dashboard', isLast: true }]);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;

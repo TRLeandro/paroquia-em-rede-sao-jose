@@ -1,6 +1,0 @@
-.nav-tab.active-tab {
-  color: var(--color-navy);
-}
-.nav-tab.active-tab .pill-indicator {
-  background: var(--color-navy-50);
-}

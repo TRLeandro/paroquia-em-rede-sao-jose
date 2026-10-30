@@ -22,6 +22,7 @@ Regras combinadas com a equipe:
   - Uma pessoa coordena no máximo uma pastoral; uma pastoral pode ter mais de um coordenador.
   - Menor de idade pode ser promovido.
   - O Administrador não participa das pastorais: não pode ser promovido a Coordenador.
+  - O Pároco não pode ser promovido a Coordenador.
   - /api/pessoas/ lista Membros e quem tem login; o Responsável legal vem no detalhe do membro.
 """
 
@@ -116,6 +117,7 @@ class UsuarioLogadoTest(BaseAPITest):
                     "perfis": usuario.perfis,
                     "pastoral_id": usuario.pastoral_id,
                     "pastoral_nome": usuario.pastoral.nome if usuario.pastoral else None,
+                    "precisa_aceitar_lgpd": f.ADMIN not in usuario.perfis,
                 })
 
     def test_consulta_perfis_atuais_em_vez_das_claims_do_token(self):
@@ -197,6 +199,7 @@ class PessoasTest(BaseAPITest):
             "perfis": [f.COORDENADOR],
             "pastoral_id": self.cor.pk,
             "pastoral_nome": "Coroinhas",
+            "precisa_aceitar_lgpd": True,
         })
 
     def test_lista_membros_e_quem_tem_login(self):
@@ -335,20 +338,19 @@ class AlterarPerfilTest(BaseAPITest):
         inativa = f.pessoa("Inativa", ativo=False)
         self.assertStatus(self.promover(inativa.pk, email="inativa@paroquia.org"), 400)
 
-    def test_promover_quem_ja_tem_login_mantem_os_outros_perfis(self):
-        vigario = f.usuario("vigario@paroquia.org", f.PADRE)
-        r = self.promover(vigario.pessoa_id)
-        self.assertStatus(r, 200)
-        vigario.refresh_from_db()
-        self.assertEqual(sorted(vigario.perfis), sorted([f.PADRE, f.COORDENADOR]))
-        self.assertEqual(len(mail.outbox), 0, "quem já tem login não recebe link de senha")
-
     @issue("uc2.1-rn-13")
     def test_promover_administrador_400(self):
         """Critério: promover um Administrador a Coordenador retorna 400."""
         self.assertStatus(self.promover(self.admin.pessoa_id), 400)
         self.admin.refresh_from_db()
         self.assertEqual((self.admin.perfis, self.admin.pastoral_id), ([f.ADMIN], None))
+
+    def test_promover_paroco_400(self):
+        """Critério: o Pároco não pode ser promovido a Coordenador (retorna 400)."""
+        perfis = list(self.padre.perfis)
+        self.assertStatus(self.promover(self.padre.pessoa_id, autor=self.admin), 400)
+        self.padre.refresh_from_db()
+        self.assertEqual((self.padre.perfis, self.padre.pastoral_id), (perfis, None))
 
     # ------------------------------------------------------------ rebaixar (UC 2.2)
     def test_rebaixar_apaga_o_login_e_mantem_a_pessoa(self):

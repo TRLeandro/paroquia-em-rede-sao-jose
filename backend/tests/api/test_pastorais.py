@@ -43,7 +43,7 @@ class PastoraisAPITest(BaseAPITest):
         )
 
     def test_cria_pastoral(self):
-        response = self.cliente(self.coord).post(self.url, {"nome": "Leitores"}, format="json")
+        response = self.cliente(self.admin).post(self.url, {"nome": "Leitores"}, format="json")
         self.assertStatus(response, 201)
         self.assertEqual(response.data["nome"], "Leitores")
 

@@ -19,10 +19,13 @@ export class AuthPerfilService {
   readonly visaoGlobal = computed(() => hasRole(this.usuario(), MANAGER_ROLES));
   readonly pastoralId = computed(() => this.usuario()?.pastoral_id ?? null);
   readonly canDesativar = this.visaoGlobal;
-  readonly canEditar = computed(() => hasRole(this.usuario(), ['ADMINISTRADOR', 'COORDENADOR']));
+  readonly isAdmin = computed(() => hasRole(this.usuario(), ['ADMINISTRADOR']));
+  readonly canEditar = computed(() =>
+    hasRole(this.usuario(), ['PAROCO', 'ADMINISTRADOR', 'COORDENADOR']),
+  );
   podeEditarMembro(membro: { pastoral_id?: number }): boolean {
     return (
-      hasRole(this.usuario(), ['ADMINISTRADOR']) ||
+      hasRole(this.usuario(), MANAGER_ROLES) ||
       (hasRole(this.usuario(), ['COORDENADOR']) &&
         this.pastoralId() !== null &&
         membro.pastoral_id === this.pastoralId())

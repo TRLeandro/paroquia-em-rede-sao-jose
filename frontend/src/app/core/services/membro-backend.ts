@@ -19,7 +19,9 @@ export interface MembroBackend {
   cadastrar(dados: MembroEscrita): Observable<MembroDetalhe>;
   atualizar(id: number, dados: MembroEscrita): Observable<MembroDetalhe>;
   decidir(id: number, acao: 'APROVAR' | 'RECUSAR'): Observable<DecisaoMembro>;
-  desativar(id: number): Observable<DesativacaoMembro>;
+  desativar(id: number, modo?: 'TEMPORARIO' | 'DESLIGAR'): Observable<DesativacaoMembro>;
+  reativar(id: number): Observable<DesativacaoMembro>;
+  revogar(id: number, confirmacao: string): Observable<DesativacaoMembro>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -51,8 +53,20 @@ export class HttpMembroBackend implements MembroBackend {
   decidir(id: number, acao: 'APROVAR' | 'RECUSAR') {
     return this.http.patch<DecisaoMembro>(`${this.url}${id}/homologar/`, { acao });
   }
-  desativar(id: number) {
-    return this.http.patch<DesativacaoMembro>(`${this.url}${id}/desativar/`, null);
+  desativar(id: number, modo: 'TEMPORARIO' | 'DESLIGAR' = 'TEMPORARIO') {
+    // Sem corpo = desativação temporária (padrão do backend).
+    return this.http.patch<DesativacaoMembro>(
+      `${this.url}${id}/desativar/`,
+      modo === 'TEMPORARIO' ? null : { modo },
+    );
+  }
+  reativar(id: number) {
+    return this.http.patch<DesativacaoMembro>(`${this.url}${id}/reativar/`, null);
+  }
+  revogar(id: number, confirmacao: string) {
+    return this.http.post<DesativacaoMembro>(`${this.url}${id}/revogar-consentimento/`, {
+      confirmacao,
+    });
   }
 }
 export function createMembroBackend(): MembroBackend {

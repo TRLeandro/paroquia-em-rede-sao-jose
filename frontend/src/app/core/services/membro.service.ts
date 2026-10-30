@@ -1,7 +1,12 @@
 import { computed, effect, inject, Injectable, InjectionToken, signal } from '@angular/core';
-import { tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { AuthService, SessionChangedError } from '../auth/auth.service';
-import { EnviarAvisoPayload, MembroEscrita, MembroResumo } from '../models/membro.model';
+import {
+  DesativacaoMembro,
+  EnviarAvisoPayload,
+  MembroEscrita,
+  MembroResumo,
+} from '../models/membro.model';
 import { createMembroBackend, MembroBackend } from './membro-backend';
 import { idade } from './membro-data';
 
@@ -74,12 +79,27 @@ export class MembroService {
       }),
     );
   }
-  desativar(id: number) {
+  desativar(id: number, modo: 'TEMPORARIO' | 'DESLIGAR' = 'TEMPORARIO') {
+    return this.atualizarSituacao(id, this.backend.desativar(id, modo));
+  }
+  reativar(id: number) {
+    return this.atualizarSituacao(id, this.backend.reativar(id));
+  }
+  revogar(id: number, confirmacao: string) {
+    return this.atualizarSituacao(id, this.backend.revogar(id, confirmacao));
+  }
+  private atualizarSituacao(id: number, req: Observable<DesativacaoMembro>) {
     const version = this.auth.sessionVersion;
-    return this.backend.desativar(id).pipe(
+    return req.pipe(
       tap((r) => {
         this.check(version);
-        this.state.update((ms) => ms.map((m) => (m.id === id ? { ...m, ativo: r.ativo } : m)));
+        this.state.update((ms) =>
+          r.anonimizado
+            ? ms.filter((m) => m.id !== id)
+            : ms.map((m) =>
+                m.id === id ? { ...m, ativo: r.ativo, anonimizar_em: r.anonimizar_em ?? null } : m,
+              ),
+        );
       }),
     );
   }

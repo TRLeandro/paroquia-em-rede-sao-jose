@@ -13,16 +13,16 @@
   justify-content: space-between;
   gap: 48px;
 }
-.brand {
+.inst-brand {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.brand span {
+.inst-brand span {
   font-weight: 600;
   font-size: 14px;
 }
-.brand small {
+.inst-brand small {
   font-size: 12px;
   color: #93a3bf;
 }
@@ -79,5 +79,15 @@
   }
   .auth-content {
     max-width: 380px;
+  }
+}
+
+@media (max-width: 767px) {
+  .institution {
+    display: none;
+  }
+  .auth-main {
+    min-height: 100dvh;
+    align-items: center;
   }
 }

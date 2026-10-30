@@ -1,9 +1,9 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
+import { ToastService } from '../../shared/services/toast.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
 import { PERFIS_API } from './perfis.api';
@@ -18,12 +18,15 @@ import { AlterarPerfilComponent } from './alterar-perfil/alterar-perfil';
 @Component({
   selector: 'app-perfis',
   standalone: true,
-  imports: [PageHeaderComponent],
+  imports: [],
   templateUrl: './perfis.html',
   styleUrl: './perfis.css',
 })
 export class PerfisComponent {
+  /** Fecha o pop-up (aberto pela tela de Membros). */
+  readonly fechar = output<void>();
   private readonly api = inject(PERFIS_API);
+  private readonly toast = inject(ToastService);
   private readonly dialog = inject(MatDialog);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
@@ -32,9 +35,24 @@ export class PerfisComponent {
   readonly success = signal('');
   readonly users = signal<PessoaPerfil[]>([]);
   readonly pastorais = signal<Pastoral[]>([]);
-  readonly coordenadores = computed(() => this.users().filter(isCoordinator));
+  readonly search = signal('');
+  readonly pastoralFilter = signal<number | null>(null);
+  readonly coordenadores = computed(() =>
+    this.users().filter(
+      (u) =>
+        isCoordinator(u) &&
+        (this.pastoralFilter() === null || u.usuario?.pastoral_id === this.pastoralFilter()),
+    ),
+  );
   readonly elegiveis = computed(() =>
-    this.users().filter((user) => isEligible(user) && this.canChange(user)),
+    this.users().filter(
+      (user) =>
+        isEligible(user) &&
+        this.canChange(user) &&
+        user.nome_completo
+          .toLocaleLowerCase('pt-BR')
+          .includes(this.search().trim().toLocaleLowerCase('pt-BR')),
+    ),
   );
   readonly canManage = computed(() => hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES));
   constructor() {
@@ -110,6 +128,7 @@ export class PerfisComponent {
               ? 'Perfil de Coordenador retirado com sucesso!'
               : 'Pessoa promovida a Coordenador com sucesso!',
           );
+          this.toast.success(this.success());
           this.load();
         }
       });

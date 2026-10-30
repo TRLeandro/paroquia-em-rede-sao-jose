@@ -1,0 +1,44 @@
+a.tr,
+a.tr:hover {
+  text-decoration: none;
+  color: var(--ink-2);
+}
+.attn {
+  cursor: pointer;
+}
+a.btn:hover {
+  text-decoration: none;
+}
+@media (max-width: 1000px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+.tom-gold {
+  color: var(--gold-ink);
+}
+.tom-navy {
+  color: var(--navy);
+}
+.tom-green {
+  color: var(--green);
+}
+
+.proximas {
+  display: flex;
+  flex-direction: column;
+}
+.proximas .list-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dash-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.dash-col > .panel:last-child {
+  flex: 1;
+}

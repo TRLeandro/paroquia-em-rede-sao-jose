@@ -1,4 +1,19 @@
 :host {
   display: block;
-  min-height: 100vh;
+}
+.content {
+  position: relative;
+}
+/* Ajuda (i) no canto superior direito do cabeçalho da página, como no protótipo. */
+.layout-help {
+  position: absolute;
+  top: 28px;
+  right: 32px;
+  z-index: 2;
+}
+@media (max-width: 760px) {
+  .layout-help {
+    top: 20px;
+    right: 16px;
+  }
 }

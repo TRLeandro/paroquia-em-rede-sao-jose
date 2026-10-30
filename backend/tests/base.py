@@ -53,6 +53,8 @@ def itens(resposta):
 @override_settings(
     PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    # Nunca envia WhatsApp de verdade nos testes, mesmo com evolution no .env.
+    WHATSAPP_BACKEND="console",
 )
 class BaseAPITest(TestCase):
     """Cria 2 pastorais e um usuário por perfil.
@@ -62,6 +64,9 @@ class BaseAPITest(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()  # zera o limite de tentativas (throttle) entre os testes
         _celery_sincrono(self)
         self.cor = f.pastoral("Coroinhas")
         self.aco = f.pastoral("Acólitos")
@@ -107,6 +112,10 @@ class WhatsAppFalso:
 
     def enviar(self, telefone, texto, *args, **kwargs):
         self.enviadas.append({"telefone": telefone, "texto": texto})
+        return True
+
+    def enviar_documento(self, telefone, arquivo, nome, legenda):
+        self.enviadas.append({"telefone": telefone, "texto": legenda, "arquivo": arquivo, "nome": nome})
         return True
 
     def telefones(self):

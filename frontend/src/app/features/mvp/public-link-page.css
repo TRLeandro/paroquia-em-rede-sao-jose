@@ -1,0 +1,10 @@
+/* Visual das páginas públicas vem de styles/prototipo.css (.dp, .ci-grid, .ticket). */
+:host {
+  display: block;
+}
+.ci-dia::first-letter {
+  text-transform: uppercase;
+}
+.dp-row .box .ic {
+  color: #fff;
+}

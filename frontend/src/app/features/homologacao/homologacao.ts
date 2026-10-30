@@ -1,7 +1,9 @@
+import { MvpDialogComponent } from '../../shared/components/mvp-dialog/mvp-dialog';
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { telefoneFormatado } from '../../core/services/membro-data';
 import { finalize } from 'rxjs';
 import { MembroDetalhe } from '../../core/models/membro.model';
 import { AuthService } from '../../core/auth/auth.service';
@@ -11,11 +13,14 @@ type EstadoDecisao = 'idle' | 'recusando' | 'aprovado' | 'recusado';
 @Component({
   selector: 'app-homologacao',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, MvpDialogComponent, RouterLink],
   templateUrl: './homologacao.html',
   styleUrl: './homologacao.css',
 })
 export class HomologacaoComponent implements OnInit {
+  telefone(t: string | null | undefined): string {
+    return telefoneFormatado(t);
+  }
   private readonly membroService = inject(MembroService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -95,8 +100,16 @@ export class HomologacaoComponent implements OnInit {
   idade(value: string) {
     return this.membroService.calcularIdade(value);
   }
+  readonly confirmarAprovacaoAberto = signal(false);
   aprovarCadastro() {
-    if (this.estadoDecisao() === 'idle') this.decidir('APROVAR');
+    if (this.isParoco() && this.membroAtual() && !this.salvando())
+      this.confirmarAprovacaoAberto.set(true);
+  }
+  confirmarAprovacao() {
+    if (this.confirmarAprovacaoAberto()) {
+      this.confirmarAprovacaoAberto.set(false);
+      this.decidir('APROVAR');
+    }
   }
   iniciarRecusa() {
     if (this.isParoco() && !this.salvando() && this.membroAtual())

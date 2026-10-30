@@ -197,7 +197,7 @@ it('não envia alteração se o operador perder o perfil de gestão com o modal 
   expect(component.error()).toContain('Apenas o Pároco ou o Administrador');
 });
 
-it('desabilita rebaixamento do próprio usuário mesmo com múltiplos perfis', () => {
+it('oculta rebaixamento do próprio usuário mesmo com múltiplos perfis', () => {
   const list = structuredClone(pessoas);
   list[0].usuario!.perfis.push('COORDENADOR');
   list[0].usuario!.pastoral_id = 1;
@@ -205,7 +205,16 @@ it('desabilita rebaixamento do próprio usuário mesmo com múltiplos perfis', (
   const fixture = TestBed.createComponent(PerfisComponent);
   fixture.detectChanges();
   const button = fixture.nativeElement.querySelector('button[aria-label="Rebaixar Pe. Antônio"]');
-  expect(button.disabled).toBe(true);
+  expect(button).toBeNull();
   fixture.componentInstance.open(list[0]);
   expect(dialog.open).not.toHaveBeenCalled();
+});
+
+it('chips filtram os coordenadores pela pastoral sem ocultar elegíveis sem conta', () => {
+  const fixture = TestBed.createComponent(PerfisComponent);
+  fixture.detectChanges();
+  const c = fixture.componentInstance;
+  c.pastoralFilter.set(1);
+  expect(c.coordenadores().every((u) => u.usuario?.pastoral_id === 1)).toBe(true);
+  expect(c.elegiveis().some((u) => !u.usuario)).toBe(true);
 });

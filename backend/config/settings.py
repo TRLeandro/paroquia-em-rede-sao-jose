@@ -36,6 +36,27 @@ if not SECRET_KEY:
     SECRET_KEY = "dev-inseguro-somente-para-desenvolvimento-local"
 
 ALLOWED_HOSTS = env_lista("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = env_lista("CSRF_TRUSTED_ORIGINS", "")
+
+# Produção atrás do Caddy (HTTPS termina no proxy, que repassa X-Forwarded-Proto).
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
+    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+
+# Caminho do Django Admin (troque em produção para não ficar no óbvio /admin/).
+ADMIN_URL = os.getenv("DJANGO_ADMIN_URL", "admin/")
+if not DEBUG and (ADMIN_URL in ("admin/", "") or not ADMIN_URL.endswith("/")):
+    raise RuntimeError("Em produção, defina DJANGO_ADMIN_URL com um caminho secreto terminado em / (ex.: painel-7f3k9q/).")
+# Swagger/OpenAPI: ligado em desenvolvimento, desligado em produção salvo API_DOCS=true.
+API_DOCS = env_bool("API_DOCS", DEBUG)
 
 # ------------------------------------------------------------------ aplicações
 INSTALLED_APPS = [
@@ -49,6 +70,7 @@ INSTALLED_APPS = [
     # terceiros
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",  # "Sair" e refresh rotativo cancelam tokens no servidor
     "corsheaders",
     "drf_spectacular",
     # projeto
@@ -65,6 +87,10 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# Estáticos do admin servidos pelo próprio gunicorn em produção (no dev, o runserver serve).
+if not DEBUG:
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 
 ROOT_URLCONF = "config.urls"
 
@@ -93,8 +119,15 @@ DATABASES = {
         "NAME": os.getenv("DB_NAME", "paroquia"),
         "USER": os.getenv("DB_USER", "paroquia"),
         "PASSWORD": os.getenv("DB_PASSWORD", ""),
-        "HOST": os.getenv("DB_HOST", "localhost"),
+        # 127.0.0.1 e não "localhost": no Windows o "localhost" tenta IPv6 (::1) primeiro e
+        # cada conexão espera esse IPv6 falhar antes de cair no IPv4 do container.
+        "HOST": os.getenv("DB_HOST", "127.0.0.1"),
         "PORT": os.getenv("DB_PORT", "5432"),
+        # Reaproveita a conexão entre requisições em vez de abrir uma nova a cada uma.
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+        "CONN_HEALTH_CHECKS": True,
+        # Azure Database for PostgreSQL exige SSL: DB_SSLMODE=require em produção.
+        "OPTIONS": {"connect_timeout": 5, "sslmode": os.getenv("DB_SSLMODE", "prefer")},
     }
 }
 
@@ -119,7 +152,13 @@ USE_TZ = True
 
 # ------------------------------------------------------------------ arquivos estáticos
 STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_ROOT = Path(os.getenv("STATIC_ROOT", BASE_DIR / "staticfiles"))
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
+if DEBUG:
+    STORAGES["staticfiles"] = {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
 
 # ------------------------------------------------------------------ CORS (frontend Angular)
 CORS_ALLOWED_ORIGINS = env_lista("CORS_ALLOWED_ORIGINS", "http://localhost:4200")
@@ -135,12 +174,41 @@ REST_FRAMEWORK = {
     ],
     # Conflito de versão (edição simultânea) vira 409.
     "EXCEPTION_HANDLER": "administrativo.excecoes.tratar_excecao",
+    # Limite de tentativas nas rotas sensíveis (login, senha, links públicos).
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    # Atrás do Caddy, o IP real do visitante chega em X-Forwarded-For (1 proxy).
+    "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "0" if DEBUG else "1")),
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.getenv("THROTTLE_LOGIN", "10/min"),
+        "senha": os.getenv("THROTTLE_SENHA", "5/min"),
+        "publico": os.getenv("THROTTLE_PUBLICO", "60/min"),
+    },
+}
+# Cache do throttle: Redis em produção (vale entre os processos do gunicorn).
+_REDIS_CACHE = os.getenv("CACHE_REDIS_URL", "")
+CACHES = {
+    "default": (
+        {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": _REDIS_CACHE}
+        if _REDIS_CACHE
+        else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    )
+}
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"simples": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "simples"}},
+    "root": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO")},
 }
 
 # ------------------------------------------------------------------ JWT (djangorestframework-simplejwt)
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.getenv("JWT_ACCESS_MINUTOS", "30"))),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.getenv("JWT_REFRESH_DIAS", "1"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(hours=int(os.getenv("JWT_REFRESH_HORAS", "12"))),
+    # Cada renovação gera um refresh novo e cancela o anterior: token copiado vira inútil no próximo uso legítimo.
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
     "UPDATE_LAST_LOGIN": True,
 }
@@ -155,6 +223,9 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Paróquia em Rede <nao-responda@paroquiaemrede.local>")
 
+# Segundo fator por e-mail no login: ligado em produção (desligue só em teste/CI).
+MFA_EMAIL = env_bool("MFA_EMAIL", not DEBUG)
+
 # Endereço do frontend, usado no link de redefinição de senha enviado por e-mail.
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:4200")
 
@@ -165,3 +236,22 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# Filas e agendamento: worker e beat são processos separados.
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0")
+CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", DEBUG)
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "lembretes-vespera": {"task": "administrativo.tasks.enviar_lembretes_24h", "schedule": 600.0},
+    "encerrar-coletas": {"task": "administrativo.tasks.encerrar_coletas_expiradas", "schedule": 60.0},
+    "anonimizar-desligados": {"task": "administrativo.tasks.anonimizar_vencidos", "schedule": 60.0},
+    "vigiar-whatsapp": {"task": "administrativo.tasks.vigiar_whatsapp", "schedule": 300.0},
+}
+# Prazo entre o desligamento do membro e a anonimização dos dados (termo LGPD: até 90 dias).
+# 90 dias = 7776000 segundos. Para testar, defina um valor menor no .env.
+PRAZO_ANONIMIZACAO_SEGUNDOS = int(os.getenv("PRAZO_ANONIMIZACAO_SEGUNDOS", "7776000"))
+WHATSAPP_BACKEND = os.getenv("WHATSAPP_BACKEND", "console")
+EVOLUTION_API_URL = os.getenv("EVOLUTION_API_URL", "")
+EVOLUTION_API_INSTANCE = os.getenv("EVOLUTION_API_INSTANCE", "")
+EVOLUTION_API_KEY = os.getenv("EVOLUTION_API_KEY", "")

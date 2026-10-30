@@ -8,10 +8,14 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MembroItem, PastoralItem, StatusAprovacao } from '../../core/models/membro.model';
 import { MembroAcoes } from './membro-acoes';
 import { MembroDialogosComponent } from './membro-dialogos';
+import { PerfisComponent } from '../perfis/perfis';
+import { AuthService } from '../../core/auth/auth.service';
+import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
+import { codigoMembro } from '../../core/services/membro-data';
 @Component({
   selector: 'app-membros',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MembroDialogosComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MembroDialogosComponent, PerfisComponent],
   templateUrl: './membros.html',
   styleUrl: './membros.css',
 })
@@ -19,6 +23,20 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly perfisApi = inject(PERFIS_API);
   readonly erro = signal('');
+  private readonly auth = inject(AuthService);
+  readonly perfisAberto = signal(false);
+  readonly podeGerirPerfis = computed(() =>
+    hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES),
+  );
+  fecharPerfis(): void {
+    this.perfisAberto.set(false);
+    if (this.route.snapshot?.queryParamMap?.get('perfis'))
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { perfis: null },
+        queryParamsHandling: 'merge',
+      });
+  }
   readonly pastorais = signal<PastoralItem[]>([]);
   readonly pastoraisVisiveis = computed(() =>
     this.authService.visaoGlobal()
@@ -39,6 +57,70 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
   readonly pendentesHomologacaoCount = computed(() => {
     return this.todosMembros().filter((m) => m.status_aprovacao === 'PENDENTE').length;
   });
+
+  readonly pastoralMenu = signal(false);
+  readonly pagina = signal(0);
+  readonly porPagina = 10;
+  readonly pastoralAtualNome = computed(
+    () => this.pastorais().find((p) => p.id === this.selectedPastoralId())?.nome ?? 'Todas',
+  );
+  /** Membros da pastoral escolhida, antes dos filtros de situação e busca. */
+  private readonly daPastoral = computed(() => {
+    const pastoralId = this.authService.visaoGlobal()
+      ? this.selectedPastoralId()
+      : this.authService.pastoralId();
+    if (pastoralId === null) return this.authService.visaoGlobal() ? this.todosMembros() : [];
+    const nome = this.pastorais().find((p) => p.id === pastoralId)?.nome;
+    return this.todosMembros().filter((m) => m.pastoral === nome);
+  });
+  readonly abaAtual = computed(() => {
+    const st = this.statusAprovacaoFilter();
+    const at = this.ativoFilter();
+    if (st === 'PENDENTE') return 'PENDENTES';
+    if (st === 'APROVADO' && at === true) return 'ATIVOS';
+    if (!st && at === false) return 'INATIVOS';
+    return 'TODOS';
+  });
+  readonly abas = computed(() => {
+    const l = this.daPastoral();
+    return [
+      { id: 'TODOS', label: 'Todos', n: l.length },
+      {
+        id: 'ATIVOS',
+        label: 'Ativos',
+        n: l.filter((m) => m.ativo && m.status_aprovacao === 'APROVADO').length,
+      },
+      {
+        id: 'PENDENTES',
+        label: 'Pendentes',
+        n: l.filter((m) => m.status_aprovacao === 'PENDENTE').length,
+      },
+      { id: 'INATIVOS', label: 'Inativos', n: l.filter((m) => !m.ativo).length },
+    ];
+  });
+  readonly membrosPagina = computed(() => {
+    const lista = this.membrosFiltrados();
+    const max = Math.max(0, Math.ceil(lista.length / this.porPagina) - 1);
+    const p = Math.min(this.pagina(), max);
+    return lista.slice(p * this.porPagina, (p + 1) * this.porPagina);
+  });
+  filtrarAba(id: string): void {
+    this.pagina.set(0);
+    this.statusAprovacaoFilter.set(
+      id === 'PENDENTES' ? 'PENDENTE' : id === 'ATIVOS' ? 'APROVADO' : '',
+    );
+    this.ativoFilter.set(id === 'ATIVOS' ? true : id === 'INATIVOS' ? false : null);
+    this.atualizarQueryParams();
+  }
+  irHomologar(): void {
+    void this.router.navigate(['/homologacao']);
+  }
+  codigo(m: MembroItem): string {
+    return codigoMembro(m.pastoral, m.id);
+  }
+  tempoServico(m: MembroItem): string {
+    return m.status_aprovacao === 'PENDENTE' ? 'Recém-admitido' : 'Não informado';
+  }
 
   readonly totalFiltradoCount = computed(() => {
     return this.membrosFiltrados().length;
@@ -84,6 +166,7 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
   ngOnInit(): void {
     // 2. Lê parâmetros da URL caso presentes (?status_aprovacao=...&ativo=...&search=...)
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      if (params.get('perfis') && this.podeGerirPerfis()) this.perfisAberto.set(true);
       const statusParam = params.get('status_aprovacao') as StatusAprovacao | null;
       if (statusParam && ['PENDENTE', 'APROVADO', 'RECUSADO'].includes(statusParam)) {
         this.statusAprovacaoFilter.set(statusParam);
@@ -145,6 +228,7 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
 
   // Alternância limpa entre pastorais
   selecionarPastoral(pastoralId: number | null): void {
+    this.pagina.set(0);
     this.selectedPastoralId.set(
       this.authService.visaoGlobal() ? pastoralId : this.authService.pastoralId(),
     );
@@ -165,6 +249,7 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
 
   // Busca rápida reativa
   onSearchInput(term: string): void {
+    this.pagina.set(0);
     this.searchQuery.set(term);
     this.atualizarQueryParams();
   }

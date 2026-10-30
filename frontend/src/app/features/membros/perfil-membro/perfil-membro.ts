@@ -6,6 +6,7 @@ import { BehaviorSubject, catchError, combineLatest, defer, finalize, of, switch
 import { MembroDetalhe, MembroItem } from '../../../core/models/membro.model';
 import { MembroAcoes } from '../membro-acoes';
 import { MembroDialogosComponent } from '../membro-dialogos';
+import { codigoMembro, telefoneFormatado } from '../../../core/services/membro-data';
 @Component({
   selector: 'app-perfil-membro',
   standalone: true,
@@ -37,6 +38,8 @@ export class PerfilMembroComponent extends MembroAcoes implements OnInit {
       responsavel: m.responsavel ?? null,
       status_aprovacao: m.status_aprovacao,
       ativo: m.ativo,
+      anonimizar_em: m.anonimizar_em ?? null,
+      anonimizado: m.anonimizado ?? false,
     };
   });
   ngOnInit(): void {
@@ -72,27 +75,33 @@ export class PerfilMembroComponent extends MembroAcoes implements OnInit {
       )
       .subscribe((m) => this.perfil.set(m));
   }
+  idade(m: MembroDetalhe): number | null {
+    return this.membroService.calcularIdade(m.data_nascimento);
+  }
+  telefone(t: string | null | undefined): string {
+    return telefoneFormatado(t);
+  }
+  funcao(pastoral: string): string {
+    const mapa: Record<string, string> = {
+      Coroinhas: 'Coroinha',
+      Acólitos: 'Acólito',
+    };
+    return mapa[pastoral] ?? 'Membro';
+  }
+  codigo(m: MembroDetalhe): string {
+    return codigoMembro(m.pastoral.nome, m.id);
+  }
+  situacao(m: MembroDetalhe): string {
+    if (m.status_aprovacao === 'PENDENTE') return 'Aguardando homologação';
+    if (m.status_aprovacao === 'RECUSADO') return 'Recusado';
+    if (m.anonimizado) return 'Dados anonimizados';
+    if (m.anonimizar_em) return 'Desligado · anonimização agendada';
+    return m.ativo ? 'Ativo · escalável' : 'Inativo';
+  }
   tentarNovamente(): void {
     this.recarregar.next();
   }
-  override confirmarDesativacao(): void {
-    const membro = this.membroParaDesativar();
-    if (!membro || !this.authService.canDesativar() || this.isDesativando()) return;
-    this.isDesativando.set(true);
-    this.membroService
-      .desativar(membro.id)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isDesativando.set(false)),
-      )
-      .subscribe({
-        next: (response) => {
-          this.perfil.update((m) => (m ? { ...m, ativo: response.ativo } : m));
-          this.isDesativando.set(false);
-          this.fecharConfirmarDesativar();
-          this.toastService.success('Membro desativado com sucesso.');
-        },
-        error: () => this.toastService.error('Não foi possível desativar o membro.'),
-      });
+  protected override aposAlterarSituacao(): void {
+    this.recarregar.next();
   }
 }

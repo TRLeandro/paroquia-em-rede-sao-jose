@@ -1,79 +1,133 @@
-<aside
-  id="desktop-sidebar"
-  class="sidebar"
-  [class.collapsed]="layoutService.isSidebarCollapsed()"
-  aria-label="Navegação Principal"
->
-  <div class="sidebar-header">
-    <div class="brand-row">
-      @if (!layoutService.isSidebarCollapsed()) {
-        <a routerLink="/dashboard" class="brand" aria-label="Paróquia em Rede — Painel geral">
-          <span class="brand-name">Paróquia em Rede</span>
-        </a>
-      }
-      @if (isDesktop()) {
-        <button
-          class="sidebar-toggle"
-          type="button"
-          (click)="layoutService.toggleSidebar()"
-          [attr.aria-expanded]="!layoutService.isSidebarCollapsed()"
-          aria-controls="desktop-sidebar"
-          aria-label="Alternar recolhimento da barra lateral"
-          [matTooltip]="layoutService.isSidebarCollapsed() ? 'Expandir menu' : 'Recolher menu'"
-          matTooltipPosition="right"
-        >
-          <span class="icon i-menu" aria-hidden="true"></span>
-        </button>
-      }
-    </div>
-    @if (!layoutService.isSidebarCollapsed()) {
-      <span class="brand-sub">Santuário N. Sra. de Fátima</span>
-    }
+<aside class="side" [class.open]="mobileOpen()" aria-label="Navegação principal">
+  <div class="brand">
+    <a
+      routerLink="/dashboard"
+      style="min-width: 0; text-decoration: none"
+      (click)="mobileOpen.set(false)"
+    >
+      <div class="brand-name">Paróquia em Rede</div>
+      <div class="brand-sub">Santuário N. Sra. de Fátima</div>
+    </a>
+    <button
+      type="button"
+      class="nav-toggle"
+      [attr.aria-label]="mobileOpen() ? 'Fechar menu' : 'Abrir menu'"
+      [attr.aria-expanded]="mobileOpen()"
+      (click)="mobileOpen.set(!mobileOpen())"
+    >
+      <span class="ic lg" [class.i-menu]="!mobileOpen()" [class.i-x]="mobileOpen()"></span>
+    </button>
   </div>
-  <nav class="nav-items" aria-label="Menu principal">
+  <nav class="nav-sec" aria-label="Menu principal">
     @for (item of navItems(); track item.route) {
-      @if (item.unavailable) {
-        <span
-          class="nav-item unavailable"
-          aria-disabled="true"
-          [attr.aria-label]="item.label + ' — indisponível'"
-          [matTooltip]="item.label + ' — em breve'"
-          matTooltipPosition="right"
-        >
-          <span [class]="'icon i-' + item.icon" aria-hidden="true"></span>
-          @if (!layoutService.isSidebarCollapsed()) {
-            <span>{{ item.label }}</span>
-          }
-        </span>
-      } @else {
-        <a
-          class="nav-item"
-          [routerLink]="item.route"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
-          [attr.aria-label]="item.label"
-          [matTooltip]="layoutService.isSidebarCollapsed() ? item.label : ''"
-          matTooltipPosition="right"
-        >
-          <span [class]="'icon i-' + item.icon" aria-hidden="true"></span>
-          @if (!layoutService.isSidebarCollapsed()) {
-            <span>{{ item.label }}</span>
-          }
-        </a>
-      }
+      <a
+        class="nav-i"
+        [routerLink]="item.route"
+        routerLinkActive="on"
+        ariaCurrentWhenActive="page"
+        [title]="item.label"
+        (click)="mobileOpen.set(false)"
+        ><span [class]="'ic i-' + item.icon" aria-hidden="true"></span>{{ item.label }}</a
+      >
     }
   </nav>
-  <div class="sidebar-footer">
-    <!-- Dados provisórios até a integração com o calendário litúrgico. -->
-    <div class="season" aria-label="Tempo Comum — cor litúrgica: verde">
-      <span class="season-dot" aria-hidden="true"></span>
-      @if (!layoutService.isSidebarCollapsed()) {
-        <div>
-          <div class="season-name">Tempo Comum</div>
-          <div class="season-color">Cor litúrgica: verde</div>
+  <div class="side-ft">
+    @if (!manager()) {
+      <div class="side-l">Pastoral</div>
+      <div class="side-past">{{ pastoralLabel() }}</div>
+    }
+    <div class="side-acct">
+      <button
+        type="button"
+        class="side-user"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="account()"
+        [attr.aria-label]="'Menu do usuário: ' + userName() + ' ' + roleLabel()"
+        (click)="account.set(!account()); avisosAbertos.set(false)"
+      >
+        <span class="avatar">{{ initials() }}</span>
+        <span class="side-user-t"
+          ><span class="side-user-n">{{ userName() }}</span
+          ><span class="side-user-r user-role" [title]="roleLabel()">{{ roleLabel() }}</span></span
+        >
+        <span class="ic sm i-chevron-down" style="transform: rotate(180deg)"></span>
+      </button>
+      <button
+        type="button"
+        class="side-bell"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="avisosAbertos()"
+        [attr.aria-label]="
+          avisos.itens().length ? 'Notificações (' + avisos.itens().length + ')' : 'Notificações'
+        "
+        (click)="avisosAbertos.set(!avisosAbertos()); account.set(false)"
+      >
+        <span class="ic i-bell"></span>
+        @if (avisos.itens().length) {
+          <span class="side-dot"></span>
+        }
+      </button>
+      @if (avisosAbertos()) {
+        <div class="esc-menu-bd" (click)="avisosAbertos.set(false)"></div>
+        <div class="menu side-menu avisos" role="dialog" aria-label="Notificações">
+          <div class="avisos-hd">
+            <span class="h3">Notificações</span>
+            @if (avisos.itens().length) {
+              <span class="badge b-gold num">{{ avisos.itens().length }}</span>
+            }
+          </div>
+          @for (n of avisos.itens(); track n.id) {
+            @if (n.acao === 'reconectar-whatsapp') {
+              <button
+                type="button"
+                class="aviso"
+                (click)="avisosAbertos.set(false); mobileOpen.set(false); reconectando.set(true)"
+              >
+                <span [class]="'ic i-' + n.icone + ' tom-' + n.tom"></span>
+                <span class="aviso-t">{{ n.texto }}</span>
+                <span class="ic sm i-chevron-right chev"></span>
+              </button>
+            } @else {
+              <a
+                class="aviso"
+                [routerLink]="n.rota"
+                (click)="avisosAbertos.set(false); mobileOpen.set(false)"
+              >
+                <span [class]="'ic i-' + n.icone + ' tom-' + n.tom"></span>
+                <span class="aviso-t">{{ n.texto }}</span>
+                <span class="ic sm i-chevron-right chev"></span>
+              </a>
+            }
+          } @empty {
+            <div class="list-empty">Nenhuma notificação no momento.</div>
+          }
+        </div>
+      }
+      @if (account()) {
+        <div class="menu side-menu" role="menu">
+          <button type="button" class="menu-i" role="menuitem" (click)="profiles.set(!profiles())">
+            <span class="ic i-users"></span>Trocar perfil
+          </button>
+          @if (profiles()) {
+            @for (p of availableProfiles(); track p) {
+              <button
+                type="button"
+                class="menu-i"
+                style="padding-left: 36px"
+                (click)="auth.selectProfile(p); account.set(false); profiles.set(false)"
+              >
+                {{ profileName(p) }}
+              </button>
+            }
+          }
+          <button type="button" class="menu-i danger" role="menuitem" (click)="auth.logout()">
+            <span class="ic i-log-out"></span>Sair
+          </button>
         </div>
       }
     </div>
   </div>
 </aside>
+@if (reconectando()) {
+  <app-whatsapp-reconectar (fechado)="reconectando.set(false)" />
+}

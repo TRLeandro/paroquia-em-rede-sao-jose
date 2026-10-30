@@ -30,6 +30,12 @@ export class AlterarPerfilComponent {
   readonly needsEmail = !this.demote && !this.data.user.usuario;
   readonly lastCoordinator = this.demote && this.data.lastCoordinator === true;
   readonly saving = signal(false);
+  /** Explicação da ação fica atrás do ícone (i), como no resto do sistema. */
+  readonly info = signal(false);
+  get iniciais(): string {
+    const p = this.data.user.nome_completo.trim().split(/\s+/);
+    return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
+  }
   readonly error = signal('');
   readonly submitted = signal(false);
   readonly form = inject(FormBuilder).nonNullable.group({

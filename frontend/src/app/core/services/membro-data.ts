@@ -30,3 +30,17 @@ export function telefoneFormatado(value: string | undefined | null): string {
   if (digits.length !== 10 && digits.length !== 11) return value ?? '';
   return `(${digits.slice(0, 2)}) ${digits.slice(2, -4)}-${digits.slice(-4)}`;
 }
+
+/** Código curto exibido sob o nome do membro, ex.: #CR-008 (prefixo da pastoral + ID). */
+export function codigoMembro(pastoral: string, id: number): string {
+  const fixos: Record<string, string> = { Coroinhas: 'CR', Acólitos: 'AC' };
+  const prefixo =
+    fixos[pastoral] ??
+    ((pastoral || 'MB')
+      .normalize('NFD')
+      .replace(/[^A-Za-z]/g, '')
+      .slice(0, 2)
+      .toUpperCase() ||
+      'MB');
+  return `#${prefixo}-${String(id).padStart(3, '0')}`;
+}

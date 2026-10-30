@@ -1,22 +1,42 @@
+import { MVP_API } from '../services/mvp-api';
+import { MEMBRO_BACKEND } from '../services/membro.service';
+import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { AuthService } from './auth.service';
 import { authStub } from '../../../testing/auth-stub';
 import { SidebarComponent } from '../layout/sidebar/sidebar';
-import { BottomNavComponent } from '../layout/bottom-nav/bottom-nav';
 import { DashboardComponent } from '../../features/dashboard/dashboard';
-import { NavbarComponent } from '../layout/navbar/navbar';
 import { ConfiguracoesComponent } from '../../features/configuracoes/configuracoes';
 let stub: ReturnType<typeof authStub>;
 beforeEach(() => {
   stub = authStub('COORDENADOR');
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), { provide: AuthService, useValue: stub }],
+    providers: [
+      { provide: MEMBRO_BACKEND, useValue: { listar: () => of([]) } },
+      {
+        provide: MVP_API,
+        useValue: {
+          meses: () => of([]),
+          dashboard: () =>
+            of({
+              membros_por_pastoral: [],
+              status_escala: null,
+              status_calendario: null,
+              disponibilidades_respondidas: 0,
+              total_convocados: 0,
+              missas_com_vagas_abertas: 0,
+            }),
+        },
+      },
+      provideRouter([]),
+      { provide: AuthService, useValue: stub },
+    ],
   });
 });
 afterEach(() => TestBed.resetTestingModule());
-it.each([SidebarComponent, BottomNavComponent, DashboardComponent, ConfiguracoesComponent])(
+it.each([SidebarComponent, DashboardComponent, ConfiguracoesComponent])(
   'oculta ações restritas em $name',
   (component) => {
     const fixture = TestBed.createComponent(component as any);
@@ -29,19 +49,10 @@ it.each([SidebarComponent, BottomNavComponent, DashboardComponent, Configuracoes
     expect(paths).not.toContain('/missa-ultima-hora');
   },
 );
-it('navbar mostra identidade e aciona logout', () => {
-  const fixture = TestBed.createComponent(NavbarComponent);
+// Perfis de acesso saiu do menu: virou pop-up em Membros.
+it.each([ConfiguracoesComponent])('mostra gestão de perfis ao Admin em $name', (component) => {
+  stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
+  const fixture = TestBed.createComponent(component as any);
   fixture.detectChanges();
-  expect(fixture.nativeElement.textContent).toContain('Coordenador');
-  fixture.componentInstance.auth.logout();
-  expect(stub.logout).toHaveBeenCalledOnce();
+  expect(fixture.nativeElement.querySelector('a[href="/perfis"]')).not.toBeNull();
 });
-it.each([SidebarComponent, ConfiguracoesComponent])(
-  'mostra gestão de perfis ao Admin em $name',
-  (component) => {
-    stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
-    const fixture = TestBed.createComponent(component as any);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('a[href="/perfis"]')).not.toBeNull();
-  },
-);

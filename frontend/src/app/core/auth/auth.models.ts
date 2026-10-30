@@ -7,11 +7,22 @@ export interface AuthUser {
   pastoral_id: number | null;
   // Opcional para aceitar sessões e respostas de versões anteriores.
   pastoral_nome?: string | null;
+  // Pároco e Coordenador sem aceite do termo LGPD caem na tela de aceite. Admin é isento.
+  precisa_aceitar_lgpd?: boolean;
 }
 export interface AuthResponse {
   access: string;
   refresh: string;
   user: AuthUser;
+}
+/** Login com segundo fator: a senha confere e o código foi enviado por e-mail. */
+export interface MfaChallenge {
+  mfa_required: true;
+  desafio: string;
+  email: string;
+}
+export function isMfaChallenge(value: unknown): value is MfaChallenge {
+  return !!value && typeof value === 'object' && (value as MfaChallenge).mfa_required === true;
 }
 export interface Credentials {
   email: string;
@@ -41,7 +52,8 @@ export function validUser(value: unknown): value is AuthUser {
     user.perfis.length > 0 &&
     user.perfis.every((perfil) => ['ADMINISTRADOR', 'PAROCO', 'COORDENADOR'].includes(perfil)) &&
     (user.pastoral_id === null || Number.isInteger(user.pastoral_id)) &&
-    (user.pastoral_nome == null || typeof user.pastoral_nome === 'string')
+    (user.pastoral_nome == null || typeof user.pastoral_nome === 'string') &&
+    (user.precisa_aceitar_lgpd == null || typeof user.precisa_aceitar_lgpd === 'boolean')
   );
 }
 export function tokenExpiry(token: string): number {

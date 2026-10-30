@@ -39,6 +39,9 @@ beforeEach(() => {
     me: vi.fn(() => of(user)),
     recover: vi.fn(() => of({ detail: 'Instruções enviadas por e-mail se cadastrado.' })),
     definePassword: vi.fn(() => of({ detail: 'Senha definida com sucesso.' })),
+
+    loginCodigo: vi.fn(),
+    logout: vi.fn(() => of({})),
   };
 });
 afterEach(() => {
@@ -295,4 +298,20 @@ it('aceita sessão e API antigas sem pastoral_nome durante a transição', async
   await firstValueFrom(auth.ensureSession());
   expect(auth.currentUser()?.pastoral_id).toBe(1);
   expect(auth.currentUser()?.pastoral_nome).toBeNull();
+});
+
+it('troca somente entre perfis concedidos e mantém a identidade autorizada', async () => {
+  const multi = { ...user, perfis: ['PAROCO', 'COORDENADOR'] as AuthUser['perfis'] };
+  vi.mocked(api.login).mockReturnValue(of({ ...response(), user: multi }));
+  const auth = setup();
+  await firstValueFrom(auth.login({ email: user.email, password: SENHA }));
+  auth.selectProfile('COORDENADOR');
+  expect(auth.currentUser()?.perfis).toEqual(['COORDENADOR']);
+  expect(auth.availableProfiles()).toEqual(['PAROCO', 'COORDENADOR']);
+  auth.selectProfile('ADMINISTRADOR');
+  expect(auth.currentUser()?.perfis).toEqual(['COORDENADOR']);
+  auth.selectProfile('PAROCO');
+  expect(auth.currentUser()?.perfis).toEqual(['PAROCO']);
+  auth.logout();
+  expect(auth.availableProfiles()).toEqual([]);
 });

@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, inject, signal, computed } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import {
@@ -22,6 +22,8 @@ import {
   PasswordDefinition,
   tokenExpiry,
   validUser,
+  MfaChallenge,
+  isMfaChallenge,
 } from './auth.models';
 export const SESSION_STORAGE = new InjectionToken<Storage | null>('SESSION_STORAGE', {
   factory: () => {
@@ -44,7 +46,19 @@ export class AuthService {
   private readonly subject = new BehaviorSubject<AuthUser | null>(null);
   readonly currentUser$ = this.subject.asObservable();
   private readonly userState = signal<AuthUser | null>(null);
-  readonly currentUser = this.userState.asReadonly();
+  private readonly selectedProfile = signal<AuthUser['perfis'][number] | null>(null);
+  readonly availableProfiles = computed(() => this.userState()?.perfis ?? []);
+  readonly currentUser = computed(() => {
+    const user = this.userState();
+    const profile = this.selectedProfile();
+    return user && profile && user.perfis.includes(profile) ? { ...user, perfis: [profile] } : user;
+  });
+  selectProfile(profile: AuthUser['perfis'][number]) {
+    if (!this.availableProfiles().includes(profile)) return;
+    this.selectedProfile.set(profile);
+    this.subject.next(this.currentUser());
+    void this.router.navigate(['/dashboard']);
+  }
   readonly notice = signal('');
   private epoch = 0;
   private refreshing?: Observable<string>;
@@ -73,11 +87,25 @@ export class AuthService {
     window.addEventListener('storage', listener);
     inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', listener));
   }
-  login(credentials: Credentials): Observable<AuthUser> {
+  /** Devolve o usuário logado ou, com segundo fator, o desafio do código enviado por e-mail. */
+  login(credentials: Credentials): Observable<AuthUser | MfaChallenge> {
     return defer(() => {
       this.reset();
       const version = this.epoch;
       return this.api.login(credentials).pipe(
+        map((response) => {
+          this.checkVersion(version);
+          if (isMfaChallenge(response)) return response;
+          this.commit(response);
+          return this.currentUser()!;
+        }),
+      );
+    });
+  }
+  confirmarCodigo(desafio: string, codigo: string): Observable<AuthUser> {
+    return defer(() => {
+      const version = this.epoch;
+      return this.api.loginCodigo(desafio, codigo).pipe(
         map((response) => {
           this.checkVersion(version);
           this.commit(response);
@@ -156,9 +184,23 @@ export class AuthService {
     return request;
   }
   logout(message = '') {
+    // Avisa o servidor para cancelar o refresh; se falhar, ele expira sozinho em até 12 h.
+    const refresh = this.session?.refresh;
+    if (refresh) this.api.logout(refresh).subscribe({ error: () => undefined });
     this.reset();
     this.notice.set(message);
     void this.router.navigate(['/login']);
+  }
+  /** Depois do aceite do termo LGPD, libera a navegação sem pedir novo login. */
+  marcarLgpdAceito() {
+    if (!this.session) return;
+    this.session = { ...this.session, user: { ...this.session.user, precisa_aceitar_lgpd: false } };
+    this.publish(this.session.user);
+    try {
+      this.storage?.setItem(this.storageKey, JSON.stringify(this.session));
+    } catch {
+      /* Sessão em memória. */
+    }
   }
   private checkVersion(version: number) {
     if (version !== this.epoch) throw new SessionChangedError('A sessão mudou.');
@@ -170,7 +212,8 @@ export class AuthService {
       tokenExpiry(response.refresh) <= Date.now()
     )
       throw new HttpErrorResponse({ status: 401, error: { detail: 'Sessão inválida.' } });
-    const { id, nome_completo, email, perfis, pastoral_id, pastoral_nome } = response.user;
+    const { id, nome_completo, email, perfis, pastoral_id, pastoral_nome, precisa_aceitar_lgpd } =
+      response.user;
     this.session = {
       access: response.access,
       refresh: response.refresh,
@@ -181,6 +224,8 @@ export class AuthService {
         perfis: [...perfis],
         pastoral_id,
         pastoral_nome: pastoral_nome ?? null,
+        // Só guarda quando o backend informar (API antiga ou mock não mandam o campo).
+        ...(precisa_aceitar_lgpd ? { precisa_aceitar_lgpd } : {}),
       },
     };
     this.publish(this.session.user);
@@ -192,8 +237,10 @@ export class AuthService {
     }
   }
   private publish(user: AuthUser | null) {
-    this.subject.next(user);
+    if (user?.id !== this.userState()?.id || !user?.perfis.includes(this.selectedProfile()!))
+      this.selectedProfile.set(null);
     this.userState.set(user);
+    this.subject.next(this.currentUser());
   }
   private reset(clearStorage = true) {
     this.epoch++;

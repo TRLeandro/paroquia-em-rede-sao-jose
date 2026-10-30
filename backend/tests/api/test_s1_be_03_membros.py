@@ -9,7 +9,8 @@ Contrato (alinhado ao diagrama de classes):
   PATCH /api/membros/{id}/homologar/  (Pároco ou Admin) {acao: APROVAR | RECUSAR} -> {id, status_aprovacao}
   PATCH /api/membros/{id}/desativar/  (Pároco ou Admin) -> {id, ativo: false}
 Critérios de aceite:
-  - Membro recém-cadastrado entra com status_aprovacao PENDENTE.
+  - Membro cadastrado pelo Coordenador entra com status_aprovacao PENDENTE.
+  - Membro cadastrado pelo Pároco ou Admin já entra APROVADO (eles mesmos homologam).
   - Tentativa de aprovação por coordenador retorna 403.
   - Desativação mantém histórico e não exclui fisicamente o registro.
   - Telefone: adulto exige o do membro; menor exige o do responsável (o do membro é opcional).
@@ -97,7 +98,7 @@ class CadastrarMembroTest(BaseAPITest):
         dados = {**ADULTO, "telefone": "", "pastoral_id": self.cor.pk}
         r = self.cliente(self.coord).post("/api/membros/", dados, format="json")
         self.assertStatus(r, 400)
-        self.assertIn("telefone", r.data)
+        self.assertIn("telefone", r.data["detail"])
 
     def test_menor_sem_telefone_do_membro_e_permitido(self):
         """Para menor, o telefone obrigatório é o do responsável; o do membro é opcional."""
@@ -108,17 +109,26 @@ class CadastrarMembroTest(BaseAPITest):
         r = self.cliente(self.coord).post("/api/membros/", {}, format="json")
         self.assertStatus(r, 400)
         for campo in ("nome", "data_nascimento", "pastoral_id"):
-            self.assertIn(campo, r.data)
+            self.assertIn(campo, r.data["campos"])
 
     @issue("uc1.3-rn-04")
     def test_coordenador_nao_cadastra_em_outra_pastoral(self):
         r = self.cliente(self.coord).post("/api/membros/", dados_menor(self.aco.pk), format="json")
         self.assertProibido(r)
 
-    def test_padre_nao_cadastra(self):
-        """Contrato: POST só 'Coordenador da pastoral ou Admin'."""
+    def test_padre_cadastra(self):
+        """MVP: Pároco e Admin têm acesso global."""
         r = self.cliente(self.padre).post("/api/membros/", dados_menor(self.cor.pk), format="json")
-        self.assertProibido(r)
+        self.assertStatus(r, 201)
+
+    def test_padre_e_admin_cadastram_ja_aprovado(self):
+        """Critério: cadastro feito pelo Pároco ou Admin não passa pela homologação."""
+        for autor in (self.padre, self.admin):
+            r = self.cliente(autor).post(
+                "/api/membros/", dados_menor(self.cor.pk, nome=f"Novo {autor.pk}"), format="json",
+            )
+            self.assertStatus(r, 201)
+            self.assertEqual(r.data["status_aprovacao"], f.APROVADO)
 
     def test_sem_login(self):
         self.assertNaoAutenticado(self.cliente().post("/api/membros/", dados_menor(self.cor.pk), format="json"))
@@ -153,11 +163,11 @@ class EditarMembroTest(BaseAPITest):
         self.m.refresh_from_db()
         self.assertEqual(self.m.nome, "Carlos Souza")
 
-    def test_padre_visualiza_mas_nao_edita(self):
-        """UC 1.3: edição é de Admin e Coordenador; o Pároco só visualiza (UC 1.4)."""
+    def test_padre_visualiza_e_edita(self):
+        """MVP: Pároco também pode editar."""
         self.assertStatus(self.cliente(self.padre).get(self.url), 200)
         r = self.cliente(self.padre).put(self.url, {**ADULTO, "pastoral_id": self.cor.pk}, format="json")
-        self.assertProibido(r)
+        self.assertStatus(r, 200)
 
     @issue("uc1.3-rn-04")
     def test_coordenador_de_outra_pastoral_nao_edita(self):

@@ -132,6 +132,8 @@ describe('MembroService mock explícito', () => {
     TestBed.configureTestingModule({ providers: providersMembros(auth) });
   });
   it('cria pendente ativo, recusa sem desativar e separa abas', async () => {
+    // Cadastro do Coordenador vai para homologação; o de Admin e Pároco já entra aprovado.
+    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'], pastoral_id: 1 });
     const s = TestBed.inject(MembroService);
     const m = await firstValueFrom(
       s.cadastrar({
@@ -147,6 +149,7 @@ describe('MembroService mock explícito', () => {
       data_consentimento_lgpd: null,
     });
     await firstValueFrom(s.listar());
+    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['ADMINISTRADOR'], pastoral_id: null });
     await firstValueFrom(s.recusar(m.id));
     expect(s.inativos().some((x) => x.id === m.id)).toBe(false);
   });

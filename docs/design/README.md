@@ -1,66 +1,54 @@
 # Design e protótipo
 
-Referência visual do Paróquia em Rede. O protótipo é a fonte da verdade para as telas do frontend: quem implementa uma tela segue a versão publicada na `develop`.
+Referência visual do Paróquia em Rede. **O protótipo é o próprio frontend**: o mesmo código do sistema, publicado no modo de demonstração (dados fictícios em memória, sem backend). A tela publicada é sempre a tela real da `develop`.
 
 | Arquivo | Conteúdo |
 |---|---|
-| [`prototipo/index.html`](prototipo/index.html) | Protótipo navegável com todas as telas e perfis simulados (Pároco, Coordenador, Admin) |
-| [`DESIGN.md`](DESIGN.md) | Design system: cores, tipografia, espaçamentos, componentes e regras de uso. Os tokens mapeiam direto para o Tailwind |
+| [`DESIGN.md`](DESIGN.md) | Design system: cores, tipografia, espaçamentos, componentes e regras de uso |
 | [`PRODUCT.md`](PRODUCT.md) | Usuários, propósito, contexto de uso e princípios do produto |
+| [`prototipo/`](prototipo/) | Protótipo antigo em HTML (histórico; não é mais publicado nem atualizado) |
 
 ## Versão publicada
 
 **https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/**
 
-Atualiza sozinha a cada merge na `develop` que altere esta pasta (workflow `.github/workflows/prototipo-pages.yml`).
+Atualiza sozinha a cada merge na `develop` que altere o `frontend/` (workflow `.github/workflows/prototipo-pages.yml`).
+
+**Entrar:** `padre@paroquia.org` (Pároco), `admin@paroquia.org` (Administrador) ou `coord@paroquia.org` (Coordenador de Coroinhas), todos com a senha `Senha-Forte-2026`. Os dados são fictícios e voltam ao estado inicial ao recarregar a página.
 
 ### Link direto para cada tela
 
-Use estes links nas issues. Eles sempre abrem a versão mais recente da tela.
-
 | Tela | Link |
 |---|---|
-| Índice | [`#inicio`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/) |
-| Login administrativo | [`#login`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#login) |
-| Painel geral | [`#painel`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#painel) |
-| Gestão de membros | [`#membros`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#membros) |
-| Cadastro / edição de membro | [`#cadastro`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#cadastro) |
-| Perfil do membro | [`#perfil`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#perfil) |
-| Homologar cadastro | [`#homologar`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#homologar) |
-| Escalas litúrgicas | [`#escalas`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#escalas) |
-| Missas | [`#calendario`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#calendario) |
-| Missa de última hora | [`#missa-ultima-hora`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#missa-ultima-hora) |
-| Perfis de acesso | [`#perfis`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#perfis) |
-| Formulário de disponibilidade (responsivo) | [`#disponibilidade`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#disponibilidade) |
-| Confirmação de ciência (responsivo) | [`#ciencia`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#ciencia) |
+| Login administrativo | [`/login`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/login) |
+| Painel geral | [`/dashboard`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/dashboard) |
+| Gestão de membros | [`/membros`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/membros) |
+| Cadastro de membro | [`/membros/novo`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/membros/novo) |
+| Perfil do membro (desativar, desligar, revogar) | [`/membros/1`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/membros/1) |
+| Perfis de acesso (pop-up em Membros) | [`/membros?perfis=1`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/membros?perfis=1) |
+| Homologar cadastro | [`/homologacao`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/homologacao) |
+| Escalas litúrgicas | [`/escalas`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/escalas) |
+| Missas (inclui missa de última hora) | [`/missas`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/missas) |
+| Formulário de disponibilidade (link do WhatsApp) | [`/d/demonstracao`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/d/demonstracao) |
+| Confirmação de ciência (link do WhatsApp) | [`/c/demonstracao`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/c/demonstracao) |
 
-O que um perfil não pode usar não aparece para ele: telas fora do alcance somem do menu e ações sem permissão somem da tela, em vez de aparecer bloqueadas. Para o Coordenador, ficam ocultos Missas, Missa de última hora, Perfis de acesso, Homologar cadastro e "Aprovar e publicar" em Escalas. O link direto para uma tela exclusiva de Pároco/Admin abre o protótipo como Pároco; troque o perfil em "Simular perfil" no índice.
+As telas internas pedem login primeiro e depois abrem a tela do link. O que um perfil não pode usar não aparece para ele: telas fora do alcance somem do menu e ações sem permissão somem da tela. Para ver como Coordenador, saia e entre com `coord@paroquia.org`.
+
+O aceite do termo LGPD por link (`/l/...`) e o código de acesso por e-mail dependem do backend e não funcionam no modo de demonstração.
 
 ## Como alterar o protótipo
 
-1. Crie uma branch a partir da `develop` e edite os arquivos desta pasta.
-2. Teste localmente (abaixo).
+Alterar o protótipo é alterar o frontend:
+
+1. Crie uma branch a partir da `develop` e mude as telas em `frontend/`.
+2. Teste localmente com dados fictícios: `cd frontend && npm run start:mock`.
 3. Se mudar cor, fonte, espaçamento ou componente, atualize também o `DESIGN.md`.
 4. Abra o PR para a `develop`. Depois do merge, a versão publicada é atualizada.
 
-Uma tela que já está em implementação segue a versão da `develop` do momento em que a issue foi pega. Mudança de design depois disso vira issue nova.
-
-## Como testar localmente
-
-Abra `prototipo/index.html` no navegador (duplo clique). É preciso estar com internet: o protótipo carrega React e Babel do unpkg.
-
-Se a página ficar em branco, sirva a pasta por HTTP:
-
-```bash
-npx serve docs/design/prototipo
-```
-
-e abra o endereço que aparecer no terminal.
-
 ## Cuidados
 
-- **O site publicado é público**, mesmo com o repositório privado. Use só dados fictícios no protótipo; nunca nomes, telefones ou documentos reais de membros.
-- Não existe logotipo oficial. A identidade é o wordmark em texto ("Paróquia em Rede" + "Santuário N. Sra. de Fátima"), conforme o `DESIGN.md`.
+- **O site publicado é público**, mesmo com o repositório privado. Os dados do modo de demonstração ficam em `frontend/src/app/core/auth/mock-data.ts` e afins: use só dados fictícios, nunca nomes, telefones ou documentos reais.
+- O protótipo não se conecta à API de produção nem a nenhum banco.
 
 ## Configuração do GitHub Pages (uma vez, pelo admin do repositório)
 

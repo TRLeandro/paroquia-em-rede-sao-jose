@@ -1,23 +1,163 @@
-<app-page-header
-  title="Painel geral"
-  subtitle="Resumo das pastorais do Santuário Nossa Senhora de Fátima"
->
-  <a page-actions class="button-primary" routerLink="/membros"
-    ><span class="icon i-users" aria-hidden="true"></span>Ver membros</a
-  >
-</app-page-header>
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-  @for (shortcut of shortcuts(); track shortcut.route) {
-    <section class="panel p-5 flex flex-col">
-      <h2 class="text-title font-semibold text-ink flex items-center gap-2">
-        <span [class]="'icon i-' + shortcut.icon" aria-hidden="true"></span>{{ shortcut.title }}
-      </h2>
-      <p class="text-body text-muted mt-3 mb-4">{{ shortcut.description }}</p>
-      <a
-        [routerLink]="shortcut.route"
-        class="text-navy font-medium mt-auto inline-flex items-center gap-1 self-start"
-        >Acessar<span class="icon i-chevron-right" aria-hidden="true"></span
-      ></a>
-    </section>
+<div data-screen-label="Painel Geral">
+  <div class="page-hd">
+    <div>
+      <h1 class="h1">Olá, {{ name() }}</h1>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <p class="small" role="status" style="margin: 0 0 20px">Carregando painel…</p>
   }
+  @if (error()) {
+    <div class="note n-red" role="alert" style="margin-bottom: 20px; align-items: center">
+      <span class="ic i-alert"></span>
+      <div style="flex: 1">{{ error() }}</div>
+      <button class="btn btn-secondary btn-sm" (click)="load()">Tentar novamente</button>
+    </div>
+  }
+
+  @if (data(); as d) {
+    <div class="panel" style="margin-bottom: 20px">
+      <div class="panel-hd">
+        <div>
+          <h2 class="h2">Ciclo da escala de {{ monthName }}</h2>
+        </div>
+        <span class="badge b-navy"><span class="dot"></span>Etapa {{ step() + 1 }} de 5</span>
+      </div>
+      <div class="panel-bd">
+        <div class="cycle">
+          @for (c of cycle(); track c.t) {
+            <div class="cycle-i" [class.done]="c.cls === 'done'" [class.now]="c.cls === 'now'">
+              <div class="cycle-bar"></div>
+              <div class="cycle-t">{{ c.t }}</div>
+              <div class="xs">{{ c.s }}</div>
+            </div>
+          }
+        </div>
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            gap: 12px 16px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--line);
+          "
+        >
+          <div style="flex: 1 1 240px">
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                font-size: 13px;
+                margin-bottom: 6px;
+              "
+            >
+              <span style="font-weight: 500">Respostas de disponibilidade</span
+              ><span class="num"
+                ><b>{{ d.disponibilidades_respondidas }}</b> de {{ d.total_convocados }}
+                @if (prazo()) {
+                  · prazo {{ prazo() }}
+                }
+              </span>
+            </div>
+            <div
+              class="hbar"
+              role="progressbar"
+              aria-label="Respostas de disponibilidade"
+              [attr.aria-valuenow]="d.disponibilidades_respondidas"
+              [attr.aria-valuemax]="d.total_convocados"
+            >
+              <div [style.width.%]="percent()"></div>
+            </div>
+          </div>
+          @if (faltam() > 0) {
+            <a routerLink="/membros" class="btn btn-secondary btn-sm"
+              ><span class="ic sm i-message"></span>Lembrar quem falta ({{ faltam() }})</a
+            >
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <div
+    class="dash-grid"
+    style="
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: stretch;
+    "
+  >
+    <!-- Ocupa a altura da coluna da direita (Pastorais + Notificações), sem buraco embaixo. -->
+    <div class="panel proximas">
+      <div class="panel-hd">
+        <h2 class="h2">Próximas celebrações</h2>
+        <a routerLink="/escalas" class="btn btn-ghost btn-sm"
+          >Ver escala<span class="ic sm i-chevron-right"></span
+        ></a>
+      </div>
+      @for (p of upcoming(); track p.id) {
+        <div class="tr" style="grid-template-columns: 56px minmax(0, 1fr) auto">
+          <div class="m-date" style="width: auto">
+            <b class="num">{{ p.data | date: 'dd' : '-0300' }}</b
+            ><span>{{ dow(p.data) }}</span>
+          </div>
+          <div style="min-width: 0">
+            <div class="who-n">{{ p.data | date: 'HH:mm' : '-0300' }} · {{ p.nome }}</div>
+            <div class="who-s">{{ equipe(p) }}</div>
+          </div>
+          <span class="badge" [class.b-green]="cheia(p)" [class.b-gold]="!cheia(p)"
+            >{{ p.escalados.length }} de {{ totalVagas(p) }} escalados</span
+          >
+        </div>
+      } @empty {
+        <div class="list-empty">
+          {{
+            upcomingLoading()
+              ? 'Carregando celebrações…'
+              : upcomingError() || 'Nenhuma próxima celebração neste mês.'
+          }}
+        </div>
+      }
+    </div>
+    <div class="dash-col">
+      <div class="panel">
+        <div class="panel-hd"><h2 class="h2">Pastorais</h2></div>
+        @for (p of pastoraisResumo(); track p.nome) {
+          <div class="tr" style="grid-template-columns: minmax(0, 1fr) auto">
+            <div>
+              <div class="who-n">{{ p.nome }}</div>
+              <div class="who-s">{{ p.detalhe }}</div>
+            </div>
+            <div class="stat-v num" style="font-size: 20px">{{ p.total }}</div>
+          </div>
+        } @empty {
+          <div class="list-empty">Nenhuma pastoral com membros.</div>
+        }
+      </div>
+      <div class="panel">
+        <div class="panel-hd">
+          <h2 class="h2">Notificações</h2>
+          @if (avisos.itens().length) {
+            <span class="badge b-gold num">{{ avisos.itens().length }}</span>
+          }
+        </div>
+        @for (n of avisos.itens(); track n.id) {
+          <a
+            class="tr attn"
+            [routerLink]="n.rota"
+            style="grid-template-columns: 20px minmax(0, 1fr) auto"
+            ><span [class]="'ic i-' + n.icone + ' tom-' + n.tom"></span>
+            <div>{{ n.texto }}</div>
+            <span class="ic sm i-chevron-right chev"></span
+          ></a>
+        } @empty {
+          <div class="list-empty">Nenhuma notificação no momento.</div>
+        }
+      </div>
+    </div>
+  </div>
 </div>

@@ -62,11 +62,11 @@ class IsAdminOrCoordenadorOfPastoral(BasePermission):
 
     def has_permission(self, request, view):
         perfis = _perfis(request.user)
-        return Perfil.ADMINISTRADOR in perfis or Perfil.COORDENADOR in perfis
+        return any(p in perfis for p in (Perfil.ADMINISTRADOR, Perfil.PAROCO, Perfil.COORDENADOR))
 
     def has_object_permission(self, request, view, obj):
         perfis = _perfis(request.user)
-        if Perfil.ADMINISTRADOR in perfis:
+        if Perfil.ADMINISTRADOR in perfis or Perfil.PAROCO in perfis:
             return True
         return (
             Perfil.COORDENADOR in perfis
@@ -88,3 +88,12 @@ class PodeVisualizarMembro(BasePermission):
         if Perfil.ADMINISTRADOR in perfis or Perfil.PAROCO in perfis:
             return True
         return getattr(request.user, "pastoral_id", None) == getattr(obj, "pastoral_id", None)
+
+
+class IsAdmin(BasePermission):
+    """Somente o Administrador."""
+
+    message = "Apenas o Administrador pode realizar esta ação."
+
+    def has_permission(self, request, view):
+        return Perfil.ADMINISTRADOR in _perfis(request.user)

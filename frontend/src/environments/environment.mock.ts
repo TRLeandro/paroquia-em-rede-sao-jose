@@ -1,5 +1,7 @@
+const useMock = true;
 export const environment = {
+  useMock,
   production: false,
   apiUrl: '/api',
-  authMode: 'mock' as 'mock' | 'http',
+  authMode: (useMock ? 'mock' : 'http') as 'mock' | 'http',
 };

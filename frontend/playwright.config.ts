@@ -3,7 +3,7 @@ const mockPort = Number(process.env['PLAYWRIGHT_MOCK_PORT'] ?? 4200);
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: '**/http.spec.ts',
+  testIgnore: ['**/http.spec.ts', '**/real/**'],
   outputDir: './test-results/mock',
   workers: 2,
   fullyParallel: true,
@@ -24,6 +24,7 @@ export default defineConfig({
   webServer: {
     command: `npm start -- --configuration mock --host 127.0.0.1 --port ${mockPort}`,
     url: `http://127.0.0.1:${mockPort}`,
+    timeout: 120000,
     reuseExistingServer: !process.env['CI'],
   },
 });

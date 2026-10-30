@@ -1,7 +1,38 @@
-<h2 mat-dialog-title>{{ demote ? 'Retirar perfil de Coordenador' : 'Promover a Coordenador' }}</h2>
+<div class="dlg-top">
+  <h2 mat-dialog-title class="dlg-title">
+    {{ demote ? 'Retirar perfil de Coordenador' : 'Promover a Coordenador' }}
+  </h2>
+  <button
+    type="button"
+    class="icon-btn dlg-info"
+    [class.on]="info()"
+    aria-label="Como funciona"
+    title="Como funciona"
+    [attr.aria-expanded]="info()"
+    (click)="info.set(!info())"
+  >
+    <span class="ic lg i-info"></span>
+  </button>
+</div>
 <form [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="saving()" novalidate>
   <mat-dialog-content>
-    <p class="description">{{ data.user.nome_completo }}</p>
+    <div class="pessoa">
+      <span class="avatar" [class.gold]="!demote" aria-hidden="true">{{ iniciais }}</span>
+      <strong class="pessoa-nome">{{ data.user.nome_completo }}</strong>
+    </div>
+    @if (info()) {
+      <div class="dlg-note explicacao">
+        @if (demote) {
+          O perfil de Coordenador será retirado. Os outros perfis serão mantidos; se não houver
+          outro perfil, a conta de acesso será removida. O cadastro da pessoa será preservado.
+        } @else {
+          Uma pastoral pode ter vários coordenadores e os acessos existentes serão mantidos.
+          @if (needsEmail) {
+            A pessoa receberá por e-mail um link para criar a senha.
+          }
+        }
+      </div>
+    }
     @if (error()) {
       <p class="message" role="alert">{{ error() }}</p>
     }
@@ -23,7 +54,6 @@
       @if (submitted() && form.controls.pastoralId.invalid) {
         <p id="pastoral-error" class="field-error">Selecione a pastoral de destino.</p>
       }
-      <p>Uma pastoral pode ter vários coordenadores. Os acessos existentes serão mantidos.</p>
       @if (needsEmail) {
         <label for="profile-email">E-mail do novo acesso</label>
         <input
@@ -39,7 +69,6 @@
         @if (submitted() && form.controls.email.invalid) {
           <p id="profile-email-error" class="field-error">Informe um e-mail válido.</p>
         }
-        <p>A pessoa receberá por e-mail um link para criar a senha.</p>
       }
     } @else {
       @if (lastCoordinator) {
@@ -63,18 +92,12 @@
           }
         </div>
       }
-      <p>
-        O perfil de Coordenador será retirado. Os outros perfis serão mantidos; se não houver outro
-        perfil, a conta de acesso será removida. O cadastro da pessoa será preservado.
-      </p>
     }
   </mat-dialog-content>
   <mat-dialog-actions align="end">
-    <button class="secondary" type="button" (click)="cancel()" [disabled]="saving()">
-      Cancelar
-    </button>
+    <button class="secondary" type="button" (click)="cancel()" [disabled]="saving()">Não</button>
     <button type="submit" [class.danger]="demote" [disabled]="saving()">
-      {{ saving() ? 'Salvando…' : demote ? 'Confirmar rebaixamento' : 'Confirmar promoção' }}
+      {{ saving() ? 'Salvando…' : 'Sim' }}
     </button>
   </mat-dialog-actions>
 </form>
