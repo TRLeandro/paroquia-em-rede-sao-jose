@@ -10,7 +10,7 @@ Antes de começar, siga o `CHECKLIST-PRODUCAO.md` na raiz do repositório.
 
 ## 1. Azure
 
-1. **PostgreSQL Flexible Server** (Brazil South, B1ms). Rede: acesso público só do IP da VM. SSL obrigatório.
+1. **PostgreSQL Flexible Server** (North Central US, B1ms; Brazil South sem capacidade para a conta de estudante). Rede: acesso público só do IP da VM. SSL obrigatório.
    Crie os dois bancos e usuários (no Cloud Shell ou `psql`):
    ```sql
    CREATE USER paroquia_app WITH PASSWORD '...';
@@ -19,7 +19,7 @@ Antes de começar, siga o `CHECKLIST-PRODUCAO.md` na raiz do repositório.
    CREATE DATABASE evolution OWNER evolution_app;
    ```
    Senhas só com letras e números (vão dentro de uma URL na Evolution).
-2. **VM** Ubuntu 24.04 (Brazil South, B2ats v2) com o cloud-init do roteiro (Docker + swap de 4 GB).
+2. **VM** Ubuntu 24.04 (North Central US, B2ats v2) com o cloud-init do roteiro (Docker + swap de 4 GB).
 3. **NSG**: 80 e 443 só dos IPs do Cloudflare; 22 só do seu IP. Nunca abrir 5432, 6379, 8000 ou 8080 (ver `CHECKLIST-PRODUCAO.md`).
 4. **DNS** (`paroquiaemrede.com.br`): no registro.br, troque os servidores DNS para os do Cloudflare
    (o Cloudflare mostra os dois nomes ao adicionar o site). No painel DNS do Cloudflare:

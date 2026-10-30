@@ -15,7 +15,7 @@ interface TermoPublico {
   termo_url: string;
 }
 
-export const TERMO_LGPD_URL = '/termos/termo-lgpd-v1.pdf';
+export const TERMO_LGPD_URL = '/termos/termo-lgpd-v2.pdf';
 
 @Component({
   selector: 'app-aceite-lgpd',
@@ -62,7 +62,7 @@ export class AceiteLgpdComponent implements OnInit {
       icone: 'i-lock',
       titulo: 'Onde ficam guardados',
       texto:
-        'Em servidor no Brasil. São apagados em até 90 dias depois que você sai da pastoral ou revoga o aceite.',
+        'Em servidores da Microsoft nos Estados Unidos. São apagados em até 90 dias depois que você sai da pastoral ou revoga o aceite.',
     },
     {
       icone: 'i-shield',
