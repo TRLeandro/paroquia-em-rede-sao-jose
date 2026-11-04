@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -19,8 +19,10 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView
 
 from .emails import enviar_boas_vindas_coordenador, enviar_recuperacao_de_senha
+from .excecoes import conferir_versao
 from .mfa import CodigoSerializer, verificar
 from .models import (
+    Escalacao,
     Membro,
     Pastoral,
     Perfil,
@@ -257,22 +259,34 @@ class AlterarPerfilView(APIView):
         return usuario
 
 
+def _pastorais_com_contagem():
+    """Pastorais com o total de membros vinculados e de funções ativas (para a tela de Configurações)."""
+    return Pastoral.objects.annotate(
+        total_membros=Count("membros", distinct=True),
+        total_funcoes=Count("funcoes", filter=Q(funcoes__ativa=True), distinct=True),
+    ).order_by("nome")  # consultas agregadas não aplicam o Meta.ordering
+
+
+def _exigir_admin_de_pastorais(usuario):
+    if not usuario.tem_perfil(Perfil.ADMINISTRADOR):
+        raise PermissionDenied("Apenas o Administrador cadastra, edita e exclui pastorais.")
+
+
 class PastoralListCreateView(APIView):
-    """Lista e cadastra pastorais."""
+    """Lista pastorais (perfis administrativos, no seu escopo) e cadastra (só Administrador)."""
 
     permission_classes = [IsPastoralManager]
 
     @extend_schema(responses={200: PastoralSerializer(many=True)})
     def get(self, request):
-        pastorais = Pastoral.objects.all()
+        pastorais = _pastorais_com_contagem()
         if not request.user.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO):
             pastorais = pastorais.filter(pk=request.user.pastoral_id)
         return Response(PastoralSerializer(pastorais, many=True).data)
 
     @extend_schema(request=PastoralSerializer, responses={201: PastoralSerializer})
     def post(self, request):
-        if not request.user.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO):
-            raise PermissionDenied("Apenas Pároco e Admin criam pastorais.")
+        _exigir_admin_de_pastorais(request.user)
         serializer = PastoralSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         pastoral = serializer.save()
@@ -280,38 +294,48 @@ class PastoralListCreateView(APIView):
 
 
 class PastoralDetailView(APIView):
-    """Consulta, atualiza e exclui uma pastoral."""
+    """Consulta (no escopo do perfil); atualiza e exclui só o Administrador."""
 
     permission_classes = [IsPastoralManager]
 
     def get_object(self, pk):
         if not self.request.user.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO) and pk != self.request.user.pastoral_id:
             raise PermissionDenied("Pastoral fora do seu escopo.")
-        return get_object_or_404(Pastoral, pk=pk)
+        return get_object_or_404(_pastorais_com_contagem(), pk=pk)
+
+    def _atualizar(self, request, pk, parcial):
+        _exigir_admin_de_pastorais(request.user)
+        pastoral = self.get_object(pk)
+        conferir_versao(request.data, pastoral)
+        serializer = PastoralSerializer(pastoral, data=request.data, partial=parcial)
+        serializer.is_valid(raise_exception=True)
+        pastoral = serializer.save()
+        return Response(PastoralSerializer(pastoral).data)
 
     @extend_schema(responses={200: PastoralSerializer})
     def get(self, request, pk):
         return Response(PastoralSerializer(self.get_object(pk)).data)
 
-    @extend_schema(request=PastoralSerializer, responses={200: PastoralSerializer})
+    @extend_schema(request=PastoralSerializer, responses={200: PastoralSerializer, 409: DetalheSerializer})
     def put(self, request, pk):
-        pastoral = self.get_object(pk)
-        serializer = PastoralSerializer(pastoral, data=request.data)
-        serializer.is_valid(raise_exception=True)
-        pastoral = serializer.save()
-        return Response(PastoralSerializer(pastoral).data)
+        return self._atualizar(request, pk, parcial=False)
 
-    @extend_schema(request=PastoralSerializer, responses={200: PastoralSerializer})
+    @extend_schema(request=PastoralSerializer, responses={200: PastoralSerializer, 409: DetalheSerializer})
     def patch(self, request, pk):
-        pastoral = self.get_object(pk)
-        serializer = PastoralSerializer(pastoral, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        pastoral = serializer.save()
-        return Response(PastoralSerializer(pastoral).data)
+        return self._atualizar(request, pk, parcial=True)
 
     @extend_schema(responses={204: None, 409: DetalheSerializer})
     def delete(self, request, pk):
+        _exigir_admin_de_pastorais(request.user)
         pastoral = self.get_object(pk)
+        # As funções saem junto com a pastoral (CASCADE); se alguma já foi usada numa escala,
+        # apagar a pastoral limparia esse histórico, então a exclusão é recusada.
+        if Escalacao.objects.filter(funcao__pastoral=pastoral).exists():
+            return Response(
+                {"detail": "Não é possível excluir: há escalas registradas com funções desta pastoral.",
+                 "code": "pastoral_com_historico"},
+                status=status.HTTP_409_CONFLICT,
+            )
         try:
             with transaction.atomic():
                 pastoral.delete()

@@ -2,6 +2,8 @@ from datetime import date
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -73,10 +75,37 @@ class DefinirSenhaSerializer(serializers.Serializer):
 
 
 class PastoralSerializer(serializers.ModelSerializer):
+    """Pastoral com as contagens que a tela de Configurações mostra antes de excluir.
+
+    ``version`` é só leitura aqui; a view confere o ``version`` enviado no corpo (409).
+    """
+
+    nome = serializers.CharField(max_length=100, trim_whitespace=True)
+    total_membros = serializers.SerializerMethodField()
+    total_funcoes = serializers.SerializerMethodField()
+
     class Meta:
         model = Pastoral
-        fields = ["id", "nome", "data_cadastro", "data_atualizacao", "version"]
+        fields = ["id", "nome", "data_cadastro", "data_atualizacao", "version", "total_membros", "total_funcoes"]
         read_only_fields = ["id", "data_cadastro", "data_atualizacao", "version"]
+
+    @extend_schema_field(OpenApiTypes.INT)
+    def get_total_membros(self, pastoral):
+        total = getattr(pastoral, "total_membros", None)
+        return pastoral.membros.count() if total is None else total
+
+    @extend_schema_field(OpenApiTypes.INT)
+    def get_total_funcoes(self, pastoral):
+        total = getattr(pastoral, "total_funcoes", None)
+        return pastoral.funcoes.filter(ativa=True).count() if total is None else total
+
+    def validate_nome(self, nome):
+        repetida = Pastoral.objects.filter(nome__iexact=nome)
+        if self.instance:
+            repetida = repetida.exclude(pk=self.instance.pk)
+        if repetida.exists():
+            raise serializers.ValidationError("Já existe uma pastoral com esse nome.")
+        return nome
 
 
 class ResponsavelSerializer(serializers.ModelSerializer):

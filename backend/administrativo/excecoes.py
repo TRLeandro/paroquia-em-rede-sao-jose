@@ -1,10 +1,31 @@
 """Tratamento de exceções da API."""
 
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 from .models import ConflitoDeVersao
+
+
+def conferir_versao(dados, objeto):
+    """Recusa a gravação (409) quando o cliente editou a partir de uma versão desatualizada.
+
+    O bloqueio otimista do modelo só pega gravações simultâneas no servidor; com ``version``
+    no corpo, também pega quem editou numa tela aberta antes da alteração de outra pessoa.
+    O campo é opcional para não quebrar clientes que ainda não o enviam.
+    """
+    versao = dados.get("version") if hasattr(dados, "get") else None
+    if versao is None or versao == "":
+        return
+    if isinstance(versao, bool):
+        raise ValidationError({"version": ["Versão inválida."]})
+    try:
+        versao = int(versao)
+    except (TypeError, ValueError):
+        raise ValidationError({"version": ["Versão inválida."]}) from None
+    if versao != objeto.version:
+        raise ConflitoDeVersao("Este registro foi alterado por outra pessoa. Recarregue a página e tente de novo.")
 
 
 def tratar_excecao(exc, context):

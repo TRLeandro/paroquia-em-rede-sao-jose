@@ -16,6 +16,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .excecoes import conferir_versao
 from .models import (
     Disponibilidade,
     Escalacao,
@@ -481,7 +482,7 @@ class MissaViewSet(viewsets.GenericViewSet):
         funcao = None
         if s.validated_data["funcao_id"] is not None:
             funcao = FuncaoPastoral.objects.filter(
-                pk=s.validated_data["funcao_id"], pastoral_id=escalacao.membro.pastoral_id).first()
+                pk=s.validated_data["funcao_id"], pastoral_id=escalacao.membro.pastoral_id, ativa=True).first()
             if funcao is None:
                 erro("Função não pertence à pastoral do servidor.", "funcao_invalida")
         escalacao.funcao = funcao
@@ -658,7 +659,9 @@ class FuncaoPastoralViewSet(viewsets.ModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        # Funções excluídas que já estavam em escalas ficam arquivadas: fora das listas e da edição.
+        qs = super().get_queryset().filter(ativa=True).annotate(total_escalacoes=Count("escalacoes")).order_by(
+            "pastoral__nome", "nome")
         pastoral = self.request.query_params.get("pastoral")
         if pastoral and pastoral.isdigit():
             qs = qs.filter(pastoral_id=int(pastoral))
@@ -668,6 +671,21 @@ class FuncaoPastoralViewSet(viewsets.ModelViewSet):
         super().check_permissions(request)
         if request.method not in ("GET", "HEAD", "OPTIONS") and not request.user.tem_perfil("ADMINISTRADOR"):
             raise PermissionDenied("Apenas o Administrador cadastra funções.")
+
+    def perform_update(self, serializer):
+        conferir_versao(self.request.data, serializer.instance)
+        serializer.save()
+
+    @extend_schema(responses={204: None})
+    def destroy(self, request, *args, **kwargs):
+        """Apaga a função; se ela já foi usada em escalas, só arquiva para preservar o histórico."""
+        funcao = self.get_object()
+        if funcao.escalacoes.exists():
+            funcao.ativa = False
+            funcao.save(update_fields=["ativa", "data_atualizacao"])
+        else:
+            funcao.delete()
+        return Response(status=204)
 
 
 EXEMPLO_MENSAGEM = {"nome": "Ana Souza", "mes": "dezembro de 2026", "prazo": "28/11 às 23:59",

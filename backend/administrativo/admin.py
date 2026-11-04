@@ -35,6 +35,6 @@ class UsuarioAdmin(admin.ModelAdmin):
 
 @admin.register(FuncaoPastoral)
 class FuncaoPastoralAdmin(admin.ModelAdmin):
-    list_display = ["nome", "pastoral"]
-    list_filter = ["pastoral"]
+    list_display = ["nome", "pastoral", "ativa"]
+    list_filter = ["pastoral", "ativa"]
     search_fields = ["nome"]
