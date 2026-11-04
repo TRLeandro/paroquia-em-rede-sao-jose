@@ -54,7 +54,14 @@ export class MonthlyPage implements OnInit {
   editor = false;
   weeklyEditor = false;
   selected = signal<MissaEscala | null>(null);
-  confirmation: { text: string; action: () => Promise<void> } | null = null;
+  /** Pop-up de confirmação. `perigo` troca "Não/Sim" por "Cancelar" e um botão vermelho. */
+  confirmation: {
+    text: string;
+    action: () => Promise<void>;
+    titulo?: string;
+    botao?: string;
+    perigo?: boolean;
+  } | null = null;
   opening = false;
   deadline = '';
   editingId?: number;
@@ -374,8 +381,20 @@ export class MonthlyPage implements OnInit {
   date() {
     return `${this.year}-${String(this.month).padStart(2, '0')}-${String(this.form.day).padStart(2, '0')}T${this.form.hour}:${this.form.minute}:00-03:00`;
   }
-  ask(text: string, action: () => Promise<void>) {
-    this.confirmation = { text, action };
+  /** Abre o calendário nativo ao tocar em qualquer parte do campo de data (no celular só o ícone abria). */
+  abrirCalendario(evento: Event) {
+    try {
+      (evento.target as HTMLInputElement).showPicker?.();
+    } catch {
+      /* navegador sem showPicker ou campo desabilitado: segue o comportamento padrão */
+    }
+  }
+  ask(
+    text: string,
+    action: () => Promise<void>,
+    opcoes: { titulo?: string; botao?: string; perigo?: boolean } = {},
+  ) {
+    this.confirmation = { text, action, ...opcoes };
   }
   async confirm() {
     const c = this.confirmation;
@@ -388,12 +407,17 @@ export class MonthlyPage implements OnInit {
     });
   }
   removeMass() {
-    this.ask('Excluir esta missa?', async () => {
-      await firstValueFrom(this.api.excluirMissa(this.editingId!));
-      this.confirmation = null;
-      this.editor = false;
-      await this.refresh();
-    });
+    this.ask(
+      'A missa será removida do calendário, junto com os servidores escalados e as disponibilidades marcadas para ela. Essa ação não pode ser desfeita.',
+      async () => {
+        await firstValueFrom(this.api.excluirMissa(this.editingId!));
+        this.confirmation = null;
+        this.editor = false;
+        this.toast.success('Missa excluída.');
+        await this.refresh();
+      },
+      { titulo: 'Excluir esta missa?', botao: 'Excluir missa', perigo: true },
+    );
   }
   removeWeekly(h: HorarioSemanal) {
     this.ask('Excluir este horário semanal?', async () => {
@@ -402,24 +426,32 @@ export class MonthlyPage implements OnInit {
       this.weekly.set(await firstValueFrom(this.api.horarios()));
     });
   }
-  action(acao: Parameters<MvpApi['acaoMes']>[1], text: string) {
-    this.ask(text, async () => {
-      const m = await this.ensureMonth();
-      const r = await firstValueFrom(
-        this.api.acaoMes(
-          m.id,
-          acao,
-          acao === 'abrir-coleta' ? { fim_coleta: this.deadline + ':00-03:00' } : undefined,
-        ),
-      );
-      this.confirmation = null;
-      if ('criadas' in r)
-        this.toast.info(`${r.criadas} missas criadas; ${r.mantidas.length} mantidas.`);
-      else this.monthState.set(r);
-      this.generation = false;
-      this.opening = false;
-      await this.refresh();
-    });
+  action(
+    acao: Parameters<MvpApi['acaoMes']>[1],
+    text: string,
+    opcoes: { titulo?: string; botao?: string; perigo?: boolean } = {},
+  ) {
+    this.ask(
+      text,
+      async () => {
+        const m = await this.ensureMonth();
+        const r = await firstValueFrom(
+          this.api.acaoMes(
+            m.id,
+            acao,
+            acao === 'abrir-coleta' ? { fim_coleta: this.deadline + ':00-03:00' } : undefined,
+          ),
+        );
+        this.confirmation = null;
+        if ('criadas' in r)
+          this.toast.info(`${r.criadas} missas criadas; ${r.mantidas.length} mantidas.`);
+        else this.monthState.set(r);
+        this.generation = false;
+        this.opening = false;
+        await this.refresh();
+      },
+      opcoes,
+    );
   }
   async assign(member: number, remove = false) {
     const missa = this.selected();
@@ -477,6 +509,9 @@ export class MonthlyPage implements OnInit {
       this.confirmation = null;
       this.createdId = result.id;
       this.sciences.set(await firstValueFrom(this.api.ciencias(result.id)));
+      this.toast.success(
+        'Convocação enviada. Os servidores recebem o link de ciência no WhatsApp.',
+      );
       await this.refresh();
     });
   }

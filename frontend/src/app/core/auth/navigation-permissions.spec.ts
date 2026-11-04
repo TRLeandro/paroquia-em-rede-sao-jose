@@ -19,6 +19,9 @@ beforeEach(() => {
         provide: MVP_API,
         useValue: {
           meses: () => of([]),
+          pastorais: () => of([]),
+          funcoes: () => of([]),
+          mensagens: () => of([]),
           dashboard: () =>
             of({
               membros_por_pastoral: [],

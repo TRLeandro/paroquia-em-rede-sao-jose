@@ -152,6 +152,57 @@
           </div>
         </div>
       </div>
+      <div class="panel" aria-labelledby="funcoes-title">
+        <div class="panel-hd">
+          <div>
+            <h2 class="h2" id="funcoes-title">Funções exercidas</h2>
+            <div class="xs" style="margin-top: 2px">Quantas vezes serviu em cada função</div>
+          </div>
+        </div>
+        @if (funcoes(); as lista) {
+          @if (lista.length > 0) {
+            <table class="fx-tbl">
+              <thead>
+                <tr>
+                  <th>Função</th>
+                  <th class="fx-n">Vezes</th>
+                  <th class="fx-n">Última</th>
+                  <th class="fx-n">Próximas</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of lista; track f.funcao) {
+                  <tr>
+                    <td>
+                      <span class="fx-nome"
+                        ><span class="fx-dot" [class.sem]="f.funcao === 'Sem função'"></span
+                        >{{ f.funcao }}</span
+                      >
+                    </td>
+                    <td class="fx-n num fx-forte">{{ f.servidas }}</td>
+                    <td class="fx-n num fx-mut">
+                      {{ f.ultima ? (f.ultima | date: 'dd/MM' : '-0300') : '-' }}
+                    </td>
+                    <td class="fx-n num">{{ f.agendadas || '-' }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td class="fx-n num">{{ totalServidas() }}</td>
+                  <td></td>
+                  <td class="fx-n num">{{ totalAgendadas() || '-' }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          } @else {
+            <div class="list-empty">Ainda não serviu em nenhuma missa.</div>
+          }
+        } @else {
+          <div class="list-empty" role="status">Carregando…</div>
+        }
+      </div>
     </div>
   }
 </div>

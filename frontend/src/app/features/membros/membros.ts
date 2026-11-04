@@ -118,9 +118,6 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
   codigo(m: MembroItem): string {
     return codigoMembro(m.pastoral, m.id);
   }
-  tempoServico(m: MembroItem): string {
-    return m.status_aprovacao === 'PENDENTE' ? 'Recém-admitido' : 'Não informado';
-  }
 
   readonly totalFiltradoCount = computed(() => {
     return this.membrosFiltrados().length;

@@ -27,3 +27,23 @@
 .prazo {
   gap: 12px;
 }
+
+.esc-fn {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.esc-fn-sel {
+  width: auto;
+  min-width: 128px;
+  height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 13px;
+}
+.esc-nome {
+  display: flex;
+  flex-wrap: wrap;
+}
+.esc-fn {
+  white-space: pre;
+}

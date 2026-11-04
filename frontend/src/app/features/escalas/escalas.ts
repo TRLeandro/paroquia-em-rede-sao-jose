@@ -1,9 +1,10 @@
 import { Component, computed, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MonthlyPage } from '../mvp/monthly-page';
 import { MvpDialogComponent } from '../../shared/components/mvp-dialog/mvp-dialog';
-import { MissaEscala, StatusEscala } from '../../core/models/mvp.model';
+import { FuncaoPastoral, MissaEscala, StatusEscala } from '../../core/models/mvp.model';
 
 type Filtro = 'all' | 'vaga' | 'fds' | 'solene';
 
@@ -124,5 +125,49 @@ export class EscalasComponent extends MonthlyPage {
     this.pastoralDlg.set(false);
     this.pastoralSel.set(id);
     await this.filter(id);
+  }
+  /** A escala já foi gerada (prévia, aguardando o pároco ou publicada). */
+  temEscala() {
+    const s = this.monthState()?.status_escala;
+    return s === 'EM_MONTAGEM' || s === 'AGUARDANDO_PAROCO' || s === 'PUBLICADA';
+  }
+  /** Pode escalar automaticamente: coleta encerrada ou escala em montagem. */
+  podeAplicarAlgoritmo() {
+    const s = this.monthState()?.status_escala;
+    return s === 'EM_MONTAGEM' || (s === 'EM_COLETA' && this.collectionClosed());
+  }
+  /** Monta a escala direto (quem marcou disponibilidade primeiro entra primeiro), sem pop-up. */
+  async escalarFifo() {
+    await this.run(async () => {
+      const m = await this.ensureMonth();
+      const r = await firstValueFrom(
+        this.api.acaoMes(m.id, 'aplicar-algoritmo', { algoritmo: 'FIFO' }),
+      );
+      if (!('criadas' in r)) this.monthState.set(r);
+      await this.refresh();
+      this.toast.success('Escala montada por ordem de disponibilidade.');
+    });
+  }
+  /** Funções cadastradas pelo Administrador, para atribuir aos escalados. */
+  readonly funcoes = signal<FuncaoPastoral[]>([]);
+  override async ngOnInit() {
+    await super.ngOnInit();
+    try {
+      this.funcoes.set(await firstValueFrom(this.api.funcoes()));
+    } catch {
+      this.funcoes.set([]);
+    }
+  }
+  funcoesDe(pastoral?: number) {
+    return pastoral ? this.funcoes().filter((f) => f.pastoral_id === pastoral) : [];
+  }
+  async definirFuncao(membro: number, funcao: number | null) {
+    const missa = this.selected();
+    if (!missa) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.definirFuncao(missa.id, membro, funcao));
+      await this.refresh();
+      this.selected.set(this.schedule().find((m) => m.id === missa.id) ?? null);
+    });
   }
 }

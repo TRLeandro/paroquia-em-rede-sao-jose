@@ -124,7 +124,6 @@
           <div role="columnheader">Membro</div>
           <div role="columnheader">Idade</div>
           <div role="columnheader">Pastoral</div>
-          <div role="columnheader">Tempo de serviço</div>
           <div role="columnheader">Situação</div>
         </div>
         @for (membro of membrosPagina(); track membro.id) {
@@ -152,7 +151,6 @@
               {{ membro.idade !== null ? membro.idade + ' anos' : 'Não informada' }}
             </div>
             <div role="cell">{{ membro.pastoral }}</div>
-            <div role="cell">{{ tempoServico(membro) }}</div>
             <div role="cell">
               @if (membro.status_aprovacao === 'PENDENTE') {
                 @if (authService.visaoGlobal()) {

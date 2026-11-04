@@ -32,6 +32,23 @@
           <span class="ic i-check"></span>Homologar calendário
         </button>
       }
+      @if (manager() && hasMasses()) {
+        <button
+          class="btn btn-danger-soft"
+          [disabled]="busy()"
+          (click)="
+            action(
+              'excluir-missas',
+              'Todas as missas de ' +
+                monthName +
+                ' serão removidas, junto com as escalas, as disponibilidades e as convocações de última hora. Essa ação não pode ser desfeita.',
+              { titulo: 'Excluir as missas do mês?', botao: 'Excluir missas', perigo: true }
+            )
+          "
+        >
+          <span class="ic i-trash"></span>Excluir missas
+        </button>
+      }
     </div>
   </div>
 
@@ -92,7 +109,8 @@
                   class="mslot"
                   [class]="'mslot cor-' + color(m)"
                   [class.solene]="m.tipo_missa === 'SOLENE'"
-                  [title]="m.nome"
+                  [class.uh]="m.ultima_hora"
+                  [title]="m.ultima_hora ? m.nome + ' (última hora)' : m.nome"
                   [attr.aria-label]="
                     time(m.data) + ' ' + vacancy(m) + ' · ' + m.nome + ' dia ' + day
                   "
@@ -103,6 +121,37 @@
                 </button>
               }
             </div>
+          }
+        }
+      </div>
+      <div class="esc-agenda">
+        @for (day of diasAgenda(); track day) {
+          <div class="ag-day" [class.today]="isToday(day)">
+            <div class="ag-d">
+              <b class="num">{{ day < 10 ? '0' + day : day }}</b
+              ><span>{{ diaCurto(day) }}</span>
+            </div>
+            <div class="ag-slots">
+              @for (m of slots(day); track m.id) {
+                <button
+                  type="button"
+                  [class]="'ag-slot cor-' + color(m)"
+                  [class.solene]="m.tipo_missa === 'SOLENE'"
+                  [class.uh]="m.ultima_hora"
+                  [attr.aria-label]="time(m.data) + ' ' + m.nome + ' dia ' + day"
+                  (click)="open(m)"
+                >
+                  <b class="num">{{ time(m.data) }}</b
+                  ><span class="ag-t">{{ m.nome }}</span
+                  ><span class="ag-f num">{{ vacancy(m) }}</span
+                  ><span class="ic sm i-chevron-right"></span>
+                </button>
+              }
+            </div>
+          </div>
+        } @empty {
+          @if (!busy()) {
+            <div class="list-empty">Nenhuma missa neste mês.</div>
           }
         }
       </div>
@@ -413,7 +462,7 @@
         </fieldset>
       </div>
       <div class="panel-ft" style="border-radius: 0">
-        @if (editingId && !weeklyEditor && !locked()) {
+        @if (editingId && !weeklyEditor && manager()) {
           <button type="button" class="btn btn-danger-soft" (click)="removeMass()">Excluir</button>
         } @else {
           <span></span>
@@ -475,8 +524,11 @@
       style="max-width: 440px"
       (click)="$event.stopPropagation()"
     >
-      <div style="padding: 22px 24px 6px">
-        <h2 class="h2" id="cc-t" style="font-size: 18px">Confirmar ação</h2>
+      <div class="cc-hd">
+        <h2 class="h2" id="cc-t" style="font-size: 18px">{{ c.titulo || 'Confirmar ação' }}</h2>
+        <button class="icon-btn" aria-label="Fechar" (click)="confirmation = null">
+          <span class="ic lg i-x"></span>
+        </button>
       </div>
       <p
         class="small"
@@ -491,13 +543,26 @@
         </div>
       }
       <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
-        <button class="btn btn-secondary" (click)="confirmation = null">Não</button>
-        <button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Sim</button>
+        <button class="btn btn-secondary" (click)="confirmation = null">
+          {{ c.perigo ? 'Cancelar' : 'Não' }}
+        </button>
+        <button
+          class="btn"
+          [class.btn-danger]="c.perigo"
+          [class.btn-primary]="!c.perigo"
+          [disabled]="busy()"
+          (click)="confirm()"
+        >
+          @if (c.perigo) {
+            <span class="ic i-trash"></span>
+          }
+          {{ c.botao || 'Sim' }}
+        </button>
       </div>
     </div>
   </div>
 }
 
-@if (ultimaAberta()) {
-  <app-ultima-hora (fechar)="fecharUltima($event)" />
+@if (ultimaAberta() || ultimaMissa()) {
+  <app-ultima-hora [missa]="ultimaMissa()" (fechar)="fecharUltima($event)" />
 }

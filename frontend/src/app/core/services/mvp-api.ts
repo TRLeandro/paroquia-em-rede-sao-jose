@@ -10,7 +10,10 @@ import {
   Disponibilidade,
   Escala,
   EscalaMes,
+  FuncaoExercida,
+  FuncaoPastoral,
   HorarioSemanal,
+  MensagemModelo,
   Missa,
   MissaPayload,
 } from '../models/mvp.model';
@@ -26,8 +29,11 @@ export interface MvpApi {
       | 'abrir-coleta'
       | 'gerar-escala-previa'
       | 'enviar-ao-paroco'
-      | 'publicar',
-    body?: { fim_coleta: string },
+      | 'publicar'
+      | 'excluir-escala'
+      | 'excluir-missas'
+      | 'aplicar-algoritmo',
+    body?: { fim_coleta?: string; algoritmo?: string },
   ): Observable<EscalaMes | { criadas: number; mantidas: string[] }>;
   missas(mes: number, pastoral?: number): Observable<Missa[]>;
   salvarMissa(body: MissaPayload, id?: number): Observable<Missa>;
@@ -38,6 +44,14 @@ export interface MvpApi {
   escala(id: number, pastoral?: number): Observable<Escala>;
   escalar(id: number, membro_id: number): Observable<unknown>;
   remover(id: number, membro: number): Observable<unknown>;
+  funcoes(pastoral?: number): Observable<FuncaoPastoral[]>;
+  salvarFuncao(body: Omit<FuncaoPastoral, 'id'>, id?: number): Observable<FuncaoPastoral>;
+  excluirFuncao(id: number): Observable<unknown>;
+  definirFuncao(missa: number, membro: number, funcao_id: number | null): Observable<unknown>;
+  mensagens(): Observable<MensagemModelo[]>;
+  funcoesMembro(id: number): Observable<FuncaoExercida[]>;
+  salvarMensagem(chave: string, texto: string): Observable<MensagemModelo>;
+  restaurarMensagem(chave: string): Observable<MensagemModelo>;
   pdf(id: number, pastoral?: number): Observable<Blob>;
   ultimaHora(body: MissaPayload & { membros: number[] }): Observable<Missa>;
   ciencias(id: number): Observable<CienciaMembro[]>;
@@ -77,7 +91,11 @@ export class HttpMvpApi implements MvpApi {
   criarMes(ano: number, mes: number) {
     return this.http.post<EscalaMes>(`${this.base}escalas-mes/`, { ano, mes });
   }
-  acaoMes(id: number, acao: Parameters<MvpApi['acaoMes']>[1], body?: { fim_coleta: string }) {
+  acaoMes(
+    id: number,
+    acao: Parameters<MvpApi['acaoMes']>[1],
+    body?: { fim_coleta?: string; algoritmo?: string },
+  ) {
     return this.http.post<EscalaMes | { criadas: number; mantidas: string[] }>(
       `${this.base}escalas-mes/${id}/${acao}/`,
       body ?? {},
@@ -118,6 +136,37 @@ export class HttpMvpApi implements MvpApi {
   remover(id: number, membro: number) {
     return this.http.delete(`${this.base}missas/${id}/escalacoes/${membro}/`);
   }
+  funcoes(pastoral?: number) {
+    return this.http.get<FuncaoPastoral[]>(`${this.base}funcoes/`, {
+      params: pastoral ? new HttpParams().set('pastoral', pastoral) : undefined,
+    });
+  }
+  salvarFuncao(body: Omit<FuncaoPastoral, 'id'>, id?: number) {
+    return id
+      ? this.http.patch<FuncaoPastoral>(`${this.base}funcoes/${id}/`, body)
+      : this.http.post<FuncaoPastoral>(`${this.base}funcoes/`, body);
+  }
+  excluirFuncao(id: number) {
+    return this.http.delete(`${this.base}funcoes/${id}/`);
+  }
+  definirFuncao(missa: number, membro: number, funcao_id: number | null) {
+    return this.http.patch(`${this.base}missas/${missa}/escalacoes/${membro}/funcao/`, {
+      funcao_id,
+    });
+  }
+  mensagens() {
+    return this.http.get<MensagemModelo[]>(`${this.base}mensagens/`);
+  }
+  funcoesMembro(id: number) {
+    return this.http.get<FuncaoExercida[]>(`${this.base}membros/${id}/funcoes/`);
+  }
+  salvarMensagem(chave: string, texto: string) {
+    return this.http.put<MensagemModelo>(`${this.base}mensagens/${chave}/`, { texto });
+  }
+  restaurarMensagem(chave: string) {
+    return this.http.delete<MensagemModelo>(`${this.base}mensagens/${chave}/`);
+  }
+
   pdf(id: number, pastoral?: number) {
     return this.http.get(`${this.base}escalas-mes/${id}/pdf/`, {
       params: this.params(pastoral),

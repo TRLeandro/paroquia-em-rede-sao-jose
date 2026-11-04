@@ -35,7 +35,7 @@ a.icon-btn {
 
 /* A linha inteira abre o perfil do membro (link do nome esticado sobre a linha). */
 .tbl {
-  --cols-membros: minmax(0, 2.2fr) 0.7fr 1.3fr 1.2fr 1.1fr;
+  --cols-membros: minmax(0, 2.2fr) 0.7fr 1.3fr 1.1fr;
 }
 .tr.clicavel {
   position: relative;

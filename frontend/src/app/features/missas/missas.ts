@@ -5,7 +5,7 @@ import { MonthlyPage } from '../mvp/monthly-page';
 import { UltimaHoraComponent } from '../ultima-hora/ultima-hora';
 import { ActivatedRoute } from '@angular/router';
 import { inject } from '@angular/core';
-import { Vaga } from '../../core/models/mvp.model';
+import { Missa, MissaEscala, Vaga } from '../../core/models/mvp.model';
 
 @Component({
   selector: 'app-missas',
@@ -18,8 +18,18 @@ export class MissasComponent extends MonthlyPage {
   readonly homologarAberto = signal(false);
   /** Pop-up de missa de última hora (antes era uma tela própria). */
   readonly ultimaAberta = signal(!!inject(ActivatedRoute).snapshot?.queryParamMap?.get('ultima'));
+  /** Missa de última hora aberta para consultar as ciências. */
+  readonly ultimaMissa = signal<Missa | null>(null);
+  override open(m?: Missa | MissaEscala) {
+    if (m && 'ultima_hora' in m && m.ultima_hora && 'cor_liturgica' in m) {
+      this.ultimaMissa.set(m);
+      return;
+    }
+    super.open(m);
+  }
   async fecharUltima(criada: boolean) {
     this.ultimaAberta.set(false);
+    this.ultimaMissa.set(null);
     if (criada) await this.run(() => this.refresh());
   }
   readonly infoGrade = signal(false);
@@ -55,5 +65,12 @@ export class MissasComponent extends MonthlyPage {
       this.homologarAberto.set(false);
       this.toast.success('Calendário homologado.');
     });
+  }
+  /** Dias com missa, para a lista do celular. */
+  diasAgenda() {
+    return this.days.filter((d) => this.slots(d).length > 0);
+  }
+  diaCurto(day: number) {
+    return this.weekdays[new Date(this.year, this.month - 1, day).getDay()];
   }
 }
