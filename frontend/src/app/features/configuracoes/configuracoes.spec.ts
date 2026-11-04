@@ -1,27 +1,38 @@
-import { authStub } from '../../../testing/auth-stub';
 import { AuthService } from '../../core/auth/auth.service';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ConfiguracoesComponent } from './configuracoes';
+import { authStub } from '../../../testing/auth-stub';
 import { provideRouter } from '@angular/router';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { MVP_API } from '../../core/services/mvp-api';
+import { ConfiguracoesComponent } from './configuracoes';
 
 describe('ConfiguracoesComponent', () => {
-  let component: ConfiguracoesComponent;
   let fixture: ComponentFixture<ConfiguracoesComponent>;
+  const api = {
+    pastorais: () => of([{ id: 1, nome: 'Coroinhas' }]),
+    funcoes: () => of([{ id: 9, pastoral_id: 1, pastoral_nome: 'Coroinhas', nome: 'Turíbulo' }]),
+    mensagens: () => of([]),
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ConfiguracoesComponent],
-      providers: [{ provide: AuthService, useValue: authStub() }, provideRouter([])],
+      providers: [
+        { provide: MVP_API, useValue: api },
+        provideRouter([]),
+        { provide: AuthService, useValue: authStub() },
+      ],
     }).compileComponents();
-
     fixture = TestBed.createComponent(ConfiguracoesComponent);
-    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
   });
 
-  it('should create and render placeholder with title', () => {
-    expect(component).toBeTruthy();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Configurações e Parâmetros');
+  it('lista as funções agrupadas por pastoral', () => {
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Funções nas missas');
+    expect(texto).toContain('Coroinhas');
+    expect(texto).toContain('Turíbulo');
   });
 });

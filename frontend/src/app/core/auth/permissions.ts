@@ -11,13 +11,14 @@ export const MEMBER_EDITOR_ROLES: readonly PerfilAdministrativo[] = [
 ];
 export const MANAGER_ROLES: readonly PerfilAdministrativo[] = ['PAROCO', 'ADMINISTRADOR'];
 export const PROFILE_MANAGER_ROLES: readonly PerfilAdministrativo[] = MANAGER_ROLES;
+export const ADMIN_ROLES: readonly PerfilAdministrativo[] = ['ADMINISTRADOR'];
 export const ROUTE_ROLES: Readonly<Record<string, readonly PerfilAdministrativo[]>> = {
   '/dashboard': ADMINISTRATIVE_ROLES,
   '/membros': ADMINISTRATIVE_ROLES,
   '/escalas': ADMINISTRATIVE_ROLES,
   '/calendario': MANAGER_ROLES,
   '/missas': MANAGER_ROLES,
-  '/configuracoes': ADMINISTRATIVE_ROLES,
+  '/configuracoes': ADMIN_ROLES,
   '/homologacao': MANAGER_ROLES,
   '/missa-ultima-hora': MANAGER_ROLES,
   '/perfis': PROFILE_MANAGER_ROLES,

@@ -1,4 +1,4 @@
-# Mantém a seção "🧪 Testes automatizados" de cada issue [Backend] em dia com backend/tests/.
+# Mantém a seção "Testes automatizados" de cada issue [Backend] em dia com backend/tests/.
 #
 # Roda sozinho a cada push na develop que mexa nos testes (ou no script) e também
 # pode ser disparado à mão em Actions → vincular-testes → Run workflow.

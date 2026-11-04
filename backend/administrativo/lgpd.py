@@ -137,8 +137,10 @@ class ReativarMembroView(APIView):
     permission_classes = [IsPadreOrAdmin]
 
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    @transaction.atomic
     def patch(self, request, pk):
-        membro = get_object_or_404(Membro, pk=pk)
+        # Trava a linha: a rotina de anonimização espera esta reativação terminar e confere de novo.
+        membro = get_object_or_404(Membro.objects.select_for_update(), pk=pk)
         if membro.anonimizado:
             raise ValidationError({"detail": "Os dados deste membro já foram anonimizados; não é possível reativar."})
         if membro.ativo:

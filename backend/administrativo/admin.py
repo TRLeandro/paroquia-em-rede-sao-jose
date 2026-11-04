@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Pastoral, Pessoa, Usuario
+from .models import FuncaoPastoral, Pastoral, Pessoa, Usuario
 
 
 @admin.register(Pessoa)
@@ -31,3 +31,10 @@ class UsuarioAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(FuncaoPastoral)
+class FuncaoPastoralAdmin(admin.ModelAdmin):
+    list_display = ["nome", "pastoral"]
+    list_filter = ["pastoral"]
+    search_fields = ["nome"]

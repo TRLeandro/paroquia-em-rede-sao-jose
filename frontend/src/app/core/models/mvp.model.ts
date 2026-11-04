@@ -24,8 +24,10 @@ export interface Missa {
   cor_liturgica: CorLiturgica;
   tipo_missa: TipoMissa;
   vagas: Vaga[];
+  /** Criada pela convocação de última hora (fora do calendário). Só leitura. */
+  ultima_hora?: boolean;
 }
-export type MissaPayload = Omit<Missa, 'id'>;
+export type MissaPayload = Omit<Missa, 'id' | 'ultima_hora'>;
 export interface HorarioSemanal {
   id: number;
   dia_semana: number;
@@ -38,8 +40,40 @@ export interface HorarioSemanal {
 export interface Escalado {
   membro_id: number;
   nome: string;
+  /** Só em missa de última hora: quando deu ciência (null = aguardando). */
+  confirmado_em?: string | null;
+  /** Só nos escalados: pastoral do servidor e função na missa (null = sem função). */
+  pastoral_id?: number;
+  funcao_id?: number | null;
+  funcao?: string | null;
+}
+/** Vezes que o membro serviu em cada função (perfil do membro). */
+export interface FuncaoExercida {
+  funcao: string;
+  servidas: number;
+  agendadas: number;
+  ultima: string | null;
+}
+/** Modelo de mensagem de WhatsApp editável pelo Administrador. */
+export interface MensagemModelo {
+  chave: string;
+  titulo: string;
+  descricao: string;
+  variaveis: { nome: string; descricao: string }[];
+  padrao: string;
+  texto: string;
+  alterada: boolean;
+  exemplo: string;
+}
+/** Função que o servidor exerce na missa, cadastrada por pastoral pelo Administrador. */
+export interface FuncaoPastoral {
+  id: number;
+  pastoral_id: number;
+  pastoral_nome?: string;
+  nome: string;
 }
 export interface MissaEscala extends Pick<Missa, 'id' | 'nome' | 'data' | 'tipo_missa' | 'vagas'> {
+  ultima_hora?: boolean;
   escalados: Escalado[];
   disponiveis: Escalado[];
   outros: Escalado[];

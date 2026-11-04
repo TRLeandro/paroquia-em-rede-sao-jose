@@ -36,3 +36,11 @@ form.dialog {
 .dialog.grade-dlg {
   max-width: 880px;
 }
+
+.cc-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 16px 8px 24px;
+}

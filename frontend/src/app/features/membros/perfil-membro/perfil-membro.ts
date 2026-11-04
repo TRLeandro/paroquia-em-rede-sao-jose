@@ -7,6 +7,8 @@ import { MembroDetalhe, MembroItem } from '../../../core/models/membro.model';
 import { MembroAcoes } from '../membro-acoes';
 import { MembroDialogosComponent } from '../membro-dialogos';
 import { codigoMembro, telefoneFormatado } from '../../../core/services/membro-data';
+import { FuncaoExercida } from '../../../core/models/mvp.model';
+import { MVP_API } from '../../../core/services/mvp-api';
 @Component({
   selector: 'app-perfil-membro',
   standalone: true,
@@ -17,6 +19,15 @@ import { codigoMembro, telefoneFormatado } from '../../../core/services/membro-d
 export class PerfilMembroComponent extends MembroAcoes implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly viewport = inject(ViewportScroller);
+  private readonly mvpApi = inject(MVP_API);
+  /** Vezes que serviu em cada função; null enquanto carrega ou se falhar. */
+  readonly funcoes = signal<FuncaoExercida[] | null>(null);
+  readonly totalServidas = computed(() =>
+    (this.funcoes() ?? []).reduce((n, f) => n + f.servidas, 0),
+  );
+  readonly totalAgendadas = computed(() =>
+    (this.funcoes() ?? []).reduce((n, f) => n + f.agendadas, 0),
+  );
   constructor() {
     super();
     afterNextRender(() => this.viewport.scrollToPosition([0, 0]));
@@ -73,7 +84,15 @@ export class PerfilMembroComponent extends MembroAcoes implements OnInit {
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((m) => this.perfil.set(m));
+      .subscribe((m) => {
+        this.perfil.set(m);
+        this.funcoes.set(null);
+        if (m)
+          this.mvpApi
+            .funcoesMembro(m.id)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({ next: (f) => this.funcoes.set(f), error: () => this.funcoes.set([]) });
+      });
   }
   idade(m: MembroDetalhe): number | null {
     return this.membroService.calcularIdade(m.data_nascimento);

@@ -73,3 +73,11 @@ class AlocarVagasTest(SimpleTestCase):
         base = [c(1, 2, 0), c(2, 0, 20), c(3, 0, 10), c(4, 1, 5)]
         self.assertEqual(self.alocar(base, 3), self.alocar(list(reversed(base)), 3))
         self.assertEqual(self.alocar(base, 3), [3, 2, 4])
+
+
+@issue("s3-be-03", "unit")
+class AlocarVagasFifoTest(SimpleTestCase):
+    def test_fifo_ignora_historico_e_segue_ordem_de_resposta(self):
+        from administrativo.services.escala import alocar_vagas
+        candidatos = [c(1, 0, 30), c(2, 9, 0), c(3, 5, 10)]
+        self.assertEqual([x["membro_id"] for x in alocar_vagas(candidatos, 2, "FIFO")], [2, 3])

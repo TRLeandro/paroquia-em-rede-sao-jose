@@ -1,10 +1,240 @@
-<app-page-placeholder
-  title="Configurações e Parâmetros"
-  description="Gestão de usuários administrativos (Pároco, Coordenadores, Admin), grade de horários de celebrações e integração com gateway WhatsApp."
-  icon="settings"
-  sprintIssue="Sprint 1 (#S1-BE-02) e Sprint 2"
-/>
+<div data-screen-label="Configurações">
+  <div class="page-hd">
+    <div>
+      <h1 class="h1">Configurações</h1>
+    </div>
+    @if (gerenciaPerfis()) {
+      <a class="btn btn-secondary" routerLink="/perfis"
+        ><span class="ic i-shield"></span>Perfis de acesso</a
+      >
+    }
+  </div>
 
-@if (canManage()) {
-  <a routerLink="/perfis" class="button-primary mt-5">Perfis de acesso</a>
+  <div class="panel">
+    <div class="panel-hd">
+      <div>
+        <h2 class="h2">Funções nas missas</h2>
+        <div class="xs" style="margin-top: 2px">
+          Funções que o pároco e os coordenadores podem atribuir a cada servidor na escala.
+        </div>
+      </div>
+    </div>
+
+    @if (carregando()) {
+      <div class="list-empty" role="status">Carregando…</div>
+    } @else {
+      @for (g of porPastoral(); track g.pastoral.id) {
+        <section class="cfg-pastoral">
+          <div class="cfg-pastoral-hd">
+            <h3 class="cfg-pastoral-t">{{ g.pastoral.nome }}</h3>
+            <span class="badge b-neutral num">{{ g.funcoes.length }}</span>
+          </div>
+
+          @for (f of g.funcoes; track f.id) {
+            <div class="cfg-row">
+              @if (editandoId === f.id) {
+                <input
+                  class="input"
+                  [attr.aria-label]="'Novo nome para ' + f.nome"
+                  maxlength="60"
+                  [(ngModel)]="editandoNome"
+                  (keydown.enter)="salvarEdicao(f)"
+                  (keydown.escape)="editandoId = null"
+                />
+                <div class="cfg-acoes">
+                  <button class="btn btn-secondary btn-sm" (click)="editandoId = null">
+                    Cancelar
+                  </button>
+                  <button
+                    class="btn btn-primary btn-sm"
+                    [disabled]="busy()"
+                    (click)="salvarEdicao(f)"
+                  >
+                    Salvar
+                  </button>
+                </div>
+              } @else {
+                <span class="cfg-dot" aria-hidden="true"></span>
+                <div class="cfg-nome">{{ f.nome }}</div>
+                <div class="cfg-acoes">
+                  <button
+                    class="icon-btn"
+                    [attr.aria-label]="'Renomear ' + f.nome"
+                    title="Renomear"
+                    (click)="editar(f)"
+                  >
+                    <span class="ic i-pencil"></span>
+                  </button>
+                  <button
+                    class="icon-btn cfg-del"
+                    [attr.aria-label]="'Excluir ' + f.nome"
+                    title="Excluir"
+                    (click)="excluindo.set(f)"
+                  >
+                    <span class="ic i-trash"></span>
+                  </button>
+                </div>
+              }
+            </div>
+          } @empty {
+            <div class="cfg-vazio">Nenhuma função cadastrada.</div>
+          }
+
+          <form class="cfg-nova" (ngSubmit)="adicionar(g.pastoral)">
+            <input
+              class="input"
+              [name]="'nova-' + g.pastoral.id"
+              [attr.aria-label]="'Nova função para ' + g.pastoral.nome"
+              placeholder="Ex.: Turíbulo"
+              maxlength="60"
+              [(ngModel)]="novas[g.pastoral.id]"
+            />
+            <button
+              type="submit"
+              class="btn btn-secondary"
+              [disabled]="busy() || !(novas[g.pastoral.id] || '').trim()"
+            >
+              <span class="ic i-plus"></span>Adicionar
+            </button>
+          </form>
+        </section>
+      } @empty {
+        <div class="list-empty">Nenhuma pastoral cadastrada.</div>
+      }
+    }
+  </div>
+
+  <div class="panel" style="margin-top: 20px">
+    <div class="panel-hd">
+      <div>
+        <h2 class="h2">Mensagens do WhatsApp</h2>
+        <div class="xs" style="margin-top: 2px">
+          Textos enviados automaticamente. As palavras entre chaves são trocadas no envio.
+        </div>
+      </div>
+    </div>
+    <div class="msg-grid">
+      <nav class="msg-lista" aria-label="Mensagens">
+        <select
+          class="input msg-sel"
+          aria-label="Escolher mensagem"
+          [ngModel]="aberta"
+          (ngModelChange)="aberta = $event"
+        >
+          @for (m of mensagens(); track m.chave) {
+            <option [ngValue]="m.chave">{{ m.titulo }}</option>
+          }
+        </select>
+        @for (m of mensagens(); track m.chave) {
+          <button
+            type="button"
+            class="msg-item"
+            [class.on]="aberta === m.chave"
+            [attr.aria-current]="aberta === m.chave"
+            (click)="aberta = m.chave"
+          >
+            <span class="ic i-message msg-item-ic"></span>
+            <span class="msg-item-tx">
+              <span class="msg-item-t">{{ m.titulo }}</span>
+              @if (m.alterada) {
+                <span class="xs msg-item-p">Personalizada</span>
+              }
+            </span>
+          </button>
+        }
+      </nav>
+      @for (m of mensagens(); track m.chave) {
+        @if (aberta === m.chave) {
+          <div class="msg-bd">
+            <div class="msg-t">
+              <span class="msg-titulo">{{ m.titulo }}</span>
+              @if (m.alterada) {
+                <span class="badge b-navy">Personalizada</span>
+              }
+            </div>
+            <div class="xs" style="margin-bottom: 12px">{{ m.descricao }}</div>
+            <label class="label" [for]="'msg-' + m.chave">Texto</label>
+            <textarea
+              #campo
+              class="input msg-txt"
+              rows="4"
+              maxlength="1000"
+              [id]="'msg-' + m.chave"
+              [(ngModel)]="rascunhos[m.chave]"
+            ></textarea>
+            <div class="msg-vars">
+              <span class="xs">Inserir:</span>
+              @for (v of m.variaveis; track v.nome) {
+                <button
+                  type="button"
+                  class="msg-var"
+                  [title]="v.descricao"
+                  (click)="inserir(m, v.nome, campo)"
+                >
+                  {{ '{' + v.nome + '}' }}
+                </button>
+              }
+            </div>
+            <div class="msg-prev">
+              <div class="xs" style="margin-bottom: 4px">Como fica</div>
+              <div class="msg-bolha">{{ previa(m) }}</div>
+            </div>
+            <div class="msg-ft">
+              @if (m.alterada) {
+                <button
+                  class="btn btn-secondary"
+                  [disabled]="busy()"
+                  (click)="restaurarMensagem(m)"
+                >
+                  Restaurar padrão
+                </button>
+              } @else {
+                <span></span>
+              }
+              <button
+                class="btn btn-primary"
+                [disabled]="busy() || !mudou(m) || !rascunhos[m.chave].trim()"
+                (click)="salvarMensagem(m)"
+              >
+                Salvar
+              </button>
+            </div>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</div>
+
+@if (excluindo(); as f) {
+  <div class="scrim scrim-2" (click)="excluindo.set(null)">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cfg-x"
+      style="max-width: 440px"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="cfg-dlg-hd">
+        <h2 class="h2" id="cfg-x" style="font-size: 18px">Excluir esta função?</h2>
+        <button class="icon-btn" aria-label="Fechar" (click)="excluindo.set(null)">
+          <span class="ic lg i-x"></span>
+        </button>
+      </div>
+      <p
+        class="small"
+        style="margin: 0; padding: 0 24px 20px; line-height: 1.6; color: var(--ink-2)"
+      >
+        "{{ f.nome }}" sai da lista de {{ f.pastoral_nome }}. Os servidores que estavam com essa
+        função nas escalas ficam sem função definida.
+      </p>
+      <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
+        <button class="btn btn-secondary" (click)="excluindo.set(null)">Cancelar</button>
+        <button class="btn btn-danger" [disabled]="busy()" (click)="confirmarExclusao()">
+          <span class="ic i-trash"></span>Excluir função
+        </button>
+      </div>
+    </div>
+  </div>
 }

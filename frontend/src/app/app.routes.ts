@@ -1,5 +1,10 @@
 import { authGuard, guestGuard, lgpdGuard, roleGuard } from './core/auth/auth.guards';
-import { ADMINISTRATIVE_ROLES, MANAGER_ROLES, MEMBER_EDITOR_ROLES } from './core/auth/permissions';
+import {
+  ADMIN_ROLES,
+  ADMINISTRATIVE_ROLES,
+  MANAGER_ROLES,
+  MEMBER_EDITOR_ROLES,
+} from './core/auth/permissions';
 import { Router, Routes, UrlMatcher } from '@angular/router';
 import { inject } from '@angular/core';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
@@ -155,9 +160,10 @@ export const routes: Routes = [
       },
       {
         path: 'configuracoes',
+        canActivate: [roleGuard],
         loadComponent: () =>
           import('./features/configuracoes/configuracoes').then((m) => m.ConfiguracoesComponent),
-        data: { breadcrumb: 'Configurações' },
+        data: { breadcrumb: 'Configurações', roles: ADMIN_ROLES },
       },
     ],
   },

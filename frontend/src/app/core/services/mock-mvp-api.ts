@@ -8,7 +8,10 @@ import {
   CienciaMembro,
   Disponibilidade,
   EscalaMes,
+  FuncaoExercida,
+  FuncaoPastoral,
   HorarioSemanal,
+  MensagemModelo,
   Missa,
   MissaPayload,
   Vaga,
@@ -22,6 +25,23 @@ export class MockMvpApi implements MvpApi {
   private masses: Missa[] = [];
   private weekly: HorarioSemanal[] = [];
   private assigned = new Map<number, Escalado[]>();
+  private roles: FuncaoPastoral[] = [];
+  private templates: MensagemModelo[] = [
+    {
+      chave: 'lembrete',
+      titulo: 'Lembrete da véspera',
+      descricao: 'Enviado cerca de 24 horas antes de cada missa.',
+      variaveis: [
+        { nome: 'nome', descricao: 'Nome do servidor' },
+        { nome: 'missa', descricao: 'Título da missa' },
+        { nome: 'funcao', descricao: 'Função na missa' },
+      ],
+      padrao: 'Lembrete: {nome}, você serve em {missa}. Função: {funcao}.',
+      texto: 'Lembrete: {nome}, você serve em {missa}. Função: {funcao}.',
+      alterada: false,
+      exemplo: 'Lembrete: Ana Souza, você serve em Missa Dominical. Função: Turíbulo.',
+    },
+  ];
   private acknowledgements = new Map<number, CienciaMembro[]>();
   private selected: number[] = [];
   private confirmed: string | null = null;
@@ -121,7 +141,7 @@ export class MockMvpApi implements MvpApi {
   acaoMes(
     id: number,
     acao: Parameters<MvpApi['acaoMes']>[1],
-    body?: { fim_coleta: string },
+    body?: { fim_coleta?: string; algoritmo?: string },
   ): ReturnType<MvpApi['acaoMes']> {
     const m = this.month(id);
     if (!m) return this.fail(404, 'mes_invalido');
@@ -160,11 +180,46 @@ export class MockMvpApi implements MvpApi {
       if (!this.locked(id)) return this.fail(400, 'calendario_nao_homologado');
       m.status_escala = 'EM_COLETA';
       m.inicio_coleta = new Date().toISOString();
-      m.fim_coleta = body!.fim_coleta;
+      m.fim_coleta = body!.fim_coleta!;
     }
     if (acao === 'gerar-escala-previa') m.status_escala = 'EM_MONTAGEM';
     if (acao === 'enviar-ao-paroco') m.status_escala = 'AGUARDANDO_PAROCO';
     if (acao === 'publicar') m.status_escala = 'PUBLICADA';
+    if (acao === 'aplicar-algoritmo') {
+      if (!['EM_COLETA', 'EM_MONTAGEM'].includes(m.status_escala))
+        return this.fail(400, 'escala_fora_da_montagem');
+      // Protótipo: escala, por ordem de cadastro, quem marcou disponibilidade (ímpares).
+      for (const x of this.masses.filter((x) => x.escala_mes === id && !x.ultima_hora)) {
+        const vagas = x.vagas.reduce((n, v) => n + v.vagas, 0);
+        this.assigned.set(
+          x.id,
+          this.people
+            .filter((p) => p.membro_id % 2 === 1)
+            .slice(0, vagas)
+            .map((p) => ({ membro_id: p.membro_id, nome: p.nome })),
+        );
+      }
+      m.status_escala = 'EM_MONTAGEM';
+    }
+    if (acao === 'excluir-escala') {
+      for (const x of this.masses.filter((x) => x.escala_mes === id && !x.ultima_hora))
+        this.assigned.delete(x.id);
+      if (['AGUARDANDO_PAROCO', 'PUBLICADA', 'CANCELADA'].includes(m.status_escala))
+        m.status_escala = 'EM_MONTAGEM';
+    }
+    if (acao === 'excluir-missas') {
+      for (const x of this.masses.filter((x) => x.escala_mes === id)) {
+        this.assigned.delete(x.id);
+        this.acknowledgements.delete(x.id);
+      }
+      this.masses = this.masses.filter((x) => x.escala_mes !== id);
+      Object.assign(m, {
+        status_calendario: 'EM_ELABORACAO',
+        status_escala: 'RASCUNHO',
+        inicio_coleta: null,
+        fim_coleta: null,
+      });
+    }
     return this.copy(m);
   }
   missas(mes: number, pastoral?: number) {
@@ -228,10 +283,23 @@ export class MockMvpApi implements MvpApi {
           .map((m) => ({
             ...m,
             vagas: m.vagas.filter((v) => !p || v.pastoral_id === p),
-            escalados: (this.assigned.get(m.id) ?? []).filter(
-              (person) =>
-                !p || this.people.find((x) => x.membro_id === person.membro_id)?.pastoral_id === p,
-            ),
+            escalados: (this.assigned.get(m.id) ?? [])
+              .filter(
+                (person) =>
+                  !p ||
+                  this.people.find((x) => x.membro_id === person.membro_id)?.pastoral_id === p,
+              )
+              .map((person) =>
+                m.ultima_hora
+                  ? {
+                      ...person,
+                      confirmado_em:
+                        this.acknowledgements
+                          .get(m.id)
+                          ?.find((a) => a.membro_id === person.membro_id)?.confirmado_em ?? null,
+                    }
+                  : person,
+              ),
             disponiveis: this.people
               .filter((person) => person.membro_id % 2 === 1 && (!p || person.pastoral_id === p))
               .filter((p) => !this.assigned.get(m.id)?.some((a) => a.membro_id === p.membro_id)),
@@ -255,6 +323,69 @@ export class MockMvpApi implements MvpApi {
     );
     return of(null);
   }
+  funcoes(pastoral?: number) {
+    return this.copy(this.roles.filter((f) => !pastoral || f.pastoral_id === pastoral));
+  }
+  salvarFuncao(body: Omit<FuncaoPastoral, 'id'>, id?: number) {
+    const nome = this.catalog.find((p) => p.id === body.pastoral_id)?.nome ?? '';
+    if (id) {
+      const f = this.roles.find((x) => x.id === id);
+      if (!f) return this.fail(404, 'nao_encontrado');
+      Object.assign(f, body, { pastoral_nome: nome });
+      return this.copy(f);
+    }
+    const f = { ...body, pastoral_nome: nome, id: this.next++ };
+    this.roles.push(f);
+    return this.copy(f);
+  }
+  excluirFuncao(id: number) {
+    this.roles = this.roles.filter((f) => f.id !== id);
+    for (const lista of this.assigned.values())
+      for (const p of lista)
+        if (p.funcao_id === id) Object.assign(p, { funcao_id: null, funcao: null });
+    return of(null);
+  }
+  definirFuncao(missa: number, membro: number, funcao_id: number | null) {
+    const p = this.assigned.get(missa)?.find((x) => x.membro_id === membro);
+    if (p)
+      Object.assign(p, {
+        funcao_id,
+        funcao: this.roles.find((f) => f.id === funcao_id)?.nome ?? null,
+      });
+    return of(null);
+  }
+  mensagens() {
+    return this.copy(this.templates);
+  }
+  funcoesMembro(id: number) {
+    const contagem = new Map<string, FuncaoExercida>();
+    for (const lista of this.assigned.values())
+      for (const p of lista.filter((x) => x.membro_id === id)) {
+        const nome = p.funcao ?? 'Sem função';
+        const item = contagem.get(nome) ?? {
+          funcao: nome,
+          servidas: 0,
+          agendadas: 0,
+          ultima: null,
+        };
+        item.agendadas++;
+        contagem.set(nome, item);
+      }
+    return this.copy([...contagem.values()]);
+  }
+  salvarMensagem(chave: string, texto: string) {
+    const m = this.templates.find((x) => x.chave === chave);
+    if (!m) return this.fail(404, 'nao_encontrado');
+    Object.assign(m, { texto, alterada: texto !== m.padrao });
+    return this.copy(m);
+  }
+  restaurarMensagem(chave: string) {
+    const m = this.templates.find((x) => x.chave === chave);
+    if (!m) return this.fail(404, 'nao_encontrado');
+    Object.assign(m, { texto: m.padrao, alterada: false });
+    return this.copy(m);
+  }
+
   pdf() {
     const stream = 'BT /F1 18 Tf 50 780 Td (Paroquia em Rede - Dados simulados) Tj ET';
     const objects = [
@@ -279,11 +410,21 @@ export class MockMvpApi implements MvpApi {
   }
   ultimaHora(body: MissaPayload & { membros: number[] }) {
     const { membros, ...fields } = body;
-    const m = { ...fields, vagas: this.namedVagas(fields.vagas), id: this.next++ };
+    const m = {
+      ...fields,
+      vagas: this.namedVagas(fields.vagas),
+      id: this.next++,
+      ultima_hora: true,
+    };
     this.masses.push(m);
+    const convocados = membros.map((membro_id) => ({
+      membro_id,
+      nome: this.people.find((p) => p.membro_id === membro_id)?.nome ?? `Membro ${membro_id}`,
+    }));
+    this.assigned.set(m.id, convocados);
     this.acknowledgements.set(
       m.id,
-      membros.map((membro_id) => ({ membro_id, nome: `Membro ${membro_id}`, confirmado_em: null })),
+      convocados.map((c) => ({ ...c, confirmado_em: null })),
     );
     return this.copy(m);
   }

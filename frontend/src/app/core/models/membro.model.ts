@@ -38,6 +38,8 @@ export interface MembroResumo {
   responsavel: Pick<ResponsavelLegal, 'nome' | 'telefone'> | null;
   anonimizar_em?: string | null;
   anonimizado?: boolean;
+  /** Termo LGPD aceito: sem ele o membro não pode ser convocado. */
+  lgpd_aceito?: boolean;
 }
 
 export type MembroEscrita = Pick<

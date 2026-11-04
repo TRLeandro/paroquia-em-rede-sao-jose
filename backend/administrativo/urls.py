@@ -15,7 +15,10 @@ from .mvp_views import (
     DashboardView,
     DisponibilidadePublicaView,
     EscalaMesViewSet,
+    FuncaoPastoralViewSet,
     HorarioViewSet,
+    MensagemView,
+    MensagensView,
     MissaViewSet,
 )
 from .views import (
@@ -28,6 +31,7 @@ from .views import (
     LoginView,
     LogoutView,
     MembroCriacaoView,
+    MembroFuncoesView,
     MembroView,
     PastoralDetailView,
     PastoralListCreateView,
@@ -56,6 +60,7 @@ urlpatterns = [
     path("membros/<int:pk>/", MembroView.as_view(), name="membro-detalhe"),
     path("membros/<int:pk>/homologar/", HomologarMembroView.as_view(), name="membro-homologar"),
     path("membros/<int:pk>/desativar/", DesativarMembroView.as_view(), name="membro-desativar"),
+    path("membros/<int:pk>/funcoes/", MembroFuncoesView.as_view(), name="membro-funcoes"),
     path("membros/<int:pk>/enviar-aviso/", EnviarAvisoMembroView.as_view(), name="membro-enviar-aviso"),
 ]
 
@@ -64,6 +69,7 @@ router = DefaultRouter()
 router.register("escalas-mes", EscalaMesViewSet, basename="escala-mes")
 router.register("missas", MissaViewSet, basename="missa")
 router.register("horarios-semanais", HorarioViewSet, basename="horario-semanal")
+router.register("funcoes", FuncaoPastoralViewSet, basename="funcao")
 urlpatterns += router.urls + [
     path("publico/disponibilidade/<str:token>/", DisponibilidadePublicaView.as_view()),
     path("publico/ciencia/<str:token>/", CienciaPublicaView.as_view()),
@@ -73,4 +79,6 @@ urlpatterns += router.urls + [
     path("membros/<int:pk>/reativar/", ReativarMembroView.as_view(), name="membro-reativar"),
     path("membros/<int:pk>/revogar-consentimento/", RevogarConsentimentoView.as_view(), name="membro-revogar"),
     path("dashboard/", DashboardView.as_view()),
+    path("mensagens/", MensagensView.as_view(), name="mensagens"),
+    path("mensagens/<str:chave>/", MensagemView.as_view(), name="mensagem"),
 ]

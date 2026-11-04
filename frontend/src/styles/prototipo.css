@@ -1003,12 +1003,31 @@ select.input {
   font-weight: 600;
   color: var(--ink-2);
 }
+/* Missas (lista do celular): fundo na cor litúrgica, como na grade */
+.ag-slot.cor-verde {
+  background: #e8f4ec;
+  border-color: #b9dcc6;
+}
+.ag-slot.cor-roxo {
+  background: #f1ebf7;
+  border-color: #d7c6e8;
+}
+.ag-slot.cor-vermelho {
+  background: #fbeaea;
+  border-color: #efc2c2;
+}
+.ag-slot.cor-rosa {
+  background: #fcedf3;
+  border-color: #f1c7d8;
+}
 .ag-slot.vaga .ag-f {
   color: var(--gold-ink);
 }
 @media (max-width: 640px) {
   [data-screen-label='Escalas Litúrgicas'] .mgrid-h,
-  [data-screen-label='Escalas Litúrgicas'] .mgrid {
+  [data-screen-label='Escalas Litúrgicas'] .mgrid,
+  [data-screen-label='Missas'] .mgrid-h,
+  [data-screen-label='Missas'] .mgrid {
     display: none;
   }
   .esc-agenda {
@@ -1972,6 +1991,12 @@ select.input {
 .mslot.solene {
   box-shadow: inset 3px 0 0 var(--gold);
 }
+/* Missa de última hora (fora do calendário): contorno tracejado */
+.mslot.uh,
+.ag-slot.uh {
+  border-style: dashed;
+  border-color: var(--gold);
+}
 .mslot.sel {
   border-color: var(--navy);
   background: var(--navy);
@@ -2053,6 +2078,22 @@ select.input {
 .esc-bd {
   padding: 12px 24px 20px;
   overflow-y: auto;
+  overflow-x: hidden;
+}
+/* Linha de servidor no detalhe da escala: nome, selo e ação quebram de linha no celular */
+.esc-who {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.esc-who .who-n {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .esc-bd {
+    padding: 12px 16px 16px;
+  }
 }
 .dialog.cal-form {
   max-width: 480px;

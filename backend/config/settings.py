@@ -36,6 +36,11 @@ if not SECRET_KEY:
     SECRET_KEY = "dev-inseguro-somente-para-desenvolvimento-local"
 
 ALLOWED_HOSTS = env_lista("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+# O healthcheck do Docker e do deploy chama http://127.0.0.1:8000/api/health/ de dentro do
+# container. A porta 8000 não sai da rede interna e o Caddy só repassa o domínio da API.
+for _interno in ("127.0.0.1", "localhost"):
+    if _interno not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_interno)
 CSRF_TRUSTED_ORIGINS = env_lista("CSRF_TRUSTED_ORIGINS", "")
 
 # Produção atrás do Caddy (HTTPS termina no proxy, que repassa X-Forwarded-Proto).
