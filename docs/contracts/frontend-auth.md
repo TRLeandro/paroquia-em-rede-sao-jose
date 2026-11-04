@@ -30,9 +30,17 @@ são intercambiáveis.
 | POST `/api/auth/refresh/`                        | `{refresh}`                                                   | `{access}` (o frontend também aceita `refresh` rotacionado)                           |
 | POST `/api/auth/recuperar-senha/`                | `{email}`                                                     | `{detail}`, genérico para conta conhecida ou desconhecida                             |
 | POST `/api/auth/definir-senha/`                  | `{uid,token,password}`                                        | `{detail}`; link inválido ou senha recusada retorna 400                               |
-| GET `/api/pastorais/`                            | Bearer access                                                 | Array de `{id,nome,data_cadastro,data_atualizacao,version}`; a tela usa `id` e `nome` |
+| GET `/api/pastorais/`                            | Bearer access                                                 | Array de `{id,nome,data_cadastro,data_atualizacao,version,total_membros,total_funcoes}`; a maioria das telas usa `id` e `nome` |
+| POST `/api/pastorais/` | `{nome}`; só Administrador | 201 com a pastoral; nome repetido (sem diferenciar maiúsculas) retorna 400 |
+| PATCH `/api/pastorais/{id}/` | `{nome,version?}`; só Administrador | Pastoral atualizada; `version` desatualizada retorna 409 `conflito_versao` |
+| DELETE `/api/pastorais/{id}/` | Só Administrador | 204; 409 `pastoral_vinculada` (membros, coordenador, vagas) ou `pastoral_com_historico` (funções usadas em escalas) |
 | PATCH `/api/pessoas/{pessoa_id}/alterar-perfil/` | `{acao:"PROMOVER",pastoral_id,email?}` ou `{acao:"REBAIXAR"}` | `{id,nome_completo,perfis,pastoral_id}`; `id` é o da Pessoa                           |
 | GET `/api/pessoas/` | Bearer access de Pároco ou Administrador | Array de `{id,nome_completo,ativo,usuario}`; `usuario` é `AuthUser` ou `null`; `id` é o da Pessoa |
+
+Pároco e Coordenador recebem 403 ao gravar pastorais; o Coordenador consulta só a própria.
+Em `/api/funcoes/`, `PATCH` também aceita `version` (409 em conflito) e não muda a pastoral da
+função; `DELETE` de função já usada em escalas a arquiva (some das listas, o histórico fica) e
+recadastrar o mesmo nome a reativa.
 
 A listagem de pessoas é um array sem paginação. Uma futura paginação precisa
 alterar coordenadamente servidor, adaptador e testes.
