@@ -9,7 +9,7 @@ import { FuncaoPastoral, MensagemModelo } from '../../core/models/mvp.model';
 import { MVP_API } from '../../core/services/mvp-api';
 import { ToastService } from '../../shared/services/toast.service';
 
-/** Configurações do sistema (só Administrador). Por enquanto: funções por pastoral. */
+/** Configurações do sistema (só Administrador): pastorais, funções por pastoral e mensagens. */
 @Component({
   selector: 'app-configuracoes',
   standalone: true,
@@ -32,6 +32,12 @@ export class ConfiguracoesComponent implements OnInit {
   editandoId: number | null = null;
   editandoNome = '';
   excluindo = signal<FuncaoPastoral | null>(null);
+  /** Campo "Nova pastoral" aberto e seu texto. */
+  readonly criandoPastoral = signal(false);
+  novaPastoral = '';
+  readonly editandoPastoralId = signal<number | null>(null);
+  editandoPastoralNome = '';
+  readonly excluindoPastoral = signal<PastoralItem | null>(null);
   readonly mensagens = signal<MensagemModelo[]>([]);
   /** Rascunho de cada mensagem enquanto o Administrador edita. */
   rascunhos: Record<string, string> = {};
@@ -68,18 +74,84 @@ export class ConfiguracoesComponent implements OnInit {
     this.carregando.set(false);
   }
 
+  /** Recarrega pastorais e funções: contagens e versões mudam a cada gravação. */
+  private async recarregar() {
+    const [pastorais, funcoes] = await Promise.all([
+      firstValueFrom(this.api.pastorais()),
+      firstValueFrom(this.api.funcoes()),
+    ]);
+    this.pastorais.set(pastorais);
+    this.funcoes.set(funcoes);
+  }
+
   private async executar(acao: () => Promise<void>) {
     if (this.busy()) return;
     this.busy.set(true);
     try {
       await acao();
-      this.funcoes.set(await firstValueFrom(this.api.funcoes()));
     } catch (e) {
-      const err = e as { error?: { nome?: string[]; detail?: string } };
+      const err = e as { status?: number; error?: { nome?: string[]; detail?: string } };
       this.toast.error(err.error?.nome?.[0] ?? err.error?.detail ?? 'Não foi possível salvar.');
+      // Em conflito de versão, a tela passa a mostrar o que está gravado agora.
+      if (err.status === 409) {
+        this.editandoId = null;
+        this.editandoPastoralId.set(null);
+      }
     } finally {
+      try {
+        await this.recarregar();
+      } catch {
+        this.toast.error('Não foi possível atualizar a lista. Recarregue a página.');
+      }
       this.busy.set(false);
     }
+  }
+
+  abrirNovaPastoral() {
+    this.novaPastoral = '';
+    this.criandoPastoral.set(true);
+  }
+
+  criarPastoral() {
+    const nome = this.novaPastoral.trim();
+    if (!nome) return;
+    void this.executar(async () => {
+      await firstValueFrom(this.api.salvarPastoral({ nome }));
+      this.novaPastoral = '';
+      this.criandoPastoral.set(false);
+      this.toast.success('Pastoral cadastrada.');
+    });
+  }
+
+  editarPastoral(p: PastoralItem) {
+    this.editandoPastoralNome = p.nome;
+    this.editandoPastoralId.set(p.id);
+  }
+
+  salvarPastoral(p: PastoralItem) {
+    const nome = this.editandoPastoralNome.trim();
+    if (!nome || nome === p.nome) {
+      this.editandoPastoralId.set(null);
+      return;
+    }
+    void this.executar(async () => {
+      await firstValueFrom(this.api.salvarPastoral({ nome, version: p.version }, p.id));
+      this.editandoPastoralId.set(null);
+      this.toast.success('Pastoral renomeada.');
+    });
+  }
+
+  confirmarExclusaoPastoral() {
+    const p = this.excluindoPastoral();
+    if (!p || (p.total_membros ?? 0) > 0) return;
+    void this.executar(async () => {
+      try {
+        await firstValueFrom(this.api.excluirPastoral(p.id));
+        this.toast.success('Pastoral excluída.');
+      } finally {
+        this.excluindoPastoral.set(null);
+      }
+    });
   }
 
   adicionar(pastoral: PastoralItem) {
@@ -104,7 +176,9 @@ export class ConfiguracoesComponent implements OnInit {
       return;
     }
     void this.executar(async () => {
-      await firstValueFrom(this.api.salvarFuncao({ pastoral_id: f.pastoral_id, nome }, f.id));
+      await firstValueFrom(
+        this.api.salvarFuncao({ pastoral_id: f.pastoral_id, nome, version: f.version }, f.id),
+      );
       this.editandoId = null;
       this.toast.success('Função renomeada.');
     });
@@ -118,6 +192,21 @@ export class ConfiguracoesComponent implements OnInit {
       this.excluindo.set(null);
       this.toast.success('Função excluída.');
     });
+  }
+
+  avisoExclusaoPastoral(p: PastoralItem) {
+    const funcoes = p.total_funcoes
+      ? ` junto com ${this.plural(p.total_funcoes, 'função cadastrada', 'funções cadastradas')}`
+      : '';
+    return (
+      `"${p.nome}" deixa de existir${funcoes}. Se ela ainda tiver coordenador, vagas em missas ` +
+      'ou escalas registradas, a exclusão será recusada.'
+    );
+  }
+
+  plural(n: number | undefined, um: string, varios: string) {
+    const total = n ?? 0;
+    return `${total} ${total === 1 ? um : varios}`;
   }
 
   private definirMensagens(lista: MensagemModelo[]) {

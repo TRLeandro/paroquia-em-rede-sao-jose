@@ -317,6 +317,10 @@
                 (ngModelChange)="definirFuncao(p.membro_id, $event)"
               >
                 <option [ngValue]="null">Sem função</option>
+                @if (p.funcao_id && !temFuncao(p.pastoral_id, p.funcao_id)) {
+                  <!-- Função excluída depois de atribuída: o histórico continua mostrando-a. -->
+                  <option [ngValue]="p.funcao_id" disabled>{{ p.funcao }} (excluída)</option>
+                }
                 @for (f of funcoesDe(p.pastoral_id); track f.id) {
                   <option [ngValue]="f.id">{{ f.nome }}</option>
                 }

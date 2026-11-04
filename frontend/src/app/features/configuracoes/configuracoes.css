@@ -11,6 +11,22 @@
   gap: 8px;
   margin-bottom: 8px;
 }
+.cfg-pastoral-hd {
+  flex-wrap: wrap;
+  min-height: 36px;
+}
+.cfg-pastoral-acoes {
+  margin-left: auto;
+}
+.cfg-pastoral-in {
+  flex: 1;
+  min-width: 0;
+  max-width: 360px;
+}
+.cfg-nova-pastoral {
+  margin: 0;
+  padding: 16px 20px;
+}
 .cfg-pastoral-t {
   margin: 0;
   font-size: 15px;
@@ -66,8 +82,22 @@
   padding: 18px 16px 8px 24px;
 }
 @media (max-width: 600px) {
+  .cfg-panel-hd {
+    flex-wrap: wrap;
+  }
+  .cfg-pastoral-t {
+    flex-basis: 100%;
+  }
   .cfg-pastoral {
     padding: 14px 16px 16px;
+  }
+  .cfg-nova-pastoral {
+    padding: 14px 16px;
+    flex-wrap: wrap;
+  }
+  .cfg-pastoral-in {
+    max-width: none;
+    flex-basis: 100%;
   }
   .cfg-nova .input {
     max-width: none;

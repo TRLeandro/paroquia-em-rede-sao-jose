@@ -11,14 +11,45 @@
   </div>
 
   <div class="panel">
-    <div class="panel-hd">
+    <div class="panel-hd cfg-panel-hd">
       <div>
-        <h2 class="h2">Funções nas missas</h2>
+        <h2 class="h2">Pastorais e funções</h2>
         <div class="xs" style="margin-top: 2px">
-          Funções que o pároco e os coordenadores podem atribuir a cada servidor na escala.
+          Pastorais da paróquia e as funções que o pároco e os coordenadores podem atribuir a cada
+          servidor na escala.
         </div>
       </div>
+      @if (!criandoPastoral()) {
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="carregando()"
+          (click)="abrirNovaPastoral()"
+        >
+          <span class="ic i-plus"></span>Nova pastoral
+        </button>
+      }
     </div>
+
+    @if (criandoPastoral()) {
+      <form class="cfg-nova cfg-nova-pastoral" (ngSubmit)="criarPastoral()">
+        <input
+          class="input"
+          name="nova-pastoral"
+          aria-label="Nome da nova pastoral"
+          placeholder="Ex.: Pastoral dos Leitores"
+          maxlength="100"
+          [(ngModel)]="novaPastoral"
+          (keydown.escape)="criandoPastoral.set(false)"
+        />
+        <button type="button" class="btn btn-secondary" (click)="criandoPastoral.set(false)">
+          Cancelar
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="busy() || !novaPastoral.trim()">
+          Cadastrar
+        </button>
+      </form>
+    }
 
     @if (carregando()) {
       <div class="list-empty" role="status">Carregando…</div>
@@ -26,8 +57,54 @@
       @for (g of porPastoral(); track g.pastoral.id) {
         <section class="cfg-pastoral">
           <div class="cfg-pastoral-hd">
-            <h3 class="cfg-pastoral-t">{{ g.pastoral.nome }}</h3>
-            <span class="badge b-neutral num">{{ g.funcoes.length }}</span>
+            @if (editandoPastoralId() === g.pastoral.id) {
+              <input
+                class="input cfg-pastoral-in"
+                [attr.aria-label]="'Novo nome para ' + g.pastoral.nome"
+                maxlength="100"
+                [(ngModel)]="editandoPastoralNome"
+                (keydown.enter)="salvarPastoral(g.pastoral)"
+                (keydown.escape)="editandoPastoralId.set(null)"
+              />
+              <div class="cfg-acoes">
+                <button class="btn btn-secondary btn-sm" (click)="editandoPastoralId.set(null)">
+                  Cancelar
+                </button>
+                <button
+                  class="btn btn-primary btn-sm"
+                  [disabled]="busy()"
+                  (click)="salvarPastoral(g.pastoral)"
+                >
+                  Salvar
+                </button>
+              </div>
+            } @else {
+              <h3 class="cfg-pastoral-t">{{ g.pastoral.nome }}</h3>
+              <span class="badge b-neutral">{{
+                plural(g.pastoral.total_membros, 'membro', 'membros')
+              }}</span>
+              <span class="badge b-neutral">{{
+                plural(g.funcoes.length, 'função', 'funções')
+              }}</span>
+              <div class="cfg-acoes cfg-pastoral-acoes">
+                <button
+                  class="icon-btn"
+                  [attr.aria-label]="'Renomear pastoral ' + g.pastoral.nome"
+                  title="Renomear pastoral"
+                  (click)="editarPastoral(g.pastoral)"
+                >
+                  <span class="ic i-pencil"></span>
+                </button>
+                <button
+                  class="icon-btn cfg-del"
+                  [attr.aria-label]="'Excluir pastoral ' + g.pastoral.nome"
+                  title="Excluir pastoral"
+                  (click)="excluindoPastoral.set(g.pastoral)"
+                >
+                  <span class="ic i-trash"></span>
+                </button>
+              </div>
+            }
           </div>
 
           @for (f of g.funcoes; track f.id) {
@@ -226,14 +303,68 @@
         class="small"
         style="margin: 0; padding: 0 24px 20px; line-height: 1.6; color: var(--ink-2)"
       >
-        "{{ f.nome }}" sai da lista de {{ f.pastoral_nome }}. Os servidores que estavam com essa
-        função nas escalas ficam sem função definida.
+        @if ((f.total_escalacoes ?? 0) > 0) {
+          "{{ f.nome }}" sai da lista de {{ f.pastoral_nome }} e não poderá mais ser atribuída. As
+          {{ plural(f.total_escalacoes, 'escala', 'escalas') }} em que ela já foi usada continuam
+          mostrando essa função. Para usá-la de novo, basta adicioná-la com o mesmo nome.
+        } @else {
+          "{{ f.nome }}" sai da lista de {{ f.pastoral_nome }}. Ela ainda não foi usada em nenhuma
+          escala.
+        }
       </p>
       <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
         <button class="btn btn-secondary" (click)="excluindo.set(null)">Cancelar</button>
         <button class="btn btn-danger" [disabled]="busy()" (click)="confirmarExclusao()">
           <span class="ic i-trash"></span>Excluir função
         </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (excluindoPastoral(); as p) {
+  <div class="scrim scrim-2" (click)="excluindoPastoral.set(null)">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cfg-xp"
+      style="max-width: 440px"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="cfg-dlg-hd">
+        <h2 class="h2" id="cfg-xp" style="font-size: 18px">
+          @if ((p.total_membros ?? 0) > 0) {
+            Não é possível excluir
+          } @else {
+            Excluir esta pastoral?
+          }
+        </h2>
+        <button class="icon-btn" aria-label="Fechar" (click)="excluindoPastoral.set(null)">
+          <span class="ic lg i-x"></span>
+        </button>
+      </div>
+      <p
+        class="small"
+        style="margin: 0; padding: 0 24px 20px; line-height: 1.6; color: var(--ink-2)"
+      >
+        @if ((p.total_membros ?? 0) > 0) {
+          "{{ p.nome }}" tem
+          {{ plural(p.total_membros, 'membro vinculado', 'membros vinculados') }}. Transfira esses
+          membros para outra pastoral antes de excluí-la.
+        } @else {
+          {{ avisoExclusaoPastoral(p) }}
+        }
+      </p>
+      <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
+        @if ((p.total_membros ?? 0) > 0) {
+          <button class="btn btn-secondary" (click)="excluindoPastoral.set(null)">Entendi</button>
+        } @else {
+          <button class="btn btn-secondary" (click)="excluindoPastoral.set(null)">Cancelar</button>
+          <button class="btn btn-danger" [disabled]="busy()" (click)="confirmarExclusaoPastoral()">
+            <span class="ic i-trash"></span>Excluir pastoral
+          </button>
+        }
       </div>
     </div>
   </div>

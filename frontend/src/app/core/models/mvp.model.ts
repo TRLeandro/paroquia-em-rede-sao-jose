@@ -71,6 +71,9 @@ export interface FuncaoPastoral {
   pastoral_id: number;
   pastoral_nome?: string;
   nome: string;
+  version?: number;
+  /** Escalas em que a função já foi usada; com uso, excluir só arquiva. */
+  total_escalacoes?: number;
 }
 export interface MissaEscala extends Pick<Missa, 'id' | 'nome' | 'data' | 'tipo_missa' | 'vagas'> {
   ultima_hora?: boolean;
