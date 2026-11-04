@@ -191,11 +191,16 @@ class MembroListagemSerializer(serializers.ModelSerializer):
     idade = serializers.SerializerMethodField()
     pastoral = serializers.CharField(source="pastoral.nome", read_only=True)
     responsavel = ResponsavelResumoSerializer(read_only=True, allow_null=True)
+    # Sem o termo aceito o membro não pode ser escalado nem convocado.
+    lgpd_aceito = serializers.SerializerMethodField()
 
     class Meta:
         model = Membro
         fields = ["id", "nome", "idade", "telefone", "pastoral", "status_aprovacao", "ativo", "responsavel",
-                  "anonimizar_em", "anonimizado"]
+                  "anonimizar_em", "anonimizado", "lgpd_aceito"]
+
+    def get_lgpd_aceito(self, membro) -> bool:
+        return membro.data_consentimento_lgpd is not None
 
     def get_idade(self, membro) -> int:
         return calcular_idade(membro.data_nascimento)

@@ -410,6 +410,11 @@ class MembroView(APIView):
         ):
             raise PermissionDenied("Você só pode editar membros da pastoral que coordena.")
         with transaction.atomic():
+            # Confere de novo com a linha travada: um formulário aberto antes da revogação ou do
+            # desligamento vencido não pode regravar nome, telefone e responsável já apagados.
+            atual = Membro.objects.select_for_update().get(pk=membro.pk)
+            if atual.anonimizado:
+                raise ValidationError({"detail": "Os dados deste membro foram anonimizados e não podem ser editados."})
             membro = serializer.save()
         return Response(MembroSerializer(membro).data)
 
@@ -528,3 +533,34 @@ class EnviarAvisoMembroView(APIView):
             "destinatario": telefone,
             "enviado_para_responsavel": para_responsavel,
         })
+
+
+class MembroFuncoesView(APIView):
+    """GET /api/membros/<pk>/funcoes/: quantas vezes o membro serviu em cada função.
+
+    ``servidas`` conta missas que já aconteceram; ``agendadas``, as próximas.
+    Escalações sem função entram como "Sem função".
+    """
+
+    permission_classes = [PodeVisualizarMembro]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request, pk):
+        from collections import defaultdict
+
+        from .models import Escalacao
+        membro = get_object_or_404(Membro, pk=pk)
+        self.check_object_permissions(request, membro)
+        agora = timezone.now()
+        contagem = defaultdict(lambda: {"servidas": 0, "agendadas": 0, "ultima": None})
+        for funcao, data in Escalacao.objects.filter(membro=membro).values_list("funcao__nome", "missa__data"):
+            item = contagem[funcao or "Sem função"]
+            if data <= agora:
+                item["servidas"] += 1
+                if item["ultima"] is None or data > item["ultima"]:
+                    item["ultima"] = data
+            else:
+                item["agendadas"] += 1
+        linhas = sorted(({"funcao": f, **v} for f, v in contagem.items()),
+                        key=lambda x: (x["funcao"] == "Sem função", -x["servidas"], x["funcao"]))
+        return Response(linhas)

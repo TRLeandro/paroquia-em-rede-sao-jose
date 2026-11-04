@@ -74,7 +74,8 @@ class EscalarTest(BaseAPITest):
         f.escalacao(self.missa, self.m)
         f.escalacao(self.missa, self.outro)
         r = self.c.get(f"/api/escalas-mes/{self.cal.pk}/escala/")
-        self.assertEqual(r.data["missas"][0]["escalados"], [{"membro_id": self.m.pk, "nome": "Ana"}])
+        escalados = [{k: e[k] for k in ("membro_id", "nome")} for e in r.data["missas"][0]["escalados"]]
+        self.assertEqual(escalados, [{"membro_id": self.m.pk, "nome": "Ana"}])
         self.assertEqual([v["pastoral_id"] for v in r.data["missas"][0]["vagas"]], [self.cor.pk])
 
     def test_filtro_outra_pastoral_403(self):

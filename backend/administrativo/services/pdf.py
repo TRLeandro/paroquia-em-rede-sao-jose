@@ -54,7 +54,7 @@ def gerar_pdf(mes, pastoral_id=None, membro_id=None):
     for missa in mes.missas.all():
         if pastoral_id and not missa.vagas.filter(pastoral_id=pastoral_id).exists():
             continue
-        escalados = missa.escalacoes.select_related("membro").order_by("membro__nome_completo")
+        escalados = missa.escalacoes.select_related("membro", "funcao").order_by("membro__nome_completo")
         if pastoral_id:
             escalados = escalados.filter(membro__pastoral_id=pastoral_id)
         if membro_id:
@@ -62,7 +62,10 @@ def gerar_pdf(mes, pastoral_id=None, membro_id=None):
             if not escalados.exists():
                 continue
         quando = timezone.localtime(missa.data)
-        nomes = "<br/>".join(escape(e.membro.nome_completo.upper()) for e in escalados) or "-"
+        # Nome: Função (a função só aparece se estiver definida).
+        nomes = "<br/>".join(
+            escape(e.membro.nome_completo.upper()) + (f": {escape(e.funcao.nome)}" if e.funcao_id else "")
+            for e in escalados) or "-"
         linhas.append([
             _texto(f"{quando:%d/%m}", CELULA),
             _texto(DIAS[quando.weekday()], CELULA),

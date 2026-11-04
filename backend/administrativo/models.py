@@ -339,6 +339,36 @@ class Disponibilidade(DefaultEntity):
         constraints = [models.UniqueConstraint(fields=["membro", "missa"], name="uniq_disponibilidade_membro_missa")]
 
 
+class FuncaoPastoral(DefaultEntity):
+    """Função que um servidor exerce na missa (ex.: Turíbulo, Naveta), cadastrada por pastoral."""
+
+    pastoral = models.ForeignKey(Pastoral, on_delete=models.CASCADE, related_name="funcoes")
+    nome = models.CharField("nome", max_length=60)
+
+    class Meta:
+        verbose_name = "função da pastoral"
+        verbose_name_plural = "funções das pastorais"
+        ordering = ["pastoral__nome", "nome"]
+        constraints = [models.UniqueConstraint(fields=["pastoral", "nome"], name="uniq_funcao_pastoral_nome")]
+
+    def __str__(self):
+        return f"{self.nome} ({self.pastoral})"
+
+
+class ModeloMensagem(DefaultEntity):
+    """Texto de uma mensagem de WhatsApp alterado pelo Administrador (padrões em services/mensagens.py)."""
+
+    chave = models.CharField("chave", max_length=40, unique=True)
+    texto = models.TextField("texto")
+
+    class Meta:
+        verbose_name = "modelo de mensagem"
+        verbose_name_plural = "modelos de mensagem"
+
+    def __str__(self):
+        return self.chave
+
+
 class Escalacao(DefaultEntity):
     membro = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="escalacoes")
     missa = models.ForeignKey(Missa, on_delete=models.CASCADE, related_name="escalacoes")
@@ -347,6 +377,9 @@ class Escalacao(DefaultEntity):
     lembrete_enviado_em = models.DateTimeField("lembrete enviado em", null=True, blank=True)
     # Convocação de missa de última hora: vale na hora, mesmo com a escala do mês ainda não publicada.
     convocacao_direta = models.BooleanField("convocação direta", default=False)
+    # Função do servidor nesta missa; excluir a função só limpa o campo.
+    funcao = models.ForeignKey("FuncaoPastoral", on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="escalacoes", verbose_name="função")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["membro", "missa"], name="uniq_escalacao_membro_missa")]

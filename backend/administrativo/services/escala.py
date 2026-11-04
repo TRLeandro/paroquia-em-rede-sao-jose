@@ -1,12 +1,22 @@
-"""Rodízio determinístico: menos participações, FIFO e identificador."""
+"""Algoritmos de escalação.
+
+RODIZIO (padrão da prévia): menos participações, depois quem respondeu primeiro.
+FIFO: só a ordem de resposta da disponibilidade (first in, first out).
+"""
 from django.db.models import Count
 
 from ..models import Disponibilidade, Escalacao, Membro
 
 
-def alocar_vagas(candidatos, vagas):
+ALGORITMOS = {
+    "RODIZIO": lambda c: (c["historico"], c["data_envio"], c["membro_id"]),
+    "FIFO": lambda c: (c["data_envio"], c["membro_id"]),
+}
+
+
+def alocar_vagas(candidatos, vagas, algoritmo="RODIZIO"):
     vistos, escolhidos = set(), []
-    for c in sorted(candidatos, key=lambda c: (c["historico"], c["data_envio"], c["membro_id"])):
+    for c in sorted(candidatos, key=ALGORITMOS[algoritmo]):
         if len(escolhidos) >= vagas:
             break
         if c["membro_id"] not in vistos:
@@ -15,7 +25,7 @@ def alocar_vagas(candidatos, vagas):
     return escolhidos
 
 
-def gerar_previa(mes, pastoral_id=None):
+def gerar_previa(mes, pastoral_id=None, algoritmo="RODIZIO"):
     # Preserva convocação direta e ajustes manuais. A repetição só preenche vagas restantes.
     for missa in mes.missas.order_by("data", "pk"):
         vagas = missa.vagas.all()
@@ -33,5 +43,18 @@ def gerar_previa(mes, pastoral_id=None):
             existentes = Escalacao.objects.filter(missa=missa, membro__pastoral=vaga.pastoral)
             ids = set(existentes.values_list("membro_id", flat=True))
             candidatos = [c for c in candidatos if c["membro_id"] not in ids]
-            for c in alocar_vagas(candidatos, max(0, vaga.vagas - len(ids))):
+            for c in alocar_vagas(candidatos, max(0, vaga.vagas - len(ids)), algoritmo):
                 Escalacao.objects.create(missa=missa, membro_id=c["membro_id"])
+
+
+def aplicar_algoritmo(mes, algoritmo, pastoral_id=None):
+    """Refaz a escala do mês com o algoritmo escolhido.
+
+    Remove as escalações montadas (automáticas e manuais) do escopo e preenche de novo.
+    Convocações de última hora ficam como estão.
+    """
+    antigas = Escalacao.objects.filter(missa__escala_mes=mes, convocacao_direta=False)
+    if pastoral_id:
+        antigas = antigas.filter(membro__pastoral_id=pastoral_id)
+    antigas.delete()
+    gerar_previa(mes, pastoral_id, algoritmo)

@@ -4,14 +4,14 @@ from collections import defaultdict
 from datetime import date, datetime
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiTypes, extend_schema, extend_schema_view
-from rest_framework import viewsets
+from drf_spectacular.utils import OpenApiTypes, extend_schema, extend_schema_view, inline_serializer
+from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,7 +20,9 @@ from .models import (
     Disponibilidade,
     Escalacao,
     EscalaMes,
+    FuncaoPastoral,
     HorarioSemanal,
+    ModeloMensagem,
     Membro,
     Missa,
     Pastoral,
@@ -31,18 +33,21 @@ from .mvp_serializers import (
     CienciaRespostaSerializer,
     ColetaSerializer,
     DashboardRespostaSerializer,
+    DefinirFuncaoSerializer,
     DisponibilidadeRespostaSerializer,
     EscalacaoSerializer,
     EscalaMesSerializer,
     EscalaRespostaSerializer,
     FiltroSerializer,
+    FuncaoPastoralSerializer,
     GeracaoRespostaSerializer,
     HorarioSerializer,
     MissaSerializer,
     SelecoesSerializer,
     UltimaHoraSerializer,
 )
-from .services.escala import gerar_previa
+from .services.escala import ALGORITMOS, aplicar_algoritmo, gerar_previa
+from .services.mensagens import MENSAGENS, VARIAVEL, renderizar
 from .services.magic_link import TokenExpirado, TokenInvalido, ler_token, validar_token
 from .services.pdf import gerar_pdf
 
@@ -99,7 +104,11 @@ def montagem(mes):
 
 
 def membro_ativo(pk):
-    return get_object_or_404(Membro, pk=pk, ativo=True, status_aprovacao="APROVADO", data_consentimento_lgpd__isnull=False)
+    membro = Membro.objects.filter(pk=pk, ativo=True, status_aprovacao="APROVADO",
+                                   data_consentimento_lgpd__isnull=False).first()
+    if membro is None:
+        raise NotFound("Membro inativo, não homologado ou sem o termo LGPD aceito.")
+    return membro
 
 
 def enfileirar(nome, *args):
@@ -210,6 +219,60 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
         mes.save()
         return Response(self.get_serializer(mes).data)
 
+    @extend_schema(request=inline_serializer("AplicarAlgoritmo", {"algoritmo": serializers.ChoiceField(choices=sorted(ALGORITMOS))}))
+    @action(detail=True, methods=["post"], url_path="aplicar-algoritmo")
+    @transaction.atomic
+    def aplicar_algoritmo(self, request, pk=None):
+        pastoral = escopo(request)
+        mes = self.mes_bloqueado()
+        exigir_participacao(mes, pastoral)
+        algoritmo = str((request.data or {}).get("algoritmo", "")).upper()
+        if algoritmo not in ALGORITMOS:
+            erro("Algoritmo desconhecido.", "algoritmo_invalido")
+        if mes.status_calendario != "HOMOLOGADO" or mes.status_escala not in ("EM_COLETA", "EM_MONTAGEM"):
+            erro("A escala precisa estar em montagem para aplicar um algoritmo.")
+        if mes.status_escala == "EM_COLETA" and (not mes.fim_coleta or timezone.now() < mes.fim_coleta):
+            erro("Aguarde o fim da coleta para escalar.", "coleta_aberta")
+        aplicar_algoritmo(mes, algoritmo, pastoral)
+        mes.status_escala = "EM_MONTAGEM"
+        mes.save()
+        return Response(self.get_serializer(mes).data)
+
+    @extend_schema(request=None)
+    @action(detail=True, methods=["post"], url_path="excluir-escala")
+    @transaction.atomic
+    def excluir_escala(self, request, pk=None):
+        """Apaga só a escala do mês: os servidores escalados nas missas do calendário.
+
+        Missas, disponibilidades e convocações de última hora continuam; a escala volta para
+        a montagem (ou para o rascunho, se a coleta nem tinha começado).
+        """
+        exigir_global(request.user)
+        mes = self.mes_bloqueado()
+        Escalacao.objects.filter(missa__escala_mes=mes, convocacao_direta=False).delete()
+        if mes.status_escala in ("AGUARDANDO_PAROCO", "PUBLICADA", "CANCELADA"):
+            mes.status_escala = "EM_MONTAGEM"
+            mes.save()
+        return Response(self.get_serializer(mes).data)
+
+    @extend_schema(request=None)
+    @action(detail=True, methods=["post"], url_path="excluir-missas")
+    @transaction.atomic
+    def excluir_missas(self, request, pk=None):
+        """Apaga todas as missas do mês e, com elas, escalas, disponibilidades e convocações.
+
+        O mês volta ao início: calendário em elaboração e escala em rascunho.
+        """
+        exigir_global(request.user)
+        mes = self.mes_bloqueado()
+        mes.missas.all().delete()
+        mes.status_calendario = "EM_ELABORACAO"
+        mes.status_escala = "RASCUNHO"
+        mes.inicio_coleta = None
+        mes.fim_coleta = None
+        mes.save()
+        return Response(self.get_serializer(mes).data)
+
     @extend_schema(parameters=[FiltroSerializer], responses=EscalaRespostaSerializer)
     @action(detail=True, methods=["get"], url_path="escala")
     def escala(self, request, pk=None):
@@ -263,16 +326,25 @@ def montar_escala(mes, pastoral):
     ))
     ids = [m.pk for m in missas]
     escalados, disponiveis = defaultdict(set), defaultdict(set)
-    for missa_id, membro_id in Escalacao.objects.filter(missa_id__in=ids).values_list("missa_id", "membro_id"):
+    ultima_hora, funcoes = set(), {}
+    for missa_id, membro_id, direta, funcao_id, funcao in Escalacao.objects.filter(missa_id__in=ids).values_list(
+            "missa_id", "membro_id", "convocacao_direta", "funcao_id", "funcao__nome"):
         escalados[missa_id].add(membro_id)
-    for missa_id, membro_id in Disponibilidade.objects.filter(missa_id__in=ids).values_list("missa_id", "membro_id"):
+        funcoes[(missa_id, membro_id)] = (funcao_id, funcao)
+        if direta:
+            ultima_hora.add(missa_id)
+    # Na missa de última hora, a resposta do membro ao link é a ciência da convocação.
+    respostas = {}
+    for missa_id, membro_id, data in Disponibilidade.objects.filter(missa_id__in=ids).values_list(
+            "missa_id", "membro_id", "data_resposta"):
         disponiveis[missa_id].add(membro_id)
+        respostas[(missa_id, membro_id)] = data
     aptos = Membro.objects.filter(ativo=True, status_aprovacao="APROVADO", data_consentimento_lgpd__isnull=False)
     if pastoral:
         aptos = aptos.filter(pastoral_id=pastoral)
     por_pastoral = defaultdict(list)
     for pk, nome, pastoral_id in aptos.order_by("nome_completo").values_list("pk", "nome_completo", "pastoral_id"):
-        por_pastoral[pastoral_id].append((pk, nome))
+        por_pastoral[pastoral_id].append((pk, nome, pastoral_id))
 
     resultado = []
     for missa in missas:
@@ -286,10 +358,17 @@ def montar_escala(mes, pastoral):
         )
         item = {"id": missa.pk, "nome": missa.nome, "data": missa.data, "tipo_missa": missa.tipo_missa,
                 "vagas": [{"pastoral_id": v.pastoral_id, "pastoral_nome": v.pastoral.nome, "vagas": v.vagas} for v in vagas],
+                "ultima_hora": missa.pk in ultima_hora,
                 "escalados": [], "disponiveis": [], "outros": []}
-        for pk, nome in membros:
+        for pk, nome, pastoral_do_membro in membros:
             grupo = "escalados" if pk in escalados[missa.pk] else "disponiveis" if pk in disponiveis[missa.pk] else "outros"
-            item[grupo].append({"membro_id": pk, "nome": nome})
+            membro = {"membro_id": pk, "nome": nome}
+            if grupo == "escalados":
+                membro["pastoral_id"] = pastoral_do_membro
+                membro["funcao_id"], membro["funcao"] = funcoes.get((missa.pk, pk), (None, None))
+                if missa.pk in ultima_hora:
+                    membro["confirmado_em"] = respostas.get((missa.pk, pk))
+            item[grupo].append(membro)
         resultado.append(item)
     return resultado
 
@@ -305,7 +384,9 @@ class HorarioViewSet(viewsets.ModelViewSet):
 
 
 class MissaViewSet(viewsets.GenericViewSet):
-    queryset = Missa.objects.all()
+    queryset = Missa.objects.annotate(
+        ultima_hora=Exists(Escalacao.objects.filter(missa=OuterRef("pk"), convocacao_direta=True)),
+    )
     serializer_class = MissaSerializer
 
     @extend_schema(parameters=[FiltroSerializer])
@@ -346,7 +427,9 @@ class MissaViewSet(viewsets.GenericViewSet):
     def destroy(self, request, pk=None):
         exigir_global(request.user)
         missa = self.get_object()
-        editavel(EscalaMes.objects.select_for_update().get(pk=missa.escala_mes_id))
+        # Excluir uma missa vale mesmo com o calendário homologado (cancelamento de última hora):
+        # a trava serializa com as outras ações do mês, e escalas e disponibilidades saem junto.
+        EscalaMes.objects.select_for_update().get(pk=missa.escala_mes_id)
         missa.delete()
         return Response(status=204)
 
@@ -383,6 +466,28 @@ class MissaViewSet(viewsets.GenericViewSet):
         get_object_or_404(Escalacao, missa=missa, membro=membro).delete()
         return Response(status=204)
 
+    @extend_schema(request=DefinirFuncaoSerializer, responses={204: None})
+    @action(detail=True, methods=["patch"], url_path=r"escalacoes/(?P<membro_id>\d+)/funcao")
+    @transaction.atomic
+    def definir_funcao(self, request, pk=None, membro_id=None):
+        """Pároco, Admin ou Coordenador (da pastoral do servidor) define a função dele nesta missa."""
+        pastoral = escopo(request)
+        missa = self.get_object()
+        escalacao = get_object_or_404(Escalacao.objects.select_related("membro"), missa=missa, membro_id=membro_id)
+        if pastoral and escalacao.membro.pastoral_id != pastoral:
+            raise PermissionDenied("Membro fora da sua pastoral.")
+        s = DefinirFuncaoSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        funcao = None
+        if s.validated_data["funcao_id"] is not None:
+            funcao = FuncaoPastoral.objects.filter(
+                pk=s.validated_data["funcao_id"], pastoral_id=escalacao.membro.pastoral_id).first()
+            if funcao is None:
+                erro("Função não pertence à pastoral do servidor.", "funcao_invalida")
+        escalacao.funcao = funcao
+        escalacao.save(update_fields=["funcao", "data_atualizacao"])
+        return Response(status=204)
+
     @extend_schema(request=UltimaHoraSerializer, responses={201: MissaSerializer})
     @action(detail=False, methods=["post"], url_path="ultima-hora")
     @transaction.atomic
@@ -401,6 +506,7 @@ class MissaViewSet(viewsets.GenericViewSet):
                 erro("Todos os convocados devem pertencer às pastorais com vagas.")
             escalacao = Escalacao.objects.create(missa=missa, membro=membro, convocacao_direta=True)
             enfileirar("enviar_ciencia", escalacao.pk)
+        missa.ultima_hora = True
         return Response(MissaSerializer(missa).data, status=201)
 
     @extend_schema(responses=CienciaMembroSerializer(many=True))
@@ -540,3 +646,89 @@ class DashboardView(APIView):
                          "status_calendario": mes.status_calendario if mes else None,
                          "disponibilidades_respondidas": respostas.values("membro_id").distinct().count(),
                          "total_convocados": convocados.distinct().count(), "missas_com_vagas_abertas": abertas})
+
+
+class FuncaoPastoralViewSet(viewsets.ModelViewSet):
+    """Funções por pastoral: todos os perfis administrativos consultam; só o Administrador cadastra."""
+
+    queryset = FuncaoPastoral.objects.select_related("pastoral")
+    serializer_class = FuncaoPastoralSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        pastoral = self.request.query_params.get("pastoral")
+        if pastoral and pastoral.isdigit():
+            qs = qs.filter(pastoral_id=int(pastoral))
+        return qs
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not request.user.tem_perfil("ADMINISTRADOR"):
+            raise PermissionDenied("Apenas o Administrador cadastra funções.")
+
+
+EXEMPLO_MENSAGEM = {"nome": "Ana Souza", "mes": "dezembro de 2026", "prazo": "28/11 às 23:59",
+                    "missa": "Missa Dominical", "data": "07/12", "hora": "19:00", "funcao": "Turíbulo",
+                    "link": "https://paroquiaemrede.com.br/x/abc123"}
+
+
+def _mensagem(chave):
+    info = MENSAGENS[chave]
+    salvo = ModeloMensagem.objects.filter(chave=chave).values_list("texto", flat=True).first()
+    return {"chave": chave, "titulo": info["titulo"], "descricao": info["descricao"],
+            "variaveis": [{"nome": k, "descricao": v} for k, v in info["variaveis"].items()],
+            "padrao": info["padrao"], "texto": salvo or info["padrao"], "alterada": bool(salvo),
+            "exemplo": renderizar(chave, **EXEMPLO_MENSAGEM)}
+
+
+class MensagensView(APIView):
+    """GET /api/mensagens/: modelos das mensagens de WhatsApp (só Administrador)."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        if not request.user.tem_perfil("ADMINISTRADOR"):
+            raise PermissionDenied("Apenas o Administrador altera as mensagens.")
+        return Response([_mensagem(chave) for chave in MENSAGENS])
+
+
+class MensagemView(APIView):
+    """PUT /api/mensagens/<chave>/ {texto}: altera; DELETE: volta ao texto padrão."""
+
+    permission_classes = [IsAuthenticated]
+
+    def _validar(self, request, chave):
+        if not request.user.tem_perfil("ADMINISTRADOR"):
+            raise PermissionDenied("Apenas o Administrador altera as mensagens.")
+        if chave not in MENSAGENS:
+            raise NotFound("Mensagem não encontrada.")
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
+    def put(self, request, chave):
+        self._validar(request, chave)
+        texto = str((request.data or {}).get("texto", "")).strip()
+        if not texto:
+            erro("Escreva o texto da mensagem.", "texto_vazio")
+        if len(texto) > 1000:
+            erro("A mensagem pode ter no máximo 1000 caracteres.", "texto_longo")
+        if "{link}" in MENSAGENS[chave]["padrao"] and "{link}" not in texto:
+            erro("Mantenha {link} no texto: sem ele a pessoa não consegue responder.", "sem_link")
+        desconhecidas = sorted({v for v in VARIAVEL.findall(texto)} - set(MENSAGENS[chave]["variaveis"]))
+        if desconhecidas:
+            erro("Variável desconhecida: " + ", ".join("{" + v + "}" for v in desconhecidas) + ".",
+                 "variavel_desconhecida")
+        if texto == MENSAGENS[chave]["padrao"]:
+            ModeloMensagem.objects.filter(chave=chave).delete()
+        else:
+            ModeloMensagem.objects.update_or_create(chave=chave, defaults={"texto": texto})
+        return Response(_mensagem(chave))
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def delete(self, request, chave):
+        self._validar(request, chave)
+        ModeloMensagem.objects.filter(chave=chave).delete()
+        return Response(_mensagem(chave))

@@ -1,0 +1,111 @@
+"""Funções por pastoral (cadastro pelo Administrador) e atribuição na escala da missa."""
+from administrativo.models import Escalacao, FuncaoPastoral
+from tests import fabricas as f
+from tests.base import BaseAPITest, issue
+
+
+@issue("api")
+class FuncoesTest(BaseAPITest):
+    def setUp(self):
+        super().setUp()
+        self.cal = f.calendario(status="HOMOLOGADO")
+        self.missa = f.missa(self.cal, f.quando(2026, 11, 5))
+        self.m = f.membro("Ana", self.cor)
+        f.escalacao(self.missa, self.m)
+        self.turibulo = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Turíbulo")
+
+    def test_so_admin_cadastra(self):
+        dados = {"pastoral_id": self.cor.pk, "nome": "Naveta"}
+        for usuario in (self.padre, self.coord):
+            self.assertStatus(self.cliente(usuario).post("/api/funcoes/", dados, format="json"), 403)
+        self.assertStatus(self.cliente(self.admin).post("/api/funcoes/", dados, format="json"), 201)
+        r = self.cliente(self.coord).get(f"/api/funcoes/?pastoral={self.cor.pk}")
+        self.assertStatus(r, 200)
+        self.assertEqual(sorted(x["nome"] for x in r.data), ["Naveta", "Turíbulo"])
+
+    def test_nome_repetido_na_mesma_pastoral(self):
+        r = self.cliente(self.admin).post("/api/funcoes/", {"pastoral_id": self.cor.pk, "nome": "turíbulo"}, format="json")
+        self.assertStatus(r, 400)
+
+    def test_coordenador_define_funcao_e_aparece_na_escala(self):
+        url = f"/api/missas/{self.missa.pk}/escalacoes/{self.m.pk}/funcao/"
+        self.assertStatus(self.cliente(self.coord).patch(url, {"funcao_id": self.turibulo.pk}, format="json"), 204)
+        escala = self.cliente(self.padre).get(f"/api/escalas-mes/{self.cal.pk}/escala/").data["missas"][0]
+        self.assertEqual(escala["escalados"][0]["funcao"], "Turíbulo")
+        self.assertStatus(self.cliente(self.padre).patch(url, {"funcao_id": None}, format="json"), 204)
+        self.assertIsNone(Escalacao.objects.get(missa=self.missa, membro=self.m).funcao)
+
+    def test_funcao_de_outra_pastoral_recusada(self):
+        outra = FuncaoPastoral.objects.create(pastoral=self.aco, nome="Cerimoniário")
+        url = f"/api/missas/{self.missa.pk}/escalacoes/{self.m.pk}/funcao/"
+        self.assertStatus(self.cliente(self.padre).patch(url, {"funcao_id": outra.pk}, format="json"), 400)
+
+    def test_excluir_funcao_limpa_escalacao(self):
+        e = Escalacao.objects.get(missa=self.missa, membro=self.m)
+        e.funcao = self.turibulo
+        e.save()
+        self.assertStatus(self.cliente(self.admin).delete(f"/api/funcoes/{self.turibulo.pk}/"), 204)
+        e.refresh_from_db()
+        self.assertIsNone(e.funcao)
+
+
+@issue("api")
+class MensagensTest(BaseAPITest):
+    def test_so_admin_ve_e_altera(self):
+        for usuario in (self.padre, self.coord):
+            self.assertStatus(self.cliente(usuario).get("/api/mensagens/"), 403)
+        r = self.cliente(self.admin).get("/api/mensagens/")
+        self.assertStatus(r, 200)
+        self.assertIn("convocacao", [m["chave"] for m in r.data])
+
+    def test_altera_valida_e_restaura(self):
+        c = self.cliente(self.admin)
+        url = "/api/mensagens/lembrete/"
+        self.assertStatus(c.put(url, {"texto": "Oi {nome}, amanhã tem {missa} às {hora}."}, format="json"), 200)
+        from administrativo.services.mensagens import renderizar
+        self.assertEqual(renderizar("lembrete", nome="Ana", missa="Missa", hora="19:00"),
+                         "Oi Ana, amanhã tem Missa às 19:00.")
+        self.assertStatus(c.put(url, {"texto": "Oi {apelido}"}, format="json"), 400)
+        self.assertStatus(c.put("/api/mensagens/coleta/", {"texto": "Responda, {nome}."}, format="json"), 400)
+        r = c.delete(url)
+        self.assertStatus(r, 200)
+        self.assertFalse(r.data["alterada"])
+
+
+@issue("api")
+class PdfComFuncaoTest(BaseAPITest):
+    def test_pdf_mostra_nome_e_funcao(self):
+        from io import BytesIO
+
+        from pypdf import PdfReader
+
+        from administrativo.services.pdf import gerar_pdf
+        cal = f.calendario(status="HOMOLOGADO")
+        missa = f.missa(cal, f.quando(2026, 11, 5))
+        m = f.membro("Ana Lima", self.cor)
+        e = f.escalacao(missa, m)
+        e.funcao = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Turíbulo")
+        e.save()
+        texto = " ".join(p.extract_text() for p in PdfReader(BytesIO(gerar_pdf(cal))).pages)
+        self.assertIn("ANA LIMA: Turíbulo", texto)
+
+
+@issue("api")
+class MembroFuncoesTest(BaseAPITest):
+    def test_conta_servidas_e_agendadas_por_funcao(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+        cal = f.calendario(status="HOMOLOGADO")
+        m = f.membro("Ana", self.cor)
+        tur = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Turíbulo")
+        agora = timezone.now()
+        for dias, funcao in ((-10, tur), (-3, tur), (-1, None), (5, tur)):
+            e = f.escalacao(f.missa(cal, agora + timedelta(days=dias)), m)
+            e.funcao = funcao
+            e.save()
+        r = self.cliente(self.coord).get(f"/api/membros/{m.pk}/funcoes/")
+        self.assertStatus(r, 200)
+        self.assertEqual([(x["funcao"], x["servidas"], x["agendadas"]) for x in r.data],
+                         [("Turíbulo", 2, 1), ("Sem função", 1, 0)])
+        self.assertStatus(self.cliente(self.coord_aco).get(f"/api/membros/{m.pk}/funcoes/"), 403)
