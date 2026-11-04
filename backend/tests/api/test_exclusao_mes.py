@@ -48,6 +48,7 @@ class AplicarAlgoritmoTest(BaseAPITest):
     def setUp(self):
         super().setUp()
         from datetime import timedelta
+
         from django.utils import timezone
         self.cal = f.calendario(status="HOMOLOGADO")
         self.cal.status_escala = "EM_MONTAGEM"

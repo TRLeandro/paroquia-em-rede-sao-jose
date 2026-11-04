@@ -7,7 +7,6 @@ from django.db.models import Count
 
 from ..models import Disponibilidade, Escalacao, Membro
 
-
 ALGORITMOS = {
     "RODIZIO": lambda c: (c["historico"], c["data_envio"], c["membro_id"]),
     "FIFO": lambda c: (c["data_envio"], c["membro_id"]),

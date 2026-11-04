@@ -22,9 +22,9 @@ from .models import (
     EscalaMes,
     FuncaoPastoral,
     HorarioSemanal,
-    ModeloMensagem,
     Membro,
     Missa,
+    ModeloMensagem,
     Pastoral,
     VagasPastoral,
 )
@@ -47,8 +47,8 @@ from .mvp_serializers import (
     UltimaHoraSerializer,
 )
 from .services.escala import ALGORITMOS, aplicar_algoritmo, gerar_previa
-from .services.mensagens import MENSAGENS, VARIAVEL, renderizar
 from .services.magic_link import TokenExpirado, TokenInvalido, ler_token, validar_token
+from .services.mensagens import MENSAGENS, VARIAVEL, renderizar
 from .services.pdf import gerar_pdf
 
 
