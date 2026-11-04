@@ -12,6 +12,30 @@ describe('ConfiguracoesComponent', () => {
     pastorais: () => of([{ id: 1, nome: 'Coroinhas' }]),
     funcoes: () => of([{ id: 9, pastoral_id: 1, pastoral_nome: 'Coroinhas', nome: 'Turíbulo' }]),
     mensagens: () => of([]),
+    anosLiturgicos: () =>
+      of([
+        {
+          ano: 2026,
+          dias: 365,
+          celebracoes: 485,
+          dias_com_opcoes: 94,
+          importado_em: '2026-11-04T10:12:00-03:00',
+        },
+      ]),
+    previaCalendario: vi.fn(() =>
+      of({
+        ano: 2027,
+        dias: 365,
+        celebracoes: 480,
+        dias_com_opcoes: 90,
+        cores: { VERDE: 150, BRANCO: 200, VERMELHO: 60, ROXO: 68, ROSA: 2 },
+        ja_existe: false,
+        mantidas: 0,
+      }),
+    ),
+    importarCalendario: vi.fn(() =>
+      of({ ano: 2027, dias: 365, celebracoes: 480, dias_com_opcoes: 90, importado_em: null }),
+    ),
   };
 
   beforeEach(async () => {
@@ -36,3 +60,66 @@ describe('ConfiguracoesComponent', () => {
     expect(texto).toContain('Turíbulo');
   });
 });
+
+describe('ConfiguracoesComponent: calendário litúrgico', () => {
+  it('mostra os anos importados', async () => {
+    const fixture = await criar();
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Calendário litúrgico');
+    expect(texto).toContain('2026');
+    expect(texto).toContain('94');
+  });
+
+  it('mostra a prévia e só importa depois de confirmar', async () => {
+    const fixture = await criar();
+    const c = fixture.componentInstance;
+    c.abrirImportacao();
+    const arquivo = new File(['BEGIN:VCALENDAR'], '2027.ics', { type: 'text/calendar' });
+    await c.escolherArquivo({ target: { files: [arquivo] } } as unknown as Event);
+    fixture.detectChanges();
+    expect(c.previaCal()?.ano).toBe(2027);
+    expect(apiCal.importarCalendario).not.toHaveBeenCalled();
+    await c.confirmarImportacao();
+    expect(apiCal.importarCalendario).toHaveBeenCalledWith(arquivo);
+    expect(c.importarAberto()).toBe(false);
+  });
+});
+
+const apiCal = {
+  pastorais: () => of([]),
+  funcoes: () => of([]),
+  mensagens: () => of([]),
+  anosLiturgicos: () =>
+    of([{ ano: 2026, dias: 365, celebracoes: 485, dias_com_opcoes: 94, importado_em: null }]),
+  previaCalendario: vi.fn(() =>
+    of({
+      ano: 2027,
+      dias: 365,
+      celebracoes: 480,
+      dias_com_opcoes: 90,
+      cores: { VERDE: 150, BRANCO: 200, VERMELHO: 60, ROXO: 68, ROSA: 2 },
+      ja_existe: false,
+      mantidas: 0,
+    }),
+  ),
+  importarCalendario: vi.fn(() =>
+    of({ ano: 2027, dias: 365, celebracoes: 480, dias_com_opcoes: 90, importado_em: null }),
+  ),
+};
+
+async function criar() {
+  TestBed.resetTestingModule();
+  await TestBed.configureTestingModule({
+    imports: [ConfiguracoesComponent],
+    providers: [
+      { provide: MVP_API, useValue: apiCal },
+      provideRouter([]),
+      { provide: AuthService, useValue: authStub() },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(ConfiguracoesComponent);
+  fixture.detectChanges();
+  await new Promise((r) => setTimeout(r, 0));
+  fixture.detectChanges();
+  return fixture;
+}

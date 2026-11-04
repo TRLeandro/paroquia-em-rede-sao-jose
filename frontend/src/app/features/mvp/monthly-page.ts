@@ -131,6 +131,8 @@ export class MonthlyPage implements OnInit {
       categoria: 'Missa Semanal',
       dia_semana: 0,
       vagas: [] as Vaga[],
+      /** Celebração do calendário litúrgico escolhida (só Missas). */
+      celebracao_id: null as number | null,
     };
   }
   async ngOnInit() {

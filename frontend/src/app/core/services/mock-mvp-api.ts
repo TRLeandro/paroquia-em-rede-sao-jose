@@ -1,7 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { defer, of, throwError } from 'rxjs';
+import { defer, map, of, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { lerIcs, MockCalendarioLiturgico } from '../liturgia/mock-calendario-liturgico';
 import { MvpApi, WhatsAppPareamento, WhatsAppStatus } from './mvp-api';
 import {
   Ciencia,
@@ -20,6 +21,8 @@ import {
 @Injectable({ providedIn: 'root' })
 export class MockMvpApi implements MvpApi {
   private auth = inject(AuthService);
+  private liturgia = inject(MockCalendarioLiturgico);
+
   private next = 100;
   private months: EscalaMes[] = [];
   private masses: Missa[] = [];
@@ -58,6 +61,8 @@ export class MockMvpApi implements MvpApi {
     { membro_id: 6, nome: 'Clara Souza', pastoral_id: 1 },
   ];
   constructor() {
+    this.liturgia.usadas = () =>
+      new Set(this.masses.map((m) => m.celebracao_id).filter((x): x is number => !!x));
     this.weekly = [0, 2, 4, 6].map((dia_semana, i) => ({
       id: i + 1,
       dia_semana,
@@ -158,13 +163,16 @@ export class MockMvpApi implements MvpApi {
             mantidas.push(`${d} ${h.hora}`);
             continue;
           }
+          // Celebração padrão do dia (calendário importado) define nome e cor; sem ela, vale o horário.
+          const cel = this.liturgia.padraoDoDia(data.slice(0, 10));
           this.masses.push({
             id: this.next++,
             escala_mes: id,
-            nome: h.nome,
+            nome: cel?.nome ?? h.nome,
             data,
-            tipo_missa: h.tipo_missa,
-            cor_liturgica: h.cor_liturgica,
+            tipo_missa: cel?.tipo_missa === 'SOLENE' ? 'SOLENE' : h.tipo_missa,
+            cor_liturgica: cel?.cor_liturgica ?? h.cor_liturgica,
+            celebracao_id: cel?.id ?? null,
             vagas: structuredClone(h.vagas),
           });
           criadas++;
@@ -204,7 +212,7 @@ export class MockMvpApi implements MvpApi {
     if (acao === 'excluir-escala') {
       for (const x of this.masses.filter((x) => x.escala_mes === id && !x.ultima_hora))
         this.assigned.delete(x.id);
-      if (['AGUARDANDO_PAROCO', 'PUBLICADA', 'CANCELADA'].includes(m.status_escala))
+      if (['AGUARDANDO_PAROCO', 'PUBLICADA'].includes(m.status_escala))
         m.status_escala = 'EM_MONTAGEM';
     }
     if (acao === 'excluir-missas') {
@@ -356,6 +364,42 @@ export class MockMvpApi implements MvpApi {
   }
   mensagens() {
     return this.copy(this.templates);
+  }
+  celebracoes(ano: number, mes?: number) {
+    if (!this.auth.currentUser()?.perfis.some((p) => p === 'PAROCO' || p === 'ADMINISTRADOR'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(this.liturgia.doPeriodo(ano, mes));
+  }
+  private soAdmin() {
+    return !!this.auth.currentUser()?.perfis.includes('ADMINISTRADOR');
+  }
+  anosLiturgicos() {
+    return this.soAdmin() ? this.copy(this.liturgia.anos()) : this.fail(403, 'sem_permissao');
+  }
+  private lerArquivo(arquivo: File) {
+    return defer(async () => {
+      const itens = lerIcs(await arquivo.text());
+      const anos = new Set(itens.map((i) => i.data.slice(0, 4)));
+      if (!itens.length || anos.size > 1)
+        throw new HttpErrorResponse({
+          status: 400,
+          error: {
+            code: 'arquivo_invalido',
+            detail: !itens.length
+              ? 'Envie o calendário litúrgico em formato .ics.'
+              : 'O arquivo deve ter o calendário de um único ano.',
+          },
+        });
+      return itens;
+    });
+  }
+  previaCalendario(arquivo: File) {
+    if (!this.soAdmin()) return this.fail(403, 'sem_permissao');
+    return this.lerArquivo(arquivo).pipe(map((itens) => this.liturgia.previa(itens)));
+  }
+  importarCalendario(arquivo: File) {
+    if (!this.soAdmin()) return this.fail(403, 'sem_permissao');
+    return this.lerArquivo(arquivo).pipe(map((itens) => this.liturgia.gravar(itens)));
   }
   funcoesMembro(id: number) {
     const contagem = new Map<string, FuncaoExercida>();

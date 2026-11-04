@@ -39,8 +39,6 @@ export class AdminLayoutComponent {
               'Após homologar o calendário, abra a coleta e defina o prazo. Gere a escala prévia e ajuste os membros em cada missa. O coordenador envia ao pároco; pároco e administrador aprovam e publicam os PDFs.',
             membros:
               'Cadastre e consulte os membros da pastoral. Para menores, informe os dados do responsável. O cadastro precisa de homologação. O consentimento LGPD é dado posteriormente pelo membro ou responsável.',
-            'missa-ultima-hora':
-              'Preencha a missa, defina as vagas e selecione os membros que serão convocados. Confirme a convocação e acompanhe quem registrou ciência.',
             perfis:
               'Consulte as contas e altere os perfis autorizados. Confirme as alterações antes de aplicá-las.',
             homologacao: 'Confira os dados dos cadastros pendentes antes de aprovar ou recusar.',

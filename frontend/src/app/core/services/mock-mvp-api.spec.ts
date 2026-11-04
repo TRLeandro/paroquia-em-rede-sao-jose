@@ -23,6 +23,17 @@ describe('MVP simulado', () => {
       status: 409,
     });
   });
+  it('gera as missas com a celebração padrão do dia', async () => {
+    const m = await firstValueFrom(api.criarMes(2026, 11));
+    await firstValueFrom(api.acaoMes(m.id, 'gerar-missas'));
+    const missas = await firstValueFrom(api.missas(m.id));
+    const cristoRei = missas.find((x) => x.data.startsWith('2026-11-22'))!;
+    expect(cristoRei.nome).toBe('Nosso Senhor Jesus Cristo, Rei do Universo');
+    expect(cristoRei.tipo_missa).toBe('SOLENE');
+    expect(cristoRei.celebracao_id).toBeTruthy();
+    const dia16 = await firstValueFrom(api.celebracoes(2026, 11));
+    expect(dia16.filter((c) => c.data === '2026-11-16')).toHaveLength(3);
+  });
   it('não homologa mês vazio', async () => {
     const m = await firstValueFrom(api.criarMes(2026, 11));
     await expect(firstValueFrom(api.acaoMes(m.id, 'homologar-calendario'))).rejects.toMatchObject({

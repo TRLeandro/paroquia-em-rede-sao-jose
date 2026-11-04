@@ -22,6 +22,8 @@ beforeEach(() => {
           pastorais: () => of([]),
           funcoes: () => of([]),
           mensagens: () => of([]),
+          anosLiturgicos: () => of([]),
+          celebracoes: () => of([]),
           dashboard: () =>
             of({
               membros_por_pastoral: [],

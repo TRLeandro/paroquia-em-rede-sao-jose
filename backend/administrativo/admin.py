@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import FuncaoPastoral, Pastoral, Pessoa, Usuario
+from .models import CelebracaoLiturgica, FuncaoPastoral, Pastoral, Pessoa, Usuario
 
 
 @admin.register(Pessoa)
@@ -38,3 +38,11 @@ class FuncaoPastoralAdmin(admin.ModelAdmin):
     list_display = ["nome", "pastoral"]
     list_filter = ["pastoral"]
     search_fields = ["nome"]
+
+
+@admin.register(CelebracaoLiturgica)
+class CelebracaoLiturgicaAdmin(admin.ModelAdmin):
+    list_display = ["data", "nome", "cor_liturgica", "grau", "padrao"]
+    list_filter = ["cor_liturgica", "grau", "padrao"]
+    search_fields = ["nome"]
+    date_hierarchy = "data"

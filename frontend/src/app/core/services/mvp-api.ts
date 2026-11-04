@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PastoralItem } from '../models/membro.model';
 import {
+  AnoLiturgico,
+  CelebracaoLiturgica,
   Ciencia,
   CienciaMembro,
   Dashboard,
@@ -16,6 +18,7 @@ import {
   MensagemModelo,
   Missa,
   MissaPayload,
+  PreviaCalendario,
 } from '../models/mvp.model';
 export interface MvpApi {
   pastorais(): Observable<PastoralItem[]>;
@@ -49,6 +52,10 @@ export interface MvpApi {
   excluirFuncao(id: number): Observable<unknown>;
   definirFuncao(missa: number, membro: number, funcao_id: number | null): Observable<unknown>;
   mensagens(): Observable<MensagemModelo[]>;
+  celebracoes(ano: number, mes?: number): Observable<CelebracaoLiturgica[]>;
+  anosLiturgicos(): Observable<AnoLiturgico[]>;
+  previaCalendario(arquivo: File): Observable<PreviaCalendario>;
+  importarCalendario(arquivo: File): Observable<AnoLiturgico>;
   funcoesMembro(id: number): Observable<FuncaoExercida[]>;
   salvarMensagem(chave: string, texto: string): Observable<MensagemModelo>;
   restaurarMensagem(chave: string): Observable<MensagemModelo>;
@@ -156,6 +163,26 @@ export class HttpMvpApi implements MvpApi {
   }
   mensagens() {
     return this.http.get<MensagemModelo[]>(`${this.base}mensagens/`);
+  }
+  celebracoes(ano: number, mes?: number) {
+    let params = new HttpParams().set('ano', ano);
+    if (mes) params = params.set('mes', mes);
+    return this.http.get<CelebracaoLiturgica[]>(`${this.base}calendario-liturgico/`, { params });
+  }
+  anosLiturgicos() {
+    return this.http.get<AnoLiturgico[]>(`${this.base}calendario-liturgico/anos/`);
+  }
+  private enviarCalendario<T>(arquivo: File, confirmar: boolean) {
+    const corpo = new FormData();
+    corpo.append('arquivo', arquivo);
+    corpo.append('confirmar', confirmar ? 'true' : 'false');
+    return this.http.post<T>(`${this.base}calendario-liturgico/importar/`, corpo);
+  }
+  previaCalendario(arquivo: File) {
+    return this.enviarCalendario<PreviaCalendario>(arquivo, false);
+  }
+  importarCalendario(arquivo: File) {
+    return this.enviarCalendario<AnoLiturgico>(arquivo, true);
   }
   funcoesMembro(id: number) {
     return this.http.get<FuncaoExercida[]>(`${this.base}membros/${id}/funcoes/`);

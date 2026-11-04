@@ -236,9 +236,7 @@ class Usuario(DefaultEntity, AbstractBaseUser, PermissionsMixin):
 
 class StatusCalendario(models.TextChoices):
     EM_ELABORACAO = "EM_ELABORACAO", "Em elaboração"
-    AGUARDANDO_PAROCO = "AGUARDANDO_PAROCO", "Aguardando pároco"
     HOMOLOGADO = "HOMOLOGADO", "Homologado"
-    CANCELADO = "CANCELADO", "Cancelado"
 
 
 class StatusEscala(models.TextChoices):
@@ -247,7 +245,6 @@ class StatusEscala(models.TextChoices):
     EM_MONTAGEM = "EM_MONTAGEM", "Em montagem"
     AGUARDANDO_PAROCO = "AGUARDANDO_PAROCO", "Aguardando pároco"
     PUBLICADA = "PUBLICADA", "Publicada"
-    CANCELADA = "CANCELADA", "Cancelada"
 
 
 class TipoMissa(models.TextChoices):
@@ -262,6 +259,37 @@ class CorLiturgica(models.TextChoices):
     VERMELHO = "VERMELHO", "Vermelho"
     ROXO = "ROXO", "Roxo"
     ROSA = "ROSA", "Rosa"
+
+
+class GrauLiturgico(models.TextChoices):
+    SOLENIDADE = "S", "Solenidade"
+    FESTA = "F", "Festa"
+    MEMORIA = "M", "Memória"
+    MEMORIA_FACULTATIVA = "m", "Memória facultativa"
+    DIA_COMUM = "", "Dia comum"
+
+
+class CelebracaoLiturgica(DefaultEntity):
+    """Celebração de um dia do calendário litúrgico importado pelo Administrador (.ics).
+
+    Um dia pode ter várias (ex.: feria e memórias facultativas); ``padrao`` marca a que
+    preenche as missas geradas. Pároco e Administrador trocam a celebração missa a missa.
+    """
+
+    data = models.DateField("data", db_index=True)
+    nome = models.CharField("nome", max_length=200)
+    cor_liturgica = models.CharField(max_length=8, choices=CorLiturgica.choices)
+    grau = models.CharField(max_length=1, choices=GrauLiturgico.choices, blank=True, default="")
+    tipo_missa = models.CharField(max_length=10, choices=TipoMissa.choices, default=TipoMissa.COMUM)
+    padrao = models.BooleanField("padrão do dia", default=False)
+
+    class Meta:
+        verbose_name = "celebração litúrgica"
+        verbose_name_plural = "celebrações litúrgicas"
+        ordering = ["data", "-padrao", "pk"]
+
+    def __str__(self):
+        return f"{self.data:%d/%m/%Y} {self.nome}"
 
 
 class EscalaMes(DefaultEntity):
@@ -292,6 +320,9 @@ class CelebracaoBase(DefaultEntity):
 class Missa(CelebracaoBase):
     escala_mes = models.ForeignKey(EscalaMes, on_delete=models.CASCADE, related_name="missas")
     data = models.DateTimeField()
+    # Celebração do calendário litúrgico escolhida para esta missa (opcional).
+    celebracao = models.ForeignKey(CelebracaoLiturgica, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="missas", verbose_name="celebração")
 
     class Meta:
         ordering = ["data", "pk"]

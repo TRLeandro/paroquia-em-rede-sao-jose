@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import (
+    CelebracaoLiturgica,
     Disponibilidade,
     Escalacao,
     EscalaMes,
@@ -29,6 +30,8 @@ from .models import (
     VagasPastoral,
 )
 from .mvp_serializers import (
+    CalendarioLiturgicoFiltroSerializer,
+    CelebracaoLiturgicaSerializer,
     CienciaMembroSerializer,
     CienciaRespostaSerializer,
     ColetaSerializer,
@@ -42,9 +45,18 @@ from .mvp_serializers import (
     FuncaoPastoralSerializer,
     GeracaoRespostaSerializer,
     HorarioSerializer,
+    ImportarCalendarioSerializer,
     MissaSerializer,
     SelecoesSerializer,
     UltimaHoraSerializer,
+)
+from .services.calendario_liturgico import (
+    ArquivoInvalido,
+    importar,
+    ler_ics,
+    padroes_do_periodo,
+    previa,
+    resumo_anos,
 )
 from .services.escala import ALGORITMOS, aplicar_algoritmo, gerar_previa
 from .services.magic_link import TokenExpirado, TokenInvalido, ler_token, validar_token
@@ -154,16 +166,22 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
         editavel(mes)
         criadas, mantidas = 0, []
         dias = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
-        for dia in range(1, monthrange(mes.ano, mes.mes)[1] + 1):
+        ultimo = monthrange(mes.ano, mes.mes)[1]
+        # Celebração padrão de cada dia (calendário importado): define nome e cor da missa gerada.
+        padroes = padroes_do_periodo(date(mes.ano, mes.mes, 1), date(mes.ano, mes.mes, ultimo))
+        for dia in range(1, ultimo + 1):
             data = date(mes.ano, mes.mes, dia)
             for horario in HorarioSemanal.objects.filter(dia_semana=(data.weekday() + 1) % 7):
                 instante = timezone.make_aware(datetime.combine(data, horario.hora))
                 if mes.missas.filter(data=instante).exists():
                     mantidas.append(f"{dias[horario.dia_semana]} {horario.hora:%H:%M}")
                     continue
+                cel = padroes.get(data)
                 s = MissaSerializer(data={
-                    "escala_mes": mes.pk, "nome": horario.nome, "data": instante,
-                    "tipo_missa": horario.tipo_missa, "cor_liturgica": horario.cor_liturgica,
+                    "escala_mes": mes.pk, "nome": cel.nome if cel else horario.nome, "data": instante,
+                    "tipo_missa": "SOLENE" if cel and cel.tipo_missa == "SOLENE" else horario.tipo_missa,
+                    "cor_liturgica": cel.cor_liturgica if cel else horario.cor_liturgica,
+                    "celebracao_id": cel.pk if cel else None,
                     "vagas": [{"pastoral_id": v.pastoral_id, "vagas": v.vagas} for v in horario.vagas.all()],
                 })
                 s.is_valid(raise_exception=True)
@@ -250,7 +268,7 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
         exigir_global(request.user)
         mes = self.mes_bloqueado()
         Escalacao.objects.filter(missa__escala_mes=mes, convocacao_direta=False).delete()
-        if mes.status_escala in ("AGUARDANDO_PAROCO", "PUBLICADA", "CANCELADA"):
+        if mes.status_escala in ("AGUARDANDO_PAROCO", "PUBLICADA"):
             mes.status_escala = "EM_MONTAGEM"
             mes.save()
         return Response(self.get_serializer(mes).data)
@@ -732,3 +750,60 @@ class MensagemView(APIView):
         self._validar(request, chave)
         ModeloMensagem.objects.filter(chave=chave).delete()
         return Response(_mensagem(chave))
+
+
+class CalendarioLiturgicoView(APIView):
+    """GET /api/calendario-liturgico/?ano=&mes=: celebrações do período (Pároco e Administrador)."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(parameters=[CalendarioLiturgicoFiltroSerializer],
+                   responses=CelebracaoLiturgicaSerializer(many=True))
+    def get(self, request):
+        exigir_global(request.user)
+        f = CalendarioLiturgicoFiltroSerializer(data=request.query_params.dict())
+        f.is_valid(raise_exception=True)
+        qs = CelebracaoLiturgica.objects.filter(data__year=f.validated_data["ano"])
+        if "mes" in f.validated_data:
+            qs = qs.filter(data__month=f.validated_data["mes"])
+        return Response(CelebracaoLiturgicaSerializer(qs, many=True).data)
+
+
+def exigir_admin(user):
+    if not user.tem_perfil("ADMINISTRADOR"):
+        raise PermissionDenied("Apenas o Administrador importa o calendário litúrgico.")
+
+
+class CalendarioLiturgicoAnosView(APIView):
+    """GET /api/calendario-liturgico/anos/: anos importados (só Administrador)."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        exigir_admin(request.user)
+        return Response(resumo_anos())
+
+
+class ImportarCalendarioView(APIView):
+    """POST /api/calendario-liturgico/importar/ (multipart: arquivo, confirmar).
+
+    Sem ``confirmar`` devolve só a prévia; com ``confirmar=true`` substitui as celebrações do ano,
+    mantendo as que já estão em missas. Só o Administrador.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(request={"multipart/form-data": ImportarCalendarioSerializer},
+                   responses={200: OpenApiTypes.OBJECT})
+    def post(self, request):
+        exigir_admin(request.user)
+        s = ImportarCalendarioSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            itens = ler_ics(s.validated_data["arquivo"].read())
+        except ArquivoInvalido as exc:
+            erro(str(exc), "arquivo_invalido")
+        if not s.validated_data["confirmar"]:
+            return Response(previa(itens))
+        return Response(importar(itens))

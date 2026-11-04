@@ -3,7 +3,16 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import ConfiguracaoTipoMissa, EscalaMes, FuncaoPastoral, HorarioSemanal, Missa, Pastoral, VagasPastoral
+from .models import (
+    CelebracaoLiturgica,
+    ConfiguracaoTipoMissa,
+    EscalaMes,
+    FuncaoPastoral,
+    HorarioSemanal,
+    Missa,
+    Pastoral,
+    VagasPastoral,
+)
 
 
 class EscalaMesSerializer(serializers.ModelSerializer):
@@ -71,10 +80,14 @@ class CelebracaoSerializer(serializers.ModelSerializer):
 class MissaSerializer(CelebracaoSerializer):
     # Missa criada pela convocação de última hora (fora do calendário).
     ultima_hora = serializers.SerializerMethodField()
+    # Celebração do calendário litúrgico escolhida (precisa ser do mesmo dia da missa).
+    celebracao_id = serializers.PrimaryKeyRelatedField(
+        source="celebracao", queryset=CelebracaoLiturgica.objects.all(), allow_null=True, required=False)
 
     class Meta:
         model = Missa
-        fields = ["id", "escala_mes", "nome", "data", "cor_liturgica", "tipo_missa", "vagas", "ultima_hora"]
+        fields = ["id", "escala_mes", "nome", "data", "cor_liturgica", "tipo_missa", "vagas", "ultima_hora",
+                  "celebracao_id"]
 
     def get_ultima_hora(self, obj) -> bool:
         valor = getattr(obj, "ultima_hora", None)
@@ -89,6 +102,14 @@ class MissaSerializer(CelebracaoSerializer):
             local = timezone.localtime(data)
             if (local.year, local.month) != (mes.ano, mes.mes):
                 raise serializers.ValidationError("A missa deve pertencer ao mês da escala.")
+        celebracao = attrs.get("celebracao", getattr(self.instance, "celebracao", None))
+        if celebracao and data and celebracao.data != timezone.localtime(data).date():
+            if "celebracao" in attrs:
+                raise serializers.ValidationError({"celebracao_id": "A celebração é de outro dia."})
+            attrs["celebracao"] = None  # a missa mudou de dia: a celebração antiga deixa de valer
+        elif celebracao and "celebracao" in attrs:
+            # Celebração do calendário escolhida: título e cor vêm dela (só a personalizada é livre).
+            attrs["nome"], attrs["cor_liturgica"] = celebracao.nome, celebracao.cor_liturgica
         return attrs
 
 
@@ -236,3 +257,19 @@ class DashboardRespostaSerializer(serializers.Serializer):
 class GeracaoRespostaSerializer(serializers.Serializer):
     criadas = serializers.IntegerField()
     mantidas = serializers.ListField(child=serializers.CharField())
+
+
+class CelebracaoLiturgicaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CelebracaoLiturgica
+        fields = ["id", "data", "nome", "cor_liturgica", "grau", "tipo_missa", "padrao"]
+
+
+class CalendarioLiturgicoFiltroSerializer(serializers.Serializer):
+    ano = serializers.IntegerField(min_value=2000, max_value=2100)
+    mes = serializers.IntegerField(min_value=1, max_value=12, required=False)
+
+
+class ImportarCalendarioSerializer(serializers.Serializer):
+    arquivo = serializers.FileField()
+    confirmar = serializers.BooleanField(default=False)

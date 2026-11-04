@@ -103,6 +103,22 @@
               } @else {
                 <div class="mcell-d num">{{ day }}</div>
               }
+              @if (celebracoes(day); as cs) {
+                @if (cs.length) {
+                  <div
+                    class="mlit"
+                    [title]="
+                      cs[0].nome + (cs.length > 1 ? ' (+' + (cs.length - 1) + ' opção)' : '')
+                    "
+                  >
+                    <span [class]="'lit-dot cor-' + cs[0].cor_liturgica.toLowerCase()"></span
+                    ><span class="mlit-t">{{ cs[0].nome }}</span>
+                    @if (cs.length > 1) {
+                      <span class="mlit-mais num">+{{ cs.length - 1 }}</span>
+                    }
+                  </div>
+                }
+              }
               @for (m of slots(day); track m.id) {
                 <button
                   type="button"
@@ -132,6 +148,11 @@
               ><span>{{ diaCurto(day) }}</span>
             </div>
             <div class="ag-slots">
+              @if (celebracoes(day)[0]; as c) {
+                <div class="ag-lit">
+                  <span [class]="'lit-dot cor-' + c.cor_liturgica.toLowerCase()"></span>{{ c.nome }}
+                </div>
+              }
               @for (m of slots(day); track m.id) {
                 <button
                   type="button"
@@ -384,7 +405,13 @@
           } @else {
             <div>
               <label class="label" for="cf-dia">Dia<span class="req">*</span></label>
-              <select id="cf-dia" class="input num" name="day" [(ngModel)]="form.day">
+              <select
+                id="cf-dia"
+                class="input num"
+                name="day"
+                [(ngModel)]="form.day"
+                (ngModelChange)="aplicarPadrao()"
+              >
                 @for (d of days; track d) {
                   <option [ngValue]="d">{{ dayLabel(d) }}</option>
                 }
@@ -412,9 +439,45 @@
               </select>
             </div>
           </div>
+          @if (!weeklyEditor && celebracoes(form.day).length) {
+            <div style="grid-column: 1 / -1">
+              <div class="label">Celebração do dia</div>
+              <div class="cel-opcoes" role="radiogroup" aria-label="Celebração do dia">
+                @for (c of celebracoes(form.day); track c.id) {
+                  <button
+                    type="button"
+                    class="cel-op"
+                    role="radio"
+                    [attr.aria-checked]="form.celebracao_id === c.id"
+                    [class.on]="form.celebracao_id === c.id"
+                    (click)="escolherCelebracao(c)"
+                  >
+                    <span [class]="'lit-dot cor-' + c.cor_liturgica.toLowerCase()"></span>
+                    <span class="cel-op-n">{{ c.nome }}</span>
+                    @if (nomeGrau(c.grau)) {
+                      <span class="cel-op-g">{{ nomeGrau(c.grau) }}</span>
+                    }
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="cel-op"
+                  role="radio"
+                  [attr.aria-checked]="form.celebracao_id === null"
+                  [class.on]="form.celebracao_id === null"
+                  (click)="personalizar(titulo)"
+                >
+                  <span class="ic sm i-pencil" aria-hidden="true"></span>
+                  <span class="cel-op-n">Personalizada</span>
+                  <span class="cel-op-g">Título e cor livres</span>
+                </button>
+              </div>
+            </div>
+          }
           <div style="grid-column: 1 / -1">
             <label class="label" for="cf-tit">Título litúrgico<span class="req">*</span></label>
             <input
+              #titulo
               id="cf-tit"
               class="input"
               name="name"

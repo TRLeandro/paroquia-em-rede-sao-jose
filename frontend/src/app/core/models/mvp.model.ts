@@ -26,6 +26,8 @@ export interface Missa {
   vagas: Vaga[];
   /** Criada pela convocação de última hora (fora do calendário). Só leitura. */
   ultima_hora?: boolean;
+  /** Celebração do calendário litúrgico escolhida para a missa. */
+  celebracao_id?: number | null;
 }
 export type MissaPayload = Omit<Missa, 'id' | 'ultima_hora'>;
 export interface HorarioSemanal {
@@ -112,4 +114,35 @@ export interface Dashboard {
   disponibilidades_respondidas: number;
   total_convocados: number;
   missas_com_vagas_abertas: number;
+}
+
+/** Grau litúrgico: S solenidade, F festa, M memória, m memória facultativa, '' dia comum. */
+export type GrauLiturgico = 'S' | 'F' | 'M' | 'm' | '';
+export interface CelebracaoLiturgica {
+  id: number;
+  /** AAAA-MM-DD */
+  data: string;
+  nome: string;
+  cor_liturgica: CorLiturgica;
+  grau: GrauLiturgico;
+  tipo_missa: TipoMissa;
+  /** Celebração que preenche as missas geradas naquele dia. */
+  padrao: boolean;
+}
+export interface AnoLiturgico {
+  ano: number;
+  dias: number;
+  celebracoes: number;
+  dias_com_opcoes: number;
+  importado_em: string | null;
+}
+export interface PreviaCalendario {
+  ano: number;
+  dias: number;
+  celebracoes: number;
+  dias_com_opcoes: number;
+  cores: Record<CorLiturgica, number>;
+  ja_existe: boolean;
+  /** Celebrações do ano que já estão em missas e serão mantidas. */
+  mantidas: number;
 }

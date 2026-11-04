@@ -38,11 +38,11 @@ class MigracaoMVPTest(TransactionTestCase):
             self.assertEqual((nova.nome, nova.tipo_missa, nova.escala_mes_id), ("Solenidade antiga", "SOLENE", cal.pk))
             vagas = apps.get_model("administrativo", "VagasPastoral").objects.filter(missa_id=missa.pk)
             self.assertEqual(dict(vagas.values_list("pastoral__nome", "vagas")), {"Coroinhas": 4, "Acólitos": 2})
+            # As tabelas de arquivo criadas na 0008 são apagadas pela 0015 (sem uso no sistema).
             with connection.cursor() as cursor:
-                cursor.execute("SELECT descricao FROM administrativo_calendario_legado WHERE id = %s", [cal.pk])
-                self.assertEqual(cursor.fetchone()[0], "Descrição histórica")
-                cursor.execute("SELECT esporadica FROM administrativo_missa_legado WHERE id = %s", [missa.pk])
-                self.assertTrue(cursor.fetchone()[0])
+                cursor.execute("SELECT to_regclass('administrativo_calendario_legado'), "
+                               "to_regclass('administrativo_missa_legado')")
+                self.assertEqual(cursor.fetchone(), (None, None))
         finally:
             with connection.cursor() as cursor:
                 cursor.execute("SET search_path TO public")
