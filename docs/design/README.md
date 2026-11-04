@@ -6,7 +6,6 @@ Referência visual do Paróquia em Rede. **O protótipo é o próprio frontend**
 |---|---|
 | [`DESIGN.md`](DESIGN.md) | Design system: cores, tipografia, espaçamentos, componentes e regras de uso |
 | [`PRODUCT.md`](PRODUCT.md) | Usuários, propósito, contexto de uso e princípios do produto |
-| [`prototipo/`](prototipo/) | Protótipo antigo em HTML (histórico; não é mais publicado nem atualizado) |
 
 ## Versão publicada
 
@@ -29,6 +28,7 @@ Atualiza sozinha a cada merge na `develop` que altere o `frontend/` (workflow `.
 | Homologar cadastro | [`/homologacao`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/homologacao) |
 | Escalas litúrgicas | [`/escalas`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/escalas) |
 | Missas (inclui missa de última hora) | [`/missas`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/missas) |
+| Configurações (só Administrador: calendário litúrgico, funções, mensagens) | [`/configuracoes`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/configuracoes) |
 | Formulário de disponibilidade (link do WhatsApp) | [`/d/demonstracao`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/d/demonstracao) |
 | Confirmação de ciência (link do WhatsApp) | [`/c/demonstracao`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/c/demonstracao) |
 

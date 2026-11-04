@@ -1,8 +1,7 @@
 # Backend do MVP
 
-Implementação local na branch `feat/mvp-backend`. O contrato fornecido pelo
-mantenedor substitui os contratos históricos das sprints 2–4 nos pontos abaixo.
-Nenhum arquivo do frontend, de `docs/` ou de `.github/` foi alterado.
+Notas do backend em produção. O contrato atual substitui os contratos históricos
+das sprints 2 a 4. Contratos detalhados: [`docs/contracts/`](../docs/contracts/).
 
 ## Contrato entregue
 
@@ -23,6 +22,13 @@ Base `/api/`. Todas as rotas abaixo usam os nomes fornecidos no pedido:
 - `POST missas/ultima-hora/`, `GET missas/{id}/ciencias/`.
 - `GET/POST publico/ciencia/{token}/`.
 - `GET dashboard/`, filtros `ano` e `mes`.
+- `POST escalas-mes/{id}/aplicar-algoritmo/`, `excluir-escala/` e `excluir-missas/`.
+- `PATCH missas/{id}/escalacoes/{membro_id}/funcao/`; `GET/POST/PATCH/DELETE funcoes/`.
+- `GET mensagens/`, `PUT/DELETE mensagens/{chave}/`.
+- `GET calendario-liturgico/`, `GET calendario-liturgico/anos/`, `POST calendario-liturgico/importar/`.
+- `auth/login/codigo/`, `auth/logout/`, `auth/aceitar-lgpd/`, `publico/lgpd/{token}/`,
+  `membros/{id}/reativar/`, `revogar-consentimento/`, `reenviar-lgpd/` e `funcoes/`.
+- `GET whatsapp/status/`, `POST whatsapp/reconectar/` e `GET health/`.
 - `GET schema/`, incluindo corpos e representações do ciclo mensal.
 
 As listas novas são arrays JSON. Datas de resposta usam `America/Sao_Paulo`,
@@ -48,13 +54,15 @@ Os corpos de sucesso de autenticação e cadastro continuam com os campos anteri
    Pode ser administrada pelo ORM; não há rota nova de configuração no contrato.
    Vagas omitidas no POST copiam essas configurações; `vagas: []` significa
    explicitamente nenhuma pastoral. PATCH sem `vagas` preserva as existentes.
-4. Qualquer pastoral cadastrada, inclusive Cerimoniários, participa por
-   `VagasPastoral`. Um registro tem exatamente uma missa ou um horário.
+4. Qualquer pastoral cadastrada participa por `VagasPastoral` (hoje Coroinhas e
+   Acólitos; novas pastorais aparecem do mesmo jeito, sem nomes fixos). Um registro tem exatamente uma missa ou um horário.
    Quantidades são inteiros não negativos; zero não convoca membros.
 5. Gerar missas percorre todos os dias do mês e copia os horários daquele dia
    (domingo = 0). Uma missa já existente no mesmo instante é mantida. A resposta
    `mantidas` tem uma entrada por ocorrência preservada, podendo repetir o rótulo.
    A geração ocorre antes da homologação e não acontece implicitamente ao homologar.
+   Se o calendário litúrgico do ano foi importado, a missa gerada recebe o nome e a cor
+   da celebração padrão do dia (e vira SOLENE em solenidade).
 6. Homologar mês vazio retorna `400 sem_missas`. Depois da homologação, POST
    comum/PATCH/DELETE de missas e geração retornam `409 calendario_homologado`.
    A rota de última hora continua disponível, exigindo calendário homologado.
@@ -80,7 +88,8 @@ Os corpos de sucesso de autenticação e cadastro continuam com os campos anteri
     Adição manual pode ultrapassar a quantidade sugerida de vagas (escalar à força),
     mas exige membro ativo/aprovado de uma pastoral participante. POST repetido
     para o mesmo membro/missa retorna 201 e mantém uma única linha.
-11. Enviar ao pároco exige `EM_MONTAGEM`; publicar exige `AGUARDANDO_PAROCO`.
+11. Enviar ao pároco exige `EM_MONTAGEM`. Publicar (só Pároco/Admin) aceita
+    `EM_MONTAGEM` ou `AGUARDANDO_PAROCO`: eles também montam e publicam direto.
     Uma publicação dispara um PDF individual para cada membro escalado ativo e
     aprovado. Repetir publicar é rejeitado e não dispara novamente. O PDF
     individual contém apenas as participações e o nome do destinatário.
@@ -119,7 +128,7 @@ Os corpos de sucesso de autenticação e cadastro continuam com os campos anteri
 - Dados sem equivalente (`descricao`, autor/aprovador e data de aprovação,
   status original, flags e vagas antigas) permanecem em duas tabelas de arquivo:
   `administrativo_calendario_legado` e `administrativo_missa_legado`.
-  São snapshots de migração, sem endpoints e sem uso no fluxo atual.
+  Eram snapshots de migração, sem uso; a `0015` apagou as duas tabelas.
 - `0008` é deliberadamente irreversível pelo Django: o rollback precisa de
   restauração de backup e análise dessas tabelas, não de conversão destrutiva.
   Não foram removidos bancos ou volumes existentes.
@@ -132,7 +141,7 @@ Comandos a partir de `backend/`, com ambiente virtual ativado:
 pip install -r requirements-dev.txt
 cp .env.example .env
 # Ajustar o .env antes de iniciar.
-podman compose up -d db redis
+docker compose up -d db redis   # ou podman compose
 python manage.py migrate
 python manage.py runserver
 ```
@@ -146,8 +155,9 @@ celery -A config beat --loglevel=INFO
 
 Use `CELERY_TASK_ALWAYS_EAGER=false` para o worker executar os envios. Em dev
 sem worker, `true` executa as tarefas no processo HTTP após o commit. Mantenha
-somente um Beat por ambiente. Ele encerra coletas a cada minuto e agenda lembretes
-a cada hora, para missas publicadas entre 24h (inclusive) e 25h (exclusive) à frente.
+somente um Beat por ambiente. Ele encerra coletas e anonimiza desligados vencidos a cada
+minuto, envia lembretes a cada 10 minutos (missas publicadas entre 24h e 25h à frente) e
+confere a conexão do WhatsApp a cada 5 minutos, avisando os Admins por e-mail.
 Também existem `python manage.py enviar_lembretes` e `encerrar_coletas`.
 
 `WHATSAPP_BACKEND=console` é o stub existente: usa apenas dados fictícios e imprime
@@ -158,6 +168,10 @@ provedor exige intervenção operacional/reenvio; este MVP não implementa outbo
 transacional, garantia de entrega nem deduplicação de retries do provedor.
 
 ## Validação
+
+Situação em 04/11/2026: 364 testes passando (`python manage.py test tests`), Ruff limpo e
+sem migrations pendentes. Os números abaixo são registros das rodadas anteriores.
+
 
 Executados com Python 3.12 e PostgreSQL 16.15 descartável, fora de bancos existentes:
 
@@ -190,14 +204,21 @@ máquina permanece para a união das branches pelo mantenedor.
 
 ## Fora do MVP
 
-Relatórios e assiduidade (RF8), tela pública “Minhas escalas” e o fluxo ampliado
-`TermoLgpd`/reaceite/revogação descrito na sprint histórica não integram o contrato
-solicitado. Cadastro continua sem aceite LGPD automático. A etiqueta `s4-be-02`
-identifica somente painel operacional e PDF entregues, não RF8. Os testes das
-sprints 2–4 foram reescritos para o contrato atual; expectativas de cinco dias,
-ciência em Escalacao, escala por pastoral, rotas antigas e relatórios foram
-substituídas pelos critérios correspondentes deste pedido.
+Relatórios e assiduidade (RF8) e a tela pública "Minhas escalas" não fazem parte do
+sistema (a escala vai em PDF individual). Não há entidade `TermoLgpd`: o termo é um único
+PDF publicado com o frontend (`/termos/termo-lgpd-v2.pdf`) e o aceite fica em
+`Pessoa.data_consentimento_lgpd`. A etiqueta `s4-be-02` identifica painel operacional e PDF.
 
+## Implementado depois do MVP inicial
+
+- **LGPD:** aceite por link (membro/responsável) e no primeiro acesso (Pároco/Coordenador;
+  Admin isento); desativar temporariamente, desligar com anonimização em 90 dias, reativar
+  e revogar consentimento (só Admin, anonimiza na hora).
+- **Segundo fator** por código no e-mail (`MFA_EMAIL`), logout com revogação do refresh.
+- **Funções por pastoral** (`FuncaoPastoral`) e função na escalação.
+- **Mensagens editáveis** (`ModeloMensagem`), com texto padrão em `services/mensagens.py`.
+- **Calendário litúrgico importado** (`CelebracaoLiturgica`), ver
+  [`docs/contracts/calendario-liturgico.md`](../docs/contracts/calendario-liturgico.md).
 
 ## Seed local e integração com o protótipo (28/10/2026)
 
@@ -215,10 +236,9 @@ criadas pelo seed**. Se a conta já existia, sua senha anterior é preservada.
 | paroco@paroquia.local | Pároco |
 | coroinhas@paroquia.local | Coordenador / Coroinhas |
 | acolitos@paroquia.local | Coordenador / Acólitos |
-| cerimoniarios@paroquia.local | Coordenador / Cerimoniários |
 
-O seed cria 15 membros (cinco menores com responsável), três pastorais, nove
-configurações de tipo e oito horários: seg–sex 19:30, sáb 18:00, dom 08:00/19:00.
+O seed cria membros fictícios (alguns menores com responsável), as pastorais
+Coroinhas e Acólitos, as configurações de tipo e oito horários: seg a sex 19:30, sáb 18:00, dom 08:00/19:00.
 Horários já existentes e suas vagas são preservados.
 Use `CELERY_TASK_ALWAYS_EAGER=true` e `WHATSAPP_BACKEND=console` no `.env`
 local; não há necessidade de worker para esses testes. As imagens do Compose

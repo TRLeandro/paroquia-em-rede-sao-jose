@@ -1,17 +1,19 @@
 # Casos de Uso Expandido
 
-### [UC1.1] - [Cadastrar Usuários]
+> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+
+### [UC1.1] - [Cadastrar Membros]
 
 #### Informações Gerais
 
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC1.1 |
-| **Nome** | Cadastrar Usuários |
-| **Ator Principal** | Admin e Coordenador |
-| **Atores Secundários / Interessados** | Pároco |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema.<br>2. O usuário deve ter perfil com permissão de acesso.<br>3. O usuário deve preencher corretamente o formulário de cadastro |
-| **Pós-condições (Sucesso)** | 1. O sistema deve registrar o pedido de cadastro.<br>2. O sistema deve permitir que o pároco aprove o cadastro (UC 1.2) |
+| **Nome** | Cadastrar Membros |
+| **Ator Principal** | Administrador, Pároco ou Coordenador |
+| **Atores Secundários / Interessados** | Membro, Responsável legal |
+| **Pré-condições** | 1. O ator está autenticado (login com código por e-mail).<br>2. A pastoral do membro existe. |
+| **Pós-condições (Sucesso)** | 1. O membro é gravado como ativo.<br>2. Cadastro do Coordenador nasce PENDENTE e vai para a homologação (UC 1.2); cadastro do Pároco ou Admin já nasce APROVADO.<br>3. Membro aprovado recebe pelo WhatsApp o link do termo LGPD (UC 1.7). |
 
 ---
 
@@ -19,10 +21,10 @@
 
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
-| **1** | O Admin ou Coordenador navega até o menu de Gestão de Membros e clica em Adicionar. | O sistema exibe o formulário de cadastro com os campos obrigatórios. |
-| **2** | O Admin ou Coordenador preenche os campos requeridos ([Nome], [Data Nascimento], [Data de Envio para a pastora], [Pastoral que Pertence (coroinhas ou cerimoniários)], [Telefone], obrigatório para maiores de 18 anos; se menor de 18 anos, os dados do responsável: [Nome], [Telefone] e [Data de Nascimento], e o telefone do membro passa a ser opcional) e clica em "Salvar". | O sistema valida os dados inseridos. |
-| **3** | — | O sistema persiste as informações no banco de dados com status de aprovação "Pendente" e sem consentimento LGPD: o próprio titular (ou o responsável, se menor) aceita o termo no primeiro Magic Link, e só então a data do aceite é gravada. |
-| **4** | — | O sistema exibe mensagem de sucesso e redireciona para a tela de listagem. |
+| **1** | Em Membros, clica em "Cadastrar membro". | Abre o formulário (o Coordenador só vê a própria pastoral). |
+| **2** | Informa nome, data de nascimento, telefone e pastoral; se menor de 18 anos, os dados do responsável (nome, nascimento e telefone). | Mostra os campos do responsável quando a data indica menor de idade. |
+| **3** | Clica em Salvar. | Valida os dados (erros só aparecem depois de salvar) e grava o membro. |
+| **4** | (sistema) | Define a situação conforme o perfil do ator e, se aprovado, agenda o envio do link LGPD. |
 
 ---
 
@@ -30,9 +32,8 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **2a** | **Cadastro de Coordenadores** | 1. O Admin ou Coordenador seleciona a opção [Cadastrar Coordenador].<br>2. O sistema exibe campos adicionais específicos ([login], [senha]).<br>3. Continua no passo 2 do Fluxo Principal. |
-| **2b** | **Cadastro de Pároco** | 1. O Admin seleciona a opção [Cadastrar Pároco].<br>2. O sistema exibe campos adicionais específicos ([login], [senha]).<br>3. Continua no passo 2 do Fluxo Principal. |
-| ***a** | **Cancelamento da Operação**<br>*(Pode ocorrer a qualquer momento)* | 1. O Admin ou Coordenaodr clica em "Cancelar".<br>2. O sistema descarta os dados preenchidos.<br>3. O sistema retorna para a tela inicial sem gravar alterações.<br>4. O caso de uso é encerrado. |
+| **3a** | **Cadastro feito pelo Coordenador** | O membro fica PENDENTE e aparece na fila de homologação do Pároco e no sino de notificações. |
+| **3b** | **Responsável já cadastrado** | O responsável existente continua vinculado e seus dados são preservados. |
 
 ---
 
@@ -40,18 +41,20 @@
 
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
-| **2c** | **Campos obrigatórios em branco ou inválidos**<br>*(passo 2)* | 1. O sistema identifica inconsistências.<br>2. O sistema exibe mensagens de erro destacando os campos com pendência.<br>3. O sistema permanece na mesma tela para correção do formulário. |
-| **3a** | **Falha de comunicação com o banco de dados**<br>*(passo 3)* | 1. O sistema registra o log de erro.<br>2. O sistema exibe: *"Erro interno ao salvar. Tente novamente mais tarde."*<br>3. O caso de uso termina em falha sem persistir dados. |
+| **3c** | **Dados inválidos** | Mostra o erro junto do campo e não grava (ex.: menor sem responsável, adulto sem telefone). |
+| **3d** | **Coordenador informa outra pastoral** | Recusa com 403: o Coordenador só cadastra na própria pastoral. |
 
 ---
 
 #### Regras de Negócio e Requisitos Especiais
 
 | Código | Tipo | Descrição |
-| :---: | :---: | :--- |
-| **RN-01** | Regra de Negócio | O telefone do membro e dos responsáveis pode ser registrado mais de uma vez |
-| **RNF-1.3** | Requisito Não Funcional | Os dados salvos dos usuários devem ser criptografados em AES-256-GCM, com uma coluna adicional, para busca, criptografada em HMAC-256, utilizando um salt secreto do sistema |
+| :---: | :--- | :--- |
+| **RN-01** | Regra de Negócio | O telefone do membro e dos responsáveis pode se repetir entre cadastros. |
+| **RN-40** | Regra de Negócio | Adulto exige o próprio telefone; menor exige o telefone do responsável e o do membro é opcional. |
+| **RN-41** | Regra de Negócio | Cadastro do Coordenador vai para homologação; do Pároco ou Admin entra aprovado. |
+| **RNF-1.3** | Requisito Não Funcional | Dados pessoais visíveis só a Admin, Pároco e Coordenador da pastoral do membro. |
 
 ---
 
-Os dados sensíveis(nome completo, telefone pessoal e dos responsáveis) devem ser exibidos parcialmente na lista de membros, sendo apenas completamente expostos ao visualizar o perfil individualmente, registrando assim o log de quem acessou, em qual horário e qual cliente
+O cadastro não coleta consentimento LGPD: o próprio membro (ou responsável) aceita depois, pelo link.

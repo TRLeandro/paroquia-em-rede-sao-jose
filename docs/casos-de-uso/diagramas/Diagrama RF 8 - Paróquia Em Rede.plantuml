@@ -1,0 +1,19 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+actor "Administrador" as Admin
+actor "Pároco" as Paroco
+actor "Coordenador" as Coord
+rectangle "RF 8: Acompanhar o Mês" {
+  usecase "UC 8.1\nVisualizar o Painel Geral" as UC8_1
+  usecase "UC 8.2\nAcompanhar Notificações" as UC8_2
+}
+Paroco --> UC8_1
+Coord --> UC8_1
+Paroco --> UC8_2
+Coord --> UC8_2
+Admin -|> Paroco : pode tudo
+@enduml

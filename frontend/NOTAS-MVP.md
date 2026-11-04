@@ -8,7 +8,7 @@ Na raiz, prepare o backend (veja `../backend/NOTAS-MVP.md`):
 cd backend
 cp .env.example .env # somente se ainda não existir; preserve as configurações locais
 # DJANGO_DEBUG=true, CELERY_TASK_ALWAYS_EAGER=true, WHATSAPP_BACKEND=console
-podman compose up -d db redis
+docker compose up -d db redis   # ou podman compose
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements-dev.txt
@@ -38,14 +38,16 @@ com sucesso em 28/10/2026; sua conta e senha não foram alteradas.
 
 ## Decisões da integração
 
-- As rotas administrativas têm componentes próprios. Missas, Escalas e Última
-  hora compartilham o controlador mensal, sem uma tela genérica `workspace`.
+- As rotas administrativas têm componentes próprios. Missas e Escalas compartilham o
+  controlador mensal. A missa de última hora é um pop-up em Missas (terceira opção de
+  "Nova missa"); Perfis de acesso é um pop-up em Membros. Configurações (só Admin) reúne
+  calendário litúrgico, funções nas missas e mensagens do WhatsApp.
   Disponibilidade e Ciência também têm componentes/templates separados.
 - Sidebar de 240px, sem barra superior desktop; até 760px há menu na faixa
   superior. Conta, menu para cima e sino ficam no rodapé. O Coordenador vê o
   nome da própria pastoral e só os destinos autorizados.
 - O catálogo real de pastorais gera chips e uma linha de vagas para cada
-  pastoral, incluindo Cerimoniários. Zero significa não participação.
+  pastoral (hoje Coroinhas e Acólitos). Zero significa não participação.
 - Categoria: Missa Semanal = COMUM; Missa Dominical/Vigília = DOMINICAL;
   Solenidade = SOLENE. A API não persiste uma distinção adicional entre Vigília
   e Missa Dominical; o rótulo de DOMINICAL aos sábados é Vigília Dominical.
@@ -53,8 +55,8 @@ com sucesso em 28/10/2026; sua conta e senha não foram alteradas.
   entram pela convocação de última hora. A geração preserva instantes existentes.
 - Abrir coleta é exclusivo de Pároco/Admin, conforme autorização no servidor.
   Coordenador pode gerar prévia e montar sua pastoral depois do prazo, e enviar
-  ao pároco. Publicação exige AGUARDANDO_PAROCO; não simula publicação de um
-  mês ainda em montagem. A interface atualiza a disponibilidade dessa ação
+  ao pároco. Pároco e Admin publicam direto da montagem ou depois do envio do
+  Coordenador; o Coordenador não publica. A interface atualiza a disponibilidade dessa ação
   quando o prazo termina.
 - Links enviados pelo backend usam `/d/:token` e `/c/:token`. Os endereços longos
   antigos redirecionam para as rotas canônicas. Ciência existe somente na última
@@ -66,6 +68,9 @@ com sucesso em 28/10/2026; sua conta e senha não foram alteradas.
   O formulário fica bloqueado durante a carga para não sobrescrever digitação
   com uma resposta atrasada da API.
 - Relatórios e Minhas escalas estão fora deste MVP.
+- Calendário litúrgico: a grade de Missas mostra a celebração padrão de cada dia
+  ("+N" quando há opções). No pop-up da missa, "Celebração do dia" lista as opções e
+  "Personalizada"; com celebração escolhida, título e cor ficam travados.
 
 ## Diferenças deliberadas em relação aos dados do protótipo
 
@@ -73,12 +78,12 @@ com sucesso em 28/10/2026; sua conta e senha não foram alteradas.
   HTTP. O protótipo tem dados fixos de setembro/outubro de 2026 e duas pastorais;
   a aplicação consulta o mês aberto e todo o catálogo real.
 - Não há no contrato data de início/tempo de serviço, histórico individual de
-  serviço, log de acessos, formação ou arquivo de termo LGPD. Esses dados não
-  são fabricados. O cadastro não registra consentimento pelo operador.
+  serviço, log de acessos ou formação. Esses dados não são fabricados. O termo
+  LGPD é o PDF em `public/termos/`. O cadastro não registra consentimento pelo operador.
 - O resumo de painel não inclui cadastros pendentes nem ciências por missa.
   A tela usa os indicadores disponíveis; a ciência é consultada na última hora.
 - O endpoint de escala não fornece cor litúrgica; a grade usa ocupação e marca
-  solenidades pelo tipo. No calendário, o tipo e a cor são editáveis na missa.
+  solenidades pelo tipo.
 - Ajuda fica no canto do cabeçalho; não há dicas fixas sobre permissões/sprints.
   O atalho de homologação fica visível no menu para os perfis autorizados.
 

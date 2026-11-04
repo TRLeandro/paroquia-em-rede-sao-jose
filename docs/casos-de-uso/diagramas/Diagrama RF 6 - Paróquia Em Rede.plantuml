@@ -1,0 +1,24 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+actor "Administrador" as Admin
+actor "Pároco" as Paroco
+actor "Coordenador" as Coord
+actor "Membro / Responsável" as Membro
+rectangle "RF 6: Gerenciar Disponibilidades" {
+  usecase "UC 6.1\nEnviar Disponibilidade" as UC6_1
+  usecase "UC 6.2\nConsultar Disponibilidades" as UC6_2
+  usecase "UC 6.3\nEscalar Manualmente e Definir Função" as UC6_3
+  usecase "UC 6.4\nEditar Disponibilidade" as UC6_4
+}
+Membro --> UC6_1
+Paroco --> UC6_2
+Coord --> UC6_2
+Paroco --> UC6_3
+Coord --> UC6_3
+Membro --> UC6_4
+Admin -|> Paroco : pode tudo
+@enduml

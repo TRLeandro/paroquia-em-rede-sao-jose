@@ -1,5 +1,7 @@
 # Rascunho de atualização da issue #10 — S2-FE-01
 
+> **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-MVP.md` e `frontend/NOTAS-MVP.md`.
+
 Texto preparado para revisão do mantenedor. **Não publicado no GitHub.**
 Destino: [issue #10](https://github.com/DaviRSuassuna/Paroquia-Em-Rede/issues/10).
 O corpo proposto abaixo registra as decisões aprovadas em 25/10/2026, sem marcar

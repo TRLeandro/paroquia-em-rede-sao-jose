@@ -20,17 +20,17 @@ Informatizar o ciclo mensal de escalas litúrgicas do Santuário Nossa Senhora d
 Feito para o rito real de uma paróquia: grade fixa de missas, missas solenes e esporádicas, menores de idade com responsável legal e LGPD, aprovação final do pároco, e WhatsApp como canal principal (Magic Link sem senha).
 
 ## Operating Context
-- Ciclo mensal: formulário de disponibilidade aberto por ~5 dias, escala montada ~1 semana antes do mês, validação do coordenador, validação final do pároco, publicação.
+- Ciclo mensal: formulário de disponibilidade aberto até o prazo definido pelo pároco, escala montada ~1 semana antes do mês, validação do coordenador, validação final do pároco, publicação.
 - Grade de horários fixa (muda raramente): Missa Semanal 19:30, Vigília Dominical sáb 18:00, Missa Dominical dom 08:00 e 19:00; missas solenes e de última hora (ex.: exequial) fora da grade.
-- Calendário litúrgico (tempo comum, advento etc.) aparece na interface.
+- O calendário litúrgico do ano é importado (.ics) pelo administrador e define nome e cor das missas; não há indicador de tempo litúrgico na barra lateral.
 - Projeto Integrador de Sistemas de Informação, UNITINS, 2º semestre de 2026, fase piloto.
 
 ## Capabilities and Constraints
-- Stack de produção: Angular 17+ com TailwindCSS (mobile-first), Django REST, PostgreSQL, Celery/Redis, gateway WhatsApp (Evolution API).
-- O protótipo é um arquivo Claude Design (`.dc.html`, runtime x-dc com React), navegável, com índice e perfis simulados (Pároco, Coordenador, Admin).
+- Stack de produção: Angular 22 com TailwindCSS (mobile-first), Django REST, PostgreSQL, Celery/Redis, gateway WhatsApp (Evolution API).
+- O protótipo é o próprio frontend publicado no modo de demonstração (GitHub Pages), com perfis simulados (Pároco, Coordenador, Admin).
 - Perfis RBAC: Pároco, Coordenador, Membro/Responsável (público via link), Admin.
-- Dados pessoais só no perfil individual; acessos registrados em log de auditoria (RNF 1.3).
-- Telas já entregues (Dashboard Geral, Escalas Litúrgicas, Calendário Litúrgico, Relatórios & Assiduidade) existem no visual antigo; o redesenho das 10 telas novas passa a ser o padrão a que as entregues vão migrar.
+- Dados pessoais só no perfil individual. Não há log de auditoria de acessos.
+- Todas as telas seguem o redesenho. Relatórios e assiduidade saíram do MVP.
 - Sem app nativo nesta fase.
 
 ## Brand Commitments

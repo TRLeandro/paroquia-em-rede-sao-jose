@@ -1,7 +1,5 @@
 # Deploy em produção
 
-Antes de começar, siga o `CHECKLIST-PRODUCAO.md` na raiz do repositório.
-
 | Parte | Onde | Como atualiza |
 |---|---|---|
 | Frontend (Angular) | Cloudflare Pages | Automático a cada push na `master` |
@@ -20,10 +18,10 @@ Antes de começar, siga o `CHECKLIST-PRODUCAO.md` na raiz do repositório.
    ```
    Senhas só com letras e números (vão dentro de uma URL na Evolution).
 2. **VM** Ubuntu 24.04 (North Central US, B2ats v2) com o cloud-init do roteiro (Docker + swap de 4 GB).
-3. **NSG**: 80 e 443 só dos IPs do Cloudflare; 22 só do seu IP. Nunca abrir 5432, 6379, 8000 ou 8080 (ver `CHECKLIST-PRODUCAO.md`).
+3. **NSG**: 80 e 443 só dos IPs do Cloudflare; 22 só do seu IP. Nunca abrir 5432, 6379, 8000 ou 8080.
 4. **DNS** (`paroquiaemrede.com.br`): no registro.br, troque os servidores DNS para os do Cloudflare
    (o Cloudflare mostra os dois nomes ao adicionar o site). No painel DNS do Cloudflare:
-   - `A  api  → IP estático da VM`, com a **nuvem laranja (Proxied)**; certificado de origem e regras de segurança em `CHECKLIST-PRODUCAO.md`;
+   - `A  api  → IP estático da VM`, com a **nuvem laranja (Proxied)**;
    - o domínio raiz e o `www` são criados sozinhos ao ligar o domínio personalizado no Pages.
 
 ## 2. Primeira subida na VM
