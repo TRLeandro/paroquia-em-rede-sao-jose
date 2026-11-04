@@ -152,7 +152,7 @@
 - **Checklist de Tarefas:**
   - [ ] Criar tela de "Revisão e Ajustes da Escala" com listagem das missas do mês.
   - [ ] Em cada missa, exibir cards dos membros escalados com botão de remoção (`X`).
-  - [ ] Exibir indicador visual de preenchimento (ex: "🔴 2 de 4 vagas" ou "🟢 Equipe Completa").
+  - [ ] Exibir indicador visual de preenchimento (ex: "2 de 4 vagas" ou "Equipe Completa").
   - [ ] Botão "+ Adicionar Membro":
     - Aba 1: Membros que deram disponibilidade para este horário (com indicador de histórico).
     - Aba 2: Outros membros da pastoral (Escalação à força com aviso).

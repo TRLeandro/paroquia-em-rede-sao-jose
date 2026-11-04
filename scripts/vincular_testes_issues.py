@@ -2,7 +2,7 @@
 """Vincula os testes de `backend/tests/` às issues [Backend] do GitHub.
 
 Para cada issue `#SX-BE-YY`, escreve (ou atualiza) no corpo dela uma seção
-"🧪 Testes automatizados" com: status no CI, quantidade de testes, arquivos,
+"Testes automatizados" com: status no CI, quantidade de testes, arquivos,
 comando para rodar e a lista completa dos testes (com link para a linha).
 
 A seção fica entre marcadores HTML, então rodar de novo só a substitui —
@@ -89,9 +89,9 @@ def montar_secao(tag, testes, entregue, repo, ref):
     arquivos = sorted({t["arquivo"] for t in testes})
 
     status = (
-        "✅ **Entregue** — o CI bloqueia o merge se algum destes testes falhar"
+        "**Entregue** — o CI bloqueia o merge se algum destes testes falhar"
         if entregue
-        else "⏳ **Em aberto** — os testes rodam no CI só como informação (não bloqueiam)"
+        else "**Em aberto** — os testes rodam no CI só como informação (não bloqueiam)"
     )
     qtd = f"{len(testes)}" + (f" ({len(ativos)} ativos · {pulados} pulados de propósito)" if pulados else "")
     links_arq = " · ".join(f"[`{a}`]({base}/{a})" for a in arquivos)
@@ -101,12 +101,12 @@ def montar_secao(tag, testes, entregue, repo, ref):
         link = f"[`{t['arquivo']}#L{t['linha']}`]({base}/{t['arquivo']}#L{t['linha']})"
         nome = f"`{t['nome']}`"
         if t["pulo"]:
-            nome = f"⏸️ {nome}<br><sub>{t['pulo']}</sub>"
+            nome = f"{nome}<br><sub>{t['pulo']}</sub>"
         linhas_lista.append(f"| {nome} | {link} |")
 
     return "\n".join([
         INICIO,
-        "## 🧪 Testes automatizados",
+        "## Testes automatizados",
         "",
         "> Seção gerada por `scripts/vincular_testes_issues.py` — não edite à mão (é sobrescrita a cada push na develop).",
         "",
@@ -177,7 +177,7 @@ def issues_backend(repo, token):
     while True:
         dados, status = api(f"https://api.github.com/repos/{repo}/issues?state=all&per_page=100&page={pagina}", token)
         if status != 200:
-            sys.exit(f"❌ Não consegui listar as issues ({status}): {dados.get('message')}")
+            sys.exit(f"Não consegui listar as issues ({status}): {dados.get('message')}")
         for iss in dados:
             if "pull_request" in iss:
                 continue
@@ -202,7 +202,7 @@ def main():
     por_tag = coletar_testes(pasta)
     entregues = ler_entregues(pasta / "issues-entregues.txt")
     tags_issue = sorted(t for t in por_tag if RE_ISSUE_BE.match(t))
-    print(f"🔎 {len(tags_issue)} issues de backend com testes em {pasta}")
+    print(f"{len(tags_issue)} issues de backend com testes em {pasta}")
 
     secoes = {t: montar_secao(t, por_tag[t], t in entregues, args.repo, args.ref) for t in tags_issue}
 
@@ -216,14 +216,14 @@ def main():
 
     token = obter_token()
     if not token:
-        sys.exit("❌ Sem token. Defina GITHUB_TOKEN (ou faça `gh auth login`).")
+        sys.exit("Sem token. Defina GITHUB_TOKEN (ou faça `gh auth login`).")
 
     issues = issues_backend(args.repo, token)
     alteradas = iguais = 0
     for t in tags_issue:
         iss = issues.get(t)
         if not iss:
-            print(f"  ⚠️  {t}: não achei a issue '#{t.upper()}' no GitHub")
+            print(f"   {t}: não achei a issue '#{t.upper()}' no GitHub")
             continue
         novo = aplicar_secao(iss.get("body"), secoes[t])
         if novo == (iss.get("body") or ""):
@@ -232,14 +232,14 @@ def main():
         dados, status = api(iss["url"], token, {"body": novo}, "PATCH")
         if status == 200:
             alteradas += 1
-            print(f"  ✅ #{iss['number']} {t}: {len(por_tag[t])} testes vinculados")
+            print(f"  #{iss['number']} {t}: {len(por_tag[t])} testes vinculados")
         else:
-            print(f"  ❌ #{iss['number']} {t}: erro {status} — {dados.get('message')}")
+            print(f"  #{iss['number']} {t}: erro {status} — {dados.get('message')}")
 
     sem_testes = sorted(set(issues) - set(tags_issue))
     if sem_testes:
-        print(f"  ℹ️  Issues de backend sem testes etiquetados: {', '.join(sem_testes)}")
-    print(f"\n🎉 {alteradas} issues atualizadas, {iguais} já estavam em dia.")
+        print(f"  ℹ Issues de backend sem testes etiquetados: {', '.join(sem_testes)}")
+    print(f"\n{alteradas} issues atualizadas, {iguais} já estavam em dia.")
 
 
 if __name__ == "__main__":

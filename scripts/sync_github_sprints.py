@@ -467,7 +467,7 @@ Painel para o coordenador visualizar cada missa do mês, membros alocados, volun
 
 ### Checklist de Tarefas
 - [ ] Componente de montagem de escala por missa.
-- [ ] Badge de status da equipe (ex: "🔴 2 de 4 vagas" ou "🟢 Completa").
+- [ ] Badge de status da equipe (ex: "2 de 4 vagas" ou "Completa").
 - [ ] Modal de alocação com abas: Disponíveis vs Todos os Membros (à força).
 - [ ] Remoção de membro com clique rápido.
 
@@ -761,7 +761,7 @@ def main():
 
     token = args.token
     if not token:
-        print("\n❌ ERRO: GitHub Token não informado!")
+        print("\nERRO: GitHub Token não informado!")
         print("Você deve fornecer o token via argumento ou variável de ambiente:")
         print("    python3 scripts/sync_github_sprints.py --token <SEU_TOKEN>")
         print("    OU")
@@ -774,17 +774,17 @@ def main():
         sys.exit(1)
 
     repo = args.repo
-    print(f"\n🚀 Iniciando sincronização no repositório: {repo}")
+    print(f"\nIniciando sincronização no repositório: {repo}")
 
     # 1. Validar usuário autenticado
     user_data, status = github_api_request("https://api.github.com/user", token)
     if status != 200:
-        print(f"❌ Falha de autenticação ({status}): {user_data.get('message', 'Token inválido')}")
+        print(f"Falha de autenticação ({status}): {user_data.get('message', 'Token inválido')}")
         sys.exit(1)
-    print(f"✅ Autenticado com sucesso como: @{user_data.get('login')}")
+    print(f"Autenticado com sucesso como: @{user_data.get('login')}")
 
     # 2. Criar ou sincronizar Labels
-    print("\n🏷️  Sincronizando Labels...")
+    print("\n Sincronizando Labels...")
     for label in LABELS:
         url = f"https://api.github.com/repos/{repo}/labels"
         data, status = github_api_request(url, token, data=label, method="POST")
@@ -796,10 +796,10 @@ def main():
             github_api_request(update_url, token, data=label, method="PATCH")
             print(f"  = Label existente (atualizada): {label['name']}")
         else:
-            print(f"  ⚠️  Erro na label {label['name']}: {data}")
+            print(f"   Erro na label {label['name']}: {data}")
 
     # 3. Criar ou obter Milestones (Sprints)
-    print("\n🏃 Sincronizando Milestones (Sprints)...")
+    print("\nSincronizando Milestones (Sprints)...")
     existing_milestones, status = github_api_request(f"https://api.github.com/repos/{repo}/milestones?state=all", token)
     milestone_map = {}
     if isinstance(existing_milestones, list):
@@ -821,11 +821,11 @@ def main():
                 print(f"  + Milestone criada: #{m_number} - {m_title}")
                 sprint_milestone_numbers.append(m_number)
             else:
-                print(f"  ❌ Erro ao criar milestone {m_title}: {data}")
+                print(f"  Erro ao criar milestone {m_title}: {data}")
                 sprint_milestone_numbers.append(None)
 
     # 4. Obter issues já existentes para não duplicar
-    print("\n📋 Verificando issues existentes no repositório...")
+    print("\nVerificando issues existentes no repositório...")
     existing_issues_titles = set()
     page = 1
     while True:
@@ -838,17 +838,17 @@ def main():
         if len(issues_batch) < 100:
             break
         page += 1
-    print(f"  ℹ️  {len(existing_issues_titles)} issues já encontradas no repositório.")
+    print(f"  ℹ {len(existing_issues_titles)} issues já encontradas no repositório.")
 
     # 5. Criar Issues
-    print("\n📝 Criando Issues de Backend e Frontend...")
+    print("\nCriando Issues de Backend e Frontend...")
     created_count = 0
     skipped_count = 0
 
     for issue in ISSUES:
         title = issue["title"]
         if title in existing_issues_titles:
-            print(f"  ⏭️  Ignorando (já existe): {title}")
+            print(f"   Ignorando (já existe): {title}")
             skipped_count += 1
             continue
 
@@ -866,13 +866,13 @@ def main():
         url = f"https://api.github.com/repos/{repo}/issues"
         data, status = github_api_request(url, token, data=payload, method="POST")
         if status in (200, 201):
-            print(f"  ✅ Issue criada (#{data['number']}): {title}")
+            print(f"  Issue criada (#{data['number']}): {title}")
             created_count += 1
         else:
-            print(f"  ❌ Falha ao criar '{title}': {data}")
+            print(f"  Falha ao criar '{title}': {data}")
 
     print("\n" + "=" * 60)
-    print(f"🎉 Sincronização concluída com sucesso!")
+    print(f"Sincronização concluída com sucesso!")
     print(f"• Issues criadas: {created_count}")
     print(f"• Issues já existentes: {skipped_count}")
     print(f"• Total mapeado: {len(ISSUES)}")
