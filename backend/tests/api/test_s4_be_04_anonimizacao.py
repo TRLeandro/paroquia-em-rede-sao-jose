@@ -49,6 +49,33 @@ class AnonimizacaoTest(BaseAPITest):
         self.assertIsNone(self.m.anonimizar_em)
         self.assertEqual(anonimizar_vencidos(timezone.now() + timedelta(days=365)), 0)
 
+    @override_settings(PRAZO_ANONIMIZACAO_SEGUNDOS=30)
+    def test_reativado_depois_da_selecao_nao_e_anonimizado(self):
+        """A rotina selecionou o membro como vencido, mas ele foi reativado antes do apagamento."""
+        from administrativo.services.anonimizacao import anonimizar
+        self.desativar("DESLIGAR")
+        agora = timezone.now() + timedelta(seconds=31)
+        selecionado = Membro.objects.get(pk=self.m.pk)  # seleção feita pela rotina
+        self.assertStatus(self.cliente(self.padre).patch(f"/api/membros/{self.m.pk}/reativar/"), 200)
+        anonimizar(selecionado, vencido_em=agora)
+        self.m.refresh_from_db()
+        self.assertFalse(self.m.anonimizado)
+        self.assertEqual(self.m.nome_completo, "Lucas Lima")
+
+    def test_formulario_antigo_nao_restaura_dados_anonimizados(self):
+        """Coordenador com o formulário aberto salva depois da revogação do consentimento."""
+        url = f"/api/membros/{self.m.pk}/"
+        antigo = dict(self.cliente(self.coord).get(url).data)
+        self.cliente(self.admin).post(f"/api/membros/{self.m.pk}/revogar-consentimento/",
+                                      {"confirmacao": "Lucas Lima"}, format="json")
+        dados = {"nome": antigo["nome"], "data_nascimento": antigo["data_nascimento"],
+                 "telefone": antigo["telefone"], "pastoral_id": self.cor.pk}
+        self.assertStatus(self.cliente(self.coord).put(url, dados, format="json"), 400, 404)
+        self.m.refresh_from_db()
+        self.assertTrue(self.m.anonimizado)
+        self.assertEqual(self.m.nome_completo, f"Membro removido #{self.m.pk}")
+        self.assertEqual(self.m.telefone, "")
+
     def test_revogar_so_admin_e_com_confirmacao(self):
         url = f"/api/membros/{self.m.pk}/revogar-consentimento/"
         self.assertStatus(self.cliente(self.padre).post(url, {"confirmacao": "Lucas Lima"}, format="json"), 403)

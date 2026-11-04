@@ -147,3 +147,10 @@ class TokensTest(BaseAPITest):
     def test_refresh_dura_12_horas(self):
         from django.conf import settings
         self.assertEqual(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds(), 12 * 3600)
+
+
+@issue("api")
+class HealthcheckInternoTest(BaseAPITest):
+    def test_health_aceita_host_interno_do_container(self):
+        """O healthcheck do Docker chama 127.0.0.1:8000 mesmo com DJANGO_ALLOWED_HOSTS só com o domínio."""
+        self.assertStatus(self.cliente().get("/api/health/", HTTP_HOST="127.0.0.1:8000"), 200)
