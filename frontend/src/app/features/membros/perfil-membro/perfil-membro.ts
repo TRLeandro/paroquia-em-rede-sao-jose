@@ -7,8 +7,8 @@ import { MembroDetalhe, MembroItem } from '../../../core/models/membro.model';
 import { MembroAcoes } from '../membro-acoes';
 import { MembroDialogosComponent } from '../membro-dialogos';
 import { codigoMembro, telefoneFormatado } from '../../../core/services/membro-data';
-import { FuncaoExercida } from '../../../core/models/mvp.model';
-import { MVP_API } from '../../../core/services/mvp-api';
+import { FuncaoExercida } from '../../../core/models/calendario.model';
+import { CALENDARIO_API } from '../../../core/services/calendario-api';
 @Component({
   selector: 'app-perfil-membro',
   standalone: true,
@@ -19,7 +19,7 @@ import { MVP_API } from '../../../core/services/mvp-api';
 export class PerfilMembroComponent extends MembroAcoes implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly viewport = inject(ViewportScroller);
-  private readonly mvpApi = inject(MVP_API);
+  private readonly mvpApi = inject(CALENDARIO_API);
   /** Vezes que serviu em cada função; null enquanto carrega ou se falhar. */
   readonly funcoes = signal<FuncaoExercida[] | null>(null);
   readonly totalServidas = computed(() =>

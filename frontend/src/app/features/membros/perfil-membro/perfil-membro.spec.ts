@@ -1,4 +1,4 @@
-import { MVP_API } from '../../../core/services/mvp-api';
+import { CALENDARIO_API } from '../../../core/services/calendario-api';
 import { of } from 'rxjs';
 import { ViewportScroller } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
@@ -19,7 +19,7 @@ describe('Perfil dedicado do membro', () => {
       providers: [
         provideRouter([]),
         ...providersMembros(auth),
-        { provide: MVP_API, useValue: { funcoesMembro: () => of([]) } },
+        { provide: CALENDARIO_API, useValue: { funcoesMembro: () => of([]) } },
         { provide: ViewportScroller, useValue: { scrollToPosition: vi.fn() } },
         { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],

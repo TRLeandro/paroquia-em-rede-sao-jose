@@ -15,10 +15,8 @@ from .interfaces import carregar
 # ------------------------------------------------------------------ valores das issues
 ADMIN, PADRE, COORDENADOR = "ADMINISTRADOR", "PAROCO", "COORDENADOR"   # S1-BE-02 (enum Perfil do diagrama)
 PENDENTE, APROVADO, RECUSADO = "PENDENTE", "APROVADO", "RECUSADO"  # enum StatusAprovacao do diagrama
-CAL_RASCUNHO, CAL_PENDENTE, CAL_PUBLICADO, CAL_CANCELADO = (               # S2-BE-01
-    "EM_ELABORACAO", "AGUARDANDO_PAROCO", "HOMOLOGADO", "CANCELADO")
-ESC_RASCUNHO, ESC_PENDENTE, ESC_PUBLICADA, ESC_CANCELADA = (               # S3-BE-03
-    "EM_MONTAGEM", "AGUARDANDO_PAROCO", "PUBLICADA", "CANCELADA")
+CAL_RASCUNHO, CAL_PUBLICADO = "EM_ELABORACAO", "HOMOLOGADO"                    # S2-BE-01
+ESC_RASCUNHO, ESC_PENDENTE, ESC_PUBLICADA = "EM_MONTAGEM", "AGUARDANDO_PAROCO", "PUBLICADA"  # S3-BE-03
 AUTOMATICA, MANUAL, FORCADO = "AUTOMATICA", "MANUAL", "FORCADO"           # S3-BE-02
 MAGIC_LINK = "MAGIC_LINK"                                                   # S3-BE-01
 

@@ -1,4 +1,4 @@
-import { MVP_API } from '../services/mvp-api';
+import { CALENDARIO_API } from '../services/calendario-api';
 import { MEMBRO_BACKEND } from '../services/membro.service';
 import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
@@ -16,12 +16,14 @@ beforeEach(() => {
     providers: [
       { provide: MEMBRO_BACKEND, useValue: { listar: () => of([]) } },
       {
-        provide: MVP_API,
+        provide: CALENDARIO_API,
         useValue: {
           meses: () => of([]),
           pastorais: () => of([]),
           funcoes: () => of([]),
           mensagens: () => of([]),
+          anosLiturgicos: () => of([]),
+          celebracoes: () => of([]),
           dashboard: () =>
             of({
               membros_por_pastoral: [],

@@ -1,0 +1,37 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+actor "Administrador" as Admin
+actor "Pároco" as Paroco
+actor "Coordenador" as Coord
+actor "Membro / Responsável" as Membro
+rectangle "RF 1: Gerenciar Membros" {
+  usecase "UC 1.1\nCadastrar Membros" as UC1_1
+  usecase "UC 1.2\nHomologar Cadastro de Membros" as UC1_2
+  usecase "UC 1.3\nEditar Membros" as UC1_3
+  usecase "UC 1.4\nVisualizar Membros" as UC1_4
+  usecase "UC 1.5\nDesativar, Desligar e Reativar Membros" as UC1_5
+  usecase "UC 1.6\nEnviar Aviso a Membro" as UC1_6
+  usecase "UC 1.7\nAceitar o Termo LGPD" as UC1_7
+  usecase "UC 1.8\nRevogar Consentimento" as UC1_8
+}
+Paroco --> UC1_1
+Coord --> UC1_1
+Paroco --> UC1_2
+Paroco --> UC1_3
+Coord --> UC1_3
+Paroco --> UC1_4
+Coord --> UC1_4
+Paroco --> UC1_5
+Paroco --> UC1_6
+Coord --> UC1_6
+Membro --> UC1_7
+Paroco --> UC1_7
+Coord --> UC1_7
+Admin --> UC1_8
+UC1_2 ..> UC1_7 : <<include>>\n(link após aprovar)
+Admin -|> Paroco : pode tudo
+@enduml

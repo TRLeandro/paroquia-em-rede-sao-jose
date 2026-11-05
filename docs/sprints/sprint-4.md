@@ -1,5 +1,7 @@
 # Sprint 4 — Notificações WhatsApp, Relatórios/Dashboard e Homologação Piloto
 
+> **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-DESENVOLVIMENTO.md` e `frontend/NOTAS-DESENVOLVIMENTO.md`.
+
 **Período:** 19/10/2026 a 25/10/2026  
 **Objetivo da Sprint:** Implementar a integração automatizada com o gateway de WhatsApp para envio de convocações individuais, lembretes de 24h e registro de ciência, além do Dashboard executivo, relatórios de equilíbrio de escalas, exportação para PDF formatado e homologação integrada do piloto do sistema.  
 **Requisitos Cobertos:** RF 7 (UC 7.1 e UC 7.2), RF 8 (UC 8.1 e UC 8.2), RNF 2.1.

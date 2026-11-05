@@ -11,6 +11,9 @@ os.environ.update({
     'EMAIL_BACKEND': 'django.core.mail.backends.console.EmailBackend',
     'FRONTEND_URL': f"http://127.0.0.1:{os.getenv('E2E_FRONT_PORT', '4202')}",
     'DJANGO_SETTINGS_MODULE': 'config.settings',
+    # A suíte exercita muitos logins na mesma origem; limites de abuso são cobertos no backend.
+    'THROTTLE_LOGIN': '1000/min', 'THROTTLE_SENHA': '1000/min', 'THROTTLE_PUBLICO': '1000/min',
+    'DB_CONN_MAX_AGE': '0',
 })
 sys.path.insert(0, str(ROOT / 'backend'))
 from freezegun import freeze_time  # noqa: E402
@@ -20,6 +23,9 @@ _clock.start()
 import django  # noqa: E402
 
 django.setup()
+from rest_framework.throttling import SimpleRateThrottle  # noqa: E402
+# freezegun substitui time.time por uma função Python; mantenha o timer sem binding de instância.
+SimpleRateThrottle.timer = staticmethod(time.time)
 from django.conf import settings  # noqa: E402
 from django.core.management import call_command  # noqa: E402
 from django.db import OperationalError, connections  # noqa: E402
@@ -46,4 +52,6 @@ call_command('seed_dev')
 from administrativo.models import Pessoa, Usuario  # noqa: E402
 pessoa = Pessoa.objects.create(nome_completo='Admin manual fictício E2E', data_nascimento='1980-01-01')
 Usuario.objects.create_user('admin@admin', pessoa, ['ADMINISTRADOR'], 'Teste1234')
+pessoa_recuperacao = Pessoa.objects.create(nome_completo='Recuperação fictícia E2E', data_nascimento='1980-01-01')
+Usuario.objects.create_user('cerimoniarios@paroquia.local', pessoa_recuperacao, ['ADMINISTRADOR'], 'DevParoquia123!')
 call_command('runserver', f"127.0.0.1:{os.getenv('E2E_API_PORT', '8000')}", use_reloader=False)

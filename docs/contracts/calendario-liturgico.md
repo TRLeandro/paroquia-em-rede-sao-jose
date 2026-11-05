@@ -1,132 +1,103 @@
-# Calendário litúrgico mensal — #S2-BE-01 e #S2-FE-01
+# Calendário do mês, missas e calendário litúrgico
 
-Contrato local da API mensal (issue #9) e decisões de escopo do frontend (issue #10).
-Referências: [sprint 2](../sprints/sprint-2.md) e
-[UC3.2](../casos-de-uso/rf-3/caso_de_uso_uc3.2.md).
+Contrato atual da API (base `/api/`). Fonte: `backend/administrativo/calendario_views.py`,
+`calendario_serializers.py` e `services/calendario_liturgico.py`. Erros seguem
+`{"detail": "...", "code": "..."}`. Datas de resposta usam `America/Sao_Paulo` com offset.
 
-## Edição
+## Mês (`EscalaMes`)
 
-`PUT /api/calendarios/{id}/` aceita `ano`, `mes` e `descricao` por
-Coordenador, Pároco ou Administrador, somente no estado `RASCUNHO`.
-Sem autenticação retorna 401; sem perfil de gestão retorna 403;
-em outro estado retorna 400. O mês deve ser válido e o par ano/mês único.
-Status e metadados de criação/aprovação são somente leitura.
-O endpoint não edita celebrações individuais.
-Homologação e exclusão permanecem restritas a Pároco/Administrador.
+Um registro por `(ano, mes)`, compartilhado por todas as pastorais. Tem dois status:
 
-## Consulta por ano
-
-`GET /api/calendarios/?ano=2026` filtra pelo ano informado.
-Sem `ano`, retorna a listagem sem filtro de ano. Quando fornecido, o parâmetro
-precisa ser inteiro; texto, valor fracionário ou vazio retorna 400 com erro
-no campo `ano`. Não há restrição adicional a anos futuros.
-
-## Texto preparado para atualizar a issue #9
-
-Atualização pendente de aprovação para publicação no GitHub:
-
-- Substituir a linha conjunta de PUT/DELETE por:
-  - `PUT /api/calendarios/{id}/` — Coordenador, Pároco ou Admin; somente em `RASCUNHO`.
-  - `DELETE /api/calendarios/{id}/` — Pároco ou Admin.
-- Explicitar que a edição mensal altera `ano`, `mes` e `descricao`.
-- Acrescentar a validação do filtro opcional `ano`: inteiro ou resposta 400.
-- Acrescentar ao aceite: os três perfis editam rascunhos; nenhum edita
-  calendários pendentes, publicados ou cancelados pelo PUT.
-
-A rota de submissão para homologação e a devolução para ajustes continuam sem
-contrato definido. O teste de submissão permanece ignorado por essa lacuna;
-esta alteração não define novas transições de estado.
-
-## Frontend — #S2-FE-01
-
-### Escopo revisado em 25/10/2026
-
-O mantenedor aprovou a grade mensal do [protótipo publicado](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#calendario),
-substituindo os cards anuais e o formulário separado de abertura descritos no
-planejamento original. O recorte atualizado está na [Sprint 2](../sprints/sprint-2.md).
-O [rascunho de atualização da issue #10](../issues/issue-10-escopo-revisado.md)
-aguarda revisão e publicação pelo mantenedor; a decisão local não altera o GitHub.
-
-A tela `/calendario` apresenta:
-
-- Grade diária com navegação mensal, inclusive entre anos, horários, postos,
-  destaque para solenidades, seleção de celebração e badge de status do mês.
-- Painel lateral de 320 px no desktop, com data, horário, título litúrgico,
-  cor litúrgica, servidores, categoria e seleção de Coroinhas/Acólitos.
-  No celular, o formulário fica abaixo da grade, sem rolagem horizontal da página.
-- “Abrir mês” no cabeçalho quando o mês selecionado ainda não existir. A abertura
-  usa o ano e o mês selecionados e cria um calendário em `RASCUNHO`.
-- “Submeter para o Pároco” no cabeçalho do coordenador para calendários em elaboração.
-- “Homologar calendário” para Pároco/Administrador, oculto para coordenadores,
-  com modal de confirmação. Cancelar não envia homologação.
-
-A homologação pode partir de `RASCUNHO` ou `PENDENTE_APROVACAO`, como a API permite.
-Celebrações de calendários fora de `RASCUNHO` são apresentadas somente para consulta
-nesta interface. A exclusão de uma celebração exige confirmação.
-
-### Operações e disponibilidade
-
-| Operação | Mock | HTTP |
+| Campo | Valores | Significado |
 | --- | --- | --- |
-| Consultar calendários por ano | Disponível | `GET /api/calendarios/?ano=...` |
-| Abrir o mês selecionado | Disponível | `POST /api/calendarios/` com `ano`, `mes` e `descricao` vazia |
-| Homologar o calendário | Disponível | `PATCH /api/calendarios/{id}/homologar/` com `{"acao": "APROVAR"}` |
-| Submeter ao Pároco | `RASCUNHO` → `PENDENTE_APROVACAO` | Contrato pendente; `suportaSubmissao=false` |
-| Consultar, criar, editar e excluir celebrações | Disponível em memória | Contrato pendente; `suportaCelebracoes=false` |
+| `status_calendario` | `EM_ELABORACAO` → `HOMOLOGADO` | Calendário de missas do mês |
+| `status_escala` | `RASCUNHO` → `EM_COLETA` → `EM_MONTAGEM` → `AGUARDANDO_PAROCO` → `PUBLICADA` | Escala dos servidores |
 
-O desenvolvimento separado permite validar o frontend com mock antes da integração
-completa. A ausência dos contratos pendentes não é defeito nem impedimento ao aceite
-deste recorte frontend. No modo HTTP, a interface informa indisponibilidade e
-desabilita essas ações, sem fallback, requisições inventadas ou sucesso simulado.
-Consulta indisponível não é apresentada como grade vazia de uma consulta bem-sucedida.
+| Método e rota | Quem | Regra |
+| --- | --- | --- |
+| `GET escalas-mes/?ano=&mes=` | Todos os perfis | Coordenador só no escopo da própria pastoral |
+| `POST escalas-mes/` `{ano, mes}` | Pároco, Admin | `409 mes_existente` se já existir |
+| `POST escalas-mes/{id}/gerar-missas/` | Pároco, Admin | Só com calendário em elaboração. Cria uma missa por ocorrência dos horários semanais; instantes já existentes são mantidos. Resposta `{criadas, mantidas}` |
+| `POST escalas-mes/{id}/homologar-calendario/` | Pároco, Admin | Exige ao menos uma missa (`400 sem_missas`). Depois disso, criar, editar e gerar missas retorna `409 calendario_homologado` |
+| `POST escalas-mes/{id}/excluir-missas/` | Pároco, Admin | Apaga as missas do mês (com escalas, disponibilidades e convocações) e volta o mês para `EM_ELABORACAO`/`RASCUNHO` |
 
-### Dados de celebração e integração futura
+## Missas e horários semanais
 
-O [DTO do frontend](../../frontend/src/app/core/models/calendario.model.ts) contém
-`id`, `calendario_id`, `data` (AAAA-MM-DD), `horario` (HH:mm), `titulo`, `cor`,
-`servidores`, `categoria`, `coroinhas` e `acolitos`. O formulário exige título,
-data válida no mês selecionado, horário válido, quantidade inteira positiva de
-servidores e pelo menos uma pastoral. No mock, criar, editar e excluir altera os
-dados em memória e atualiza a grade e os totais; recarregar a aplicação restaura
-as fixtures fictícias.
+| Método e rota | Quem | Regra |
+| --- | --- | --- |
+| `GET missas/?escala_mes=&pastoral=` | Pároco, Admin | |
+| `POST missas/`, `PATCH/DELETE missas/{id}/` | Pároco, Admin | Criar e editar só com calendário em elaboração. Excluir vale mesmo homologado (cancelamento) |
+| `GET/POST horarios-semanais/`, `PATCH/DELETE horarios-semanais/{id}/` | Pároco, Admin | Grade fixa usada por "Gerar missas do mês" |
 
-Esse DTO é uma fronteira do frontend, não um novo contrato HTTP. Quando o backend
-estiver disponível, a integração deverá mapear seu contrato para esse DTO,
-implementar `listarCelebracoes`, `salvarCelebracao`, `excluirCelebracao` e
-`submeter` no [adaptador HTTP](../../frontend/src/app/core/services/calendario-backend.ts)
-e habilitar as capacidades correspondentes. Os testes deverão validar essa
-integração, incluindo autorização e persistência no servidor.
+Missa: `{id, escala_mes, nome, data, cor_liturgica, tipo_missa, vagas[{pastoral_id, pastoral_nome, vagas}], ultima_hora, celebracao_id}`.
 
-### Limites de escopo e validação
+- `tipo_missa`: `COMUM` (Missa Semanal), `DOMINICAL` (Missa Dominical) e `SOLENE` (Solenidade).
+- Padrão de cadastro: domingo é `DOMINICAL`; sábado antes das 17h é `COMUM` e a partir das
+  17h, inclusive, é `DOMINICAL`; demais dias são `COMUM`. O horário é o de São Paulo.
+  É uma sugestão editável: o tipo informado pelo operador prevalece, inclusive Missa Semanal
+  no sábado após as 17h. Na API, o padrão se aplica à criação quando `tipo_missa` é omitido.
+  Na interface, uma escolha manual de categoria é preservada ao alterar o horário e ao editar
+  um registro existente. A geração respeita o tipo salvo no horário semanal.
+- `cor_liturgica`: `VERDE`, `BRANCO`, `VERMELHO`, `ROXO`, `ROSA`.
+- `vagas` omitidas no POST copiam `ConfiguracaoTipoMissa`; `[]` significa nenhuma pastoral; PATCH sem `vagas` preserva as existentes.
+- A missa não pode ser transferida para outro mês.
+- `ultima_hora` (só leitura) indica missa criada pela convocação de última hora.
 
-A interface de grade e celebrações aprovada não conclui S2-FE-02 e S2-FE-03.
-Alternância lista/calendário, filtros e vagas por pastoral continuam em S2-FE-02;
-fluxos específicos de missa manual/esporádica e convocação de última hora, com
-seleção de membros e mensagem de urgência, continuam em S2-FE-03. Geração automática
-é responsabilidade do backend. Solicitação/devolução para ajustes e edição/exclusão
-do registro mensal não integram este recorte de interface; os endpoints mensais
-existentes não são removidos nem alterados por essa decisão.
+## Calendário litúrgico (celebrações do dia)
 
-### Integração com a consulta de missas — #S2-FE-02
+O Administrador importa o `.ics` do ano (formato do GCatholic, Brasil). Cada evento vira
+uma `CelebracaoLiturgica` `{id, data, nome, cor_liturgica, grau, tipo_missa, padrao}`.
 
-A rota `/calendario` mantém a gestão mensal como seção inicial e oferece
-“Missas e vagas” para a consulta em lista ou calendário da issue #12. Alternar
-entre as seções preserva o formulário de gestão e a seleção da consulta.
-A consulta só é carregada quando essa seção é aberta pela primeira vez.
+- **Cor:** vem do símbolo no início do `SUMMARY` (verde, branco, vermelho, roxo).
+  Domingo III do Advento e Domingo IV da Quaresma ficam `ROSA`.
+- **Grau:** `S` solenidade, `F` festa, `M` memória, `m` memória facultativa, vazio dia comum.
+- **Tipo sugerido:** `SOLENE` em solenidade, `DOMINICAL` em domingo, `COMUM` nos demais.
+- **Padrão do dia:** um dia pode ter várias celebrações. A padrão segue
+  S > F > domingo > M > dia comum > m (memória facultativa nunca é padrão).
 
-Os adaptadores permanecem distintos: a gestão usa `CalendarioService` e suas
-capacidades; a consulta usa `MissaService` e `GET /api/missas/` com `data_inicio`
-e `data_fim`, conforme S2-BE-02. Seu resumo contém vagas por pastoral e escalados,
-sem converter o DTO de edição em contrato HTTP. Os mocks são independentes e
-não sincronizam edições de celebrações com a consulta de missas. A integração
-real depende dos endpoints de celebrações e missas; falhas da consulta exibem
-indisponibilidade sem afetar as ações mensais nem ativar mock em produção.
+| Método e rota | Quem | Regra |
+| --- | --- | --- |
+| `POST calendario-liturgico/importar/` (multipart `arquivo`, `confirmar`) | Admin | Sem `confirmar`: só a prévia `{ano, dias, celebracoes, dias_com_opcoes, cores, ja_existe, mantidas, eventos, ignorados}`. Com `confirmar=true`: grava. Arquivo até 2 MB, UTF-8, de um único ano; senão `400 arquivo_invalido` |
+| `GET calendario-liturgico/anos/` | Admin | `[{ano, dias, celebracoes, dias_com_opcoes, importado_em}]` |
+| `GET calendario-liturgico/?ano=&mes=` | Pároco, Admin | Celebrações do período (`ano` obrigatório) |
 
-As verificações do frontend são `npm test -- --watch=false`, `npm run build`,
-`npm run test:e2e:mock` e `npm run test:e2e:http`, executadas em `frontend/`.
-Os cenários de calendário estão em
-[`calendario.spec.ts`](../../frontend/e2e/calendario.spec.ts) e
-[`http.spec.ts`](../../frontend/e2e/http.spec.ts).
-E2E com HTTP interceptado comprova o comportamento diante das respostas simuladas,
-sem comprovar integração real com API e banco. Checklists de planejamento ou
-critérios de aceite não substituem evidência de execução dos testes.
+**Reimportar um ano** substitui as celebrações dele, exceto as que já estão em alguma
+missa (essas são mantidas e só têm cor, grau e tipo atualizados). As missas não mudam.
+O padrão de cada dia é escolhido somente entre as celebrações presentes na nova importação.
+Registros históricos ausentes do arquivo permanecem vinculados às missas, mas ficam sem `padrao`.
+
+**Uso nas missas:**
+
+- "Gerar missas do mês" usa a celebração padrão do dia: nome e cor vêm dela e o tipo vira
+  `SOLENE` em solenidade. Horários `DOMINICAL` aos sábados são vigílias e usam a celebração
+  padrão do domingo seguinte, inclusive na virada do mês ou ano. Os demais horários de sábado
+  usam a celebração do próprio sábado. Dia litúrgico sem celebração importada usa os dados do horário semanal.
+- Pároco e Admin trocam a celebração missa a missa (`celebracao_id`). A celebração precisa
+  ser do mesmo dia litúrgico da missa (`400` se não for): para a vigília dominical de sábado,
+  é o domingo seguinte. Uma solenidade desse domingo pode manter o tipo `SOLENE` na vigília.
+  Com celebração escolhida, o servidor grava o nome e a cor dela, ignorando os valores enviados,
+  inclusive em PATCH que omita `celebracao_id` e preserve o vínculo existente.
+- `celebracao_id: null` é a missa **personalizada**: nome e cor livres.
+- Se a missa mudar de dia, a celebração antiga é desvinculada.
+
+Na interface: Configurações mostra os anos importados e o pop-up "Importar calendário"
+com a prévia; a grade de Missas mostra a celebração padrão de cada dia (com "+N" quando
+há opções); o pop-up da missa lista as celebrações do dia e a opção "Personalizada",
+e trava título e cor enquanto uma celebração estiver escolhida.
+
+Testes: `python manage.py test tests --tag=calendario-liturgico`.
+
+## Limpeza legada (migration 0015)
+
+O mantenedor autorizou a exclusão das tabelas legadas neste estágio inicial do projeto,
+sem dados que precisem ser preservados nesses arquivos. A migration 0015 é mantida;
+a reversão não recupera o conteúdo apagado. Esta autorização vale para a limpeza legada
+prevista nessa migration.
+Na `0016`, meses com os status históricos `CANCELADO` ou `CANCELADA` são removidos com
+seus registros dependentes. Celebrações duplicadas de mesma data/nome são consolidadas,
+preservando os vínculos das missas, antes de aplicar a constraint de unicidade.
+
+A prévia informa o total de eventos lidos e quantos foram ignorados por formato não reconhecido,
+data inválida ou duplicidade de data/nome. Símbolos conhecidos com seletor de variação são aceitos.
+Importações simultâneas do mesmo ano são serializadas; data/nome é único no banco.
+O nome da missa aceita até 200 caracteres, assim como o nome da celebração.

@@ -18,7 +18,7 @@
   <app-toast />
 </div>
 @if (help()) {
-  <app-mvp-dialog title="Como funciona" (closed)="help.set(false)"
-    ><p>{{ helpText() }}</p></app-mvp-dialog
+  <app-dialogo title="Como funciona" (closed)="help.set(false)"
+    ><p>{{ helpText() }}</p></app-dialogo
   >
 }

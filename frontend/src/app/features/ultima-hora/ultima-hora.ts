@@ -1,9 +1,9 @@
 import { Component, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MonthlyPage } from '../mvp/monthly-page';
+import { MonthlyPage } from '../calendario/monthly-page';
 import { MembroResumo } from '../../core/models/membro.model';
-import { Missa, TipoMissa } from '../../core/models/mvp.model';
+import { Missa, TipoMissa } from '../../core/models/calendario.model';
 import { firstValueFrom } from 'rxjs';
 
 @Component({

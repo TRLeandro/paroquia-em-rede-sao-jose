@@ -30,3 +30,6 @@ s4-be-01
 s4-be-02
 s4-be-03
 mvp-backend
+
+# Calendário litúrgico importado (.ics)
+calendario-liturgico

@@ -14,6 +14,11 @@ export async function login(page: Page, email = 'admin@paroquia.local', route = 
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page.locator('main h1')).toBeVisible();
   await expect(page).not.toHaveURL(/login/, { timeout: 30000 });
+  if (new URL(page.url()).pathname === '/aceite-lgpd') {
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Aceitar e continuar' }).click();
+    await expect(page).not.toHaveURL(/aceite-lgpd/);
+  }
 }
 export async function token(request: APIRequestContext, email = 'admin@paroquia.local') {
   const r = await request.post('/api/auth/login/', { data: { email, password } });
@@ -33,7 +38,16 @@ export async function post(request: APIRequestContext, url: string, access: stri
   expect(r.ok(), `${url}: ${r.status()} ${await r.text()}`).toBeTruthy();
   return r.json();
 }
-export function logLinks(kind: 'd' | 'c' | 'senha') {
+export async function aceitarLgpdMembro(request: APIRequestContext, access: string, id: number) {
+  if ((await json(request, `membros/${id}/`, access)).data_consentimento_lgpd) return;
+  const antes = logLinks('l').length;
+  await post(request, `membros/${id}/reenviar-lgpd/`, access);
+  await expect.poll(() => logLinks('l').length).toBeGreaterThan(antes);
+  const token = new URL(logLinks('l').at(-1)!).pathname.split('/l/')[1];
+  const resposta = await request.post(`/api/publico/lgpd/${token}/`, { data: { aceito: true } });
+  expect(resposta.ok()).toBe(true);
+}
+export function logLinks(kind: 'd' | 'c' | 'l' | 'senha') {
   const log = readFileSync('test-results/real/backend.log', 'utf8');
   return [
     ...log.matchAll(
@@ -44,13 +58,18 @@ export function logLinks(kind: 'd' | 'c' | 'senha') {
   ].map((m) => m[0]);
 }
 export function control(action: string, ...ids: number[]) {
-  execFileSync('../backend/.venv/bin/python', ['e2e/real/control.py', action, ...ids.map(String)], {
+  const python =
+    process.env['E2E_PYTHON'] ??
+    (process.platform === 'win32'
+      ? '../backend/.venv/Scripts/python.exe'
+      : '../backend/.venv/bin/python');
+  execFileSync(python, ['e2e/real/control.py', action, ...ids.map(String)], {
     stdio: 'pipe',
   });
 }
 export async function confirm(page: Page) {
   // Aceita "Sim" e variações do protótipo como "Sim, homologar" e "Sim, convocar".
-  const sim = { name: /^Sim(,|$)/ };
+  const sim = { name: /^(Sim(,|$)|Excluir missas?$|Desativar$|Desligar$)/ };
   const dialog = page
     .getByRole('dialog')
     .filter({ has: page.getByRole('button', sim) })

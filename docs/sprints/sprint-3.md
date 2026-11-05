@@ -1,5 +1,7 @@
 # Sprint 3 — Coleta de Disponibilidade (Magic Link) e Motor de Escalas
 
+> **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-DESENVOLVIMENTO.md` e `frontend/NOTAS-DESENVOLVIMENTO.md`.
+
 **Período:** 12/10/2026 a 18/10/2026  
 **Objetivo da Sprint:** Construir a experiência de coleta de disponibilidade sem senha por *Magic Link* mobile-first para voluntários e pais, o motor de geração de escala prévia baseado em equilíbrio (rodízio e desempate FIFO), a ferramenta de escalação assistida/forçada pelo coordenador e o fluxo formal de homologação em duas etapas.  
 **Requisitos Cobertos:** RF 5 (UC 5.1 a UC 5.6), RF 6 (UC 6.1 a UC 6.4), RNF 1.1, RNF 1.2, RNF 1.4, RNF 3.1, RNF 4.1, RNF 4.2.

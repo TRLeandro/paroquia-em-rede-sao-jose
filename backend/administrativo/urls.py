@@ -2,6 +2,20 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from .calendario_views import (
+    CalendarioLiturgicoAnosView,
+    CalendarioLiturgicoView,
+    CienciaPublicaView,
+    DashboardView,
+    DisponibilidadePublicaView,
+    EscalaMesViewSet,
+    FuncaoPastoralViewSet,
+    HorarioViewSet,
+    ImportarCalendarioView,
+    MensagemView,
+    MensagensView,
+    MissaViewSet,
+)
 from .lgpd import (
     AceiteUsuarioView,
     HealthView,
@@ -9,17 +23,6 @@ from .lgpd import (
     ReativarMembroView,
     ReenviarLinkLgpdView,
     RevogarConsentimentoView,
-)
-from .mvp_views import (
-    CienciaPublicaView,
-    DashboardView,
-    DisponibilidadePublicaView,
-    EscalaMesViewSet,
-    FuncaoPastoralViewSet,
-    HorarioViewSet,
-    MensagemView,
-    MensagensView,
-    MissaViewSet,
 )
 from .views import (
     AlterarPerfilView,
@@ -80,5 +83,8 @@ urlpatterns += router.urls + [
     path("membros/<int:pk>/revogar-consentimento/", RevogarConsentimentoView.as_view(), name="membro-revogar"),
     path("dashboard/", DashboardView.as_view()),
     path("mensagens/", MensagensView.as_view(), name="mensagens"),
+    path("calendario-liturgico/", CalendarioLiturgicoView.as_view(), name="calendario-liturgico"),
+    path("calendario-liturgico/anos/", CalendarioLiturgicoAnosView.as_view(), name="calendario-liturgico-anos"),
+    path("calendario-liturgico/importar/", ImportarCalendarioView.as_view(), name="calendario-liturgico-importar"),
     path("mensagens/<str:chave>/", MensagemView.as_view(), name="mensagem"),
 ]

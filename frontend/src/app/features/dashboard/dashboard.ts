@@ -5,8 +5,8 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PastoralItem } from '../../core/models/membro.model';
-import { MVP_API } from '../../core/services/mvp-api';
-import { Dashboard, EscalaMes, MissaEscala } from '../../core/models/mvp.model';
+import { CALENDARIO_API } from '../../core/services/calendario-api';
+import { Dashboard, EscalaMes, MissaEscala } from '../../core/models/calendario.model';
 import { MembroService } from '../../core/services/membro.service';
 import { NotificacoesService } from '../../core/notificacoes/notificacoes.service';
 @Component({
@@ -18,7 +18,7 @@ import { NotificacoesService } from '../../core/notificacoes/notificacoes.servic
 export class DashboardComponent implements OnInit {
   readonly statusLabel = statusLabel;
   private readonly auth = inject(AuthService);
-  private readonly api = inject(MVP_API);
+  private readonly api = inject(CALENDARIO_API);
   readonly pastorals = signal<PastoralItem[]>([]);
   readonly pastoral = signal(0);
   readonly global = computed(() =>
