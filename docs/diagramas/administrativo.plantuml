@@ -38,16 +38,12 @@ class Pastoral {
     - nome: String
 }
 
-class TermoLgpd {
-    - dataPublicacao: LocalDateTime
-    - arquivo: String
-}
-
-note bottom of TermoLgpd
-  Termo vigente = maior dataPublicacao já alcançada.
-  Nunca é editado nem apagado depois de publicado.
-  Pessoa tem aceite vigente quando dataConsentimentoLgpd
-  >= dataPublicacao do termo vigente.
+note right of Pessoa
+  Termo LGPD: um único PDF publicado com o frontend
+  (/termos/termo-lgpd-v2.pdf), sem entidade própria.
+  dataConsentimentoLgpd registra o aceite (o
+  Administrador é isento). anonimizarEm agenda a
+  anonimização após o desligamento (90 dias).
 end note
 
 class EscalaMes {
@@ -66,6 +62,26 @@ class Missa {
     - tipoMissa: TipoMissa
 }
 
+class CelebracaoLiturgica {
+    - data: LocalDate
+    - nome: String
+    - corLiturgica: CorLiturgica
+    - grau: GrauLiturgico
+    - tipoMissa: TipoMissa
+    - padrao: boolean
+}
+
+note bottom of CelebracaoLiturgica
+  Importada pelo Administrador do .ics do ano
+  (GCatholic). Um dia pode ter várias; "padrao"
+  marca a que preenche as missas geradas
+  (S > F > domingo > M > dia comum > m).
+  Gaudete e Laetare ficam ROSA.
+  Com celebração escolhida, nome e cor da Missa
+  vêm dela; sem celebração, a missa é personalizada.
+  Reimportar o ano mantém as que estão em missas.
+end note
+
 class HorarioSemanal {
     - diaSemana: DayOfWeek
     - hora: LocalTime
@@ -77,7 +93,9 @@ class HorarioSemanal {
 note bottom of HorarioSemanal
   Grade fixa da paróquia. "Gerar missas do mês"
   cria uma Missa por ocorrência no mês, copiando
-  nome, cor, tipo e as vagas por pastoral.
+  nome, cor, tipo e as vagas por pastoral. Se o dia
+  tiver CelebracaoLiturgica padrão, nome e cor vêm
+  dela (e o tipo vira SOLENE em solenidade).
 end note
 
 class VagasPastoral {
@@ -100,6 +118,26 @@ class Escalacao {
     - convocacaoDireta: Boolean
 }
 
+class FuncaoPastoral {
+    - nome: String
+}
+
+note bottom of FuncaoPastoral
+  Função do servidor na missa (ex.: Turíbulo),
+  cadastrada pelo Administrador por pastoral.
+  Excluir a função só limpa Escalacao.funcao.
+end note
+
+class ModeloMensagem {
+    - chave: String
+    - texto: String
+}
+
+note bottom of ModeloMensagem
+  Texto de mensagem de WhatsApp alterado pelo
+  Administrador. Sem registro, vale o texto padrão.
+end note
+
 class ConfiguracaoTipoMissa {
     - tipoMissa: TipoMissa
     - quantidadeMembrosSugerida: int
@@ -111,7 +149,6 @@ enum StatusEscala {
     EM_MONTAGEM
     AGUARDANDO_PAROCO
     PUBLICADA
-    CANCELADA
 }
 
 enum TipoMissa {
@@ -132,6 +169,14 @@ enum StatusAprovacao {
     RECUSADO
 }
 
+enum GrauLiturgico {
+    SOLENIDADE
+    FESTA
+    MEMORIA
+    MEMORIA_FACULTATIVA
+    DIA_COMUM
+}
+
 enum CorLiturgica {
     VERDE
     BRANCO
@@ -142,9 +187,7 @@ enum CorLiturgica {
 
 enum StatusCalendario {
     EM_ELABORACAO
-    AGUARDANDO_PAROCO
     HOMOLOGADO
-    CANCELADO
 }
 
 ' =========================
@@ -190,6 +233,12 @@ Responsavel "0..1" <-- "0..*" Membro
 EscalaMes "1" -- "0..*" Missa
 
 ' =========================
+' CALENDÁRIO LITÚRGICO
+' =========================
+
+Missa "0..*" --> "0..1" CelebracaoLiturgica : celebra
+
+' =========================
 ' DISPONIBILIDADE
 ' =========================
 
@@ -209,5 +258,7 @@ end note
 
 Membro "1" <-- "*" Escalacao
 Missa "1" <-- "*" Escalacao
+Pastoral "1" -- "0..*" FuncaoPastoral
+Escalacao "0..*" --> "0..1" FuncaoPastoral : funcao
 
 @enduml

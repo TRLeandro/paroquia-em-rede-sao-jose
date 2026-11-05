@@ -1,0 +1,27 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+actor "Administrador" as Admin
+actor "Pároco" as Paroco
+actor "Membro / Responsável" as Membro
+rectangle "RF 4: Gerenciar Missas" {
+  usecase "UC 4.1\nGerar as Missas do Mês" as UC4_1
+  usecase "UC 4.2\nCadastrar Missa Avulsa" as UC4_2
+  usecase "UC 4.3\nEditar Missa" as UC4_3
+  usecase "UC 4.4\nVisualizar Missa" as UC4_4
+  usecase "UC 4.5\nExcluir Missa" as UC4_5
+  usecase "UC 4.6\nConvocar para Missa de Última Hora" as UC4_6
+}
+Paroco --> UC4_1
+Paroco --> UC4_2
+Paroco --> UC4_3
+Paroco --> UC4_4
+Paroco --> UC4_5
+Paroco --> UC4_6
+Membro --> UC4_6
+UC4_6 ..> UC4_2 : <<extend>>\n(calendário homologado)
+Admin -|> Paroco : pode tudo
+@enduml

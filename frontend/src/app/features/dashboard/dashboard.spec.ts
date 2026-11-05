@@ -1,4 +1,4 @@
-import { MVP_API } from '../../core/services/mvp-api';
+import { CALENDARIO_API } from '../../core/services/calendario-api';
 import { of } from 'rxjs';
 import { authStub } from '../../../testing/auth-stub';
 import { AuthService } from '../../core/auth/auth.service';
@@ -16,7 +16,7 @@ describe('DashboardComponent', () => {
       imports: [DashboardComponent],
       providers: [
         {
-          provide: MVP_API,
+          provide: CALENDARIO_API,
           useValue: {
             meses: () => of([]),
             pastorais: () => of([]),

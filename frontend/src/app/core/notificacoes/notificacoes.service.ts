@@ -2,9 +2,9 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { hasRole, MANAGER_ROLES } from '../auth/permissions';
-import { Dashboard, EscalaMes } from '../models/mvp.model';
+import { Dashboard, EscalaMes } from '../models/calendario.model';
 import { MembroService } from '../services/membro.service';
-import { MVP_API, WhatsAppStatus } from '../services/mvp-api';
+import { CALENDARIO_API, WhatsAppStatus } from '../services/calendario-api';
 
 export interface Notificacao {
   id: string;
@@ -22,7 +22,7 @@ export interface Notificacao {
  */
 @Injectable({ providedIn: 'root' })
 export class NotificacoesService {
-  private readonly api = inject(MVP_API);
+  private readonly api = inject(CALENDARIO_API);
   private readonly auth = inject(AuthService);
   private readonly membros = inject(MembroService);
   private readonly mes = signal<EscalaMes | null>(null);

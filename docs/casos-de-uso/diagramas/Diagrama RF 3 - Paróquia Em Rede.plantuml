@@ -1,0 +1,20 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+actor "Administrador" as Admin
+actor "Pároco" as Paroco
+rectangle "RF 3: Gerenciar o Calendário do Mês" {
+  usecase "UC 3.1\nAbrir o Calendário do Mês" as UC3_1
+  usecase "UC 3.2\nHomologar o Calendário do Mês" as UC3_2
+  usecase "UC 3.3\nVisualizar o Calendário do Mês" as UC3_3
+  usecase "UC 3.4\nExcluir as Missas do Mês" as UC3_4
+}
+Paroco --> UC3_1
+Paroco --> UC3_2
+Paroco --> UC3_3
+Paroco --> UC3_4
+Admin -|> Paroco : pode tudo
+@enduml

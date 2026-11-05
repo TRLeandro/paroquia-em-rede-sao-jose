@@ -1,5 +1,7 @@
 # Casos de Uso Expandido
 
+> Modelo usado nos casos de uso de `rf-1/` a `rf-9/`.
+
 ### [UC00] - [Nome do Caso de Uso]
 
 #### Informações Gerais

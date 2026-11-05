@@ -1,0 +1,295 @@
+"""Representações HTTP do contrato do MVP."""
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import serializers
+
+from .models import (
+    CelebracaoLiturgica,
+    ConfiguracaoTipoMissa,
+    EscalaMes,
+    FuncaoPastoral,
+    HorarioSemanal,
+    Missa,
+    Pastoral,
+    VagasPastoral,
+)
+
+
+def tipo_padrao(dia_semana, hora):
+    return "DOMINICAL" if dia_semana == 0 or dia_semana == 6 and hora.hour >= 17 else "COMUM"
+
+
+class EscalaMesSerializer(serializers.ModelSerializer):
+    ano = serializers.IntegerField(min_value=1, max_value=9999)
+    mes = serializers.IntegerField(min_value=1, max_value=12)
+
+    class Meta:
+        model = EscalaMes
+        fields = ["id", "ano", "mes", "status_calendario", "status_escala", "inicio_coleta", "fim_coleta"]
+        read_only_fields = ["id", "status_calendario", "status_escala", "inicio_coleta", "fim_coleta"]
+        validators = []  # A unicidade é traduzida em 409 pela view, inclusive em concorrência.
+
+
+class FiltroSerializer(serializers.Serializer):
+    ano = serializers.IntegerField(min_value=1, max_value=9999, required=False)
+    mes = serializers.IntegerField(min_value=1, max_value=12, required=False)
+    escala_mes = serializers.IntegerField(min_value=1, required=False)
+    pastoral = serializers.IntegerField(min_value=1, required=False)
+
+
+class VagaSerializer(serializers.ModelSerializer):
+    pastoral_id = serializers.PrimaryKeyRelatedField(source="pastoral", queryset=Pastoral.objects.all())
+    pastoral_nome = serializers.CharField(source="pastoral.nome", read_only=True)
+    vagas = serializers.IntegerField(min_value=0)
+
+    class Meta:
+        model = VagasPastoral
+        fields = ["pastoral_id", "pastoral_nome", "vagas"]
+
+
+class CelebracaoSerializer(serializers.ModelSerializer):
+    vagas = VagaSerializer(many=True, required=False)
+
+    def validate_vagas(self, vagas):
+        ids = [v["pastoral"].pk for v in vagas]
+        if len(set(ids)) != len(ids):
+            raise serializers.ValidationError("Pastoral repetida.")
+        return vagas
+
+    @transaction.atomic
+    def create(self, validated_data):
+        vagas = validated_data.pop("vagas", None)
+        objeto = super().create(validated_data)
+        if vagas is None:
+            vagas = [{"pastoral": c.pastoral, "vagas": c.quantidade_membros_sugerida}
+                     for c in ConfiguracaoTipoMissa.objects.filter(tipo_missa=objeto.tipo_missa)]
+        self.gravar_vagas(objeto, vagas)
+        return objeto
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        vagas = validated_data.pop("vagas", None)
+        objeto = super().update(instance, validated_data)
+        if vagas is not None:
+            objeto.vagas.all().delete()
+            self.gravar_vagas(objeto, vagas)
+        return objeto
+
+    def gravar_vagas(self, objeto, vagas):
+        campo = "missa" if isinstance(objeto, Missa) else "horario"
+        for vaga in vagas:
+            VagasPastoral.objects.create(**{campo: objeto}, **vaga)
+
+
+class MissaSerializer(CelebracaoSerializer):
+    # Missa criada pela convocação de última hora (fora do calendário).
+    ultima_hora = serializers.SerializerMethodField()
+    # Celebração do calendário litúrgico escolhida (precisa ser do mesmo dia da missa).
+    celebracao_id = serializers.PrimaryKeyRelatedField(
+        source="celebracao", queryset=CelebracaoLiturgica.objects.all(), allow_null=True, required=False)
+
+    class Meta:
+        model = Missa
+        fields = ["id", "escala_mes", "nome", "data", "cor_liturgica", "tipo_missa", "vagas", "ultima_hora",
+                  "celebracao_id"]
+
+    def get_ultima_hora(self, obj) -> bool:
+        valor = getattr(obj, "ultima_hora", None)
+        if valor is None:
+            valor = obj.escalacoes.filter(convocacao_direta=True).exists()
+        return bool(valor)
+
+    def validate(self, attrs):
+        mes = attrs.get("escala_mes", getattr(self.instance, "escala_mes", None))
+        data = attrs.get("data", getattr(self.instance, "data", None))
+        if self.instance is None and data and "tipo_missa" not in attrs:
+            local = timezone.localtime(data)
+            attrs["tipo_missa"] = tipo_padrao((local.weekday() + 1) % 7, local.time())
+        if mes and data:
+            local = timezone.localtime(data)
+            if (local.year, local.month) != (mes.ano, mes.mes):
+                raise serializers.ValidationError("A missa deve pertencer ao mês da escala.")
+        celebracao = attrs.get("celebracao", getattr(self.instance, "celebracao", None))
+        dia = timezone.localtime(data).date() if data else None
+        tipo = attrs.get("tipo_missa", getattr(self.instance, "tipo_missa", None))
+        vigilia = dia and dia.weekday() == 5 and (
+            tipo == "DOMINICAL" or tipo == "SOLENE" and celebracao and celebracao.tipo_missa == "SOLENE"
+            and celebracao.data == dia + timedelta(days=1))
+        dia_liturgico = dia + timedelta(days=1) if vigilia else dia
+        if celebracao and data and celebracao.data != dia_liturgico:
+            if "celebracao" in attrs:
+                raise serializers.ValidationError({"celebracao_id": "A celebração é de outro dia litúrgico."})
+            attrs["celebracao"] = None  # a missa mudou de dia: a celebração antiga deixa de valer
+        elif celebracao:
+            # Celebração do calendário escolhida: título e cor vêm dela (só a personalizada é livre).
+            attrs["nome"], attrs["cor_liturgica"] = celebracao.nome, celebracao.cor_liturgica
+        return attrs
+
+
+class HorarioSerializer(CelebracaoSerializer):
+    dia_semana = serializers.IntegerField(min_value=0, max_value=6)
+    hora = serializers.TimeField(format="%H:%M", input_formats=["%H:%M"])
+
+    def validate(self, attrs):
+        if self.instance is None and "tipo_missa" not in attrs:
+            attrs["tipo_missa"] = tipo_padrao(attrs["dia_semana"], attrs["hora"])
+        return attrs
+
+    class Meta:
+        model = HorarioSemanal
+        fields = ["id", "dia_semana", "hora", "nome", "cor_liturgica", "tipo_missa", "vagas"]
+
+
+class ColetaSerializer(serializers.Serializer):
+    fim_coleta = serializers.DateTimeField()
+
+    def validate_fim_coleta(self, value):
+        if value <= timezone.now():
+            raise serializers.ValidationError("Informe um prazo futuro.")
+        return value
+
+
+class SelecoesSerializer(serializers.Serializer):
+    missas = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=True)
+
+
+class EscalacaoSerializer(serializers.Serializer):
+    membro_id = serializers.IntegerField(min_value=1)
+
+
+class UltimaHoraSerializer(MissaSerializer):
+    membros = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False, write_only=True)
+
+    class Meta(MissaSerializer.Meta):
+        fields = MissaSerializer.Meta.fields + ["membros"]
+
+
+class MissaPublicaSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    nome = serializers.CharField()
+    data = serializers.DateTimeField()
+    tipo_missa = serializers.CharField()
+
+
+class DisponibilidadeRespostaSerializer(serializers.Serializer):
+    membro_nome = serializers.CharField()
+    pastoral_nome = serializers.CharField()
+    mes = serializers.IntegerField()
+    ano = serializers.IntegerField()
+    fim_coleta = serializers.DateTimeField()
+    missas = MissaPublicaSerializer(many=True)
+    selecionadas = serializers.ListField(child=serializers.IntegerField())
+
+
+class MissaCienciaSerializer(serializers.Serializer):
+    nome = serializers.CharField()
+    data = serializers.DateTimeField()
+
+
+class CienciaRespostaSerializer(serializers.Serializer):
+    membro_nome = serializers.CharField()
+    missa = MissaCienciaSerializer()
+    confirmado_em = serializers.DateTimeField(allow_null=True)
+
+
+class CienciaMembroSerializer(serializers.Serializer):
+    membro_id = serializers.IntegerField()
+    nome = serializers.CharField()
+    confirmado_em = serializers.DateTimeField(allow_null=True)
+
+
+class FuncaoPastoralSerializer(serializers.ModelSerializer):
+    pastoral_id = serializers.PrimaryKeyRelatedField(source="pastoral", queryset=Pastoral.objects.all())
+    pastoral_nome = serializers.CharField(source="pastoral.nome", read_only=True)
+    nome = serializers.CharField(max_length=60, trim_whitespace=True)
+
+    class Meta:
+        model = FuncaoPastoral
+        fields = ["id", "pastoral_id", "pastoral_nome", "nome"]
+
+    def validate(self, attrs):
+        pastoral = attrs.get("pastoral", getattr(self.instance, "pastoral", None))
+        nome = attrs.get("nome", getattr(self.instance, "nome", ""))
+        repetida = FuncaoPastoral.objects.filter(pastoral=pastoral, nome__iexact=nome)
+        if self.instance:
+            repetida = repetida.exclude(pk=self.instance.pk)
+        if repetida.exists():
+            raise serializers.ValidationError({"nome": "Essa pastoral já tem uma função com esse nome."})
+        return attrs
+
+
+class DefinirFuncaoSerializer(serializers.Serializer):
+    funcao_id = serializers.IntegerField(allow_null=True)
+
+
+class MembroEscalaSerializer(serializers.Serializer):
+    membro_id = serializers.IntegerField()
+    nome = serializers.CharField()
+    # Só nos escalados: pastoral do servidor e função na missa (null = sem função definida).
+    pastoral_id = serializers.IntegerField(required=False)
+    funcao_id = serializers.IntegerField(allow_null=True, required=False)
+    funcao = serializers.CharField(allow_null=True, required=False)
+
+    def to_representation(self, instance):
+        # Campos opcionais só aparecem quando vieram no dado (ex.: função só nos escalados).
+        dados = super().to_representation(instance)
+        return {k: v for k, v in dados.items() if k in ("membro_id", "nome") or k in instance}
+    # Só nos escalados de missa de última hora: quando o membro deu ciência (null = aguardando).
+    confirmado_em = serializers.DateTimeField(allow_null=True, required=False)
+
+
+class VagaRespostaSerializer(serializers.Serializer):
+    pastoral_id = serializers.IntegerField()
+    pastoral_nome = serializers.CharField()
+    vagas = serializers.IntegerField()
+
+
+class MissaEscalaSerializer(MissaPublicaSerializer):
+    vagas = VagaRespostaSerializer(many=True)
+    ultima_hora = serializers.BooleanField(default=False)
+    escalados = MembroEscalaSerializer(many=True)
+    disponiveis = MembroEscalaSerializer(many=True)
+    outros = MembroEscalaSerializer(many=True)
+
+
+class EscalaRespostaSerializer(serializers.Serializer):
+    status_escala = serializers.CharField()
+    missas = MissaEscalaSerializer(many=True)
+
+
+class PastoralContagemSerializer(serializers.Serializer):
+    pastoral_id = serializers.IntegerField()
+    pastoral_nome = serializers.CharField()
+    total = serializers.IntegerField()
+
+
+class DashboardRespostaSerializer(serializers.Serializer):
+    membros_por_pastoral = PastoralContagemSerializer(many=True)
+    status_escala = serializers.CharField(allow_null=True)
+    status_calendario = serializers.CharField(allow_null=True)
+    disponibilidades_respondidas = serializers.IntegerField()
+    total_convocados = serializers.IntegerField()
+    missas_com_vagas_abertas = serializers.IntegerField()
+
+
+class GeracaoRespostaSerializer(serializers.Serializer):
+    criadas = serializers.IntegerField()
+    mantidas = serializers.ListField(child=serializers.CharField())
+
+
+class CelebracaoLiturgicaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CelebracaoLiturgica
+        fields = ["id", "data", "nome", "cor_liturgica", "grau", "tipo_missa", "padrao"]
+
+
+class CalendarioLiturgicoFiltroSerializer(serializers.Serializer):
+    ano = serializers.IntegerField(min_value=2000, max_value=2100)
+    mes = serializers.IntegerField(min_value=1, max_value=12, required=False)
+
+
+class ImportarCalendarioSerializer(serializers.Serializer):
+    arquivo = serializers.FileField()
+    confirmar = serializers.BooleanField(default=False)

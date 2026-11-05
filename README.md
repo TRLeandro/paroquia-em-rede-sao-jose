@@ -9,19 +9,23 @@ Atualmente, a elaboração da escala mensal consome cerca de 24 horas de esforç
 
 ## Principais Funcionalidades
 
-- **Cadastro de Membros com LGPD:** Suporte a membros menores de idade, exigindo registro obrigatório de responsável legal e termo de consentimento.
-- **Validação e Comunicação via WhatsApp:** Envio automatizado de boas-vindas, formulários de disponibilidade, convocações e lembretes 24h antes da celebração.
-- **Coleta Simplificada de Disponibilidade:** Envio de links seguros sem necessidade de senha (*Magic Link*), permitindo que voluntários informem seus horários de forma ágil pelo celular.
-- **Geração de Calendário e Escala Automática:** Escala prévia baseada em algoritmo de rodízio (para garantir equilíbrio) e desempate por ordem cronológica (FIFO).
-- **Homologação em Duas Etapas:** Permite ajustes e revisão pelos Coordenadores e aprovação final pelo Pároco.
-- **Dashboard e Relatórios:** Exportação de escalas em PDF e visualização da assiduidade para o Pároco e Coordenadores.
+- **Cadastro de membros com LGPD:** menores com responsável legal; homologação pelo Pároco dos cadastros feitos pelo Coordenador; aceite do termo por link no WhatsApp; desativar, desligar (anonimização após 90 dias) e revogar consentimento.
+- **Calendário de missas:** horários semanais, "Gerar missas do mês", missa avulsa e homologação do calendário. O **calendário litúrgico** do ano é importado (`.ics`) e define o nome e a cor das missas, com celebração escolhida por missa ou personalizada.
+- **Coleta de disponibilidade por link (Magic Link):** o membro responde pelo celular, sem senha, até o prazo definido.
+- **Escala automática:** prévia por rodízio (quem serviu menos primeiro) ou FIFO, com ajustes manuais e **funções** por servidor (ex.: Turíbulo).
+- **Aprovação:** o Coordenador monta e envia ao Pároco; Pároco e Admin também montam e publicam direto.
+- **WhatsApp (Evolution API):** link de disponibilidade, PDF individual da escala publicada, lembrete da véspera e convocação de **missa de última hora** com confirmação de ciência. Os textos das mensagens são editáveis.
+- **Painel geral** e **PDF da escala** no formato da escala impressa da paróquia.
+- **Login com segundo fator** por código enviado ao e-mail.
 
 ## Perfis de Acesso (RBAC)
 
-1. **Pároco (Administrador Global):** Visão de todas as pastorais, homologação de novos membros e aprovação oficial das escalas.
-2. **Coordenador de Pastoral:** Gestão dos membros, edição do calendário litúrgico e elaboração da escala prévia da própria pastoral.
-3. **Membro / Responsável:** Acesso público via link no WhatsApp para declarar disponibilidade e confirmar ciência da convocação.
-4. **Admin de Sistema:** Gestão técnica, infraestrutura e monitoramento.
+1. **Administrador:** pode tudo no sistema (inclusive importar o calendário litúrgico, cadastrar funções, editar mensagens, revogar consentimento e reconectar o WhatsApp). Não participa das pastorais e não pode ser promovido a Coordenador.
+2. **Pároco:** vê e opera todas as pastorais (filtro por pastoral em cada tela): cadastra e homologa membros, gerencia perfis, monta o calendário de missas e publica as escalas.
+3. **Coordenador:** só a própria pastoral: cadastra membros (vão para homologação), monta a escala e envia ao Pároco. Não edita missas nem publica.
+4. **Membro / Responsável:** não tem login; usa os links do WhatsApp (disponibilidade, ciência e termo LGPD).
+
+O que o perfil não pode usar não aparece para ele (menus e botões somem).
 
 ## Tecnologias e Arquitetura
 
@@ -106,7 +110,8 @@ Rodar dentro de `backend/` com o ambiente virtual ativo. Em produção, usar o c
 | `python manage.py criar_pastorais` | Cria Coroinhas e Acólitos, sem duplicar. |
 | `python manage.py criar_pastorais "Ministros" "Leitores"` | Cria as pastorais informadas. |
 | `python manage.py criar_administrador` | Cria um Administrador (pergunta nome, nascimento, telefone, e-mail e senha). Substitui o `createsuperuser`. |
-| `python manage.py criar_administrador --perfil PAROCO` | Cria o Pároco. O Coordenador é promovido pela tela Perfis de acesso. |
+| `python manage.py criar_administrador --perfil PAROCO` | Cria o Pároco. O Coordenador é promovido pelo pop-up Perfis de acesso, em Membros. |
+| (pela tela) | Em Configurações, o Administrador importa o calendário litúrgico do ano (`.ics`). |
 | `python manage.py seed_dev` | Dados fictícios para desenvolvimento. Só funciona com `DEBUG=true`. Senha das contas: `DevParoquia123!`. |
 
 ### Rotinas (já rodam sozinhas pelo Celery Beat)
@@ -131,9 +136,6 @@ Rodar dentro de `backend/` com o ambiente virtual ativo. Em produção, usar o c
 | Script | O que faz |
 |---|---|
 | `python scripts/evolution_parear.py` | Cria a instância da Evolution e pareia o WhatsApp (código no celular ou `evolution-qrcode.png`). Lê o `backend/.env`. |
-| `python scripts/sync_github_sprints.py` | Sincroniza as sprints com o GitHub. |
-| `python scripts/vincular_testes_issues.py` | Vincula os testes às issues. |
-| `python scripts/vincular_prototipo_issues.py` | Vincula as telas do protótipo às issues. |
 
 ### Frontend (`frontend/`)
 
@@ -168,12 +170,12 @@ e contexto de segurança.
 ## Status do Projeto e Sprints
 O projeto está sendo desenvolvido como requisito prático da disciplina de **Projeto Integrador** no curso de Sistemas de Informação da **UNITINS - Universidade Estadual do Tocantins** (segundo semestre letivo de 2026).
 
-Consulte o planejamento de desenvolvimento dividido entre **Backend** e **Frontend**:
-- [**Visão Geral do Planejamento de Sprints**](docs/sprints/visao-geral-sprints.md)
-- [**Sprint 1 - Fundação, Autenticação, Membros (LGPD) e Perfis RBAC**](docs/sprints/sprint-1.md)
-- [**Sprint 2 - Calendário Litúrgico e Gestão de Missas**](docs/sprints/sprint-2.md)
-- [**Sprint 3 - Disponibilidades (Magic Link) e Motor de Escalas**](docs/sprints/sprint-3.md)
-- [**Sprint 4 - Notificações WhatsApp, Relatórios/Dashboard e Homologação**](docs/sprints/sprint-4.md)
+O MVP está implementado e em produção (Azure e Cloudflare). Documentação atual:
+- [PRD](docs/PRD-Paroquia-Em-Rede.md) e [casos de uso](docs/casos-de-uso/) (RF 1 a RF 9)
+- [Diagrama de classes](docs/diagramas/administrativo.plantuml) e [contratos da API](docs/contracts/)
+- Notas [`backend/NOTAS-DESENVOLVIMENTO.md`](backend/NOTAS-DESENVOLVIMENTO.md) e [`frontend/NOTAS-DESENVOLVIMENTO.md`](frontend/NOTAS-DESENVOLVIMENTO.md)
+
+O planejamento em sprints fica como **registro histórico**: [Visão Geral do Planejamento de Sprints](docs/sprints/visao-geral-sprints.md).
 
 ---
 *Este documento é uma síntese baseada no PRD (Product Requirements Document).*

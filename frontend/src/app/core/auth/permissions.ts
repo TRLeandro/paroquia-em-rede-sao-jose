@@ -20,7 +20,6 @@ export const ROUTE_ROLES: Readonly<Record<string, readonly PerfilAdministrativo[
   '/missas': MANAGER_ROLES,
   '/configuracoes': ADMIN_ROLES,
   '/homologacao': MANAGER_ROLES,
-  '/missa-ultima-hora': MANAGER_ROLES,
   '/perfis': PROFILE_MANAGER_ROLES,
 };
 export function hasRole(
@@ -30,13 +29,11 @@ export function hasRole(
   return !!user && user.perfis.some((perfil) => roles.includes(perfil));
 }
 export function canAccessRoute(route: string, user: AuthUser | null): boolean {
-  const roles = /^\/missa-ultima-hora\/[1-9]\d*$/.test(route)
-    ? MANAGER_ROLES
-    : /^\/membros\/(?:novo|[1-9]\d*\/editar)$/.test(route)
-      ? MEMBER_EDITOR_ROLES
-      : /^\/membros\/[1-9]\d*$/.test(route)
-        ? ADMINISTRATIVE_ROLES
-        : (ROUTE_ROLES[route] ?? []);
+  const roles = /^\/membros\/(?:novo|[1-9]\d*\/editar)$/.test(route)
+    ? MEMBER_EDITOR_ROLES
+    : /^\/membros\/[1-9]\d*$/.test(route)
+      ? ADMINISTRATIVE_ROLES
+      : (ROUTE_ROLES[route] ?? []);
   return hasRole(user, roles);
 }
 export function safeReturnUrl(value: string | null, user: AuthUser | null): string {

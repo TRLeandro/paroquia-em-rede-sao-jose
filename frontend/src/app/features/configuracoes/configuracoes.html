@@ -10,6 +10,32 @@
     }
   </div>
 
+  <div class="panel" style="margin-bottom: 20px">
+    <div class="panel-hd">
+      <div>
+        <h2 class="h2">Calendário litúrgico</h2>
+        <div class="xs" style="margin-top: 2px">
+          Celebrações e cores de cada dia, usadas para preencher as missas.
+        </div>
+      </div>
+      <button class="btn btn-primary" (click)="abrirImportacao()">
+        <span class="ic i-upload"></span>Importar calendário
+      </button>
+    </div>
+    @for (a of anosLiturgicos(); track a.ano) {
+      <div class="lit-row">
+        <span class="lit-ano num">{{ a.ano }}</span>
+        <span class="lit-info"
+          ><b class="num">{{ a.dias }}</b> dias · <b class="num">{{ a.celebracoes }}</b> celebrações
+          · <b class="num">{{ a.dias_com_opcoes }}</b> dias com mais de uma opção</span
+        >
+        <span class="xs lit-data">Importado em {{ dataHora(a.importado_em) }}</span>
+      </div>
+    } @empty {
+      <div class="list-empty">Nenhum calendário importado.</div>
+    }
+  </div>
+
   <div class="panel">
     <div class="panel-hd">
       <div>
@@ -233,6 +259,97 @@
         <button class="btn btn-secondary" (click)="excluindo.set(null)">Cancelar</button>
         <button class="btn btn-danger" [disabled]="busy()" (click)="confirmarExclusao()">
           <span class="ic i-trash"></span>Excluir função
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (importarAberto()) {
+  <div class="scrim" (click)="importarAberto.set(false)">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="imp-t"
+      style="max-width: 520px"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="lit-hd">
+        <h2 class="h2" id="imp-t" style="font-size: 18px">Importar calendário litúrgico</h2>
+        <button class="icon-btn" aria-label="Fechar" (click)="importarAberto.set(false)">
+          <span class="ic lg i-x"></span>
+        </button>
+      </div>
+      <div style="padding: 0 24px 20px">
+        <label class="lit-file">
+          <input type="file" accept=".ics,text/calendar" (change)="escolherArquivo($event)" />
+          <span class="ic lg i-upload"></span>
+          <span>
+            <b>{{ arquivoNome() || 'Escolher arquivo .ics' }}</b>
+            <span class="xs">Calendário do ano inteiro (ex.: GCatholic, Brasil)</span>
+          </span>
+        </label>
+        @if (lendoArquivo()) {
+          <div class="list-empty" role="status">Lendo o arquivo…</div>
+        }
+        @if (erroArquivo()) {
+          <div class="note n-red" role="alert" style="margin-top: 12px">
+            <span class="ic i-alert"></span>
+            <div>{{ erroArquivo() }}</div>
+          </div>
+        }
+        @if (previaCal(); as p) {
+          @if (p.ignorados > 0) {
+            <div class="note n-red" role="alert">
+              {{ p.ignorados }} de {{ p.eventos }} eventos não foram reconhecidos e serão ignorados.
+              Confira o arquivo antes de confirmar a importação.
+            </div>
+          }
+          <div class="lit-prev">
+            <div class="lit-prev-ano num">{{ p.ano }}</div>
+            <div class="lit-prev-n">
+              <div>
+                <b class="num">{{ p.dias }}</b
+                ><span>dias</span>
+              </div>
+              <div>
+                <b class="num">{{ p.celebracoes }}</b
+                ><span>celebrações</span>
+              </div>
+              <div>
+                <b class="num">{{ p.dias_com_opcoes }}</b
+                ><span>dias com opções</span>
+              </div>
+            </div>
+            <div class="lit-cores">
+              @for (c of coresPrevia; track c.chave) {
+                <span class="lit-cor"
+                  ><span [class]="'lit-dot cor-' + c.chave.toLowerCase()"></span>{{ c.nome }}
+                  <b class="num">{{ p.cores[c.chave] }}</b></span
+                >
+              }
+            </div>
+          </div>
+          @if (p.ja_existe) {
+            <div class="note n-gold" style="margin-top: 12px">
+              <span class="ic i-alert"></span>
+              <div>
+                O calendário de {{ p.ano }} já foi importado. As celebrações serão substituídas,
+                exceto as que já estão em alguma missa ({{ p.mantidas }}). As missas não mudam.
+              </div>
+            </div>
+          }
+        }
+      </div>
+      <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
+        <button class="btn btn-secondary" (click)="importarAberto.set(false)">Cancelar</button>
+        <button
+          class="btn btn-primary"
+          [disabled]="!previaCal() || busy()"
+          (click)="confirmarImportacao()"
+        >
+          <span class="ic i-upload"></span>Importar
         </button>
       </div>
     </div>

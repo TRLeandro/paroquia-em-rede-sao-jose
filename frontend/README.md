@@ -14,8 +14,8 @@ npm ci
 npm start
 ```
 
-A referência visual está em `../docs/design/DESIGN.md` e
-`../docs/design/prototipo/index.html`. Checklist de mapeamento para Tailwind v4,
+A referência visual está em `../docs/design/DESIGN.md` (o protótipo publicado é o
+próprio frontend em modo de demonstração). Checklist de mapeamento para Tailwind v4,
 em `src/styles.css`:
 
 - [x] Cores com as mesmas chaves do design (`bg`, `surface`, `surface-2`, `line`,
@@ -32,16 +32,12 @@ em `src/styles.css`:
 - [x] Ícones de linha em máscaras SVG locais, foco visível e respeito a
       `prefers-reduced-motion`.
 
-Login, recuperação/definição de senha e gestão de perfis estão implementados. Membros,
-escalas e homologação continuam como telas provisórias. O tempo litúrgico ainda
-é estático. A identidade e o perfil da navbar vêm da sessão autenticada.
-No celular, a navegação é filtrada por permissão; os gestores acessam perfis
-por Configurações.
-
-O botão de recolher usa `BreakpointObserver` e só é renderizado a partir de
-768px, dentro do cabeçalho azul da sidebar, inclusive quando recolhida. O teste
-da sidebar verifica sua remoção no celular sem alterar o estado
-salvo no desktop; a suíte também cobre a restauração desse estado.
+Todas as telas do MVP estão implementadas e ligadas à API: painel, membros (com perfis
+de acesso em pop-up), homologação, missas (com missa de última hora em pop-up e o
+calendário litúrgico importado), escalas, configurações (só Admin) e as páginas públicas
+de disponibilidade (`/d/:token`), ciência (`/c/:token`) e termo LGPD (`/l/:token`).
+O que o perfil não pode usar não aparece no menu nem na tela. Sidebar fixa de 240px no
+desktop, com conta e notificações no rodapé; no celular, menu de três tracinhos.
 
 Para validar a entrega:
 
@@ -50,7 +46,7 @@ npm test -- --watch=false
 npm run build
 ```
 
-## Autenticação e perfis — S1-FE-02
+## Autenticação e perfis
 
 `npm start` usa a API real do Django para autenticação e gestão de perfis.
 Inicie o backend na porta 8000 com o banco configurado e as migrações aplicadas
@@ -66,11 +62,13 @@ Somente essa configuração carrega os adaptadores e dados fictícios de
 | Admin       | admin@paroquia.org | Senha-Forte-2026         |
 | Coordenador | coord@paroquia.org | Senha-Forte-2026         |
 
-Acesso administrativo: `/login`. Recuperação: `/recuperar-senha`. O link enviado
+Acesso administrativo: `/login` (com código de acesso por e-mail quando o backend usa
+segundo fator). Recuperação: `/recuperar-senha`. O link enviado
 por e-mail abre `/definir-senha?uid=...&token=...` para criar ou redefinir a senha,
 com confirmação, validação pela API e retorno ao login. O Pároco e o
-Administrador acessam `/perfis`, promovem pessoas ativas e retiram o perfil de
-coordenadores, conforme UC2.1/RN-13. O Administrador não aparece como promovível.
+Administrador usam o pop-up Perfis de acesso, em Membros (`/perfis` redireciona para
+`/membros?perfis=1`), promovem pessoas ativas e retiram o perfil de coordenadores.
+O Pároco e o Administrador não aparecem como promovíveis.
 Pessoas sem conta precisam de e-mail para receber o link de criação de senha.
 Uma pastoral pode ter vários coordenadores; outros perfis são preservados ao
 retirar a coordenação. Retirar o último Coordenador ativo da pastoral exige
@@ -86,7 +84,8 @@ e suportar fallback de rotas Angular para `index.html`.
 
 Sessões mock e HTTP usam chaves diferentes: `paroquia.auth.v1.mock` e
 `paroquia.auth.v1.http`. Persistem somente tokens e identidade mínima; senha
-não é salva. O logout é local e sincronizado entre abas. Preferências de layout
+não é salva. Ao sair, o refresh é cancelado no servidor (`/auth/logout/`) e a sessão
+local é limpa, de forma sincronizada entre abas. Preferências de layout
 são preservadas. Se o storage estiver indisponível, a sessão vive em memória.
 `localStorage` é acessível por JavaScript e não protege tokens contra XSS.
 O build de produção gera uma CSP estrita com `security.autoCsp`, sem liberar
@@ -115,7 +114,7 @@ O mock não emite nem aceita links de definição de senha; esse fluxo é valida
 na suíte HTTP e nos testes de backend.
 
 A API real restringe a gestão de perfis a Pároco ou Administrador e recusa
-promover um Administrador. Permanecem pendentes no servidor: motivo de
+promover o Pároco ou o Administrador. Permanecem pendentes no servidor: motivo de
 rebaixamento, notificações WhatsApp e suspensão de
 escalas sem Coordenador. O frontend não apresenta esses itens como concluídos;
 o [contrato de integração](../docs/contracts/frontend-auth.md) detalha os limites.
@@ -160,12 +159,8 @@ locais. O caminho não é usado na configuração padrão da CI.
 4. Como Pároco ou Administrador, promover Maria para Coroinhas informando seu e-mail:
    Mateus deve continuar coordenador. Retirar a coordenação de Maria deve manter
    sua Pessoa e remover a conta quando não houver outros perfis.
-5. Como Administrador, promover o Pároco com conta existente e depois retirar a
-   coordenação: seu perfil original deve continuar presente. Cancelar o diálogo
-   deve preservar os dados.
-   Retirar Mateus quando ele for o único Coordenador ativo deve exigir confirmação
-   adicional. Como Coordenador, `/perfis` deve retornar ao painel sem
-   oferecer atalhos ou ações de promoção/rebaixamento.
+5. Cancelar o diálogo de promoção deve preservar os dados. Retirar Mateus quando ele for o único Coordenador ativo deve exigir confirmação
+   adicional. Como Coordenador, o botão Perfis de acesso não aparece.
 6. Conferir login/recuperação/definição de senha em 360, 390, 480, 768 e 1440px;
    conferir perfis em desktop e celular, teclado e restauração de foco dos diálogos.
 7. Como Coordenador, conferir o nome da pastoral no topo após login e reload.

@@ -1,4 +1,4 @@
-import { MvpDialogComponent } from '../../shared/components/mvp-dialog/mvp-dialog';
+import { DialogoComponent } from '../../shared/components/dialogo/dialogo';
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,7 +13,7 @@ type EstadoDecisao = 'idle' | 'recusando' | 'aprovado' | 'recusado';
 @Component({
   selector: 'app-homologacao',
   standalone: true,
-  imports: [CommonModule, MvpDialogComponent, RouterLink],
+  imports: [CommonModule, DialogoComponent, RouterLink],
   templateUrl: './homologacao.html',
   styleUrl: './homologacao.css',
 })

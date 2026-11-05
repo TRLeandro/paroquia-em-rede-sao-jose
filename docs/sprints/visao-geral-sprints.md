@@ -1,5 +1,7 @@
 # Planejamento Geral de Sprints — Paróquia em Rede
 
+> **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-DESENVOLVIMENTO.md` e `frontend/NOTAS-DESENVOLVIMENTO.md`.
+
 **Projeto:** Paróquia em Rede — Sistema de Gestão de Pastorais  
 **Instituição:** UNITINS — Universidade Estadual do Tocantins  
 **Fase:** Fase 3 — Desenvolvimento do Protótipo Funcional MVP (28/09/2026 a 25/10/2026)  
