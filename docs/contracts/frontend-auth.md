@@ -28,7 +28,7 @@ são intercambiáveis.
 | POST `/api/auth/login/`                          | `{email,password}`                                            | `{access,refresh,user:AuthUser}` ou, com segundo fator, `{mfa_required:true,desafio,email}` (e-mail mascarado) |
 | POST `/api/auth/login/codigo/`                   | `{desafio,codigo}`                                            | `{access,refresh,user:AuthUser}`                                                      |
 | POST `/api/auth/logout/`                         | `{refresh}`                                                   | Cancela o refresh no servidor (lista de bloqueio do JWT)                              |
-| POST `/api/auth/aceitar-lgpd/`                   | Bearer access                                                 | `{aceito_em,termo_url}`: aceite do termo pelo Pároco ou Coordenador no primeiro acesso |
+| POST `/api/auth/aceitar-lgpd/`                   | Bearer access e `{aceito: true}`                               | `{aceito_em,termo_url}`: aceite do termo pelo Pároco ou Coordenador no primeiro acesso |
 | GET `/api/auth/me/`                              | Bearer access de usuário autenticado                          | `AuthUser`, com os perfis atuais do banco                                             |
 | POST `/api/auth/refresh/`                        | `{refresh}`                                                   | `{access}` (o frontend também aceita `refresh` rotacionado)                           |
 | POST `/api/auth/recuperar-senha/`                | `{email}`                                                     | `{detail}`, genérico para conta conhecida ou desconhecida                             |
@@ -140,3 +140,17 @@ não comprovam integração completa com a API real. Os testes de backend em
 perfis atualizados e rejeição de contas desativadas/removidas, além dos links de
 senha. Os testes preservam a distinção entre identidades Pessoa/Usuario.
 As regras de negócio adicionais listadas acima permanecem fora desse contrato.
+
+## Pastorais pela API
+
+A interface consulta o catálogo; não há tela de cadastro de pastorais.
+
+| Método e rota | Quem | Entrada e resultado |
+| --- | --- | --- |
+| `GET /api/pastorais/` | Todos os perfis de login | Pároco/Admin consultam todas; Coordenador consulta só a própria |
+| `POST /api/pastorais/` | Pároco/Admin | `{nome}`; retorna a pastoral criada com HTTP 201 |
+| `GET /api/pastorais/{id}/` | Pároco/Admin ou Coordenador da própria | Retorna o detalhe |
+| `PUT/PATCH /api/pastorais/{id}/` | Mesmo escopo do detalhe | Atualiza `{nome}` |
+| `DELETE /api/pastorais/{id}/` | Mesmo escopo do detalhe | HTTP 204; com membros, coordenadores ou vagas protegidos, 409 `pastoral_vinculada` |
+
+Os IDs de pastoral são independentes dos IDs de Pessoa e Usuario.

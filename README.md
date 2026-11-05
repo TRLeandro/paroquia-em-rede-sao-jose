@@ -4,6 +4,12 @@
 
 Atualmente em fase piloto, o projeto atende inicialmente as pastorais dos **Coroinhas** e **Acólitos**.
 
+## Documentação
+
+Consulte o [índice da documentação](docs/README.md) para localizar as regras vigentes,
+contratos da API, casos de uso, diagrama de classes e instruções para agentes.
+O planejamento histórico está identificado separadamente nesse índice.
+
 ## O Problema
 Atualmente, a elaboração da escala mensal consome cerca de 24 horas de esforço voluntário por mês, dependendo fortemente de processos manuais (Google Forms para coleta, montagem manual e PDF via WhatsApp). Esse processo é suscetível a erros, sobreposição de horários e dificulta o acompanhamento da assiduidade e reposição de faltas.
 

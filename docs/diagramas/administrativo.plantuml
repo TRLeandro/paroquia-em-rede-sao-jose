@@ -1,161 +1,161 @@
 @startuml administrativo
+' Modelo de dados implementado, conferido em backend/administrativo/models.py
+' e nas migrations até 0016_integridade_calendario_liturgico.
+' Diagrama único do domínio e do modelo implementado; nomes de campos seguem o código.
+' Regras de domínio: docs/REGRAS_NEGOCIO.md.
 
-abstract class DefaultEntity <<MappedSuperclass>> {
-    - id: Long
-    - dataCadastro: LocalDateTime
-    - dataAtualizacao: LocalDateTime
-    - version: Long
+hide empty methods
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+' ---------- Bases abstratas (sem tabela própria) ----------
+
+abstract class DefaultEntity {
+    id: BigAutoField <<PK>>
+    data_cadastro: DateTime <<auto>>
+    data_atualizacao: DateTime <<auto>>
+    version: BigInteger = 0
 }
 
-note bottom of DefaultEntity
-  DefaultEntity será herdada pelas entidades.
+note top of DefaultEntity
+  Herdada por todas as entidades.
+  version faz o bloqueio otimista: gravar sobre
+  uma versão já alterada levanta ConflitoDeVersao.
 end note
 
-class Pessoa {
-    - nomeCompleto: String
-    - telefone: String
-    - dataNascimento: LocalDate
-    - ativo: boolean
-    - dataConsentimentoLgpd: LocalDateTime
-    - anonimizarEm: LocalDateTime
-    - anonimizado: Boolean
+abstract class CelebracaoBase {
+    nome: Char(150) = "Missa"
+    cor_liturgica: CorLiturgica = VERDE
+    tipo_missa: TipoMissa = COMUM
 }
 
-class Usuario {
-    - email: String
-    - senhaHash: String
-    - perfis: Set<Perfil>
+' ---------- Pessoas e acesso ----------
+
+class Pessoa {
+    nome_completo: Char(150)
+    telefone: Char(20) [blank]
+    data_nascimento: Date
+    ativo: Boolean = true
+    data_consentimento_lgpd: DateTime [0..1]
+    anonimizar_em: DateTime [0..1]
+    anonimizado: Boolean = false
 }
 
 class Membro {
-    - statusAprovacao: StatusAprovacao
+    status_aprovacao: StatusAprovacao = PENDENTE
 }
 
 class Responsavel {
 }
 
+class Usuario {
+    email: Email <<unique>>
+    perfis: Array<Perfil>
+    password: Char <<AbstractBaseUser>>
+    last_login: DateTime [0..1] <<AbstractBaseUser>>
+    is_superuser: Boolean <<PermissionsMixin>>
+}
+
+note right of Usuario
+  Tabela de login (AUTH_USER_MODEL).
+  Constraints:
+  - usuario_perfis_validos
+  - usuario_tem_ao_menos_um_perfil
+  - usuario_pastoral_somente_coordenador:
+    pastoral preenchida se, e somente se,
+    perfis contém COORDENADOR
+end note
+
+' ---------- Pastorais ----------
+
 class Pastoral {
-    - nome: String
-}
-
-note right of Pessoa
-  Termo LGPD: um único PDF publicado com o frontend
-  (/termos/termo-lgpd-v2.pdf), sem entidade própria.
-  dataConsentimentoLgpd registra o aceite (o
-  Administrador é isento). anonimizarEm agenda a
-  anonimização após o desligamento (90 dias).
-end note
-
-class EscalaMes {
-    - mes: int
-    - ano: int
-    - statusCalendario: StatusCalendario
-    - statusEscala: StatusEscala
-    - inicioColeta: LocalDateTime
-    - fimColeta: LocalDateTime
-}
-
-class Missa {
-    - nome: String
-    - corLiturgica: CorLiturgica
-    - data: LocalDateTime
-    - tipoMissa: TipoMissa
-}
-
-class CelebracaoLiturgica {
-    - data: LocalDate
-    - nome: String
-    - corLiturgica: CorLiturgica
-    - grau: GrauLiturgico
-    - tipoMissa: TipoMissa
-    - padrao: boolean
-}
-
-note bottom of CelebracaoLiturgica
-  Importada pelo Administrador do .ics do ano
-  (GCatholic). Um dia pode ter várias; "padrao"
-  marca a que preenche as missas geradas
-  (S > F > domingo > M > dia comum > m).
-  Gaudete e Laetare ficam ROSA.
-  Com celebração escolhida, nome e cor da Missa
-  vêm dela; sem celebração, a missa é personalizada.
-  Reimportar o ano mantém as que estão em missas.
-end note
-
-class HorarioSemanal {
-    - diaSemana: DayOfWeek
-    - hora: LocalTime
-    - nome: String
-    - corLiturgica: CorLiturgica
-    - tipoMissa: TipoMissa
-}
-
-note bottom of HorarioSemanal
-  Grade fixa da paróquia. "Gerar missas do mês"
-  cria uma Missa por ocorrência no mês, copiando
-  nome, cor, tipo e as vagas por pastoral. Se o dia
-  tiver CelebracaoLiturgica padrão, nome e cor vêm
-  dela (e o tipo vira SOLENE em solenidade).
-end note
-
-class VagasPastoral {
-    - vagas: int
-}
-
-note bottom of VagasPastoral
-  Vagas da pastoral naquela missa ou horário.
-  Ao criar, vem preenchido com
-  ConfiguracaoTipoMissa.quantidadeMembrosSugerida.
-end note
-
-class Disponibilidade {
-    - dataResposta: LocalDateTime
-}
-
-class Escalacao {
-    - dataEscalacao: LocalDateTime
-    - lembreteEnviadoEm: LocalDateTime
-    - convocacaoDireta: Boolean
+    nome: Char(100) <<unique>>
 }
 
 class FuncaoPastoral {
-    - nome: String
+    nome: Char(60)
+    --
+    unique (pastoral, nome)
 }
-
-note bottom of FuncaoPastoral
-  Função do servidor na missa (ex.: Turíbulo),
-  cadastrada pelo Administrador por pastoral.
-  Excluir a função só limpa Escalacao.funcao.
-end note
-
-class ModeloMensagem {
-    - chave: String
-    - texto: String
-}
-
-note bottom of ModeloMensagem
-  Texto de mensagem de WhatsApp alterado pelo
-  Administrador. Sem registro, vale o texto padrão.
-end note
 
 class ConfiguracaoTipoMissa {
-    - tipoMissa: TipoMissa
-    - quantidadeMembrosSugerida: int
+    tipo_missa: TipoMissa
+    quantidade_membros_sugerida: PositiveInteger
+    --
+    unique (pastoral, tipo_missa)
 }
 
-enum StatusEscala {
-    RASCUNHO
-    EM_COLETA
-    EM_MONTAGEM
-    AGUARDANDO_PAROCO
-    PUBLICADA
+' ---------- Ciclo mensal ----------
+
+class EscalaMes {
+    ano: PositiveSmallInteger
+    mes: PositiveSmallInteger
+    status_calendario: StatusCalendario = EM_ELABORACAO
+    status_escala: StatusEscala = RASCUNHO
+    inicio_coleta: DateTime [0..1]
+    fim_coleta: DateTime [0..1]
+    --
+    unique (ano, mes)
+    check 1 <= mes <= 12
 }
 
-enum TipoMissa {
-    DOMINICAL
-    COMUM
-    SOLENE
+class CelebracaoLiturgica {
+    data: Date <<index>>
+    nome: Char(200)
+    cor_liturgica: CorLiturgica
+    grau: GrauLiturgico = DIA_COMUM [blank]
+    tipo_missa: TipoMissa = COMUM
+    padrao: Boolean = false
+    --
+    unique (data, nome)
 }
+
+class Missa {
+    nome: Char(200) = "Missa"
+    data: DateTime
+}
+
+class HorarioSemanal {
+    dia_semana: PositiveSmallInteger
+    hora: Time
+    --
+    check dia_semana <= 6
+}
+
+class VagasPastoral {
+    vagas: PositiveInteger
+    --
+    unique (missa, pastoral)
+    unique (horario, pastoral)
+}
+
+note bottom of VagasPastoral
+  vagas_um_destino: preenche missa ou
+  horario, nunca os dois nem nenhum.
+end note
+
+class Disponibilidade {
+    data_resposta: DateTime = now
+    --
+    unique (membro, missa)
+}
+
+class Escalacao {
+    data_escalacao: DateTime <<auto>>
+    lembrete_enviado_em: DateTime [0..1]
+    convocacao_direta: Boolean = false
+    --
+    unique (membro, missa)
+}
+
+' ---------- Mensagens ----------
+
+class ModeloMensagem {
+    chave: Char(40) <<unique>>
+    texto: Text
+}
+
+' ---------- Enumerações ----------
 
 enum Perfil {
     ADMINISTRADOR
@@ -169,12 +169,31 @@ enum StatusAprovacao {
     RECUSADO
 }
 
+enum StatusCalendario {
+    EM_ELABORACAO
+    HOMOLOGADO
+}
+
+enum StatusEscala {
+    RASCUNHO
+    EM_COLETA
+    EM_MONTAGEM
+    AGUARDANDO_PAROCO
+    PUBLICADA
+}
+
 enum GrauLiturgico {
-    SOLENIDADE
-    FESTA
-    MEMORIA
-    MEMORIA_FACULTATIVA
-    DIA_COMUM
+    SOLENIDADE = "S"
+    FESTA = "F"
+    MEMORIA = "M"
+    MEMORIA_FACULTATIVA = "m"
+    DIA_COMUM = ""
+}
+
+enum TipoMissa {
+    DOMINICAL
+    COMUM
+    SOLENE
 }
 
 enum CorLiturgica {
@@ -185,80 +204,49 @@ enum CorLiturgica {
     ROSA
 }
 
-enum StatusCalendario {
-    EM_ELABORACAO
-    HOMOLOGADO
-}
+' ---------- Herança ----------
 
-' =========================
-' HERANÇA
-' =========================
+DefaultEntity <|-- Pessoa
+DefaultEntity <|-- Usuario
+DefaultEntity <|-- Pastoral
+DefaultEntity <|-- FuncaoPastoral
+DefaultEntity <|-- ConfiguracaoTipoMissa
+DefaultEntity <|-- CelebracaoLiturgica
+DefaultEntity <|-- EscalaMes
+DefaultEntity <|-- CelebracaoBase
+DefaultEntity <|-- VagasPastoral
+DefaultEntity <|-- Disponibilidade
+DefaultEntity <|-- Escalacao
+DefaultEntity <|-- ModeloMensagem
 
+CelebracaoBase <|-- Missa
+CelebracaoBase <|-- HorarioSemanal
+
+' Herança multi-tabela: cada subclasse tem tabela própria ligada a Pessoa.
 Pessoa <|-- Membro
 Pessoa <|-- Responsavel
 
-' =========================
-' USUARIO
-' =========================
+' ---------- Relacionamentos (rótulo: campo, on_delete) ----------
 
-Pessoa "1" -- "0..1" Usuario : possui
-Usuario "0..*" -- "0..1" Pastoral : coordena
+Pessoa "1" -- "0..1" Usuario : pessoa, CASCADE
+Pastoral "0..1" -- "*" Usuario : pastoral, PROTECT
+Pastoral "1" -- "*" Membro : pastoral, PROTECT
+Responsavel "0..1" -- "*" Membro : responsavel, PROTECT
 
-' =========================
-' PASTORAL
-' =========================
+Pastoral "1" -- "*" FuncaoPastoral : pastoral, CASCADE
+Pastoral "1" -- "*" ConfiguracaoTipoMissa : pastoral, CASCADE
+Pastoral "1" -- "*" VagasPastoral : pastoral, PROTECT
 
-Pastoral "1" <-- "*" Membro
-Pastoral "1" -- "0..*" ConfiguracaoTipoMissa
-Missa "0..*" -- "0..*" Pastoral : participa
-(Missa, Pastoral) .. VagasPastoral
+EscalaMes "1" -- "*" Missa : escala_mes, CASCADE
+CelebracaoLiturgica "0..1" -- "*" Missa : celebracao, SET_NULL
+Missa "0..1" -- "*" VagasPastoral : missa, CASCADE
+HorarioSemanal "0..1" -- "*" VagasPastoral : horario, CASCADE
 
-' =========================
-' HORÁRIOS SEMANAIS
-' =========================
+Membro "1" -- "*" Disponibilidade : membro, CASCADE
+Missa "1" -- "*" Disponibilidade : missa, CASCADE
 
-HorarioSemanal "0..*" -- "0..*" Pastoral : participa
-(HorarioSemanal, Pastoral) .. VagasPastoral
-
-' =========================
-' RESPONSÁVEL
-' =========================
-
-Responsavel "0..1" <-- "0..*" Membro
-
-' =========================
-' ESCALA
-' =========================
-
-EscalaMes "1" -- "0..*" Missa
-
-' =========================
-' CALENDÁRIO LITÚRGICO
-' =========================
-
-Missa "0..*" --> "0..1" CelebracaoLiturgica : celebra
-
-' =========================
-' DISPONIBILIDADE
-' =========================
-
-Membro "1" <-- "*" Disponibilidade
-Missa "1" <-- "*" Disponibilidade
-
-note right of Disponibilidade
-  Missa de última hora: não há coleta. O membro é
-  convocado direto (Escalacao) e a confirmação de
-  ciência é registrada como Disponibilidade nessa
-  missa (dataResposta = momento da confirmação).
-end note
-
-' =========================
-' ESCALAÇÃO
-' =========================
-
-Membro "1" <-- "*" Escalacao
-Missa "1" <-- "*" Escalacao
-Pastoral "1" -- "0..*" FuncaoPastoral
-Escalacao "0..*" --> "0..1" FuncaoPastoral : funcao
+Membro "1" -- "*" Escalacao : membro, CASCADE
+Missa "1" -- "*" Escalacao : missa, CASCADE
+FuncaoPastoral "0..1" -- "*" Escalacao : funcao, SET_NULL
 
 @enduml

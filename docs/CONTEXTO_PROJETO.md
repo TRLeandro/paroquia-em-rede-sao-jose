@@ -2,9 +2,10 @@
 
 Retrato atual do Paróquia em Rede: visão, stack, decisões de arquitetura, o que está
 pronto e o que falta. Regras de domínio ficam em [REGRAS_NEGOCIO.md](REGRAS_NEGOCIO.md),
-e o modelo de dados, em [modelo.plantuml](modelo.plantuml).
+e o modelo de dados, no [diagrama de classes](diagramas/administrativo.plantuml).
+O [índice da documentação](README.md) explica o papel de cada fonte.
 
-**Última revisão:** 04/11/2026, sobre o commit `e88f017` da `develop`.
+**Última revisão:** 05/11/2026, sobre o commit `d06b996` da `develop`, incorporado nesta branch.
 
 Este documento descreve o que existe no código. Em caso de conflito, confira o código
 e os testes, registre a divergência e atualize este arquivo. O levantamento original
@@ -75,8 +76,8 @@ desenvolvido por uma equipe de cinco pessoas em dois squads, backend e frontend.
 | Herança multitabela em `Pessoa` | `Membro` e `Responsavel` compartilham dados pessoais e a anonimização | `models.py` |
 | Sem perfil `MEMBRO` | Membros agem só por links assinados | `services/magic_link.py` |
 | Tokens por `django.core.signing`, sem tabela | Cada finalidade tem salt próprio; a assinatura é a credencial, e o conteúdo não é segredo | `services/magic_link.py` |
-| `EscalaMes` único por ano e mês | O status é do mês inteiro: o envio de um Coordenador encerra a montagem para todas as pastorais | `backend/NOTAS-MVP.md` |
-| Bloqueio de linha em `EscalaMes` | Serializa calendário, montagem e publicação | `mvp_views.py` |
+| `EscalaMes` único por ano e mês | O status é do mês inteiro: o envio de um Coordenador encerra a montagem para todas as pastorais | `backend/NOTAS-DESENVOLVIMENTO.md` |
+| Bloqueio de linha em `EscalaMes` | Serializa calendário, montagem e publicação | `calendario_views.py` |
 | Bloqueio otimista por `version` | Cada gravação confere a versão lida; a colisão vira 409 `conflito_versao` | `DefaultEntity._do_update` |
 | Envios após o commit | Operação revertida não gera mensagem | `transaction.on_commit` |
 | Cliente de WhatsApp atrás de uma interface | `console` em desenvolvimento e `evolution` em produção; testes usam um falso | `services/whatsapp.py` |
@@ -107,64 +108,55 @@ só as etiquetas de `backend/tests/issues-entregues.txt` bloqueiam o merge.
 | --- | --- | --- |
 | Autenticação | Login, segundo fator, refresh, logout, recuperação e definição de senha | RF 2, RNF 1.3 |
 | Perfis | Promoção e rebaixamento de Coordenador | RF 2 |
-| Pastorais e funções | Catálogo de pastorais e funções por pastoral | Posterior ao PRD |
+| Pastorais e funções | Catálogo de pastorais e funções por pastoral | RF 9 para funções; API de pastorais |
 | Membros | Cadastro, edição, homologação, desativação, reativação, listagem e aviso | RF 1 |
 | LGPD | Aceite por link e no primeiro acesso, reenvio, revogação e anonimização | RF 1 |
 | Calendário | Mês, grade semanal, geração de missas, missas manuais e homologação | RF 3, RF 4 |
+| Calendário litúrgico | Importação anual `.ics` pelo Administrador, prévia, reimportação e seleção de celebrações nas missas | RF 9, UC 9.3 |
 | Coleta | Abertura, link público, edição até o prazo e encerramento automático | RF 6 |
 | Escala | Prévia por rodízio, algoritmo FIFO, ajuste manual, funções, envio ao Pároco e publicação | RF 5, RF 6 |
 | Exclusões do mês | `excluir-escala` e `excluir-missas` | RF 5 |
 | Última hora | Missa, convocação direta e ciência por link | RF 4, RF 7 |
 | Notificações | Coleta, convocação, PDF da escala, lembrete da véspera e LGPD | RF 7 |
-| Painel e PDF | Indicadores operacionais e PDF geral, por pastoral e individual | Parte do RF 8 |
-| Configurações | Tela do Administrador para funções e mensagens | Posterior ao PRD |
-| WhatsApp | Vigia de conexão, aviso por e-mail e reconexão por QR Code | Posterior ao PRD |
+| Painel e PDF | Indicadores operacionais e PDF geral, por pastoral e individual | RF 8 e UC 5.5 |
+| Configurações | Tela do Administrador para calendário litúrgico, funções e mensagens | RF 9 |
+| WhatsApp | Vigia de conexão, aviso por e-mail e reconexão por QR Code | RF 9, UC 9.4 |
 | Deploy | Compose de produção, Caddy e workflow de deploy | RNF |
 
 ### Evidência de validação
 
-Os números abaixo foram registrados nas notas de cada área e são anteriores às últimas
-entregas. **Nenhuma suíte foi executada para produzir este documento.**
+Os números abaixo são resultados registrados nas notas de cada área; não foram
+reexecutados nesta revisão. **Nenhuma suíte foi executada para produzir este documento.**
 
 | Suíte | Último resultado registrado | Fonte |
 | --- | --- | --- |
-| Backend | 281 testes e 29 subtestes aprovados | `backend/NOTAS-MVP.md` |
-| Frontend unitário | 241 testes aprovados | `frontend/NOTAS-MVP.md` |
-| E2E real | 14 cenários e 75 baselines | `frontend/NOTAS-MVP.md` |
-| E2E mock e HTTP | 60 e 27 cenários | `frontend/NOTAS-MVP.md` |
-
-Uma contagem estática encontrou cerca de 350 funções `test_` no backend, o que mostra
-que a suíte cresceu desde esse registro.
+| Backend | 364 testes aprovados (registro de 04/11/2026) | `backend/NOTAS-DESENVOLVIMENTO.md` |
+| Frontend unitário | 241 testes aprovados | `frontend/NOTAS-DESENVOLVIMENTO.md` |
+| E2E real | 14 cenários e 75 baselines | `frontend/NOTAS-DESENVOLVIMENTO.md` |
+| E2E mock e HTTP | 60 e 27 cenários | `frontend/NOTAS-DESENVOLVIMENTO.md` |
 
 Não há evidência no repositório de entrega real pelo WhatsApp, de carga de produção ou
 da validação piloto com usuários. Ter deploy configurado não comprova o sistema em uso.
 
-### Alterações locais em andamento
-
-Na data desta revisão, a árvore de trabalho tinha mudanças ainda não commitadas nos
-`AGENTS.md`, em `SECURITY.md`, em três arquivos de teste e em
-`backend/tests/issues-entregues.txt`, que passa a exigir as etiquetas `s4-be-04` e `api`.
-
 ## 6. Pendências
 
-O GitHub não tinha issues abertas em 04/11/2026, portanto os itens abaixo não estão
-acompanhados por issue.
+O levantamento de 04/11/2026 não encontrou issues abertas. O estado atual do GitHub
+não foi reconferido nesta revisão local; os itens abaixo são pendências documentadas.
 
 ### Decisões do mantenedor
 
-As divergências entre regra e código estão em
-[REGRAS_NEGOCIO.md, seção 12](REGRAS_NEGOCIO.md#12-divergências-entre-regra-e-código).
-As principais são quem grava pastorais, o arquivamento de funções e a proteção contra
-edição com formulário desatualizado.
+Os limites atuais de proteção contra formulário desatualizado, aceite administrativo
+e entrega de mensagens estão em [REGRAS_NEGOCIO.md, seção 12](REGRAS_NEGOCIO.md#12-limites-atuais).
+Qualquer evolução desses controles exige uma tarefa própria; esta revisão só corrige documentação.
 
 ### Funcionalidades fora do MVP
 
 | Item | Situação |
 | --- | --- |
-| Relatórios e assiduidade (RF 8) | Não implementados; o painel entrega só indicadores operacionais |
+| Relatórios e assiduidade (RF 8 do planejamento original) | Não implementados; o painel entrega só indicadores operacionais |
 | Tela pública "Minhas escalas" | Não implementada |
 | `TermoLgpd` versionado e reaceite | Não implementados; issues #44 e #45 fechadas como "não planejadas" |
-| Contexto litúrgico por API externa | Não implementado; issues #51 e #52 fechadas como "não planejadas" |
+| Contexto litúrgico por API externa | Sem consulta automática a API externa; o contexto litúrgico é importado por `.ics`. Issues #51 e #52 fechadas como "não planejadas" |
 | Rota para `ConfiguracaoTipoMissa` | Não existe; a configuração é feita fora da API |
 | Tela para gravar pastorais | Não existe; o frontend só lê o catálogo, gravado pela API, pelo Django Admin ou por `criar_pastorais` |
 
@@ -172,12 +164,12 @@ edição com formulário desatualizado.
 
 | Item | Detalhe |
 | --- | --- |
-| Fidelidade visual | A comparação com o protótipo usando a mesma massa de dados segue pendente, veja `frontend/e2e/visual/README.md` |
+| Fidelidade visual | Alcance e pendências da comparação com o protótipo em `frontend/e2e/visual/README.md` |
 | Garantia de entrega | Não há outbox nem reenvio automático; só o lembrete tenta de novo depois de falha |
 | Validação piloto | Sem registro de homologação com usuários reais |
 | Regressão completa | Registrar novos resultados das suítes após as últimas entregas |
-| Documentação antiga | README, `backend/NOTAS-MVP.md` e `backend/tests/README.md` têm trechos desatualizados |
-| Diagrama antigo | `docs/diagramas/administrativo.plantuml` não acompanha o modelo atual; `backend/AGENTS.md` e `models.py` ainda apontam para ele |
+| Planejamento histórico | Sprints, histórias e levantamento preservam requisitos originais; não são evidência de entrega |
+| Diagrama de classes | `docs/diagramas/administrativo.plantuml` concentra o modelo implementado, com campos, relações e restrições |
 | Checklist de produção | `deploy/README.md` cita `CHECKLIST-PRODUCAO.md`, que é ignorado pelo Git e não acompanha o repositório |
 
 ## 7. Como manter este documento

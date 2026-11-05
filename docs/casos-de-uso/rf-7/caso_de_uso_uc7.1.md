@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
 
 ### [UC7.1] - [Enviar Notificações]
 
@@ -23,7 +23,7 @@
 | :---: | :--- | :--- |
 | **1** | (sistema) | Ao abrir a coleta, envia o link de disponibilidade. |
 | **2** | (sistema) | Ao publicar, envia a cada escalado o PDF individual. |
-| **3** | (sistema) | A cada 10 minutos, envia o lembrete da véspera (missas publicadas entre 24 e 25 horas à frente), uma única vez por escalação. |
+| **3** | (sistema) | A cada 10 minutos, envia o lembrete da véspera (missas futuras nas próximas 24 horas, de meses publicados ou com convocação direta), uma única vez por escalação. |
 | **4** | (sistema) | Na missa de última hora, envia o link de ciência; após a aprovação do cadastro, o link do termo LGPD. |
 
 ---
@@ -49,8 +49,8 @@
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
 | **RN-15** | Regra de Negócio | Para menores de 18 anos, tudo vai ao telefone do responsável legal. |
-| **RN-09** | Regra de Negócio | Membros inativos não recebem notificações. |
-| **RNF-2.1** | Requisito Não Funcional | Envios assíncronos (Celery/Redis), disparados após a gravação. |
+| **RN-09** | Regra de Negócio | Envios automáticos de coleta, convocação, PDF e lembrete exigem membro ativo, aprovado e com aceite. O link LGPD antecede o aceite; o aviso individual tem regras próprias (UC 1.6). |
+| **RNF-2.1** | Requisito Não Funcional | Envios automáticos assíncronos (Celery/Redis); quando ligados a uma gravação, são disparados após seu commit. |
 
 ---
 

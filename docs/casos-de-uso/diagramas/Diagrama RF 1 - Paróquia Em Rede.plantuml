@@ -32,6 +32,11 @@ Membro --> UC1_7
 Paroco --> UC1_7
 Coord --> UC1_7
 Admin --> UC1_8
-UC1_2 ..> UC1_7 : <<include>>\n(link após aprovar)
-Admin -|> Paroco : pode tudo
+UC1_2 ..> UC1_7 : envia link; aceite posterior
+Admin --> UC1_1
+Admin --> UC1_2
+Admin --> UC1_3
+Admin --> UC1_4
+Admin --> UC1_5
+Admin --> UC1_6
 @enduml

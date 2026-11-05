@@ -53,7 +53,7 @@ uma `CelebracaoLiturgica` `{id, data, nome, cor_liturgica, grau, tipo_missa, pad
 - **Grau:** `S` solenidade, `F` festa, `M` memória, `m` memória facultativa, vazio dia comum.
 - **Tipo sugerido:** `SOLENE` em solenidade, `DOMINICAL` em domingo, `COMUM` nos demais.
 - **Padrão do dia:** um dia pode ter várias celebrações. A padrão segue
-  S > F > domingo > M > dia comum > m (memória facultativa nunca é padrão).
+  S > F > domingo > M > dia comum > m (memória facultativa tem a menor prioridade).
 
 | Método e rota | Quem | Regra |
 | --- | --- | --- |
@@ -78,7 +78,9 @@ Registros históricos ausentes do arquivo permanecem vinculados às missas, mas 
   Com celebração escolhida, o servidor grava o nome e a cor dela, ignorando os valores enviados,
   inclusive em PATCH que omita `celebracao_id` e preserve o vínculo existente.
 - `celebracao_id: null` é a missa **personalizada**: nome e cor livres.
-- Se a missa mudar de dia, a celebração antiga é desvinculada.
+- Se a missa mudar de dia ou de tipo e o vínculo antigo ficar incompatível com o dia
+  litúrgico, PATCH sem nova seleção limpa esse vínculo. Uma seleção explícita
+  incompatível retorna 400.
 
 Na interface: Configurações mostra os anos importados e o pop-up "Importar calendário"
 com a prévia; a grade de Missas mostra a celebração padrão de cada dia (com "+N" quando

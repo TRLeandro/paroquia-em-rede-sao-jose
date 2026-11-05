@@ -2,14 +2,15 @@
 
 O que o sistema deve fazer: entidades, fluxos, validações e regras de domínio. A visão
 geral e o progresso estão em [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md), e os atributos
-de cada entidade, em [modelo.plantuml](modelo.plantuml).
+de cada entidade, no [diagrama de classes](diagramas/administrativo.plantuml).
 
-**Última revisão:** 04/11/2026, sobre o commit `e88f017` da `develop`.
+**Última revisão:** 05/11/2026, sobre o commit `d06b996` da `develop`, incorporado nesta branch.
 
-As regras vêm da seção 3 do [`AGENTS.md`](../AGENTS.md), de
-[`backend/NOTAS-MVP.md`](../backend/NOTAS-MVP.md) e do comportamento conferido no código.
-Quando esses pontos discordam, a divergência fica na [seção 12](#12-divergências-entre-regra-e-código)
-até o mantenedor decidir. Um comportamento existente não é prova de que está correto.
+Este é o índice consolidado das regras vigentes, conferidas nas views, serializers,
+serviços e testes. Os contratos detalham HTTP e os casos de uso detalham as ações
+na interface; os documentos históricos não substituem essas referências.
+Limites atuais estão na [seção 12](#12-limites-atuais). Uma inconsistência nova exige
+análise e decisão do mantenedor; não autoriza alterar o código automaticamente.
 
 Mudar uma regra exige aprovação do mantenedor e atualização coordenada de API,
 consumidor, contrato, testes e deste documento.
@@ -27,6 +28,7 @@ consumidor, contrato, testes e deste documento.
 | `EscalaMes` | Ciclo de um mês | Único por ano e mês; compartilhado pelas pastorais |
 | `HorarioSemanal` | Grade fixa da paróquia | Origem da geração de missas; domingo é 0 |
 | `Missa` | Celebração de um mês | Sempre dentro do mês do seu `EscalaMes` |
+| `CelebracaoLiturgica` | Celebração importada do calendário anual | Única por data e nome; pode ser vinculada a missas |
 | `VagasPastoral` | Vagas de uma pastoral | Liga-se a uma missa ou a um horário, nunca aos dois |
 | `ConfiguracaoTipoMissa` | Vagas sugeridas por pastoral e tipo | Preenche as vagas quando elas são omitidas |
 | `Disponibilidade` | Resposta do membro para uma missa | Na última hora, registra a ciência |
@@ -44,12 +46,15 @@ perfis de login são `PAROCO`, `ADMINISTRADOR` e `COORDENADOR`, combináveis. N�
 perfil `MEMBRO`: membros agem só por links assinados.
 
 Toda autorização acontece na API, por ação e por objeto. O Coordenador fica restrito à
-própria pastoral, e um filtro explícito de outra pastoral retorna 403.
+própria pastoral nas operações de membros e ciclo mensal; um filtro explícito de
+outra pastoral nesses fluxos retorna 403. A consulta ao catálogo de funções é global.
 
 | Ação | Administrador | Pároco | Coordenador |
 | --- | :---: | :---: | :---: |
 | Consultar painel, escala e PDF | Sim | Sim | Própria pastoral |
 | Listar e consultar membros | Sim | Sim | Própria pastoral |
+| Criar pastoral pela API | Sim | Sim | Não |
+| Editar ou excluir pastoral pela API | Sim | Sim | Própria pastoral |
 | Cadastrar e editar membro | Sim | Sim | Própria pastoral |
 | Enviar aviso e reenviar link LGPD | Sim | Sim | Própria pastoral |
 | Homologar cadastro | Sim | Sim | Não |
@@ -58,17 +63,21 @@ própria pastoral, e um filtro explícito de outra pastoral retorna 403.
 | Alterar perfis | Sim | Sim | Não |
 | Criar e homologar calendário, gerir missas e horários | Sim | Sim | Não |
 | Abrir coleta | Sim | Sim | Não |
+| Consultar celebrações litúrgicas | Sim | Sim | Não |
+| Importar calendário litúrgico e consultar anos importados | Sim | Não | Não |
 | Gerar prévia, aplicar algoritmo e ajustar escalados | Sim | Sim | Própria pastoral |
 | Enviar ao Pároco | Sim | Sim | Própria pastoral |
 | Publicar | Sim | Sim | Não |
 | Excluir escala ou missas do mês | Sim | Sim | Não |
 | Convocar última hora e ver ciências | Sim | Sim | Não |
-| Cadastrar funções | Sim | Não | Não |
+| Consultar catálogo de funções | Sim | Sim | Sim (catálogo global) |
+| Cadastrar, editar ou excluir funções | Sim | Não | Não |
 | Alterar mensagens | Sim | Não | Não |
 | Ver estado do WhatsApp | Sim | Sim | Não |
 | Reconectar WhatsApp | Sim | Não | Não |
 
-A gravação de pastorais tem uma divergência registrada em [D1](#12-divergências-entre-regra-e-código).
+A interface só consulta pastorais; a gravação é oferecida pela API. A exclusão de
+pastoral vinculada retorna 409 `pastoral_vinculada`.
 
 ### Alteração de perfil
 
@@ -109,7 +118,9 @@ A gravação de pastorais tem uma divergência registrada em [D1](#12-divergênc
 - Só cadastro `PENDENTE` é homologado, com `APROVAR` ou `RECUSAR`. `RECUSADO` não tem saída pela API.
 - Ao ser aprovado, o membro ativo sem aceite recebe o link LGPD.
 - Só membro aprovado e não anonimizado é desativado, em dois modos:
-  - `TEMPORARIO`, o padrão: sai das escalas, mantém os dados e pode ser reativado.
+  - `TEMPORARIO`, o padrão: fica inativo, mantém os dados e pode ser reativado.
+    As escalações existentes não são apagadas; ele deixa de ser apto para novas
+    escalações e envios automáticos.
   - `DESLIGAR`: desativa e agenda a anonimização. O prazo padrão é de 90 dias
     (`PRAZO_ANONIMIZACAO_SEGUNDOS`).
 - Reativar desfaz a desativação e cancela o desligamento agendado, salvo se o membro já
@@ -118,15 +129,17 @@ A gravação de pastorais tem uma divergência registrada em [D1](#12-divergênc
 ### Membro apto
 
 **Só membro ativo, aprovado e com aceite LGPD entra em coleta, escala e convocação.**
-A regra vale para a coleta, a prévia, a adição manual, a última hora, os links públicos
-e os envios automáticos.
+A regra vale para a coleta, a prévia, a adição manual, a última hora, os links de
+disponibilidade e ciência e os envios automáticos do ciclo. O link de aceite LGPD
+antecede o consentimento e tem as condições próprias da seção 4.
 
 ### Aviso individual
 
 - A mensagem é obrigatória e não fica registrada no sistema.
 - O envio acontece na própria requisição; falha do gateway retorna 502 `whatsapp_indisponivel`.
 - Sem telefone do destinatário, retorna erro de validação.
-- Este envio não exige membro apto. Veja [D7](#12-divergências-entre-regra-e-código).
+- Este envio não exige atividade, aprovação ou aceite LGPD; a exigência de membro apto
+  aplica-se aos fluxos de coleta, escala e convocação.
 
 ## 4. LGPD
 
@@ -173,7 +186,8 @@ EM_ELABORACAO ──homologar-calendario──▶ HOMOLOGADO
 - Homologar mês sem missas retorna 400 `sem_missas`. Repetir a homologação não muda nada.
 - Com o calendário homologado, criar ou editar missa e gerar missas retornam 409
   `calendario_homologado`.
-- Depois da homologação, só a convocação de última hora acrescenta missas.
+- Depois da homologação, só a convocação de última hora acrescenta missas. Excluir
+  uma missa continua permitido como cancelamento; `excluir-missas` reinicia o mês.
 
 ### Escala
 
@@ -198,7 +212,9 @@ status único por mês.
 ### Exclusões do mês
 
 - `excluir-escala` apaga as escalações comuns e preserva missas, disponibilidades e
-  convocações de última hora.
+  convocações de última hora. Só troca `AGUARDANDO_PAROCO` ou `PUBLICADA` por
+  `EM_MONTAGEM`; nos outros status, mantém o status atual. Publicar novamente depois
+  dessa exclusão envia novos PDFs.
 - `excluir-missas` apaga missas, escalações e disponibilidades, volta o calendário a
   `EM_ELABORACAO`, a escala a `RASCUNHO` e limpa as datas da coleta.
 
@@ -215,9 +231,35 @@ status único por mês.
 
 ### Geração pela grade
 
-`gerar-missas` percorre os dias do mês e cria uma missa por horário, copiando nome, cor,
-tipo e vagas. Uma missa no mesmo instante é mantida e informada em `mantidas`. A geração
-ocorre antes da homologação e nunca é implícita.
+`gerar-missas` percorre os dias do mês e cria uma missa por horário, copiando as vagas
+e usando o tipo salvo na grade. Havendo celebração padrão importada para o dia litúrgico,
+ela fornece nome, cor e vínculo; se for solenidade, o tipo passa a `SOLENE`. Sem ela,
+valem nome e cor do horário. Uma missa no mesmo instante é mantida e informada em
+`mantidas`. A geração ocorre antes da homologação e nunca é implícita.
+
+### Calendário litúrgico importado
+
+- Só o Administrador importa o `.ics` anual e consulta o resumo dos anos importados.
+  Pároco e Administrador consultam as celebrações por ano e, opcionalmente, mês.
+- O arquivo segue o formato do GCatholic, em UTF-8, tem até 2 MB e contém um único ano.
+  Arquivo inválido retorna 400 `arquivo_invalido`.
+- Sem `confirmar=true`, a importação apenas apresenta a prévia. A confirmação substitui
+  as celebrações sem uso do ano, preserva as vinculadas a missas e não altera as missas.
+- Importações do mesmo ano são serializadas por bloqueio transacional, inclusive na
+  primeira importação. Celebrações são únicas por `(data, nome)`.
+- A padrão do dia segue a precedência: solenidade, festa, domingo, memória, dia comum,
+  memória facultativa. Gaudete e Laetare usam rosa.
+- Na geração, sábado com tipo `DOMINICAL` usa a celebração do domingo seguinte.
+- No cadastro de missa ou horário, o tipo omitido é `DOMINICAL` aos domingos e aos
+  sábados a partir das 17h; nos demais casos, `COMUM`. O tipo informado prevalece.
+- A celebração escolhida fornece nome e cor e deve pertencer ao dia litúrgico da missa.
+  No sábado, uma missa dominical usa o domingo seguinte; uma missa solene também pode
+  usar a solenidade desse domingo. Seleção explícita incompatível é rejeitada; ao mudar
+  a data sem informar nova seleção, um vínculo incompatível é limpo.
+- Missa sem celebração vinculada permite nome e cor personalizados. O nome tem até
+  200 caracteres; o nome do horário semanal continua limitado a 150.
+
+O contrato completo está em [calendario-liturgico.md](contracts/calendario-liturgico.md).
 
 ## 7. Coleta de disponibilidade
 
@@ -264,6 +306,8 @@ ocorre antes da homologação e nunca é implícita.
 - A função escolhida deve ser da pastoral do membro: caso contrário, 400 `funcao_invalida`.
 - Pároco, Administrador e Coordenador da pastoral definem a função, em qualquer status da escala.
 - Mensagens sem função definida mostram "a definir".
+- Excluir uma função apaga o cadastro e limpa `Escalacao.funcao` (`SET_NULL`), mantendo
+  as escalações. Não há arquivamento nem preservação do nome anterior da função.
 
 ### Publicação
 
@@ -319,7 +363,9 @@ membro apto, com exceção do link LGPD, que precede o aceite.
 
 ## 11. Consistência e histórico
 
-- Edições concorrentes retornam 409 `conflito_versao`. Veja [D3](#12-divergências-entre-regra-e-código).
+- Colisões de gravação sobre uma versão já lida no servidor retornam 409
+  `conflito_versao`. Isso não protege formulários antigos no navegador; veja a
+  [seção 12](#12-limites-atuais).
 - Operações de calendário e montagem bloqueiam a linha de `EscalaMes` em transação.
 - Pastoral com membros, coordenadores ou vagas não é excluída: 409 `pastoral_vinculada`.
 - Erros seguem `{"detail": "...", "code": "..."}`; erros por campo acrescentam `campos`.
@@ -336,30 +382,23 @@ membro apto, com exceção do link LGPD, que precede o aceite.
 Mês inexistente retorna status nulos e contadores mensais zerados. Quem respondeu com
 seleção vazia não é contado, porque não há registro.
 
-## 12. Divergências entre regra e código
+## 12. Limites atuais
 
-Abertas em 04/11/2026. Nenhuma foi corrigida neste documento. Cada uma precisa de uma
-decisão: ajustar o código ou ajustar a regra.
+Estes comportamentos foram conferidos no código em 05/11/2026. Sua descrição não
+acrescenta controles à aplicação nem determina uma mudança de implementação.
 
-| ID | Regra documentada | Comportamento do código | Evidência |
-| --- | --- | --- | --- |
-| D1 | `AGENTS.md`: só o Administrador grava pastorais | O Pároco também cria, edita e exclui; o Coordenador edita e exclui a própria pastoral | `views.py`, `PastoralListCreateView` e `PastoralDetailView`; `test_edita_pastoral` usa o Pároco |
-| D2 | `AGENTS.md`: função já usada é arquivada, não apagada | A função é apagada, e a escalação perde a referência (`SET_NULL`). Não há campo de arquivamento | `Escalacao.funcao`; `test_excluir_funcao_limpa_escalacao` |
-| D3 | `AGENTS.md`: edições concorrentes retornam 409 | A API não recebe `version` do cliente, então o 409 só cobre colisões durante a gravação. Um formulário desatualizado sobrescreve dados sem erro | `DefaultEntity._do_update`; serializers sem `version` gravável |
-| D4 | `AGENTS.md` e `NOTAS-MVP.md`: calendário homologado trava as operações de missas | Excluir missa continua permitido depois da homologação, para cancelamentos. `excluir-missas` reinicia o mês em qualquer status | `MissaViewSet.destroy`; `test_homologado_permite_excluir_missa_e_leva_a_escala` |
-| D5 | `AGENTS.md`: fluxo linear até `PUBLICADA` | `excluir-escala` devolve uma escala publicada à montagem, e publicar de novo reenvia os PDFs | `EscalaMesViewSet.excluir_escala` |
-| D6 | `AGENTS.md`: Pároco e Coordenador aceitam no primeiro acesso | Só o guard do frontend impõe o aceite; a API continua atendendo quem não aceitou | `auth.guards.ts`; `precisa_aceitar` só alimenta `/auth/me/` |
-| D7 | `AGENTS.md`: só membro apto entra em coleta, escala e convocação | O aviso individual não exige aprovação, atividade nem aceite. A regra não cita avisos, então falta confirmar se isso é aceito | `EnviarAvisoMembroView` |
-| D8 | `AGENTS.md`: fluxos sem estados de cancelamento | Existem `AGUARDANDO_PAROCO` e `CANCELADO` no calendário e `CANCELADA` na escala, sem transição que os alcance | `StatusCalendario`, `StatusEscala` |
-| D9 | `NOTAS-MVP.md`: lembretes de hora em hora, na janela de 24 a 25 horas | A rotina roda a cada 10 minutos e cobre as próximas 24 horas | `config/settings.py`; `enviar_lembretes_24h` |
-| D10 | `backend/AGENTS.md`: `excecoes.py` confere `version` e cita `conferir_versao` | Essa função não existe; a conferência fica em `DefaultEntity._do_update` | `excecoes.py`, `models.py` |
-| D11 | `models.py` e `backend/AGENTS.md`: fonte de verdade é `administrativo.plantuml` | O diagrama antigo traz `TermoLgpd`, que não existe, e omite `FuncaoPastoral`, `ModeloMensagem` e `Escalacao.funcao` | `docs/diagramas/administrativo.plantuml` |
-| D12 | README: perfil de Membro, Coordenador edita o calendário e há assiduidade | Não há perfil `MEMBRO`, o calendário é de Pároco e Administrador, e não há relatório de assiduidade | `README.md`, `permissions.ts` |
+| Limite | Comportamento atual | Evidência |
+| --- | --- | --- |
+| Formulário desatualizado | A API não recebe `version` gravável do cliente. O bloqueio otimista cobre colisões entre leitura e gravação no servidor; um formulário antigo pode sobrescrever dados | `DefaultEntity._do_update`, serializers |
+| Aceite administrativo | O guard do frontend exige aceite de Pároco e Coordenador. A API informa `precisa_aceitar` e oferece a rota de aceite, mas não bloqueia as demais rotas por esse motivo | `auth.guards.ts`, `lgpd.py` |
+| Entrega de mensagens | Enfileirar ou aceitar no gateway não comprova entrega ao destinatário. Não há outbox; só os lembretes tentam novamente automaticamente após falha do gateway | `tasks.py`, `SECURITY.md` |
 
-As divergências já listadas na seção 6 do `AGENTS.md` continuam valendo.
+As antigas divergências D1 a D12 foram revistas nesta consolidação: referências e
+expectativas documentais incorretas foram ajustadas ao sistema vigente, sem mudar
+código. Os limites de concorrência e aceite continuam explicitados acima.
 
 ## 13. Como manter este documento
 
 Atualize este arquivo no mesmo trabalho que alterar uma regra, um status, uma permissão,
-uma validação, um código de erro ou um fluxo. Se a mudança resolver uma divergência,
-retire a linha da seção 12 e ajuste a regra correspondente.
+uma validação, um código de erro ou um fluxo. Mantenha os contratos e os casos de uso afetados sincronizados. Se a mudança
+resolver um limite da seção 12, atualize a descrição e sua evidência.

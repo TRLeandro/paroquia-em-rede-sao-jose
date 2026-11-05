@@ -1,6 +1,6 @@
 # Backend
 
-Complementa o `AGENTS.md` da raiz, que define as regras de domínio, os limites e o
+Complementa o `AGENTS.md` da raiz, que aponta as regras de domínio e define os limites e o
 fluxo geral. Os comandos abaixo partem de `backend/`, com o ambiente virtual ativo.
 
 ## 1. Objetivo
@@ -17,20 +17,20 @@ PostgreSQL 16, Celery, Redis e ReportLab. Há um único app de domínio.
 | --- | --- |
 | `config/` | Settings por variáveis de ambiente, URLs, Celery |
 | `administrativo/models.py` | Modelo de domínio; `DefaultEntity` traz auditoria e `version` |
-| `administrativo/views.py`, `serializers.py` | Autenticação, pessoas, pastorais, membros, funções |
-| `administrativo/mvp_views.py`, `mvp_serializers.py` | Ciclo mensal, missas, escala, rotas públicas, painel |
+| `administrativo/views.py`, `serializers.py` | Autenticação, pessoas, pastorais e membros |
+| `administrativo/calendario_views.py`, `calendario_serializers.py` | Ciclo mensal, calendário litúrgico, missas, escala, funções, mensagens, rotas públicas e painel |
 | `administrativo/lgpd.py`, `mfa.py` | Aceite LGPD e segundo fator por e-mail |
 | `administrativo/whatsapp_views.py` | Estado e reconexão do WhatsApp |
 | `administrativo/permissions.py` | Permissões DRF por perfil e objeto |
-| `administrativo/excecoes.py` | Formato de erro e conferência de `version` |
-| `administrativo/services/` | Escala, grade, Magic Link, mensagens, WhatsApp, PDF, anonimização |
+| `administrativo/excecoes.py` | Formato de erro e conversão de `ConflitoDeVersao` em HTTP 409 |
+| `administrativo/services/` | Calendário litúrgico, escala, grade, Magic Link, mensagens, WhatsApp, PDF e anonimização |
 | `administrativo/tasks.py` | Tarefas Celery e rotinas do Beat |
 | `administrativo/management/commands/` | Comandos operacionais e `seed_dev` |
 | `tests/` | Testes `api/` e `unit/`, com etiquetas por issue e regra |
 
 ## 3. Regras de negócio
 
-As regras de domínio estão na seção 3 do `AGENTS.md` da raiz. Aqui, elas são
+As regras de domínio estão em `../docs/REGRAS_NEGOCIO.md`. Aqui, elas são
 impostas no servidor:
 
 - Autorização por ação e por objeto, inclusive em listagens, filtros e na pastoral
@@ -40,12 +40,12 @@ impostas no servidor:
   a credencial, e o conteúdo não é segredo.
 - `data_consentimento_lgpd` é somente leitura no cadastro e nasce vazia.
 
-Decisões detalhadas de domínio estão em `NOTAS-MVP.md`.
+Decisões detalhadas de domínio estão em `NOTAS-DESENVOLVIMENTO.md`.
 
 ## 4. Convenções de código
 
 - Ruff com linha de 140 colunas e regras `E`, `F`, `I`, `W`; migrations ficam fora do lint.
-- Nomes de domínio em português (`Escalacao`, `conferir_versao`).
+- Nomes de domínio em português (`Escalacao`, `tratar_excecao`).
 - Novos modelos herdam `DefaultEntity`. Regras com lógica vão em `services/`, e as
   views ficam responsáveis por HTTP, permissão e transação.
 - Erros seguem `{"detail": "...", "code": "..."}`. As listas do ciclo mensal são
@@ -75,8 +75,10 @@ seleciona essas etiquetas como verificação obrigatória. A suíte completa
 (`python manage.py test tests`) é informativa no CI.
 
 Testes sem etiqueta dessa lista não bloqueiam o merge. Todo teste novo precisa de
-`@issue(...)` com a etiqueta da issue ou, se não houver issue própria, `api`. Para
-rodar um arquivo específico, use o módulo:
+`@issue(...)` com a etiqueta da issue ou da funcionalidade. Para que seus testes
+sejam obrigatórios no CI, a etiqueta precisa constar em `tests/issues-entregues.txt`.
+Não presuma que `api` seja obrigatória: ela não consta na lista atual. Para rodar
+um arquivo específico, use o módulo:
 
 ```bash
 python manage.py test tests.api.test_pastorais
@@ -93,15 +95,15 @@ uma nova issue, inclua sua etiqueta na lista após validar os testes corresponde
 
 `tests/interfaces.py` e `tests/fabricas.py` concentram adaptações de nomes e modelos.
 `tests/base.py` traz `BaseAPITest`, `WhatsAppFalso` e a etiqueta `issue()`. Consulte
-os testes atuais antes de usar os exemplos históricos de `tests/README.md`.
+`tests/README.md` para a organização da suíte e os testes atuais para exemplos.
 
 O CI usa `MFA_EMAIL=false`, `WHATSAPP_BACKEND=console` e `CELERY_TASK_ALWAYS_EAGER=true`.
 
 ## 6. Fontes de verdade
 
-- `NOTAS-MVP.md`: contrato entregue e decisões de domínio do MVP.
+- `NOTAS-DESENVOLVIMENTO.md`: contrato entregue e decisões de domínio do MVP.
 - `../docs/contracts/`: contratos consumidos pelo frontend.
-- `../docs/diagramas/administrativo.plantuml`: modelo de domínio.
+- `../docs/diagramas/administrativo.plantuml`: diagrama único do modelo implementado.
 - `/api/schema/` e `/api/docs/`: schema gerado, quando `API_DOCS` estiver ligado.
 - `tests/issues-entregues.txt`: issues com testes obrigatórios no CI.
 
@@ -119,13 +121,15 @@ O CI usa `MFA_EMAIL=false`, `WHATSAPP_BACKEND=console` e `CELERY_TASK_ALWAYS_EAG
 
 ## 8. Fluxo de trabalho
 
-1. Leia a issue, o caso de uso, `NOTAS-MVP.md` e os testes da área.
+1. Leia a issue, o caso de uso, `NOTAS-DESENVOLVIMENTO.md` e os testes da área;
+   apresente a avaliação de impacto exigida pelo `AGENTS.md` da raiz.
 2. Escreva ou ajuste primeiro o teste da regra, incluindo o caso de outra pastoral
    quando houver escopo por pastoral.
 3. Ao alterar o domínio, gere a migration e confira a preservação dos dados existentes.
 4. Ao alterar rota, campo, perfil ou código de erro, atualize o contrato e avise que
    o frontend, inclusive os mocks, precisa acompanhar.
-5. Valide conforme a seção 5 e informe o que não foi executado.
+5. Atualize os documentos afetados na mesma tarefa, conforme o `AGENTS.md` da raiz.
+6. Valide conforme a seção 5 e informe o que não foi executado.
 
 ## 9. Skills e ferramentas aplicáveis
 

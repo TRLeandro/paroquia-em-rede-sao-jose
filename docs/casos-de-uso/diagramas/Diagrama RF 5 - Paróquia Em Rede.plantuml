@@ -23,6 +23,6 @@ Paroco --> UC5_4
 Paroco --> UC5_5
 Coord --> UC5_5
 Paroco --> UC5_6
-UC5_3 ..> UC5_4 : <<precede>>
+UC5_3 ..> UC5_4 : envio opcional para Pároco/Admin
 Admin -|> Paroco : pode tudo
 @enduml

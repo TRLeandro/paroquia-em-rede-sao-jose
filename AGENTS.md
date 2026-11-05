@@ -3,76 +3,40 @@
 Vale para todo o repositório. `backend/AGENTS.md` e `frontend/AGENTS.md` acrescentam
 o que é específico de cada área e não repetem o que está aqui.
 
-## 1. Objetivo do projeto
+## 1. Contexto do projeto
 
-Paróquia em Rede informatiza o ciclo mensal de escalas litúrgicas do Santuário
-Nossa Senhora de Fátima: cadastro de membros com LGPD, calendário de missas, coleta
-de disponibilidade por link no WhatsApp, geração da escala por rodízio, homologação
-pelo Pároco e avisos aos convocados. O piloto atende Coroinhas e Acólitos, mas o
-catálogo de pastorais é cadastrável.
+Paróquia em Rede informatiza as escalas litúrgicas do Santuário Nossa Senhora de
+Fátima. É um monorepo com API Django/PostgreSQL e interface Angular.
 
-É o Projeto Integrador de Sistemas de Informação da UNITINS. O desenvolvimento é
-incremental, por issues e sprints; o planejamento não significa funcionalidade entregue.
+Leia `docs/README.md` para localizar a documentação. Visão, stack, arquitetura,
+funcionalidades entregues e pendências ficam em `docs/CONTEXTO_PROJETO.md`.
+Os comandos específicos de cada área ficam nos respectivos `AGENTS.md`.
 
-## 2. Stack e arquitetura
+## 2. Avaliação antes de alterar
 
-| Parte | Tecnologias | Local |
-| --- | --- | --- |
-| API | Python 3.12, Django 5.2, DRF, SimpleJWT, Celery, Redis | `backend/` |
-| Banco | PostgreSQL 16 | `backend/docker-compose.yml` (dev) |
-| Interface | Angular 22 standalone e zoneless, Material, Tailwind 4, Node 24 | `frontend/` |
-| Mensagens | WhatsApp pela Evolution API; e-mail por SMTP | `backend/administrativo/services/` |
-| Produção | Docker Compose em VM Azure, Caddy; frontend no Cloudflare Pages | `deploy/` |
+Antes de implementar qualquer mudança, apresente ao mantenedor uma avaliação breve:
 
-O frontend consome a API REST em `/api/`. O protótipo público é o próprio frontend
-em modo mock, publicado no GitHub Pages a partir da `develop`. O deploy do backend
-parte da `master`. Automação de issues fica em `scripts/`.
+- o comportamento que será alterado e os documentos afetados;
+- se a solicitação respeita as regras vigentes, permissões, contratos e limites de
+  segurança, citando arquivo e seção quando houver conflito;
+- quais validações serão usadas para conferir a mudança.
+
+Se houver conflito com uma regra ou decisão vigente, explique o efeito e aguarde a
+decisão do mantenedor antes de implementar a parte conflitante. Se a alteração já
+foi autorizada explicitamente na conversa, registre essa autorização e prossiga;
+não peça a mesma confirmação outra vez. Sem conflito, prossiga com o trabalho.
+Não é necessário chamar outra IA ou serviço externo para fazer essa avaliação.
 
 ## 3. Regras de negócio
 
-Não altere estes comportamentos sem aprovação do mantenedor. Mudança aprovada exige
-atualização coordenada de API, consumidor, contrato e testes.
+A referência consolidada é `docs/REGRAS_NEGOCIO.md`; leia as seções afetadas antes
+de alterar o domínio. Formatos HTTP ficam em `docs/contracts/`, e entidades,
+campos e restrições em `docs/diagramas/administrativo.plantuml`.
 
-**Perfis e acesso**
-
-- `Pessoa` e `Usuario` são entidades distintas, e seus IDs não são intercambiáveis.
-- Os perfis de login são `PAROCO`, `ADMINISTRADOR` e `COORDENADOR`, combináveis.
-  Não existe perfil `MEMBRO`: membros agem só por links assinados.
-- A permissão varia por ação. O Coordenador fica restrito à própria pastoral.
-- Só o Administrador grava pastorais. Pároco e Administrador gerem perfis; ninguém
-  altera o próprio perfil, e o Administrador não é promovível.
-
-**Membros e LGPD**
-
-- Menores de 18 anos exigem responsável (nome, telefone e data de nascimento); adultos,
-  telefone próprio. Mensagens individuais de menores vão ao responsável.
-- Aprovação do cadastro (`status_aprovacao`) e situação (`ativo`) são independentes.
-- O cadastro administrativo não registra consentimento. O aceite vem do membro ou
-  responsável pelo link `/l/:token`; Pároco e Coordenador aceitam no primeiro acesso,
-  e o Administrador é isento.
-- Só membro ativo, aprovado e com aceite entra em coleta, escala e convocação.
-- A anonimização apaga os dados pessoais e preserva o histórico de escalas.
-
-**Ciclo mensal**
-
-- `EscalaMes` é único por ano e mês, compartilhado pelas pastorais.
-- Calendário: `EM_ELABORACAO` → `HOMOLOGADO`. Escala: `RASCUNHO` → `EM_COLETA` →
-  `EM_MONTAGEM` → `AGUARDANDO_PAROCO` → `PUBLICADA`.
-- Pároco e Administrador criam e homologam o calendário, gerem missas e horários,
-  abrem a coleta, convocam a última hora e publicam, inclusive direto de `EM_MONTAGEM`.
-  O Coordenador monta e consulta a própria pastoral e envia ao Pároco; nunca publica.
-- Calendário homologado trava as operações comuns de missas; depois disso, só a
-  convocação de última hora acrescenta missas.
-- O rodízio considera as escalações acumuladas e desempata por ordem de resposta
-  (FIFO). A adição manual pode ultrapassar as vagas, mas exige membro apto.
-- Ciência existe só na convocação de última hora, em `Disponibilidade.data_resposta`.
-- Função já usada em escalas é arquivada, não apagada. Pastoral com vínculos ou
-  histórico não é excluída.
-
-**Consistência**
-
-- Edições concorrentes retornam 409 `conflito_versao`.
-- Envios externos ligados a uma gravação acontecem após o commit.
+Não mantenha uma segunda lista de regras neste arquivo. Uma nova regra ou mudança
+de comportamento exige decisão do mantenedor e atualização coordenada de API,
+consumidor, contrato, testes e documentação. Não transforme uma divergência
+identificada em autorização para modificar o sistema.
 
 ## 4. Convenções de código
 
@@ -97,32 +61,49 @@ documento em `docs/contracts/` atualizado.
 Para alterações apenas de documentação, confira links, caminhos, comandos e
 `git diff --check`; não é necessário executar toda a aplicação.
 
-## 6. Fontes de verdade
+## 6. Fontes de verdade e manutenção
 
 | Assunto | Fonte |
 | --- | --- |
 | Visão, arquitetura, estado atual e pendências | `docs/CONTEXTO_PROJETO.md` |
 | Regras de domínio consolidadas | `docs/REGRAS_NEGOCIO.md` |
-| Modelo de dados implementado | `docs/modelo.plantuml` |
+| Modelo de dados implementado | `docs/diagramas/administrativo.plantuml` |
 | Requisitos levantados | `docs/contexto.md`, `docs/PRD-Paroquia-Em-Rede.md` |
-| Regras e fluxos detalhados | `docs/casos-de-uso/`, `docs/historias-de-usuario/`, `docs/sprints/` |
-| Modelo conceitual histórico | `docs/diagramas/administrativo.plantuml` |
+| Fluxos atuais por ator | `docs/casos-de-uso/` |
+| Planejamento histórico (não comprova entrega) | `docs/historias-de-usuario/`, `docs/sprints/` |
 | Autenticação e perfis | `docs/contracts/frontend-auth.md` |
 | Outros contratos | `docs/contracts/` |
-| Decisões do MVP | `backend/NOTAS-MVP.md`, `frontend/NOTAS-MVP.md` |
+| Decisões do MVP | `backend/NOTAS-DESENVOLVIMENTO.md`, `frontend/NOTAS-DESENVOLVIMENTO.md` |
 | Telas | `docs/design/README.md`, `docs/design/DESIGN.md`, `docs/design/PRODUCT.md` |
 | Segurança | `SECURITY.md` |
 | Revisão por Codex | `docs/codex-review.md` |
 
-Consulte `docs/CONTEXTO_PROJETO.md`, `docs/REGRAS_NEGOCIO.md` e `docs/modelo.plantuml`
+Consulte `docs/CONTEXTO_PROJETO.md`, `docs/REGRAS_NEGOCIO.md` e `docs/diagramas/administrativo.plantuml`
 antes de qualquer nova implementação, e mantenha-os sincronizados no mesmo trabalho
 que alterar o que eles descrevem:
 
 | Mudança | Arquivo a atualizar |
 | --- | --- |
 | Regra, fluxo, status, permissão, validação ou código de erro | `docs/REGRAS_NEGOCIO.md` |
-| Entidade, campo, tipo, restrição, relacionamento ou migration | `docs/modelo.plantuml` e, se afetar regras, `docs/REGRAS_NEGOCIO.md` |
+| Entidade, campo, tipo, restrição, relacionamento ou migration | `docs/diagramas/administrativo.plantuml` e, se afetar regras, `docs/REGRAS_NEGOCIO.md` |
 | Funcionalidade entregue ou retirada, pendência, stack, deploy ou decisão de arquitetura | `docs/CONTEXTO_PROJETO.md` |
+
+Atualize a documentação afetada durante a própria tarefa, antes de considerar a
+mudança pronta, para que código e documentação sejam entregues juntos. Não deixe
+uma atualização documental obrigatória para uma tarefa ou commit posterior.
+Isso não autoriza executar `git commit`.
+
+Além da tabela acima:
+
+- altere o contrato quando mudar uma rota, entrada, resposta ou código de erro;
+- altere os casos de uso e seus diagramas quando mudar ator, pré-condição ou fluxo;
+- altere `SECURITY.md` quando mudar um controle ou limite de segurança;
+- altere README, notas operacionais e design quando as instruções ou telas mudarem;
+- altere este `AGENTS.md` e os de área quando mudar uma orientação que eles contêm,
+  como comandos, caminhos ou processo. Não os edite apenas para repetir regras de domínio;
+- atualize o SVG junto com seu PlantUML quando houver versão renderizada;
+- preserve o planejamento histórico como histórico e aponte para a referência atual;
+- use links para detalhes já existentes, em vez de criar documentos ou diagramas duplicados.
 
 Há documentos históricos e conflitos de requisitos. Confira as decisões atuais, o
 código e os testes da área; registre divergências sem inventar uma regra nova nem
@@ -130,18 +111,10 @@ tratar o comportamento existente como prova de que ele está correto.
 
 Divergências conhecidas:
 
-- `backend/NOTAS-MVP.md` substitui os contratos históricos das sprints 2–4 nos pontos
+- `backend/NOTAS-DESENVOLVIMENTO.md` substitui os contratos históricos das sprints 2–4 nos pontos
   que lista, como a escala única por mês e o prazo por `fim_coleta` em vez de 5 dias.
-- As `NOTAS-MVP.md` dizem que publicar exige `AGUARDANDO_PAROCO`; o código também aceita
-  `EM_MONTAGEM`, porque Pároco e Administrador montam a escala.
-- `docs/contracts/calendario-liturgico.md` descreve as rotas antigas `/api/calendarios/`;
-  a API atual usa `escalas-mes/`.
-- `docs/contexto.md` diz que não há funções na escala; `FuncaoPastoral` foi entregue depois.
-- `docs/contracts/frontend-auth.md` descreve o logout como apenas local e omite o segundo
-  fator; o código cancela o refresh em `/auth/logout/` e tem `/auth/login/codigo/`.
-- `backend/tests/README.md` descreve a suíte inicial, anterior ao backend.
-- As divergências entre as regras da seção 3 e o código, ainda sem decisão, estão na
-  seção 12 de `docs/REGRAS_NEGOCIO.md`.
+- Limites atuais de concorrência e aceite administrativo estão na seção 12 de
+  `docs/REGRAS_NEGOCIO.md`. Não os trate como controles já implementados.
 
 ## 7. Segurança e limites
 
@@ -166,9 +139,9 @@ Ações proibidas sem autorização explícita do usuário para aquela ação:
 
 Antes de implementar:
 
-1. Leia o contrato da issue, as regras da seção 3 e os testes da área.
-2. Consulte `docs/CONTEXTO_PROJETO.md`, `docs/REGRAS_NEGOCIO.md`, `docs/modelo.plantuml`
-   e as demais fontes da seção 6, e registre conflitos encontrados.
+1. Leia o contrato da issue, as seções relevantes de `docs/REGRAS_NEGOCIO.md` e os testes da área.
+2. Consulte `docs/CONTEXTO_PROJETO.md`, `docs/REGRAS_NEGOCIO.md`, `docs/diagramas/administrativo.plantuml`
+   e as demais fontes da seção 6; apresente a avaliação da seção 2.
 3. Se a mudança alterar uma regra de negócio ou um contrato HTTP sem decisão registrada,
    pergunte ao mantenedor antes de seguir.
 
@@ -181,11 +154,11 @@ Ao implementar e testar:
 
 Ao concluir:
 
-7. Atualize `docs/CONTEXTO_PROJETO.md`, `docs/REGRAS_NEGOCIO.md` e `docs/modelo.plantuml`
-   sempre que o domínio, o modelo de dados ou o progresso do projeto mudarem, conforme
-   a seção 6.
-8. Informe o que mudou, o que foi validado e o que ficou pendente. O mantenedor
-   prefere fazer pessoalmente o envio após analisar as mudanças.
+7. Atualize todos os documentos afetados conforme a seção 6, na mesma tarefa.
+   Confira links, comandos e coerência entre regra, contrato, caso de uso e diagrama.
+8. Informe o que mudou no código e na documentação, quais regras foram conferidas,
+   o que foi validado e o que ficou pendente. Se não houver impacto documental, diga por quê.
+   O mantenedor prefere fazer pessoalmente o envio após analisar as mudanças.
 
 Uma solicitação explícita de review no GitHub autoriza publicar o resultado desse
 review naquele PR; não autoriza enviar correções ou fazer merge.

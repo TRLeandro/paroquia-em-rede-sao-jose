@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
 
 ### [UC1.5] - [Desativar, Desligar e Reativar Membros]
 
@@ -13,7 +13,7 @@
 | **Ator Principal** | Pároco ou Administrador |
 | **Atores Secundários / Interessados** | Membro |
 | **Pré-condições** | 1. O membro está aprovado. |
-| **Pós-condições (Sucesso)** | 1. Temporário: o membro sai das escalas e mantém os dados.<br>2. Desligar: o membro sai e a anonimização fica agendada para 90 dias depois.<br>3. Reativar: volta a ativo ou cancela o desligamento agendado. |
+| **Pós-condições (Sucesso)** | 1. Temporário: o membro fica inativo e mantém os dados e registros de escalação.<br>2. Desligar: fica inativo e a anonimização fica agendada para 90 dias depois.<br>3. Reativar: volta a ativo ou cancela o desligamento agendado. |
 
 ---
 
@@ -48,7 +48,7 @@
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
 | **RN-08** | Regra de Negócio | A desativação é lógica; a participação passada em missas não é apagada. |
-| **RN-09** | Regra de Negócio | Membro inativo não recebe links nem lembretes. |
+| **RN-09** | Regra de Negócio | Membro inativo não recebe os envios automáticos nem novas escalações. Desativar não apaga as escalações existentes. |
 | **RN-10** | Regra de Negócio | Só Pároco e Admin desativam, desligam e reativam. O Coordenador não desativa. |
 | **RN-45** | Regra de Negócio | Desligar agenda a anonimização para até 90 dias após o fim do vínculo (termo LGPD). |
 

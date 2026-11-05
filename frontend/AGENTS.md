@@ -1,6 +1,6 @@
 # Frontend
 
-Complementa o `AGENTS.md` da raiz, que define as regras de domínio, os limites e o
+Complementa o `AGENTS.md` da raiz, que aponta as regras de domínio e define os limites e o
 fluxo geral. Os comandos abaixo partem de `frontend/`.
 
 ## 1. Objetivo
@@ -30,7 +30,7 @@ As rotas públicas `/d/:token`, `/c/:token` e `/l/:token` não usam sessão.
 
 ## 3. Regras de negócio
 
-As regras de domínio estão na seção 3 do `AGENTS.md` da raiz. Na interface:
+As regras de domínio estão em `../docs/REGRAS_NEGOCIO.md`. Na interface:
 
 - Menus e guards apenas refletem as permissões, definidas em `core/auth/permissions.ts`.
   O que o perfil não pode usar some da tela.
@@ -39,7 +39,7 @@ As regras de domínio estão na seção 3 do `AGENTS.md` da raiz. Na interface:
 - A aprovação do cadastro e o campo `ativo` aparecem como informações distintas.
 - Falhas da API mostram o erro e permitem nova tentativa, sem listas vazias enganosas.
 
-Decisões detalhadas de tela estão em `NOTAS-MVP.md`.
+Decisões detalhadas de tela estão em `NOTAS-DESENVOLVIMENTO.md`.
 
 ## 4. Convenções de código
 
@@ -87,7 +87,7 @@ real cobre 360, 390, 768, 1024 e 1440px, com auditoria de acessibilidade por axe
 - `../docs/contracts/`: demais contratos consumidos.
 - `../docs/design/DESIGN.md` e `../docs/design/PRODUCT.md`: design system e produto.
 - `../docs/design/README.md`: protótipo publicado. A pasta `prototipo/` é histórica.
-- `NOTAS-MVP.md`: decisões da integração e diferenças deliberadas.
+- `NOTAS-DESENVOLVIMENTO.md`: decisões da integração e diferenças deliberadas.
 - `e2e/visual/README.md`: alcance e pendências da comparação visual.
 - `../.github/workflows/frontend-ci.yml`: sequência do CI.
 
@@ -103,14 +103,16 @@ real cobre 360, 390, 768, 1024 e 1440px, com auditoria de acessibilidade por axe
 
 ## 8. Fluxo de trabalho
 
-1. Leia a issue, o contrato, o caso de uso e a tela correspondente no design.
+1. Leia a issue, o contrato, o caso de uso e a tela correspondente no design;
+   apresente a avaliação de impacto exigida pelo `AGENTS.md` da raiz.
 2. Confira se a API já oferece os dados. Não invente campos nem simule o que não existe
    no contrato; registre a dependência do backend.
 3. Implemente a tela, o cliente, o mock e os testes, nesta mudança.
 4. Confira os estados de carregamento, vazio, erro e sem permissão.
 5. Teste em `npm run start:mock` ou com a API local, conforme a mudança.
 6. Se mudar cor, fonte, espaçamento ou componente, atualize `../docs/design/DESIGN.md`.
-7. Valide conforme a seção 5 e informe o que não foi executado.
+7. Atualize os demais documentos afetados na mesma tarefa, conforme o `AGENTS.md` da raiz.
+8. Valide conforme a seção 5 e informe o que não foi executado.
 
 ## 9. Skills e ferramentas aplicáveis
 

@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
 
 ### [UC6.3] - [Escalar Manualmente e Definir Função]
 
@@ -12,7 +12,7 @@
 | **Nome** | Escalar Manualmente e Definir Função |
 | **Ator Principal** | Pároco, Administrador ou Coordenador |
 | **Atores Secundários / Interessados** | Membro |
-| **Pré-condições** | 1. Escala EM_MONTAGEM. |
+| **Pré-condições** | 1. Para adicionar ou remover: escala EM_MONTAGEM.<br>2. Para definir função de membro já escalado: não há restrição pelo status da escala. |
 | **Pós-condições (Sucesso)** | 1. O membro fica escalado (ou removido) na missa, com a função escolhida. |
 
 ---

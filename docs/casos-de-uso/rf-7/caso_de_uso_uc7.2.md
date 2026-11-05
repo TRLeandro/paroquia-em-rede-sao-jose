@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
 
 ### [UC7.2] - [Receber Notificação e Confirmar Ciência]
 
@@ -21,7 +21,7 @@
 
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
-| **1** | Recebe a mensagem no WhatsApp. | Mensagem com o link correspondente. |
+| **1** | Recebe a mensagem no WhatsApp. | A convocação direta traz o link de ciência; a coleta e o aceite LGPD têm links próprios. PDF e lembrete comum não pedem ciência. |
 | **2** | Na convocação de última hora, abre /c/:token e confirma. | Registra a ciência (idempotente). |
 
 ---

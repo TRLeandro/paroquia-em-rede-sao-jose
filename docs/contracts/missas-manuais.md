@@ -21,12 +21,13 @@ o Coordenador fica restrito à própria pastoral e recebe `403` ao pedir outra.
 | `PATCH missas/{id}/escalacoes/{membro_id}/funcao/` `{funcao_id}` | Escopo | Função do servidor na missa (`null` limpa). A função precisa ser da pastoral do membro |
 | `POST escalas-mes/{id}/enviar-ao-paroco/` | Escopo, em `EM_MONTAGEM` | Coordenador envia; passa para `AGUARDANDO_PAROCO` |
 | `POST escalas-mes/{id}/publicar/` | Pároco, Admin | De `EM_MONTAGEM` ou `AGUARDANDO_PAROCO` (o Coordenador nunca publica). Envia a cada escalado o PDF individual pelo WhatsApp |
-| `POST escalas-mes/{id}/excluir-escala/` | Pároco, Admin | Remove os escalados do mês e volta para a montagem (ou rascunho, se a coleta não começou) |
+| `POST escalas-mes/{id}/excluir-escala/` | Pároco, Admin | Remove só as escalações comuns; preserva missas, disponibilidades e convocações diretas. De `PUBLICADA` ou `AGUARDANDO_PAROCO`, volta a `EM_MONTAGEM`; nos outros estados, mantém o status |
 | `GET escalas-mes/{id}/pdf/?pastoral=` | Escopo | PDF no formato da escala impressa: dia, dia da semana, horário, grupo e nome da missa, com o fundo na cor litúrgica |
 
-Lembrete da véspera: tarefa a cada 10 minutos para as missas publicadas entre 24 e 25 horas
-à frente, um único aviso por escalação (`lembrete_enviado_em`). Menores recebem tudo no
-telefone do responsável.
+Lembrete da véspera: tarefa a cada 10 minutos para missas futuras nas próximas
+24 horas, de meses publicados ou com convocação direta. É um aviso por escalação
+(`lembrete_enviado_em`); falha do gateway limpa a marca para nova tentativa na próxima
+rodada. Menores recebem no telefone do responsável.
 
 ## Missa de última hora
 
@@ -43,3 +44,19 @@ Na interface é a terceira opção de "Nova missa", em Missas (pop-up). Não exi
 - Quem não pode servir simplesmente não confirma (não há botão de recusa).
 - Os convocados precisam pertencer a uma pastoral com vaga na missa.
 - Missas de última hora não entram no formulário de coleta.
+
+## Funções por pastoral
+
+Todos os perfis de login consultam o catálogo de funções; só o Administrador grava.
+A consulta aceita `?pastoral={id}` e não restringe automaticamente ao Coordenador.
+
+| Método e rota | Contrato |
+| --- | --- |
+| `GET funcoes/` | Array de funções por pastoral |
+| `POST funcoes/` | Cria função com `{pastoral_id, nome}` |
+| `PATCH funcoes/{id}/` | Atualiza a função; nome repetido na mesma pastoral é rejeitado |
+| `DELETE funcoes/{id}/` | Exclui a função e limpa o vínculo nas escalações, preservando-as |
+
+Definir a função de um membro já escalado usa a rota de escalação da tabela acima,
+com o escopo da pastoral do membro, e não exige `EM_MONTAGEM`. Adicionar e remover
+escalados continuam restritos à montagem.

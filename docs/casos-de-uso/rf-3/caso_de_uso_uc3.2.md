@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
 
 ### [UC3.2] - [Homologar o Calendário do Mês]
 
@@ -45,7 +45,7 @@ _Nenhum._
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
 | **RN-25** | Regra de Negócio | Primeiro o pároco gera ou cria as missas; depois homologa. |
-| **RN-52** | Regra de Negócio | Reabrir um calendário homologado não está previsto. |
+| **RN-52** | Regra de Negócio | Não há reabertura que preserve as missas. Excluir as missas do mês (UC 3.4) reinicia o calendário em EM_ELABORACAO e a escala em RASCUNHO. |
 
 ---
 
