@@ -1,4 +1,6 @@
 """Representações HTTP do contrato do MVP."""
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
@@ -13,6 +15,10 @@ from .models import (
     Pastoral,
     VagasPastoral,
 )
+
+
+def tipo_padrao(dia_semana, hora):
+    return "DOMINICAL" if dia_semana == 0 or dia_semana == 6 and hora.hour >= 17 else "COMUM"
 
 
 class EscalaMesSerializer(serializers.ModelSerializer):
@@ -98,16 +104,25 @@ class MissaSerializer(CelebracaoSerializer):
     def validate(self, attrs):
         mes = attrs.get("escala_mes", getattr(self.instance, "escala_mes", None))
         data = attrs.get("data", getattr(self.instance, "data", None))
+        if self.instance is None and data and "tipo_missa" not in attrs:
+            local = timezone.localtime(data)
+            attrs["tipo_missa"] = tipo_padrao((local.weekday() + 1) % 7, local.time())
         if mes and data:
             local = timezone.localtime(data)
             if (local.year, local.month) != (mes.ano, mes.mes):
                 raise serializers.ValidationError("A missa deve pertencer ao mês da escala.")
         celebracao = attrs.get("celebracao", getattr(self.instance, "celebracao", None))
-        if celebracao and data and celebracao.data != timezone.localtime(data).date():
+        dia = timezone.localtime(data).date() if data else None
+        tipo = attrs.get("tipo_missa", getattr(self.instance, "tipo_missa", None))
+        vigilia = dia and dia.weekday() == 5 and (
+            tipo == "DOMINICAL" or tipo == "SOLENE" and celebracao and celebracao.tipo_missa == "SOLENE"
+            and celebracao.data == dia + timedelta(days=1))
+        dia_liturgico = dia + timedelta(days=1) if vigilia else dia
+        if celebracao and data and celebracao.data != dia_liturgico:
             if "celebracao" in attrs:
-                raise serializers.ValidationError({"celebracao_id": "A celebração é de outro dia."})
+                raise serializers.ValidationError({"celebracao_id": "A celebração é de outro dia litúrgico."})
             attrs["celebracao"] = None  # a missa mudou de dia: a celebração antiga deixa de valer
-        elif celebracao and "celebracao" in attrs:
+        elif celebracao:
             # Celebração do calendário escolhida: título e cor vêm dela (só a personalizada é livre).
             attrs["nome"], attrs["cor_liturgica"] = celebracao.nome, celebracao.cor_liturgica
         return attrs
@@ -116,6 +131,11 @@ class MissaSerializer(CelebracaoSerializer):
 class HorarioSerializer(CelebracaoSerializer):
     dia_semana = serializers.IntegerField(min_value=0, max_value=6)
     hora = serializers.TimeField(format="%H:%M", input_formats=["%H:%M"])
+
+    def validate(self, attrs):
+        if self.instance is None and "tipo_missa" not in attrs:
+            attrs["tipo_missa"] = tipo_padrao(attrs["dia_semana"], attrs["hora"])
+        return attrs
 
     class Meta:
         model = HorarioSemanal

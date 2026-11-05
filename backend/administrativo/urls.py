@@ -2,15 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from .lgpd import (
-    AceiteUsuarioView,
-    HealthView,
-    LgpdPublicaView,
-    ReativarMembroView,
-    ReenviarLinkLgpdView,
-    RevogarConsentimentoView,
-)
-from .mvp_views import (
+from .calendario_views import (
     CalendarioLiturgicoAnosView,
     CalendarioLiturgicoView,
     CienciaPublicaView,
@@ -23,6 +15,14 @@ from .mvp_views import (
     MensagemView,
     MensagensView,
     MissaViewSet,
+)
+from .lgpd import (
+    AceiteUsuarioView,
+    HealthView,
+    LgpdPublicaView,
+    ReativarMembroView,
+    ReenviarLinkLgpdView,
+    RevogarConsentimentoView,
 )
 from .views import (
     AlterarPerfilView,

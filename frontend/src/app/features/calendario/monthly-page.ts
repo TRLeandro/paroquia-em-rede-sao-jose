@@ -3,7 +3,7 @@ import { Directive, computed, inject, input, OnInit, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { firstValueFrom, timer, map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MVP_API, MvpApi } from '../../core/services/mvp-api';
+import { CALENDARIO_API, CalendarioApi } from '../../core/services/calendario-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasRole, MANAGER_ROLES } from '../../core/auth/permissions';
 import { MembroService } from '../../core/services/membro.service';
@@ -17,13 +17,13 @@ import {
   Vaga,
   CorLiturgica,
   TipoMissa,
-} from '../../core/models/mvp.model';
+} from '../../core/models/calendario.model';
 import { ToastService } from '../../shared/services/toast.service';
 @Directive()
 export class MonthlyPage implements OnInit {
   readonly statusLabel = statusLabel;
   readonly mode = signal<'missas' | 'escalas' | 'ultima'>('missas');
-  readonly api = inject(MVP_API);
+  readonly api = inject(CALENDARIO_API);
   readonly id = input<string>();
   private router = inject(Router);
   readonly auth = inject(AuthService);
@@ -258,9 +258,7 @@ export class MonthlyPage implements OnInit {
       ? 'Solenidade'
       : m.tipo_missa === 'COMUM'
         ? 'Missa Semanal'
-        : m.data && new Date(m.data.slice(0, 10)).getUTCDay() === 6
-          ? 'Vigília Dominical'
-          : 'Missa Dominical';
+        : 'Missa Dominical';
   }
   open(m?: Missa | MissaEscala) {
     if (this.mode() === 'escalas') {
@@ -306,14 +304,7 @@ export class MonthlyPage implements OnInit {
     if (h)
       Object.assign(this.form, {
         ...structuredClone(h),
-        categoria:
-          h.tipo_missa === 'SOLENE'
-            ? 'Solenidade'
-            : h.tipo_missa === 'COMUM'
-              ? 'Missa Semanal'
-              : h.dia_semana === 6
-                ? 'Vigília Dominical'
-                : 'Missa Dominical',
+        categoria: this.category(h),
         hour: h.hora.slice(0, 2),
         minute: h.hora.slice(3, 5),
         vagas: this.pastorals().map((p) => ({
@@ -373,13 +364,6 @@ export class MonthlyPage implements OnInit {
       this.toast.success('Salvo com sucesso.');
     });
   }
-  get dominicalLabel() {
-    return (this.weeklyEditor
-      ? Number(this.form.dia_semana)
-      : new Date(this.year, this.month - 1, Number(this.form.day)).getDay()) === 6
-      ? 'Vigília Dominical'
-      : 'Missa Dominical';
-  }
   date() {
     return `${this.year}-${String(this.month).padStart(2, '0')}-${String(this.form.day).padStart(2, '0')}T${this.form.hour}:${this.form.minute}:00-03:00`;
   }
@@ -429,7 +413,7 @@ export class MonthlyPage implements OnInit {
     });
   }
   action(
-    acao: Parameters<MvpApi['acaoMes']>[1],
+    acao: Parameters<CalendarioApi['acaoMes']>[1],
     text: string,
     opcoes: { titulo?: string; botao?: string; perigo?: boolean } = {},
   ) {

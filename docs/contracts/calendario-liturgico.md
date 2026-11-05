@@ -1,7 +1,7 @@
 # Calendário do mês, missas e calendário litúrgico
 
-Contrato atual da API (base `/api/`). Fonte: `backend/administrativo/mvp_views.py`,
-`mvp_serializers.py` e `services/calendario_liturgico.py`. Erros seguem
+Contrato atual da API (base `/api/`). Fonte: `backend/administrativo/calendario_views.py`,
+`calendario_serializers.py` e `services/calendario_liturgico.py`. Erros seguem
 `{"detail": "...", "code": "..."}`. Datas de resposta usam `America/Sao_Paulo` com offset.
 
 ## Mês (`EscalaMes`)
@@ -31,7 +31,13 @@ Um registro por `(ano, mes)`, compartilhado por todas as pastorais. Tem dois sta
 
 Missa: `{id, escala_mes, nome, data, cor_liturgica, tipo_missa, vagas[{pastoral_id, pastoral_nome, vagas}], ultima_hora, celebracao_id}`.
 
-- `tipo_missa`: `COMUM` (Missa Semanal), `DOMINICAL` (Missa Dominical ou, aos sábados, Vigília Dominical) e `SOLENE` (Solenidade).
+- `tipo_missa`: `COMUM` (Missa Semanal), `DOMINICAL` (Missa Dominical) e `SOLENE` (Solenidade).
+- Padrão de cadastro: domingo é `DOMINICAL`; sábado antes das 17h é `COMUM` e a partir das
+  17h, inclusive, é `DOMINICAL`; demais dias são `COMUM`. O horário é o de São Paulo.
+  É uma sugestão editável: o tipo informado pelo operador prevalece, inclusive Missa Semanal
+  no sábado após as 17h. Na API, o padrão se aplica à criação quando `tipo_missa` é omitido.
+  Na interface, uma escolha manual de categoria é preservada ao alterar o horário e ao editar
+  um registro existente. A geração respeita o tipo salvo no horário semanal.
 - `cor_liturgica`: `VERDE`, `BRANCO`, `VERMELHO`, `ROXO`, `ROSA`.
 - `vagas` omitidas no POST copiam `ConfiguracaoTipoMissa`; `[]` significa nenhuma pastoral; PATCH sem `vagas` preserva as existentes.
 - A missa não pode ser transferida para outro mês.
@@ -51,20 +57,26 @@ uma `CelebracaoLiturgica` `{id, data, nome, cor_liturgica, grau, tipo_missa, pad
 
 | Método e rota | Quem | Regra |
 | --- | --- | --- |
-| `POST calendario-liturgico/importar/` (multipart `arquivo`, `confirmar`) | Admin | Sem `confirmar`: só a prévia `{ano, dias, celebracoes, dias_com_opcoes, cores, ja_existe, mantidas}`. Com `confirmar=true`: grava. Arquivo até 2 MB, UTF-8, de um único ano; senão `400 arquivo_invalido` |
+| `POST calendario-liturgico/importar/` (multipart `arquivo`, `confirmar`) | Admin | Sem `confirmar`: só a prévia `{ano, dias, celebracoes, dias_com_opcoes, cores, ja_existe, mantidas, eventos, ignorados}`. Com `confirmar=true`: grava. Arquivo até 2 MB, UTF-8, de um único ano; senão `400 arquivo_invalido` |
 | `GET calendario-liturgico/anos/` | Admin | `[{ano, dias, celebracoes, dias_com_opcoes, importado_em}]` |
 | `GET calendario-liturgico/?ano=&mes=` | Pároco, Admin | Celebrações do período (`ano` obrigatório) |
 
 **Reimportar um ano** substitui as celebrações dele, exceto as que já estão em alguma
 missa (essas são mantidas e só têm cor, grau e tipo atualizados). As missas não mudam.
+O padrão de cada dia é escolhido somente entre as celebrações presentes na nova importação.
+Registros históricos ausentes do arquivo permanecem vinculados às missas, mas ficam sem `padrao`.
 
 **Uso nas missas:**
 
 - "Gerar missas do mês" usa a celebração padrão do dia: nome e cor vêm dela e o tipo vira
-  `SOLENE` em solenidade. Dia sem celebração importada usa os dados do horário semanal.
+  `SOLENE` em solenidade. Horários `DOMINICAL` aos sábados são vigílias e usam a celebração
+  padrão do domingo seguinte, inclusive na virada do mês ou ano. Os demais horários de sábado
+  usam a celebração do próprio sábado. Dia litúrgico sem celebração importada usa os dados do horário semanal.
 - Pároco e Admin trocam a celebração missa a missa (`celebracao_id`). A celebração precisa
-  ser do mesmo dia da missa (`400` se não for). Com celebração escolhida, o servidor grava
-  o nome e a cor dela, ignorando os valores enviados.
+  ser do mesmo dia litúrgico da missa (`400` se não for): para a vigília dominical de sábado,
+  é o domingo seguinte. Uma solenidade desse domingo pode manter o tipo `SOLENE` na vigília.
+  Com celebração escolhida, o servidor grava o nome e a cor dela, ignorando os valores enviados,
+  inclusive em PATCH que omita `celebracao_id` e preserve o vínculo existente.
 - `celebracao_id: null` é a missa **personalizada**: nome e cor livres.
 - Se a missa mudar de dia, a celebração antiga é desvinculada.
 
@@ -74,3 +86,18 @@ há opções); o pop-up da missa lista as celebrações do dia e a opção "Pers
 e trava título e cor enquanto uma celebração estiver escolhida.
 
 Testes: `python manage.py test tests --tag=calendario-liturgico`.
+
+## Limpeza legada (migration 0015)
+
+O mantenedor autorizou a exclusão das tabelas legadas neste estágio inicial do projeto,
+sem dados que precisem ser preservados nesses arquivos. A migration 0015 é mantida;
+a reversão não recupera o conteúdo apagado. Esta autorização vale para a limpeza legada
+prevista nessa migration.
+Na `0016`, meses com os status históricos `CANCELADO` ou `CANCELADA` são removidos com
+seus registros dependentes. Celebrações duplicadas de mesma data/nome são consolidadas,
+preservando os vínculos das missas, antes de aplicar a constraint de unicidade.
+
+A prévia informa o total de eventos lidos e quantos foram ignorados por formato não reconhecido,
+data inválida ou duplicidade de data/nome. Símbolos conhecidos com seletor de variação são aceitos.
+Importações simultâneas do mesmo ano são serializadas; data/nome é único no banco.
+O nome da missa aceita até 200 caracteres, assim como o nome da celebração.

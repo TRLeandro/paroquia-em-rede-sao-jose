@@ -1,10 +1,14 @@
 """Calendário litúrgico: importação do .ics (Administrador), celebrações do dia e uso nas missas."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, time
+from threading import Barrier
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import close_old_connections
+from django.test import TransactionTestCase
 
 from administrativo.models import CelebracaoLiturgica, Missa
-from administrativo.services.calendario_liturgico import ArquivoInvalido, ler_ics
+from administrativo.services.calendario_liturgico import ArquivoInvalido, importar, ler_ics
 from tests import fabricas as f
 from tests.base import BaseAPITest, issue
 
@@ -40,8 +44,31 @@ CALENDARIO_2026 = ics(
 )
 
 
+@issue("calendario-liturgico", "postgres")
+class ImportacaoConcorrenteTest(TransactionTestCase):
+    def test_primeiras_importacoes_do_ano_nao_duplicam(self):
+        barreira = Barrier(2)
+
+        def executar():
+            close_old_connections()
+            try:
+                barreira.wait(timeout=10)
+                return importar(ler_ics(ics(evento("20270103", f"{VERDE} Domingo de teste"))))
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            resultados = list(executor.map(lambda _: executar(), range(2)))
+        self.assertEqual([r["celebracoes"] for r in resultados], [1, 1])
+        self.assertEqual(CelebracaoLiturgica.objects.filter(data__year=2027).count(), 1)
+        self.assertEqual(CelebracaoLiturgica.objects.filter(padrao=True).count(), 1)
+
+
 @issue("unit", "calendario-liturgico")
 class LerIcsTest(BaseAPITest):
+    def test_simbolo_com_variacao_e_festa_de_domingo(self):
+        itens = ler_ics(ics(evento("20260111", f"{BRANCO}\ufe0f [F] Batismo do Senhor")))
+        self.assertEqual((itens[0]["cor_liturgica"], itens[0]["tipo_missa"]), ("BRANCO", "DOMINICAL"))
     def test_le_cor_grau_nome_e_tipo(self):
         itens = {(i["data"], i["nome"]): i for i in ler_ics(CALENDARIO_2026)}
         self.assertEqual(len(itens), 9)
@@ -66,6 +93,37 @@ class LerIcsTest(BaseAPITest):
 @issue("api", "calendario-liturgico")
 class ImportarCalendarioTest(BaseAPITest):
     URL = "/api/calendario-liturgico/importar/"
+    def test_previa_informa_eventos_ignorados_e_duplicados(self):
+        arquivo = ics(evento("20260111", f"{BRANCO}\ufe0f [F] Batismo do Senhor"),
+                      evento("20260111", f"{BRANCO} [F] Batismo do Senhor"),
+                      evento("20260112", "\u26ab Sem cor conhecida"), evento("20260113", "Sem símbolo"))
+        r = self.enviar(self.admin, arquivo)
+        self.assertStatus(r, 200)
+        self.assertEqual((r.data["eventos"], r.data["celebracoes"], r.data["ignorados"]), (4, 1, 3))
+
+    def test_reimportacao_preserva_historico_sem_usar_celebracao_ausente_como_padrao(self):
+        antigo = ics(evento("20261108", f"{BRANCO} [S] Nome Antigo"),
+                     evento("20261109", f"{BRANCO} [S] Dia removido"))
+        self.assertStatus(self.enviar(self.admin, antigo, confirmar=True), 200)
+        cal = f.calendario(2026, 11)
+        historicas = []
+        for dia in (8, 9):
+            c = CelebracaoLiturgica.objects.get(data=date(2026, 11, dia))
+            missa = f.missa(cal, f.quando(2026, 11, dia), titulo=c.nome)
+            missa.celebracao = c
+            missa.save()
+            historicas.append(missa)
+        novo = ics(evento("20261108", f"{VERDE} Domingo XXXII do Tempo Comum"))
+        self.assertStatus(self.enviar(self.admin, novo, confirmar=True), 200)
+        for missa in historicas:
+            missa.refresh_from_db()
+            self.assertEqual(missa.nome, missa.celebracao.nome)
+            self.assertFalse(missa.celebracao.padrao)
+        padrao = CelebracaoLiturgica.objects.get(padrao=True)
+        self.assertEqual(padrao.nome, "Domingo XXXII do Tempo Comum")
+        f.config_grade(0, time(8))
+        self.assertStatus(self.cliente(self.padre).post(f"/api/escalas-mes/{cal.pk}/gerar-missas/"), 200)
+        self.assertEqual(Missa.objects.get(data=f.quando(2026, 11, 8, 8)).celebracao_id, padrao.pk)
 
     def enviar(self, usuario, conteudo=CALENDARIO_2026, confirmar=False):
         arquivo = SimpleUploadedFile("2026-pt-BR.ics", conteudo, content_type="text/calendar")
@@ -122,6 +180,84 @@ class ImportarCalendarioTest(BaseAPITest):
 
 @issue("api", "calendario-liturgico")
 class CelebracoesNasMissasTest(BaseAPITest):
+    def test_nome_longo_importado_pode_gerar_e_editar_missa(self):
+        nome = "A" * 180
+        cel = CelebracaoLiturgica.objects.create(data=date(2026, 11, 18), nome=nome,
+                                                cor_liturgica="VERDE", padrao=True)
+        f.config_grade(3, time(8))
+        self.assertStatus(self.cliente(self.padre).post(f"/api/escalas-mes/{self.cal.pk}/gerar-missas/"), 200)
+        missa = Missa.objects.get(data=f.quando(2026, 11, 18, 8))
+        self.assertEqual(missa.nome, nome)
+        r = self.cliente(self.padre).patch(f"/api/missas/{missa.pk}/", {"celebracao_id": cel.pk}, format="json")
+        self.assertStatus(r, 200)
+        self.assertEqual(r.data["nome"], nome)
+    def test_sabado_sugere_tipo_por_horario_sem_impedir_escolha_manual(self):
+        cal = f.calendario(2026, 12)
+        cliente = self.cliente(self.padre)
+        for hora, esperado in ((16, "COMUM"), (17, "DOMINICAL")):
+            r = cliente.post("/api/missas/", {"escala_mes": cal.pk, "nome": "Teste",
+                                             "data": f.quando(2026, 12, 12, hora, 59 if hora == 16 else 0).isoformat()},
+                             format="json")
+            self.assertStatus(r, 201)
+            self.assertEqual(r.data["tipo_missa"], esperado)
+            r = cliente.post("/api/horarios-semanais/", {"dia_semana": 6, "hora": f"{hora}:00"}, format="json")
+            self.assertStatus(r, 201)
+            self.assertEqual(r.data["tipo_missa"], esperado)
+        r = cliente.post("/api/missas/", {"escala_mes": cal.pk, "nome": "Semanal escolhida",
+                                         "data": f.quando(2026, 12, 12, 18).isoformat(), "tipo_missa": "COMUM"}, format="json")
+        self.assertStatus(r, 201)
+        self.assertEqual(r.data["tipo_missa"], "COMUM")
+        r = cliente.patch(f"/api/missas/{r.data['id']}/", {"nome": "Mantida"}, format="json")
+        self.assertEqual(r.data["tipo_missa"], "COMUM")
+
+    def test_patch_parcial_preserva_nome_e_cor_da_celebracao(self):
+        missa = f.missa(self.cal, f.quando(2026, 11, 16))
+        missa.celebracao = CelebracaoLiturgica.objects.get(nome="Santa Gertrudes, virgem")
+        missa.save()
+        r = self.cliente(self.padre).patch(f"/api/missas/{missa.pk}/",
+                                           {"nome": "Outro", "cor_liturgica": "ROXO"}, format="json")
+        self.assertStatus(r, 200)
+        self.assertEqual((r.data["nome"], r.data["cor_liturgica"]), ("Santa Gertrudes, virgem", "BRANCO"))
+        r = self.cliente(self.padre).patch(f"/api/missas/{missa.pk}/",
+                                           {"celebracao_id": None, "nome": "Livre", "cor_liturgica": "ROXO"}, format="json")
+        self.assertStatus(r, 200)
+        self.assertEqual((r.data["nome"], r.data["cor_liturgica"]), ("Livre", "ROXO"))
+
+    def test_vigilia_usa_domingo_seguinte_e_semanal_usa_sabado(self):
+        from administrativo.models import HorarioSemanal
+
+        cal = f.calendario(2026, 12)
+        sabado = CelebracaoLiturgica.objects.create(data=date(2026, 12, 12), nome="Guadalupe",
+                                                    cor_liturgica="BRANCO", grau="F", padrao=True)
+        domingo = CelebracaoLiturgica.objects.get(data=date(2026, 12, 13))
+        HorarioSemanal.objects.create(dia_semana=6, hora=time(18), tipo_missa="DOMINICAL")
+        HorarioSemanal.objects.create(dia_semana=6, hora=time(9), tipo_missa="COMUM")
+        r = self.cliente(self.padre).post(f"/api/escalas-mes/{cal.pk}/gerar-missas/")
+        self.assertStatus(r, 200)
+        vigilia = Missa.objects.get(data=f.quando(2026, 12, 12, 18))
+        self.assertEqual((vigilia.celebracao_id, vigilia.nome, vigilia.cor_liturgica),
+                         (domingo.pk, "Domingo III do Advento", "ROSA"))
+        self.assertEqual(Missa.objects.get(data=f.quando(2026, 12, 12, 9)).celebracao_id, sabado.pk)
+        r = self.cliente(self.padre).patch(f"/api/missas/{vigilia.pk}/",
+                                           {"celebracao_id": domingo.pk}, format="json")
+        self.assertStatus(r, 200)
+        r = self.cliente(self.padre).patch(f"/api/missas/{vigilia.pk}/",
+                                           {"celebracao_id": sabado.pk}, format="json")
+        self.assertStatus(r, 400)
+
+    def test_vigilia_na_virada_do_ano_com_solenidade(self):
+        from administrativo.models import HorarioSemanal
+
+        cal = f.calendario(2022, 12)  # 31/12 foi sábado
+        domingo = CelebracaoLiturgica.objects.create(data=date(2023, 1, 1), nome="Santa Maria, Mãe de Deus",
+                                                     cor_liturgica="BRANCO", grau="S", tipo_missa="SOLENE", padrao=True)
+        HorarioSemanal.objects.create(dia_semana=6, hora=time(18), tipo_missa="DOMINICAL")
+        self.assertStatus(self.cliente(self.padre).post(f"/api/escalas-mes/{cal.pk}/gerar-missas/"), 200)
+        missa = Missa.objects.get(data=f.quando(2022, 12, 31, 18))
+        self.assertEqual((missa.celebracao_id, missa.tipo_missa), (domingo.pk, "SOLENE"))
+        self.assertStatus(self.cliente(self.padre).patch(f"/api/missas/{missa.pk}/",
+                                                        {"nome": "Outro"}, format="json"), 200)
+
     def setUp(self):
         super().setUp()
         arquivo = SimpleUploadedFile("c.ics", CALENDARIO_2026, content_type="text/calendar")

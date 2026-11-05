@@ -4,13 +4,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../auth/auth.service';
 import { SidebarComponent } from '../sidebar/sidebar';
 import { ToastComponent } from '../../../shared/components/toast/toast';
-import { MvpDialogComponent } from '../../../shared/components/mvp-dialog/mvp-dialog';
+import { DialogoComponent } from '../../../shared/components/dialogo/dialogo';
 import { NotificacoesService } from '../../notificacoes/notificacoes.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { effect } from '@angular/core';
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterOutlet, SidebarComponent, ToastComponent, MvpDialogComponent],
+  imports: [RouterOutlet, SidebarComponent, ToastComponent, DialogoComponent],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.css',
 })

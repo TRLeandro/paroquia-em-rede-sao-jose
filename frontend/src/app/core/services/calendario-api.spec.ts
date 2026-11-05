@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { HttpMvpApi, MvpApi } from './mvp-api';
-import { MissaPayload } from '../models/mvp.model';
+import { HttpCalendarioApi, CalendarioApi } from './calendario-api';
+import { MissaPayload } from '../models/calendario.model';
 const payload: MissaPayload = {
   escala_mes: 7,
   nome: 'Missa',
@@ -12,19 +12,19 @@ const payload: MissaPayload = {
   vagas: [{ pastoral_id: 3, vagas: 2 }],
 };
 describe('Contrato HTTP do MVP', () => {
-  let api: HttpMvpApi;
+  let api: HttpCalendarioApi;
   let http: HttpTestingController;
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
-    api = TestBed.inject(HttpMvpApi);
+    api = TestBed.inject(HttpCalendarioApi);
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
   const cases: {
     name: string;
-    call: (a: MvpApi) => unknown;
+    call: (a: CalendarioApi) => unknown;
     method: string;
     path: string;
     body?: unknown;

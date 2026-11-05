@@ -43,7 +43,7 @@ Ao entregar uma funcionalidade nova, acrescente a etiqueta dela nesse arquivo e 
 | Rotinas e ciclo completo | `test_s4_be_03_rotinas_ciclo.py` |
 | LGPD e anonimização | `test_s4_be_04_lgpd.py`, `test_s4_be_04_anonimizacao.py` |
 | Funções e mensagens | `test_funcoes.py` |
-| Segurança, desempenho, migração e seed | `test_seguranca.py`, `test_desempenho.py`, `test_migracao_mvp.py`, `test_seed_dev.py`, `test_mvp.py` |
+| Segurança, desempenho, migração e seed | `test_seguranca.py`, `test_desempenho.py`, `test_migracao_ciclo_mensal.py`, `test_seed_dev.py`, `test_ciclo_mensal.py` |
 
 ## Testes pulados de propósito
 

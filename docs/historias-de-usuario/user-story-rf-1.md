@@ -1,6 +1,6 @@
 # User Story - Requisito Funcional 1: Gerenciar Usuários
 
-> **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-MVP.md` e `frontend/NOTAS-MVP.md`.
+> **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-DESENVOLVIMENTO.md` e `frontend/NOTAS-DESENVOLVIMENTO.md`.
 
 | Caso de Uso | Quem | O que | Por quê |
 | --- | --- | --- | --- |
@@ -64,4 +64,4 @@
 - **UC 1.6 - Enviar Aviso a Usuário e/ou Responsável**<br>
 [] Dado que estou logado como Admin ou Coordenador, quando eu clicar no botão de enviar aviso de um membro, então o sistema deve apresentar um modal de confirmação com o motivo do aviso<br>
 [] Dado que estou preenchendo o modal de confirmação, então o sistema deve exibir os campos: nome do membro, data de envio e motivo do aviso (pré-definido ou customizado)<br>
-[] Dado que o sistema enviou o aviso com sucesso, então o sistema deve apresentar uma mensagem de sucesso e registrar o log dessa mensagem contendo quem enviou, qual mensagem, data de envio e para quem foi enviado<br>
+[] Dado que o sistema enviou o aviso com sucesso, então o sistema deve apresentar uma mensagem de sucesso e registrar o log dessa mensagem contendo quem enviou, qual mensagem, data de envio e para quem foi enviado<br>

@@ -1,7 +1,7 @@
 """Endpoints do ciclo mensal do MVP."""
 from calendar import monthrange
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q
@@ -16,20 +16,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import (
-    CelebracaoLiturgica,
-    Disponibilidade,
-    Escalacao,
-    EscalaMes,
-    FuncaoPastoral,
-    HorarioSemanal,
-    Membro,
-    Missa,
-    ModeloMensagem,
-    Pastoral,
-    VagasPastoral,
-)
-from .mvp_serializers import (
+from .calendario_serializers import (
     CalendarioLiturgicoFiltroSerializer,
     CelebracaoLiturgicaSerializer,
     CienciaMembroSerializer,
@@ -49,6 +36,19 @@ from .mvp_serializers import (
     MissaSerializer,
     SelecoesSerializer,
     UltimaHoraSerializer,
+)
+from .models import (
+    CelebracaoLiturgica,
+    Disponibilidade,
+    Escalacao,
+    EscalaMes,
+    FuncaoPastoral,
+    HorarioSemanal,
+    Membro,
+    Missa,
+    ModeloMensagem,
+    Pastoral,
+    VagasPastoral,
 )
 from .services.calendario_liturgico import (
     ArquivoInvalido,
@@ -168,7 +168,7 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
         dias = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
         ultimo = monthrange(mes.ano, mes.mes)[1]
         # Celebração padrão de cada dia (calendário importado): define nome e cor da missa gerada.
-        padroes = padroes_do_periodo(date(mes.ano, mes.mes, 1), date(mes.ano, mes.mes, ultimo))
+        padroes = padroes_do_periodo(date(mes.ano, mes.mes, 1), date(mes.ano, mes.mes, ultimo) + timedelta(days=1))
         for dia in range(1, ultimo + 1):
             data = date(mes.ano, mes.mes, dia)
             for horario in HorarioSemanal.objects.filter(dia_semana=(data.weekday() + 1) % 7):
@@ -176,7 +176,8 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
                 if mes.missas.filter(data=instante).exists():
                     mantidas.append(f"{dias[horario.dia_semana]} {horario.hora:%H:%M}")
                     continue
-                cel = padroes.get(data)
+                dia_liturgico = data + timedelta(days=1) if data.weekday() == 5 and horario.tipo_missa == "DOMINICAL" else data
+                cel = padroes.get(dia_liturgico)
                 s = MissaSerializer(data={
                     "escala_mes": mes.pk, "nome": cel.nome if cel else horario.nome, "data": instante,
                     "tipo_missa": "SOLENE" if cel and cel.tipo_missa == "SOLENE" else horario.tipo_missa,
@@ -801,9 +802,10 @@ class ImportarCalendarioView(APIView):
         s = ImportarCalendarioSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         try:
-            itens = ler_ics(s.validated_data["arquivo"].read())
+            relatorio = {}
+            itens = ler_ics(s.validated_data["arquivo"].read(), relatorio)
         except ArquivoInvalido as exc:
             erro(str(exc), "arquivo_invalido")
         if not s.validated_data["confirmar"]:
-            return Response(previa(itens))
+            return Response(previa(itens, relatorio))
         return Response(importar(itens))

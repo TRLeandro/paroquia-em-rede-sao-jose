@@ -2774,7 +2774,7 @@ select.input {
   position: relative;
 }
 .cal-d.none {
-  color: #b3bac5;
+  color: var(--muted);
 }
 .dp-wk {
   scroll-margin-top: 16px;

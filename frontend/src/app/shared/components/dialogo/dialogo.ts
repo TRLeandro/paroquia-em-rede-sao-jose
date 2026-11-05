@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 @Component({
-  selector: 'app-mvp-dialog',
+  selector: 'app-dialogo',
   template: `<dialog
     class="mvp-dlg"
     [attr.aria-label]="title()"
@@ -35,7 +35,7 @@ import {
     </div>
   </dialog>`,
 })
-export class MvpDialogComponent {
+export class DialogoComponent {
   title = input.required<string>();
   error = input('');
   width = input('480px');

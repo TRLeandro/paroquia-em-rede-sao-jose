@@ -2,7 +2,7 @@
 
 ## Execução local com Podman
 
-Na raiz, prepare o backend (veja `../backend/NOTAS-MVP.md`):
+Na raiz, prepare o backend (veja `../backend/NOTAS-DESENVOLVIMENTO.md`):
 
 ```bash
 cd backend
@@ -31,7 +31,7 @@ mantêm nova tentativa e erros de validação permanecem no formulário.
 
 ## Contas de desenvolvimento
 
-Veja a tabela do seed em `../backend/NOTAS-MVP.md`: Admin, Pároco e um Coordenador
+Veja a tabela do seed em `../backend/NOTAS-DESENVOLVIMENTO.md`: Admin, Pároco e um Coordenador
 por pastoral, todos com `DevParoquia123!` quando novos. O seed nunca troca senhas
 ou vínculos existentes. O login da conta manual `admin@admin` foi testado por HTTP
 com sucesso em 28/10/2026; sua conta e senha não foram alteradas.

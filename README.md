@@ -173,7 +173,7 @@ O projeto está sendo desenvolvido como requisito prático da disciplina de **Pr
 O MVP está implementado e em produção (Azure e Cloudflare). Documentação atual:
 - [PRD](docs/PRD-Paroquia-Em-Rede.md) e [casos de uso](docs/casos-de-uso/) (RF 1 a RF 9)
 - [Diagrama de classes](docs/diagramas/administrativo.plantuml) e [contratos da API](docs/contracts/)
-- Notas [`backend/NOTAS-MVP.md`](backend/NOTAS-MVP.md) e [`frontend/NOTAS-MVP.md`](frontend/NOTAS-MVP.md)
+- Notas [`backend/NOTAS-DESENVOLVIMENTO.md`](backend/NOTAS-DESENVOLVIMENTO.md) e [`frontend/NOTAS-DESENVOLVIMENTO.md`](frontend/NOTAS-DESENVOLVIMENTO.md)
 
 O planejamento em sprints fica como **registro histórico**: [Visão Geral do Planejamento de Sprints](docs/sprints/visao-geral-sprints.md).
 

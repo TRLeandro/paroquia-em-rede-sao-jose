@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { defer, map, of, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { lerIcs, MockCalendarioLiturgico } from '../liturgia/mock-calendario-liturgico';
-import { MvpApi, WhatsAppPareamento, WhatsAppStatus } from './mvp-api';
+import { CalendarioApi, WhatsAppPareamento, WhatsAppStatus } from './calendario-api';
 import {
   Ciencia,
   CienciaMembro,
@@ -17,9 +17,9 @@ import {
   MissaPayload,
   Vaga,
   Escalado,
-} from '../models/mvp.model';
+} from '../models/calendario.model';
 @Injectable({ providedIn: 'root' })
-export class MockMvpApi implements MvpApi {
+export class MockCalendarioApi implements CalendarioApi {
   private auth = inject(AuthService);
   private liturgia = inject(MockCalendarioLiturgico);
 
@@ -71,7 +71,7 @@ export class MockMvpApi implements MvpApi {
         dia_semana === 0
           ? 'Missa Dominical'
           : dia_semana === 6
-            ? 'Vigília Dominical'
+            ? 'Missa Dominical'
             : 'Missa Semanal',
       cor_liturgica: 'VERDE',
       tipo_missa: dia_semana === 0 || dia_semana === 6 ? 'DOMINICAL' : 'COMUM',
@@ -145,9 +145,9 @@ export class MockMvpApi implements MvpApi {
   }
   acaoMes(
     id: number,
-    acao: Parameters<MvpApi['acaoMes']>[1],
+    acao: Parameters<CalendarioApi['acaoMes']>[1],
     body?: { fim_coleta?: string; algoritmo?: string },
-  ): ReturnType<MvpApi['acaoMes']> {
+  ): ReturnType<CalendarioApi['acaoMes']> {
     const m = this.month(id);
     if (!m) return this.fail(404, 'mes_invalido');
     if (acao === 'gerar-missas') {
@@ -164,7 +164,11 @@ export class MockMvpApi implements MvpApi {
             continue;
           }
           // Celebração padrão do dia (calendário importado) define nome e cor; sem ela, vale o horário.
-          const cel = this.liturgia.padraoDoDia(data.slice(0, 10));
+          const diaLiturgico = new Date(m.ano, m.mes - 1, d);
+          if (diaLiturgico.getDay() === 6 && h.tipo_missa === 'DOMINICAL')
+            diaLiturgico.setDate(d + 1);
+          const chave = `${diaLiturgico.getFullYear()}-${String(diaLiturgico.getMonth() + 1).padStart(2, '0')}-${String(diaLiturgico.getDate()).padStart(2, '0')}`;
+          const cel = this.liturgia.padraoDoDia(chave);
           this.masses.push({
             id: this.next++,
             escala_mes: id,
@@ -247,8 +251,38 @@ export class MockMvpApi implements MvpApi {
   }
   salvarMissa(body: MissaPayload, id?: number) {
     if (this.locked(body.escala_mes)) return this.fail(409, 'calendario_homologado');
+    const anterior = this.masses.find((m) => m.id === id);
+    let celebracaoId =
+      body.celebracao_id === undefined ? anterior?.celebracao_id : body.celebracao_id;
+    const cel =
+      celebracaoId == null
+        ? undefined
+        : (this.liturgia
+            .doPeriodo(new Date(body.data).getFullYear())
+            .find((c) => c.id === celebracaoId) ??
+          this.liturgia
+            .doPeriodo(new Date(body.data).getFullYear() + 1)
+            .find((c) => c.id === celebracaoId));
+    if (celebracaoId != null && !cel) return this.fail(400, 'celebracao_invalida');
+    const dia = new Date(body.data.slice(0, 10) + 'T12:00:00');
+    if (
+      dia.getDay() === 6 &&
+      (body.tipo_missa === 'DOMINICAL' ||
+        (body.tipo_missa === 'SOLENE' &&
+          cel?.tipo_missa === 'SOLENE' &&
+          cel.data !== body.data.slice(0, 10)))
+    ) {
+      dia.setDate(dia.getDate() + 1);
+    }
+    const esperado = `${dia.getFullYear()}-${String(dia.getMonth() + 1).padStart(2, '0')}-${String(dia.getDate()).padStart(2, '0')}`;
+    if (cel && cel.data !== esperado) {
+      if (body.celebracao_id !== undefined) return this.fail(400, 'celebracao_invalida');
+      celebracaoId = null;
+    }
     const m = {
       ...structuredClone(body),
+      celebracao_id: celebracaoId ?? null,
+      ...(cel && celebracaoId != null ? { nome: cel.nome, cor_liturgica: cel.cor_liturgica } : {}),
       vagas: this.namedVagas(body.vagas),
       id: id ?? this.next++,
     };
@@ -378,7 +412,8 @@ export class MockMvpApi implements MvpApi {
   }
   private lerArquivo(arquivo: File) {
     return defer(async () => {
-      const itens = lerIcs(await arquivo.text());
+      const relatorio = { eventos: 0, ignorados: 0 };
+      const itens = lerIcs(await arquivo.text(), relatorio);
       const anos = new Set(itens.map((i) => i.data.slice(0, 4)));
       if (!itens.length || anos.size > 1)
         throw new HttpErrorResponse({
@@ -390,16 +425,18 @@ export class MockMvpApi implements MvpApi {
               : 'O arquivo deve ter o calendário de um único ano.',
           },
         });
-      return itens;
+      return { itens, relatorio };
     });
   }
   previaCalendario(arquivo: File) {
     if (!this.soAdmin()) return this.fail(403, 'sem_permissao');
-    return this.lerArquivo(arquivo).pipe(map((itens) => this.liturgia.previa(itens)));
+    return this.lerArquivo(arquivo).pipe(
+      map(({ itens, relatorio }) => this.liturgia.previa(itens, relatorio)),
+    );
   }
   importarCalendario(arquivo: File) {
     if (!this.soAdmin()) return this.fail(403, 'sem_permissao');
-    return this.lerArquivo(arquivo).pipe(map((itens) => this.liturgia.gravar(itens)));
+    return this.lerArquivo(arquivo).pipe(map(({ itens }) => this.liturgia.gravar(itens)));
   }
   funcoesMembro(id: number) {
     const contagem = new Map<string, FuncaoExercida>();

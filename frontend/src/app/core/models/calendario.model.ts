@@ -137,6 +137,8 @@ export interface AnoLiturgico {
   importado_em: string | null;
 }
 export interface PreviaCalendario {
+  eventos: number;
+  ignorados: number;
   ano: number;
   dias: number;
   celebracoes: number;

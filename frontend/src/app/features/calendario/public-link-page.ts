@@ -1,11 +1,11 @@
 import { Directive, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { MVP_API } from '../../core/services/mvp-api';
-import { Ciencia, Disponibilidade } from '../../core/models/mvp.model';
+import { CALENDARIO_API } from '../../core/services/calendario-api';
+import { Ciencia, Disponibilidade } from '../../core/models/calendario.model';
 @Directive()
 export class PublicLinkPage implements OnInit {
-  private api = inject(MVP_API);
+  private api = inject(CALENDARIO_API);
   private route = inject(ActivatedRoute);
   readonly isScience: boolean = false;
   private token = this.route.snapshot.paramMap.get('token') ?? '';

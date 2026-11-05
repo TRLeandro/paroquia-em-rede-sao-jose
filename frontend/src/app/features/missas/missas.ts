@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MonthlyPage } from '../mvp/monthly-page';
+import { MonthlyPage } from '../calendario/monthly-page';
 import { UltimaHoraComponent } from '../ultima-hora/ultima-hora';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -9,8 +9,9 @@ import {
   GrauLiturgico,
   Missa,
   MissaEscala,
+  HorarioSemanal,
   Vaga,
-} from '../../core/models/mvp.model';
+} from '../../core/models/calendario.model';
 
 @Component({
   selector: 'app-missas',
@@ -38,7 +39,9 @@ export class MissasComponent extends MonthlyPage {
     if (criada) await this.run(() => this.refresh());
   }
   readonly infoGrade = signal(false);
-  readonly categorias = ['Missa Dominical', 'Missa Semanal', 'Vigília Dominical', 'Solenidade'];
+  readonly categorias = ['Missa Dominical', 'Missa Semanal', 'Solenidade'];
+  private categoriaManual = false;
+  private personalizadaManual = false;
   readonly diasSemana = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
   get monthTitle() {
@@ -98,7 +101,11 @@ export class MissasComponent extends MonthlyPage {
     this.celebracoesMes.set([]);
     const celebracoes = firstValueFrom(this.api.celebracoes(ano, mes)).catch(() => []);
     await super.load();
-    const lista = await celebracoes;
+    const proximo = new Date(ano, mes, 1);
+    const seguintes = await firstValueFrom(
+      this.api.celebracoes(proximo.getFullYear(), proximo.getMonth() + 1),
+    ).catch(() => []);
+    const lista = [...(await celebracoes), ...seguintes.filter((c) => c.data.endsWith('-01'))];
     if (this.year === ano && this.month === mes) this.celebracoesMes.set(lista);
   }
   dataDia(day: number) {
@@ -111,42 +118,80 @@ export class MissasComponent extends MonthlyPage {
       .filter((c) => c.data === data)
       .sort((a, b) => Number(b.padrao) - Number(a.padrao));
   }
+  celebracoesDoEditor() {
+    const dia = new Date(this.year, this.month - 1, Number(this.form.day));
+    const escolhida = this.celebracoesMes().find((c) => c.id === this.form.celebracao_id);
+    const vigilia =
+      this.form.categoria === 'Missa Dominical' ||
+      (this.form.categoria === 'Solenidade' &&
+        escolhida?.tipo_missa === 'SOLENE' &&
+        escolhida.data !== this.dataDia(Number(this.form.day)));
+    if (dia.getDay() === 6 && vigilia) dia.setDate(dia.getDate() + 1);
+    const data = `${dia.getFullYear()}-${String(dia.getMonth() + 1).padStart(2, '0')}-${String(dia.getDate()).padStart(2, '0')}`;
+    return this.celebracoesMes()
+      .filter((c) => c.data === data)
+      .sort((a, b) => Number(b.padrao) - Number(a.padrao));
+  }
   override openEditor(m?: Missa) {
     super.openEditor(m);
     this.form.celebracao_id = m?.celebracao_id ?? null;
+    this.categoriaManual = !!m;
+    this.personalizadaManual = !!m && m.celebracao_id == null;
+    if (!m) this.sugerirCategoria();
+  }
+  override editWeekly(h?: HorarioSemanal) {
+    super.editWeekly(h);
+    this.categoriaManual = !!h;
+    if (!h) this.sugerirCategoria();
+  }
+  sugerirCategoria() {
+    if (!this.categoriaManual) {
+      const dia = this.weeklyEditor
+        ? Number(this.form.dia_semana)
+        : new Date(this.year, this.month - 1, Number(this.form.day)).getDay();
+      this.form.categoria =
+        dia === 0 || (dia === 6 && Number(this.form.hour) >= 17)
+          ? 'Missa Dominical'
+          : 'Missa Semanal';
+    }
+  }
+  alterarDataHora() {
+    this.sugerirCategoria();
+    if (!this.weeklyEditor && !this.personalizadaManual) this.aplicarPadrao();
+  }
+  alterarCategoria(categoria: string) {
+    this.form.categoria = categoria;
+    this.categoriaManual = true;
+    if (!this.weeklyEditor && !this.personalizadaManual) this.aplicarPadrao();
   }
   override openDay(day: number) {
     super.openDay(day);
-    if (this.editor) this.aplicarPadrao();
+    if (this.editor) this.alterarDataHora();
   }
   /** Ao escolher o dia de uma missa, sugere a celebração padrão daquele dia. */
   aplicarPadrao() {
-    const padrao = this.celebracoes(Number(this.form.day))[0];
+    const padrao = this.celebracoesDoEditor()[0];
     if (padrao) this.escolherCelebracao(padrao);
     else this.form.celebracao_id = null;
   }
   escolherCelebracao(c: CelebracaoLiturgica) {
+    this.personalizadaManual = false;
     this.form.celebracao_id = c.id;
     this.form.nome = c.nome;
     this.form.cor_liturgica = c.cor_liturgica;
-    if (c.tipo_missa === 'SOLENE') this.form.categoria = 'Solenidade';
-    else if (c.tipo_missa === 'DOMINICAL') this.form.categoria = this.dominicalLabel;
-    else if (this.form.categoria === 'Solenidade') this.form.categoria = 'Missa Semanal';
+    if (c.tipo_missa === 'SOLENE' && !this.categoriaManual) this.form.categoria = 'Solenidade';
   }
   /** Celebração personalizada: desvincula do calendário e libera título e cor. */
   personalizar(titulo: HTMLInputElement) {
     if (this.form.celebracao_id === null) return;
     this.form.celebracao_id = null;
+    this.personalizadaManual = true;
     this.form.nome = '';
     setTimeout(() => titulo.focus());
   }
   /** Com uma celebração do calendário escolhida, título e cor vêm dela (só Personalizada libera). */
   travadoPelaCelebracao() {
-    return (
-      !this.weeklyEditor &&
-      this.form.celebracao_id !== null &&
-      this.celebracoes(Number(this.form.day)).length > 0
-    );
+    return !this.weeklyEditor && this.form.celebracao_id !== null;
   }
   override payload() {
     const base = super.payload();

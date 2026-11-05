@@ -9,7 +9,7 @@ from tests.base import BaseAPITest, ComWhatsAppFalso, issue
 
 
 @issue("mvp-backend", "s2-be-01")
-class CalendarioMVPTest(ComWhatsAppFalso, BaseAPITest):
+class CicloMensalTest(ComWhatsAppFalso, BaseAPITest):
     def test_criacao_unicidade_e_permissoes(self):
         url = "/api/escalas-mes/"
         self.assertStatus(self.cliente(self.coord).post(url, {"ano": 2027, "mes": 1}), 403)
@@ -72,8 +72,8 @@ class CalendarioMVPTest(ComWhatsAppFalso, BaseAPITest):
 
 
 @issue("mvp-backend")
-class SchemaMVPTest(BaseAPITest):
-    def test_schema_valido_contem_rotas_mvp(self):
+class SchemaCalendarioTest(BaseAPITest):
+    def test_schema_valido_contem_rotas_calendario(self):
         from drf_spectacular.generators import SchemaGenerator
         from drf_spectacular.validation import validate_schema
         schema = SchemaGenerator().get_schema(public=True)

@@ -4,9 +4,9 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { authStub } from '../../../testing/auth-stub';
-import { MVP_API } from '../../core/services/mvp-api';
+import { CALENDARIO_API } from '../../core/services/calendario-api';
 import { MEMBRO_BACKEND } from '../../core/services/membro.service';
-import { EscalaMes } from '../../core/models/mvp.model';
+import { EscalaMes } from '../../core/models/calendario.model';
 import { EscalasComponent } from '../escalas/escalas';
 const month: EscalaMes = {
   id: 7,
@@ -26,7 +26,7 @@ async function setup(role: 'COORDENADOR' | 'PAROCO') {
       { provide: AuthService, useValue: auth },
       { provide: MEMBRO_BACKEND, useValue: {} },
       {
-        provide: MVP_API,
+        provide: CALENDARIO_API,
         useValue: {
           pastorais: () => of([{ id: 1, nome: 'Coroinhas' }]),
           meses: () => of([month]),

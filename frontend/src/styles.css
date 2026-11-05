@@ -282,7 +282,7 @@ a.nav-i:hover {
   text-decoration: none;
 }
 
-/* Diálogos (app-mvp-dialog) com o visual de .dialog do protótipo. */
+/* Diálogos (app-dialogo) com o visual de .dialog do protótipo. */
 dialog.mvp-dlg {
   max-height: calc(100dvh - 48px);
   border: 0;

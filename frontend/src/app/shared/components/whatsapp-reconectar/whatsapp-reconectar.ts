@@ -1,13 +1,13 @@
 import { Component, DestroyRef, inject, OnInit, output, signal } from '@angular/core';
-import { MvpDialogComponent } from '../mvp-dialog/mvp-dialog';
-import { MVP_API } from '../../../core/services/mvp-api';
+import { DialogoComponent } from '../dialogo/dialogo';
+import { CALENDARIO_API } from '../../../core/services/calendario-api';
 import { NotificacoesService } from '../../../core/notificacoes/notificacoes.service';
 
 /** Pop-up do Admin: mostra o QR Code e fica conferindo até o WhatsApp conectar. */
 @Component({
   selector: 'app-whatsapp-reconectar',
-  imports: [MvpDialogComponent],
-  template: `<app-mvp-dialog
+  imports: [DialogoComponent],
+  template: `<app-dialogo
     title="Reconectar WhatsApp"
     [error]="erro()"
     width="420px"
@@ -45,10 +45,10 @@ import { NotificacoesService } from '../../../core/notificacoes/notificacoes.ser
       }
       <button type="button" class="btn btn-primary" (click)="fechado.emit()">Fechar</button>
     </div>
-  </app-mvp-dialog>`,
+  </app-dialogo>`,
 })
 export class WhatsappReconectarComponent implements OnInit {
-  private readonly api = inject(MVP_API);
+  private readonly api = inject(CALENDARIO_API);
   private readonly avisos = inject(NotificacoesService);
   readonly fechado = output<void>();
   readonly qrcode = signal('');

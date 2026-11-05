@@ -300,6 +300,12 @@
           </div>
         }
         @if (previaCal(); as p) {
+          @if (p.ignorados > 0) {
+            <div class="note n-red" role="alert">
+              {{ p.ignorados }} de {{ p.eventos }} eventos não foram reconhecidos e serão ignorados.
+              Confira o arquivo antes de confirmar a importação.
+            </div>
+          }
           <div class="lit-prev">
             <div class="lit-prev-ano num">{{ p.ano }}</div>
             <div class="lit-prev-n">

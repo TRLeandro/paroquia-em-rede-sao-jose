@@ -6,7 +6,7 @@ import {
   GrauLiturgico,
   PreviaCalendario,
   TipoMissa,
-} from '../models/mvp.model';
+} from '../models/calendario.model';
 import { CALENDARIO_2026 } from './calendario-2026.mock';
 
 /**
@@ -35,21 +35,40 @@ function peso(c: { grau: GrauLiturgico; nome: string }) {
 
 function item(data: string, cor: CorLiturgica, grau: string, nome: string): Item {
   const g = (['S', 'F', 'M', 'm'].includes(grau) ? grau : '') as GrauLiturgico;
-  const tipo: TipoMissa = g === 'S' ? 'SOLENE' : /^domingo/i.test(nome) ? 'DOMINICAL' : 'COMUM';
+  const tipo: TipoMissa =
+    g === 'S' ? 'SOLENE' : new Date(data + 'T12:00:00').getDay() === 0 ? 'DOMINICAL' : 'COMUM';
   return { data, nome, cor_liturgica: ROSA.test(nome) ? 'ROSA' : cor, grau: g, tipo_missa: tipo };
 }
 
-export function lerIcs(texto: string): Item[] {
+export function lerIcs(texto: string, relatorio = { eventos: 0, ignorados: 0 }): Item[] {
   const linhas = texto.replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '');
   if (!linhas.includes('BEGIN:VCALENDAR')) return [];
-  return (linhas.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/g) ?? []).flatMap((e) => {
+  const eventos = linhas.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/g) ?? [];
+  const vistos = new Set<string>();
+  const itens = eventos.flatMap((e) => {
     const d = /DTSTART;VALUE=DATE:(\d{4})(\d{2})(\d{2})/.exec(e);
     const s = /SUMMARY:(.*)/.exec(e)?.[1]?.replace(/\\,/g, ',').trim();
     const m = s ? /^(\S+)\s*(?:\[(\w)\*?\])?\s*(.*)$/u.exec(s) : null;
-    const cor = m && COR_POR_SIMBOLO[m[1]];
+    const cor = m && COR_POR_SIMBOLO[m[1].replace(/[\uFE0E\uFE0F]/g, '')];
     if (!d || !m || !cor || !m[3]) return [];
-    return [item(`${d[1]}-${d[2]}-${d[3]}`, cor, m[2] ?? '', m[3])];
+    const data = `${d[1]}-${d[2]}-${d[3]}`;
+    const nome = m[3].trim().slice(0, 200);
+    const dia = new Date(data + 'T12:00:00');
+    if (
+      Number.isNaN(dia.getTime()) ||
+      dia.getFullYear() !== Number(d[1]) ||
+      dia.getMonth() + 1 !== Number(d[2]) ||
+      dia.getDate() !== Number(d[3])
+    )
+      return [];
+    const chave = JSON.stringify([data, nome]);
+    if (vistos.has(chave)) return [];
+    vistos.add(chave);
+    return [item(data, cor, m[2] ?? '', nome)];
   });
+  relatorio.eventos = eventos.length;
+  relatorio.ignorados = eventos.length - itens.length;
+  return itens;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -57,7 +76,7 @@ export class MockCalendarioLiturgico {
   private seq = 1;
   private lista: CelebracaoLiturgica[] = [];
   private importados = new Map<number, string>();
-  /** Celebrações usadas por missas do mock (atualizado pela MockMvpApi). */
+  /** Celebrações usadas por missas do mock (atualizado pela MockCalendarioApi). */
   usadas: () => Set<number> = () => new Set();
 
   constructor() {
@@ -89,7 +108,7 @@ export class MockCalendarioLiturgico {
     });
   }
 
-  previa(itens: Item[]): PreviaCalendario {
+  previa(itens: Item[], relatorio = { eventos: itens.length, ignorados: 0 }): PreviaCalendario {
     const ano = Number(itens[0].data.slice(0, 4));
     const porDia = this.porDia(itens);
     const cores = { VERDE: 0, BRANCO: 0, VERMELHO: 0, ROXO: 0, ROSA: 0 } as Record<
@@ -106,6 +125,7 @@ export class MockCalendarioLiturgico {
       cores,
       ja_existe: existentes.length > 0,
       mantidas: existentes.filter((c) => this.usadas().has(c.id)).length,
+      ...relatorio,
     };
   }
 
@@ -115,12 +135,17 @@ export class MockCalendarioLiturgico {
     const mantidas = this.lista.filter(
       (c) => c.data.startsWith(prefixo) && this.usadas().has(c.id),
     );
+    for (const mantida of mantidas) {
+      const atual = itens.find((i) => i.data === mantida.data && i.nome === mantida.nome);
+      if (atual) Object.assign(mantida, atual);
+    }
     const novas = itens
       .filter((i) => !mantidas.some((m) => m.data === i.data && m.nome === i.nome))
       .map((i) => ({ ...i, id: this.seq++, padrao: false }));
     const doAno = [...mantidas, ...novas];
-    for (const lista of this.porDia(doAno).values()) {
-      lista.forEach((c) => (c.padrao = false));
+    const atuais = doAno.filter((c) => itens.some((i) => i.data === c.data && i.nome === c.nome));
+    doAno.forEach((c) => (c.padrao = false));
+    for (const lista of this.porDia(atuais).values()) {
       lista.reduce((a, b) => (peso(b) > peso(a) ? b : a)).padrao = true;
     }
     this.lista = [...this.lista.filter((c) => !c.data.startsWith(prefixo)), ...doAno];

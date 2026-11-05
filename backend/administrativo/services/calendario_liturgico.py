@@ -3,7 +3,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import date
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Count, Max
 
 from ..models import CelebracaoLiturgica, CorLiturgica, TipoMissa
@@ -47,7 +47,7 @@ def peso(grau, nome):
     return 1
 
 
-def ler_ics(conteudo: bytes):
+def ler_ics(conteudo: bytes, relatorio=None):
     """Lê o .ics e devolve as celebrações (data, nome, cor, grau, tipo). Levanta ArquivoInvalido."""
     if len(conteudo) > TAMANHO_MAXIMO:
         raise ArquivoInvalido("O arquivo passa de 2 MB.")
@@ -61,12 +61,14 @@ def ler_ics(conteudo: bytes):
         raise ArquivoInvalido("Envie o calendário litúrgico em formato .ics.")
 
     itens = []
-    for evento in re.findall(r"BEGIN:VEVENT\n(.*?)\nEND:VEVENT", texto, re.DOTALL):
+    vistos = set()
+    eventos = re.findall(r"BEGIN:VEVENT\n(.*?)\nEND:VEVENT", texto, re.DOTALL)
+    for evento in eventos:
         inicio, resumo = INICIO.search(evento), RESUMO.search(evento)
         if not inicio or not resumo:
             continue
         m = SUMARIO.match(resumo.group(1).replace("\\,", ",").replace("\\;", ";").strip())
-        cor = m and COR_POR_SIMBOLO.get(m.group(1))
+        cor = m and COR_POR_SIMBOLO.get(m.group(1).replace("\ufe0f", "").replace("\ufe0e", ""))
         nome = m and m.group(3).strip()
         if not cor or not nome:
             continue
@@ -77,13 +79,19 @@ def ler_ics(conteudo: bytes):
         grau = m.group(2) or ""
         if grau not in ("S", "F", "M", "m"):
             grau = ""
+        chave = (dia, nome[:200])
+        if chave in vistos:
+            continue
+        vistos.add(chave)
         itens.append({
             "data": dia,
             "nome": nome[:200],
             "cor_liturgica": CorLiturgica.ROSA if ROSA.match(nome) else cor,
             "grau": grau,
-            "tipo_missa": TipoMissa.SOLENE if grau == "S" else TipoMissa.DOMINICAL if _domingo(nome) else TipoMissa.COMUM,
+            "tipo_missa": TipoMissa.SOLENE if grau == "S" else TipoMissa.DOMINICAL if dia.weekday() == 6 else TipoMissa.COMUM,
         })
+    if relatorio is not None:
+        relatorio.update(eventos=len(eventos), ignorados=len(eventos) - len(itens))
     if not itens:
         raise ArquivoInvalido("Nenhuma celebração encontrada no arquivo.")
     anos = {i["data"].year for i in itens}
@@ -92,7 +100,7 @@ def ler_ics(conteudo: bytes):
     return itens
 
 
-def previa(itens):
+def previa(itens, relatorio=None):
     ano = itens[0]["data"].year
     por_dia = Counter(i["data"] for i in itens)
     existentes = CelebracaoLiturgica.objects.filter(data__year=ano)
@@ -101,6 +109,8 @@ def previa(itens):
         cores[i["cor_liturgica"]] += 1
     return {
         "ano": ano,
+        "eventos": (relatorio or {}).get("eventos", len(itens)),
+        "ignorados": (relatorio or {}).get("ignorados", 0),
         "dias": len(por_dia),
         "celebracoes": len(itens),
         "dias_com_opcoes": sum(1 for n in por_dia.values() if n > 1),
@@ -110,9 +120,9 @@ def previa(itens):
     }
 
 
-def _marcar_padrao(ano):
+def _marcar_padrao(ano, candidatas):
     por_dia = defaultdict(list)
-    for c in CelebracaoLiturgica.objects.filter(data__year=ano):
+    for c in CelebracaoLiturgica.objects.filter(data__year=ano, pk__in=candidatas):
         por_dia[c.data].append(c)
     padroes = []
     for lista in por_dia.values():
@@ -126,20 +136,26 @@ def _marcar_padrao(ano):
 def importar(itens):
     """Substitui as celebrações do ano, mantendo as que já estão em alguma missa. As missas não mudam."""
     ano = itens[0]["data"].year
+    # O bloqueio existe mesmo na primeira importação, quando ainda não há linhas no ano.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [20261105, ano])
     do_ano = CelebracaoLiturgica.objects.filter(data__year=ano)
     list(do_ano.select_for_update())  # trava as celebrações do ano contra importações simultâneas
     usadas = {(c.data, c.nome): c for c in do_ano.filter(missas__isnull=False).distinct()}
     do_ano.filter(missas__isnull=True).delete()
     novas = []
+    candidatas = []
     for i in itens:
         mantida = usadas.get((i["data"], i["nome"]))
         if mantida:
             mantida.cor_liturgica, mantida.grau, mantida.tipo_missa = i["cor_liturgica"], i["grau"], i["tipo_missa"]
             mantida.save(update_fields=["cor_liturgica", "grau", "tipo_missa", "data_atualizacao", "version"])
+            candidatas.append(mantida.pk)
         else:
             novas.append(CelebracaoLiturgica(**i))
     CelebracaoLiturgica.objects.bulk_create(novas)
-    _marcar_padrao(ano)
+    candidatas.extend(c.pk for c in novas)
+    _marcar_padrao(ano, candidatas)
     return resumo_anos(ano)[0]
 
 

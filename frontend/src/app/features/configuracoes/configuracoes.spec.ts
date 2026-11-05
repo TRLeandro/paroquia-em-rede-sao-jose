@@ -3,7 +3,7 @@ import { authStub } from '../../../testing/auth-stub';
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { MVP_API } from '../../core/services/mvp-api';
+import { CALENDARIO_API } from '../../core/services/calendario-api';
 import { ConfiguracoesComponent } from './configuracoes';
 
 describe('ConfiguracoesComponent', () => {
@@ -31,6 +31,8 @@ describe('ConfiguracoesComponent', () => {
         cores: { VERDE: 150, BRANCO: 200, VERMELHO: 60, ROXO: 68, ROSA: 2 },
         ja_existe: false,
         mantidas: 0,
+        eventos: 482,
+        ignorados: 2,
       }),
     ),
     importarCalendario: vi.fn(() =>
@@ -42,7 +44,7 @@ describe('ConfiguracoesComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ConfiguracoesComponent],
       providers: [
-        { provide: MVP_API, useValue: api },
+        { provide: CALENDARIO_API, useValue: api },
         provideRouter([]),
         { provide: AuthService, useValue: authStub() },
       ],
@@ -78,6 +80,7 @@ describe('ConfiguracoesComponent: calendário litúrgico', () => {
     await c.escolherArquivo({ target: { files: [arquivo] } } as unknown as Event);
     fixture.detectChanges();
     expect(c.previaCal()?.ano).toBe(2027);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('2 de 482 eventos');
     expect(apiCal.importarCalendario).not.toHaveBeenCalled();
     await c.confirmarImportacao();
     expect(apiCal.importarCalendario).toHaveBeenCalledWith(arquivo);
@@ -100,6 +103,8 @@ const apiCal = {
       cores: { VERDE: 150, BRANCO: 200, VERMELHO: 60, ROXO: 68, ROSA: 2 },
       ja_existe: false,
       mantidas: 0,
+      eventos: 482,
+      ignorados: 2,
     }),
   ),
   importarCalendario: vi.fn(() =>
@@ -112,7 +117,7 @@ async function criar() {
   await TestBed.configureTestingModule({
     imports: [ConfiguracoesComponent],
     providers: [
-      { provide: MVP_API, useValue: apiCal },
+      { provide: CALENDARIO_API, useValue: apiCal },
       provideRouter([]),
       { provide: AuthService, useValue: authStub() },
     ],

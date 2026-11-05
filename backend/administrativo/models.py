@@ -287,6 +287,7 @@ class CelebracaoLiturgica(DefaultEntity):
         verbose_name = "celebração litúrgica"
         verbose_name_plural = "celebrações litúrgicas"
         ordering = ["data", "-padrao", "pk"]
+        constraints = [models.UniqueConstraint(fields=["data", "nome"], name="uniq_celebracao_data_nome")]
 
     def __str__(self):
         return f"{self.data:%d/%m/%Y} {self.nome}"
@@ -318,6 +319,7 @@ class CelebracaoBase(DefaultEntity):
 
 
 class Missa(CelebracaoBase):
+    nome = models.CharField(max_length=200, default="Missa")
     escala_mes = models.ForeignKey(EscalaMes, on_delete=models.CASCADE, related_name="missas")
     data = models.DateTimeField()
     # Celebração do calendário litúrgico escolhida para esta missa (opcional).

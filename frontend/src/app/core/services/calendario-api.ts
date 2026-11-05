@@ -19,8 +19,8 @@ import {
   Missa,
   MissaPayload,
   PreviaCalendario,
-} from '../models/mvp.model';
-export interface MvpApi {
+} from '../models/calendario.model';
+export interface CalendarioApi {
   pastorais(): Observable<PastoralItem[]>;
   meses(ano: number, mes: number): Observable<EscalaMes[]>;
   criarMes(ano: number, mes: number): Observable<EscalaMes>;
@@ -83,7 +83,7 @@ export interface WhatsAppPareamento extends WhatsAppStatus {
   codigo: string;
 }
 @Injectable({ providedIn: 'root' })
-export class HttpMvpApi implements MvpApi {
+export class HttpCalendarioApi implements CalendarioApi {
   private http = inject(HttpClient);
   private base = `${environment.apiUrl}/`;
   private params(pastoral?: number) {
@@ -100,7 +100,7 @@ export class HttpMvpApi implements MvpApi {
   }
   acaoMes(
     id: number,
-    acao: Parameters<MvpApi['acaoMes']>[1],
+    acao: Parameters<CalendarioApi['acaoMes']>[1],
     body?: { fim_coleta?: string; algoritmo?: string },
   ) {
     return this.http.post<EscalaMes | { criadas: number; mantidas: string[] }>(
@@ -237,4 +237,6 @@ export class HttpMvpApi implements MvpApi {
     return this.http.post<WhatsAppPareamento>(`${this.base}whatsapp/reconectar/`, {});
   }
 }
-export const MVP_API = new InjectionToken<MvpApi>('MVP_API', { factory: () => inject(HttpMvpApi) });
+export const CALENDARIO_API = new InjectionToken<CalendarioApi>('CALENDARIO_API', {
+  factory: () => inject(HttpCalendarioApi),
+});

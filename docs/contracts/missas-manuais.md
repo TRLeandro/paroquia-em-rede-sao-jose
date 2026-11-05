@@ -1,6 +1,6 @@
 # Escala do mês, disponibilidade e missa de última hora
 
-Contrato atual da API (base `/api/`). Fonte: `backend/administrativo/mvp_views.py` e
+Contrato atual da API (base `/api/`). Fonte: `backend/administrativo/calendario_views.py` e
 `services/escala.py`. O calendário do mês e as missas estão em
 [calendario-liturgico.md](calendario-liturgico.md).
 

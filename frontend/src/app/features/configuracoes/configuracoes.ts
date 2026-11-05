@@ -10,8 +10,8 @@ import {
   FuncaoPastoral,
   MensagemModelo,
   PreviaCalendario,
-} from '../../core/models/mvp.model';
-import { MVP_API } from '../../core/services/mvp-api';
+} from '../../core/models/calendario.model';
+import { CALENDARIO_API } from '../../core/services/calendario-api';
 import { ToastService } from '../../shared/services/toast.service';
 
 /** Configurações do sistema (só Administrador). Por enquanto: funções por pastoral. */
@@ -23,7 +23,7 @@ import { ToastService } from '../../shared/services/toast.service';
   styleUrl: './configuracoes.css',
 })
 export class ConfiguracoesComponent implements OnInit {
-  private readonly api = inject(MVP_API);
+  private readonly api = inject(CALENDARIO_API);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
   readonly gerenciaPerfis = computed(() => hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES));
