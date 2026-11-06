@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
 
 ### [UC5.4] - [Publicar a Escala]
 
@@ -30,7 +30,7 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **1a** | **Pároco também ajusta** | Pode escalar e remover membros antes de publicar. |
+| **1a** | **Pároco também ajusta** | Pode escalar e remover membros enquanto a escala está EM_MONTAGEM. Em AGUARDANDO_PAROCO, essas operações são bloqueadas; excluir a escala (UC 5.6) permite refazê-la. |
 
 ---
 
@@ -51,4 +51,5 @@
 
 ---
 
-Não há tela pública de escalas: a escala vai individualmente em PDF.
+Não há tela pública de escalas: a escala vai individualmente em PDF aos membros
+ativos, aprovados e com aceite. O envio depende do gateway e não comprova recebimento.

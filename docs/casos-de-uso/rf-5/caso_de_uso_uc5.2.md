@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
 
 ### [UC5.2] - [Gerar a Escala Prévia]
 
@@ -12,7 +12,7 @@
 | **Nome** | Gerar a Escala Prévia |
 | **Ator Principal** | Pároco, Administrador ou Coordenador |
 | **Atores Secundários / Interessados** | Sistema |
-| **Pré-condições** | 1. Prazo da coleta encerrado. |
+| **Pré-condições** | 1. Calendário HOMOLOGADO.<br>2. Escala EM_COLETA com prazo encerrado, ou EM_MONTAGEM. |
 | **Pós-condições (Sucesso)** | 1. As vagas restantes de cada missa são preenchidas e a escala fica EM_MONTAGEM. |
 
 ---
@@ -49,7 +49,7 @@
 | **RN-10** | Regra de Negócio | Rodízio: prioriza quem serviu menos vezes (todas as escalações acumuladas). |
 | **RN-11** | Regra de Negócio | Desempate pela ordem de resposta (FIFO) e depois pelo identificador do membro. |
 | **RN-12** | Regra de Negócio | Nunca escala o mesmo membro duas vezes na mesma missa. |
-| **RN-63** | Regra de Negócio | Escalações já existentes (manuais e convocações diretas) são preservadas. |
+| **RN-63** | Regra de Negócio | Gerar prévia preserva escalações existentes. Aplicar algoritmo refaz as automáticas e manuais no escopo; convocações diretas são preservadas nas duas operações. |
 
 ---
 

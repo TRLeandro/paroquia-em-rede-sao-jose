@@ -37,7 +37,8 @@ Guards e ações ocultas não substituem a validação no servidor.
 | POST `/api/membros/{id}/enviar-aviso/` | `{mensagem}` | Aviso pelo WhatsApp (menor: telefone do responsável) |
 | POST `/api/membros/{id}/reenviar-lgpd/` | sem corpo | Reenvia o link do termo |
 | GET `/api/membros/{id}/funcoes/` | sem corpo | Quantas vezes serviu em cada função (`servidas`, `agendadas`) |
-| GET/POST `/api/publico/lgpd/{token}/` | sem corpo | Aceite do termo pelo membro ou responsável, sem login |
+| GET `/api/publico/lgpd/{token}/` | sem corpo | Contexto do termo e membro, sem login |
+| POST `/api/publico/lgpd/{token}/` | `{aceito: true}` | Registra o aceite pelo membro ou responsável, sem login |
 
 Telefone: adulto exige o do membro; menor exige o do responsável e o do membro é opcional.
 O responsável é obrigatório para menores de 18 anos.
@@ -50,11 +51,16 @@ O responsável é obrigatório para menores de 18 anos.
 - Depois de aprovado, o membro recebe pelo WhatsApp o link do termo LGPD (`/l/:token`) e só
   entra nas escalas depois de aceitar. O aceite é um único checkbox, e a data fica em
   `data_consentimento_lgpd`. Pároco e Coordenador aceitam no primeiro acesso; o Administrador é isento.
-- **Desativar temporariamente:** sai das escalas, dados mantidos, pode reativar.
+- **Desativar temporariamente:** fica inativo, deixa de ser elegível para novas
+  escalações e envios automáticos e pode reativar. Os registros de escalação existentes
+  não são apagados.
 - **Desligar:** desativa e agenda a anonimização para 90 dias depois (`anonimizar_em`);
   reativar antes disso cancela o agendamento. Dados anonimizados não podem ser restaurados.
 - **Revogar consentimento:** só o Admin, a pedido do titular; anonimiza na hora.
 - A confirmação de recusa e a desativação não pedem motivo.
+- O aviso individual é síncrono, não persiste o texto e não exige atividade, aprovação
+  ou aceite. Falha do gateway retorna 502 `whatsapp_indisponivel`; os envios automáticos
+  do ciclo mensal usam Celery após o commit.
 
 ## Mock e limites
 

@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
 
 ### [UC1.6] - [Enviar Aviso a Membro]
 
@@ -12,8 +12,8 @@
 | **Nome** | Enviar Aviso a Membro |
 | **Ator Principal** | Administrador, Pároco ou Coordenador |
 | **Atores Secundários / Interessados** | Membro ou Responsável |
-| **Pré-condições** | 1. O membro está ativo e tem telefone utilizável. |
-| **Pós-condições (Sucesso)** | 1. A mensagem é enfileirada para envio pelo WhatsApp. |
+| **Pré-condições** | 1. O ator tem acesso ao membro.<br>2. O membro ou responsável tem telefone utilizável. A API não exige atividade, aprovação ou aceite para este aviso. |
+| **Pós-condições (Sucesso)** | 1. O gateway aceita a mensagem e a API retorna o resultado do envio. |
 
 ---
 
@@ -22,7 +22,7 @@
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
 | **1** | No perfil, clica em Enviar aviso. | Abre o campo de mensagem. |
-| **2** | Escreve e envia. | Enfileira o envio após a gravação e mostra o resultado em aviso flutuante. |
+| **2** | Escreve e envia. | Envia ao gateway na própria requisição e mostra o resultado em aviso flutuante. O texto não é persistido. |
 
 ---
 
@@ -36,7 +36,7 @@ _Nenhum._
 
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
-| **2a** | **WhatsApp desconectado** | O envio falha; os Admins são avisados por e-mail pela rotina de vigilância (UC 9.4). |
+| **2a** | **WhatsApp desconectado** | A API retorna 502 whatsapp_indisponivel; o ator pode tentar novamente. A vigilância de conexão é uma rotina independente (UC 9.4). |
 
 ---
 
@@ -45,7 +45,7 @@ _Nenhum._
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
 | **RN-11** | Regra de Negócio | Para menores de 18 anos, o aviso vai ao telefone do responsável legal. |
-| **RNF-2.1** | Requisito Não Funcional | O envio é assíncrono (Celery), sem travar a tela. |
+| **RNF-2.1** | Requisito Não Funcional | O aviso individual é síncrono; a resposta informa sucesso no gateway ou falha. Isso não comprova entrega ao destinatário. |
 
 ---
 

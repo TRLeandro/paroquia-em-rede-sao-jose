@@ -9,7 +9,7 @@
 **Curso:** Sistemas de Informação  
 **Disciplina:** Projeto Integrador  
 
-> A versão 1.1 (setembro de 2026) registrava o planejamento original. Esta versão descreve o sistema como ele foi implementado. Referências técnicas: [diagrama de classes](diagramas/administrativo.plantuml), [contratos da API](contracts/) e [casos de uso](casos-de-uso/).
+> A versão 1.1 (setembro de 2026) registrava o planejamento original. Esta versão descreve o sistema como ele foi implementado. A visão técnica e as pendências ficam em [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md); as regras detalhadas ficam em [REGRAS_NEGOCIO.md](REGRAS_NEGOCIO.md). Referências técnicas: [diagrama de classes](diagramas/administrativo.plantuml), [contratos da API](contracts/) e [casos de uso](casos-de-uso/).
 
 ---
 
@@ -134,7 +134,7 @@ sequenceDiagram
 * **Tela pública "Minhas escalas"** (a escala vai individualmente em PDF).
 * **Mínimo de escalações por membro, boas-vindas e mensagem de aniversário.**
 * **Contabilização de faltas, substituições e trocas entre membros.**
-* **Reabrir um calendário já homologado.**
+* **Reabrir um calendário preservando suas missas.** Excluir todas as missas reinicia o mês em elaboração.
 * **Algoritmo de sorteio ou otimização ponderada.**
 * **Aplicativo nativo** e **API oficial do WhatsApp (Meta)**.
 * **Extensão a outras pastorais** (o sistema já suporta; depende da decisão da paróquia).
@@ -189,7 +189,7 @@ Cada caso de uso está detalhado em [`casos-de-uso/`](casos-de-uso/).
 | **U.C 5.3** | Montar e Enviar a Escala ao Pároco | Coordenador ajusta escalados e funções e envia |
 | **U.C 5.4** | Publicar a Escala | Pároco ou Administrador; envia o PDF individual a cada escalado |
 | **U.C 5.5** | Visualizar a Escala e Baixar o PDF | PDF no formato da escala impressa da paróquia |
-| **U.C 5.6** | Excluir a Escala do Mês | Remove os escalados e volta para a montagem |
+| **U.C 5.6** | Excluir a Escala do Mês | Remove escalações comuns, preserva convocações diretas e devolve escala publicada ou enviada à montagem |
 
 ### RF 6 - Gerenciar Disponibilidades
 | Identificador | Nome do Caso de Uso | Descrição |
@@ -236,7 +236,7 @@ Cada caso de uso está detalhado em [`casos-de-uso/`](casos-de-uso/).
 ### 5.2 Integrações
 | Identificador | Nome do Requisito | Descrição |
 | :--- | :--- | :--- |
-| **RNF 2.1** | **Mensageria (WhatsApp)** | Envios pela Evolution API, sempre em fila assíncrona (Celery/Redis), disparados após a gravação. |
+| **RNF 2.1** | **Mensageria (WhatsApp)** | Envios automáticos pela Evolution API em fila Celery/Redis, após o commit quando associados a uma gravação. O aviso individual é síncrono e retorna o resultado do gateway. |
 | **RNF 2.2** | **Calendário litúrgico** | Leitura de arquivo `.ics` (formato GCatholic), até 2 MB, de um único ano. |
 
 ### 5.3 Usabilidade e Acessibilidade
@@ -297,7 +297,7 @@ graph LR
 | :--- | :---: | :--- |
 | Encerrar coletas | 1 min | Passa para montagem as escalas com prazo vencido. |
 | Anonimizar desligados | 1 min | Anonimiza quem passou do prazo de 90 dias. |
-| Lembrete da véspera | 10 min | Avisa os escalados das missas publicadas entre 24 e 25 horas à frente. |
+| Lembrete da véspera | 10 min | Avisa escalados aptos das missas futuras nas próximas 24 horas, de meses publicados ou com convocação direta. |
 | Vigiar WhatsApp | 5 min | Confere a conexão e avisa os Administradores por e-mail. |
 
 ### 7.2 Entrega contínua

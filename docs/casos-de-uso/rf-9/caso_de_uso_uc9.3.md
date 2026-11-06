@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
 
 ### [UC9.3] - [Importar o Calendário Litúrgico]
 
@@ -48,9 +48,13 @@
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
 | **RN-69** | Regra de Negócio | A cor vem do arquivo; Domingo III do Advento e IV da Quaresma ficam rosa. |
-| **RN-70** | Regra de Negócio | Celebração padrão do dia: solenidade > festa > domingo > memória > dia comum; memória facultativa nunca é padrão. |
+| **RN-70** | Regra de Negócio | Celebração padrão do dia: solenidade > festa > domingo > memória > dia comum > memória facultativa. O padrão é escolhido entre as opções da nova importação. |
 | **RN-71** | Regra de Negócio | Só o Administrador importa; Pároco e Admin escolhem a celebração de cada missa. |
 
 ---
+
+Reimportar preserva as celebrações vinculadas a missas. Se também estiverem no novo
+arquivo, atualiza cor, grau e tipo; as missas existentes não mudam. Importações do
+mesmo ano são serializadas e data/nome é único no banco.
 
 Celebrações são opções do dia; a missa pode usar outra opção ou ser personalizada (UC 4.2 e 4.3).

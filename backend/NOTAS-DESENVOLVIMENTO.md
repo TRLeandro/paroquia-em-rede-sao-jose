@@ -1,6 +1,9 @@
 # Backend do MVP
 
-Notas do backend em produção. O contrato atual substitui os contratos históricos
+Notas do backend em produção. Para visão técnica atual, consulte
+[`CONTEXTO_PROJETO.md`](../docs/CONTEXTO_PROJETO.md); regras consolidadas ficam em
+[`REGRAS_NEGOCIO.md`](../docs/REGRAS_NEGOCIO.md). Os resultados de testes abaixo são
+registros de execuções anteriores, não uma certificação do estado atual. O contrato atual substitui os contratos históricos
 das sprints 2 a 4. Contratos detalhados: [`docs/contracts/`](../docs/contracts/).
 
 ## Contrato entregue
@@ -64,7 +67,9 @@ Os corpos de sucesso de autenticação e cadastro continuam com os campos anteri
    Se o calendário litúrgico do ano foi importado, a missa gerada recebe o nome e a cor
    da celebração padrão do dia (e vira SOLENE em solenidade).
 6. Homologar mês vazio retorna `400 sem_missas`. Depois da homologação, POST
-   comum/PATCH/DELETE de missas e geração retornam `409 calendario_homologado`.
+   comum/PATCH de missas e geração retornam `409 calendario_homologado`.
+   DELETE continua permitido para cancelar uma missa, mesmo com calendário homologado.
+   Excluir todas as missas reinicia o calendário e a coleta.
    A rota de última hora continua disponível, exigindo calendário homologado.
    Não se transfere uma missa existente para outro mês via PATCH.
 7. A coleta inicia uma vez, em mês homologado com escala em rascunho. O prazo
@@ -100,7 +105,7 @@ Os corpos de sucesso de autenticação e cadastro continuam com os campos anteri
     coleta; a ciência usa somente o link próprio. Lembretes regulares não pedem ciência.
 13. O painel usa `membros_por_pastoral` com objetos
     `{pastoral_id, pastoral_nome, total}` (ativos e aprovados).
-    `total_convocados` conta membros ativos/aprovados distintos das pastorais
+    `total_convocados` conta membros ativos/aprovados e com aceite LGPD, distintos das pastorais
     com vagas positivas no mês. `disponibilidades_respondidas` conta membros
     distintos com alguma disponibilidade registrada no mês. Seleção vazia não
     cria linha em `Disponibilidade` e não aumenta esse contador; não há entidade
@@ -114,6 +119,11 @@ Os corpos de sucesso de autenticação e cadastro continuam com os campos anteri
 
 ## Migração de registros antigos
 
+Registro da migração inicial. As tabelas de arquivo citadas abaixo foram removidas
+posteriormente pela migration `0015`, com autorização do mantenedor. A `0016`
+limpou meses cancelados legados e consolidou celebrações duplicadas; não há promessa
+de recuperação desses dados. Veja o contrato do calendário para os detalhes atuais.
+
 - `0006` renomeia tabela/modelo e campos, preservando IDs e vínculos.
 - `0007` acrescenta auditoria à missa; a data de cadastro é o instante da migração,
   pois o modelo anterior não possuía esse dado.
@@ -126,7 +136,7 @@ Os corpos de sucesso de autenticação e cadastro continuam com os campos anteri
 - Vagas antigas viram linhas para Coroinhas e Acólitos, preservando quantidades,
   inclusive zero. Essas pastorais são criadas se ainda não existirem.
 - Dados sem equivalente (`descricao`, autor/aprovador e data de aprovação,
-  status original, flags e vagas antigas) permanecem em duas tabelas de arquivo:
+  status original, flags e vagas antigas) foram preservados inicialmente em duas tabelas de arquivo:
   `administrativo_calendario_legado` e `administrativo_missa_legado`.
   Eram snapshots de migração, sem uso; a `0015` apagou as duas tabelas.
 - `0008` é deliberadamente irreversível pelo Django: o rollback precisa de
@@ -156,7 +166,8 @@ celery -A config beat --loglevel=INFO
 Use `CELERY_TASK_ALWAYS_EAGER=false` para o worker executar os envios. Em dev
 sem worker, `true` executa as tarefas no processo HTTP após o commit. Mantenha
 somente um Beat por ambiente. Ele encerra coletas e anonimiza desligados vencidos a cada
-minuto, envia lembretes a cada 10 minutos (missas publicadas entre 24h e 25h à frente) e
+minuto, envia lembretes a cada 10 minutos (missas nas próximas 24h,
+de meses publicados ou com convocação direta) e
 confere a conexão do WhatsApp a cada 5 minutos, avisando os Admins por e-mail.
 Também existem `python manage.py enviar_lembretes` e `encerrar_coletas`.
 
