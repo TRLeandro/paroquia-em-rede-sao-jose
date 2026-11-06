@@ -66,6 +66,12 @@ export interface PastoralItem {
   id: number;
   nome: string;
   descricao?: string;
+  /** Versão lida; enviada na edição para o servidor recusar (409) se outra pessoa alterou antes. */
+  version?: number;
+  /** Membros vinculados (impedem a exclusão). */
+  total_membros?: number;
+  /** Funções ativas cadastradas na pastoral. */
+  total_funcoes?: number;
 }
 export interface EnviarAvisoPayload {
   mensagem: string;

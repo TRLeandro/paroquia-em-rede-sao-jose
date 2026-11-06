@@ -22,6 +22,8 @@ import {
 } from '../models/calendario.model';
 export interface CalendarioApi {
   pastorais(): Observable<PastoralItem[]>;
+  salvarPastoral(body: { nome: string; version?: number }, id?: number): Observable<PastoralItem>;
+  excluirPastoral(id: number): Observable<unknown>;
   meses(ano: number, mes: number): Observable<EscalaMes[]>;
   criarMes(ano: number, mes: number): Observable<EscalaMes>;
   acaoMes(
@@ -48,7 +50,10 @@ export interface CalendarioApi {
   escalar(id: number, membro_id: number): Observable<unknown>;
   remover(id: number, membro: number): Observable<unknown>;
   funcoes(pastoral?: number): Observable<FuncaoPastoral[]>;
-  salvarFuncao(body: Omit<FuncaoPastoral, 'id'>, id?: number): Observable<FuncaoPastoral>;
+  salvarFuncao(
+    body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version'>,
+    id?: number,
+  ): Observable<FuncaoPastoral>;
   excluirFuncao(id: number): Observable<unknown>;
   definirFuncao(missa: number, membro: number, funcao_id: number | null): Observable<unknown>;
   mensagens(): Observable<MensagemModelo[]>;
@@ -91,6 +96,14 @@ export class HttpCalendarioApi implements CalendarioApi {
   }
   pastorais() {
     return this.http.get<PastoralItem[]>(`${this.base}pastorais/`);
+  }
+  salvarPastoral(body: { nome: string; version?: number }, id?: number) {
+    return id
+      ? this.http.patch<PastoralItem>(`${this.base}pastorais/${id}/`, body)
+      : this.http.post<PastoralItem>(`${this.base}pastorais/`, body);
+  }
+  excluirPastoral(id: number) {
+    return this.http.delete(`${this.base}pastorais/${id}/`);
   }
   meses(ano: number, mes: number) {
     return this.http.get<EscalaMes[]>(`${this.base}escalas-mes/`, { params: { ano, mes } });
@@ -148,7 +161,7 @@ export class HttpCalendarioApi implements CalendarioApi {
       params: pastoral ? new HttpParams().set('pastoral', pastoral) : undefined,
     });
   }
-  salvarFuncao(body: Omit<FuncaoPastoral, 'id'>, id?: number) {
+  salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version'>, id?: number) {
     return id
       ? this.http.patch<FuncaoPastoral>(`${this.base}funcoes/${id}/`, body)
       : this.http.post<FuncaoPastoral>(`${this.base}funcoes/`, body);

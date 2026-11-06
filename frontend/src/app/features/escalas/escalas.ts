@@ -161,6 +161,9 @@ export class EscalasComponent extends MonthlyPage {
   funcoesDe(pastoral?: number) {
     return pastoral ? this.funcoes().filter((f) => f.pastoral_id === pastoral) : [];
   }
+  temFuncao(pastoral: number | undefined, funcao: number) {
+    return this.funcoesDe(pastoral).some((f) => f.id === funcao);
+  }
   async definirFuncao(membro: number, funcao: number | null) {
     const missa = this.selected();
     if (!missa) return;

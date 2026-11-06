@@ -405,7 +405,7 @@ test('ciclo mensal real: horários, vagas, coleta, rodízio FIFO, publicação, 
   await confirm(page);
   expect((await json(request, `missas/?escala_mes=${state.id}`, access)).length).toBe(count);
   await page.getByRole('button', { name: 'Homologar calendário' }).click();
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Sim, homologar' }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Confirmar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Homologar calendário', exact: true })).toHaveCount(
     0,
   );

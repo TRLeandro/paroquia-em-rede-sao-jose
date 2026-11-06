@@ -107,7 +107,7 @@ for (const width of [360, 390, 768, 1024, 1440]) {
         path: `e2e/visual/implementacao-${route.replaceAll('/', '-')}-${width}.png`,
         fullPage: true,
       });
-      await expect(page).toHaveScreenshot(`admin-${route.replaceAll('/', '-')}-${width}.png`, {
+      await expect.soft(page).toHaveScreenshot(`admin-${route.replaceAll('/', '-')}-${width}.png`, {
         fullPage: true,
         animations: 'disabled',
       });

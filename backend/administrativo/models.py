@@ -373,10 +373,15 @@ class Disponibilidade(DefaultEntity):
 
 
 class FuncaoPastoral(DefaultEntity):
-    """Função que um servidor exerce na missa (ex.: Turíbulo, Naveta), cadastrada por pastoral."""
+    """Função que um servidor exerce na missa (ex.: Turíbulo, Naveta), cadastrada por pastoral.
+
+    Excluir uma função já usada em escalas só a arquiva (``ativa=False``): ela some das listas,
+    mas as escalas antigas continuam mostrando quem serviu em qual função.
+    """
 
     pastoral = models.ForeignKey(Pastoral, on_delete=models.CASCADE, related_name="funcoes")
     nome = models.CharField("nome", max_length=60)
+    ativa = models.BooleanField("ativa", default=True)
 
     class Meta:
         verbose_name = "função da pastoral"

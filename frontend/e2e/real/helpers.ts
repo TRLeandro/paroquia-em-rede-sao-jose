@@ -68,8 +68,8 @@ export function control(action: string, ...ids: number[]) {
   });
 }
 export async function confirm(page: Page) {
-  // Aceita "Sim" e variações do protótipo como "Sim, homologar" e "Sim, convocar".
-  const sim = { name: /^(Sim(,|$)|Excluir missas?$|Desativar$|Desligar$)/ };
+  // Aceita os rótulos de confirmação usados pelos diferentes diálogos.
+  const sim = { name: /^(Confirmar$|Sim(,|$)|Excluir missas?$|Desativar$|Desligar$)/ };
   const dialog = page
     .getByRole('dialog')
     .filter({ has: page.getByRole('button', sim) })

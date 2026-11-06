@@ -3,6 +3,8 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import (
@@ -204,20 +206,45 @@ class FuncaoPastoralSerializer(serializers.ModelSerializer):
     pastoral_id = serializers.PrimaryKeyRelatedField(source="pastoral", queryset=Pastoral.objects.all())
     pastoral_nome = serializers.CharField(source="pastoral.nome", read_only=True)
     nome = serializers.CharField(max_length=60, trim_whitespace=True)
+    total_escalacoes = serializers.SerializerMethodField()
 
     class Meta:
         model = FuncaoPastoral
-        fields = ["id", "pastoral_id", "pastoral_nome", "nome"]
+        fields = ["id", "pastoral_id", "pastoral_nome", "nome", "version", "total_escalacoes"]
+        read_only_fields = ["version"]
+
+    @extend_schema_field(OpenApiTypes.INT)
+    def get_total_escalacoes(self, funcao):
+        total = getattr(funcao, "total_escalacoes", None)
+        return funcao.escalacoes.count() if total is None else total
 
     def validate(self, attrs):
         pastoral = attrs.get("pastoral", getattr(self.instance, "pastoral", None))
         nome = attrs.get("nome", getattr(self.instance, "nome", ""))
-        repetida = FuncaoPastoral.objects.filter(pastoral=pastoral, nome__iexact=nome)
+        if self.instance and pastoral != self.instance.pastoral:
+            # Mudar de pastoral deixaria escalas antigas com função de outra pastoral.
+            raise serializers.ValidationError({"pastoral_id": "Não é possível mover a função para outra pastoral."})
+        mesma = FuncaoPastoral.objects.filter(pastoral=pastoral, nome__iexact=nome)
         if self.instance:
-            repetida = repetida.exclude(pk=self.instance.pk)
-        if repetida.exists():
+            mesma = mesma.exclude(pk=self.instance.pk)
+        mesma = mesma.first()
+        if mesma and mesma.ativa:
             raise serializers.ValidationError({"nome": "Essa pastoral já tem uma função com esse nome."})
+        if mesma and self.instance:
+            raise serializers.ValidationError(
+                {"nome": "Há uma função excluída com esse nome. Adicione-a de novo para reativá-la."})
         return attrs
+
+    def create(self, validated_data):
+        # Recadastrar uma função excluída (arquivada) a reativa e mantém o histórico das escalas.
+        arquivada = FuncaoPastoral.objects.filter(
+            pastoral=validated_data["pastoral"], nome__iexact=validated_data["nome"], ativa=False).first()
+        if arquivada is None:
+            return super().create(validated_data)
+        arquivada.nome = validated_data["nome"]
+        arquivada.ativa = True
+        arquivada.save(update_fields=["nome", "ativa", "data_atualizacao"])
+        return arquivada
 
 
 class DefinirFuncaoSerializer(serializers.Serializer):

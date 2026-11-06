@@ -389,16 +389,17 @@ button {
   background: rgba(16, 24, 40, 0.05);
 }
 .btn-danger {
-  background: var(--red);
-  color: #fff;
+  background: var(--surface);
+  color: var(--red);
+  border-color: var(--red);
 }
 .btn-danger:hover {
-  background: #9a1d14;
+  background: var(--red-50);
 }
 .btn-danger-soft {
   background: var(--surface);
   color: var(--red);
-  border-color: var(--red-200);
+  border-color: var(--red);
 }
 .btn-danger-soft:hover {
   background: var(--red-50);

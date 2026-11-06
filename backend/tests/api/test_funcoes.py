@@ -40,13 +40,59 @@ class FuncoesTest(BaseAPITest):
         url = f"/api/missas/{self.missa.pk}/escalacoes/{self.m.pk}/funcao/"
         self.assertStatus(self.cliente(self.padre).patch(url, {"funcao_id": outra.pk}, format="json"), 400)
 
-    def test_excluir_funcao_limpa_escalacao(self):
+    def test_excluir_funcao_sem_uso_apaga(self):
+        naveta = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Naveta")
+        self.assertStatus(self.cliente(self.admin).delete(f"/api/funcoes/{naveta.pk}/"), 204)
+        self.assertFalse(FuncaoPastoral.objects.filter(pk=naveta.pk).exists())
+
+    def test_excluir_funcao_usada_arquiva_e_preserva_escala(self):
         e = Escalacao.objects.get(missa=self.missa, membro=self.m)
         e.funcao = self.turibulo
         e.save()
+        self.assertEqual(self.cliente(self.admin).get(f"/api/funcoes/?pastoral={self.cor.pk}").data[0]["total_escalacoes"], 1)
         self.assertStatus(self.cliente(self.admin).delete(f"/api/funcoes/{self.turibulo.pk}/"), 204)
         e.refresh_from_db()
-        self.assertIsNone(e.funcao)
+        self.assertEqual(e.funcao_id, self.turibulo.pk)
+        self.turibulo.refresh_from_db()
+        self.assertFalse(self.turibulo.ativa)
+        # Some da lista e da edição, mas a escala antiga continua mostrando a função.
+        self.assertEqual(self.cliente(self.admin).get("/api/funcoes/").data, [])
+        self.assertStatus(self.cliente(self.admin).patch(
+            f"/api/funcoes/{self.turibulo.pk}/", {"nome": "X"}, format="json"), 404)
+        escala = self.cliente(self.padre).get(f"/api/escalas-mes/{self.cal.pk}/escala/").data["missas"][0]
+        self.assertEqual(escala["escalados"][0]["funcao"], "Turíbulo")
+        # E não pode mais ser atribuída.
+        url = f"/api/missas/{self.missa.pk}/escalacoes/{self.m.pk}/funcao/"
+        self.assertStatus(self.cliente(self.padre).patch(url, {"funcao_id": self.turibulo.pk}, format="json"), 400)
+
+    def test_recadastrar_funcao_arquivada_reativa(self):
+        Escalacao.objects.filter(missa=self.missa, membro=self.m).update(funcao=self.turibulo)
+        self.cliente(self.admin).delete(f"/api/funcoes/{self.turibulo.pk}/")
+        r = self.cliente(self.admin).post("/api/funcoes/", {"pastoral_id": self.cor.pk, "nome": "turíbulo"}, format="json")
+        self.assertStatus(r, 201)
+        self.assertEqual((r.data["id"], r.data["nome"]), (self.turibulo.pk, "turíbulo"))
+        self.assertEqual(FuncaoPastoral.objects.filter(pastoral=self.cor).count(), 1)
+
+    def test_renomear_para_nome_de_funcao_arquivada_recusa(self):
+        Escalacao.objects.filter(missa=self.missa, membro=self.m).update(funcao=self.turibulo)
+        self.cliente(self.admin).delete(f"/api/funcoes/{self.turibulo.pk}/")
+        naveta = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Naveta")
+        r = self.cliente(self.admin).patch(f"/api/funcoes/{naveta.pk}/", {"nome": "Turíbulo"}, format="json")
+        self.assertStatus(r, 400)
+
+    def test_nao_move_funcao_para_outra_pastoral(self):
+        r = self.cliente(self.admin).patch(
+            f"/api/funcoes/{self.turibulo.pk}/", {"pastoral_id": self.aco.pk}, format="json")
+        self.assertStatus(r, 400)
+        self.turibulo.refresh_from_db()
+        self.assertEqual(self.turibulo.pastoral_id, self.cor.pk)
+
+    def test_versao_desatualizada_recusa_renomear(self):
+        url = f"/api/funcoes/{self.turibulo.pk}/"
+        self.assertStatus(self.cliente(self.admin).patch(url, {"nome": "Turíbulo 1", "version": 0}, format="json"), 200)
+        r = self.cliente(self.admin).patch(url, {"nome": "Turíbulo 2", "version": 0}, format="json")
+        self.assertStatus(r, 409)
+        self.assertEqual(r.data["code"], "conflito_versao")
 
 
 @issue("api")

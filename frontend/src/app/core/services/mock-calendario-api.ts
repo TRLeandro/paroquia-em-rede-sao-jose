@@ -49,8 +49,8 @@ export class MockCalendarioApi implements CalendarioApi {
   private selected: number[] = [];
   private confirmed: string | null = null;
   private catalog = [
-    { id: 1, nome: 'Coroinhas' },
-    { id: 2, nome: 'Acólitos' },
+    { id: 1, nome: 'Coroinhas', version: 0 },
+    { id: 2, nome: 'Acólitos', version: 0 },
   ];
   private people = [
     { membro_id: 1, nome: 'Lucas Oliveira', pastoral_id: 1 },
@@ -103,7 +103,50 @@ export class MockCalendarioApi implements CalendarioApi {
       : (u?.pastoral_id ?? -1);
   }
   pastorais() {
-    return this.copy(this.catalog);
+    return this.copy(
+      [...this.catalog]
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .map((p) => ({
+          ...p,
+          total_membros: this.people.filter((x) => x.pastoral_id === p.id).length,
+          total_funcoes: this.roles.filter((f) => f.pastoral_id === p.id).length,
+        })),
+    );
+  }
+  private isAdmin() {
+    return !!this.auth.currentUser()?.perfis.includes('ADMINISTRADOR');
+  }
+  salvarPastoral(body: { nome: string; version?: number }, id?: number) {
+    if (!this.isAdmin()) return this.fail(403, 'permission_denied');
+    const nome = body.nome.trim();
+    const chave = nome.toLocaleLowerCase('pt-BR');
+    if (this.catalog.some((p) => p.id !== id && p.nome.toLocaleLowerCase('pt-BR') === chave))
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { detail: 'Já existe uma pastoral com esse nome.', code: 'invalid' },
+          }),
+      );
+    if (id) {
+      const p = this.catalog.find((x) => x.id === id);
+      if (!p) return this.fail(404, 'nao_encontrado');
+      if (body.version !== undefined && body.version !== p.version)
+        return this.fail(409, 'conflito_versao');
+      Object.assign(p, { nome, version: p.version + 1 });
+      for (const f of this.roles) if (f.pastoral_id === id) f.pastoral_nome = nome;
+      return this.copy({ ...p, total_membros: 0, total_funcoes: 0 });
+    }
+    const p = { id: this.next++, nome, version: 0 };
+    this.catalog.push(p);
+    return this.copy({ ...p, total_membros: 0, total_funcoes: 0 });
+  }
+  excluirPastoral(id: number) {
+    if (!this.isAdmin()) return this.fail(403, 'permission_denied');
+    if (this.people.some((x) => x.pastoral_id === id)) return this.fail(409, 'pastoral_vinculada');
+    this.catalog = this.catalog.filter((p) => p.id !== id);
+    this.roles = this.roles.filter((f) => f.pastoral_id !== id);
+    return of(null);
   }
   meses(ano: number, mes: number) {
     const u = this.auth.currentUser();
@@ -368,23 +411,23 @@ export class MockCalendarioApi implements CalendarioApi {
   funcoes(pastoral?: number) {
     return this.copy(this.roles.filter((f) => !pastoral || f.pastoral_id === pastoral));
   }
-  salvarFuncao(body: Omit<FuncaoPastoral, 'id'>, id?: number) {
+  salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version'>, id?: number) {
     const nome = this.catalog.find((p) => p.id === body.pastoral_id)?.nome ?? '';
     if (id) {
       const f = this.roles.find((x) => x.id === id);
       if (!f) return this.fail(404, 'nao_encontrado');
-      Object.assign(f, body, { pastoral_nome: nome });
+      if (body.version !== undefined && body.version !== (f.version ?? 0))
+        return this.fail(409, 'conflito_versao');
+      Object.assign(f, { nome: body.nome, pastoral_nome: nome, version: (f.version ?? 0) + 1 });
       return this.copy(f);
     }
-    const f = { ...body, pastoral_nome: nome, id: this.next++ };
+    const f = { ...body, pastoral_nome: nome, id: this.next++, version: 0 };
     this.roles.push(f);
     return this.copy(f);
   }
   excluirFuncao(id: number) {
+    // Como no servidor: a função sai da lista, mas as escalas já registradas continuam com ela.
     this.roles = this.roles.filter((f) => f.id !== id);
-    for (const lista of this.assigned.values())
-      for (const p of lista)
-        if (p.funcao_id === id) Object.assign(p, { funcao_id: null, funcao: null });
     return of(null);
   }
   definirFuncao(missa: number, membro: number, funcao_id: number | null) {
