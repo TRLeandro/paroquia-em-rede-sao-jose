@@ -42,13 +42,16 @@
         class="side-user"
         aria-haspopup="menu"
         [attr.aria-expanded]="account()"
-        [attr.aria-label]="'Menu do usuário: ' + userName() + ' ' + roleLabel()"
+        [attr.aria-label]="'Menu do usuário: ' + initials() + ' ' + userName() + ' ' + roleLabel()"
         (click)="account.set(!account()); avisosAbertos.set(false)"
       >
-        <span class="avatar">{{ initials() }}</span>
+        <span class="avatar">{{ initials() }}</span
+        >&ngsp;
         <span class="side-user-t"
           ><span class="side-user-n">{{ userName() }}</span
-          ><span class="side-user-r user-role" [title]="roleLabel()">{{ roleLabel() }}</span></span
+          >&ngsp;<span class="side-user-r user-role" [title]="roleLabel()">{{
+            roleLabel()
+          }}</span></span
         >
         <span class="ic sm i-chevron-down" style="transform: rotate(180deg)"></span>
       </button>

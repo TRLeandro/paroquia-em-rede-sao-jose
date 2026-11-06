@@ -3,6 +3,8 @@
 **Instituição:** Santuário Nossa Senhora de Fátima
 **Documento:** consolidação das respostas ao roteiro de levantamento de requisitos.
 
+> **Registro histórico do levantamento.** Desde então o projeto mudou em alguns pontos, por decisão do mantenedor: existem **funções na escala** (cadastradas por pastoral), a hospedagem é **Azure + Cloudflare** (não Oracle), o calendário litúrgico é importado, e o mínimo de escalações por membro e as mensagens de boas-vindas e aniversário **não foram implementados**. O comportamento vigente está no código e em `docs/contracts/`.
+>
 > Este documento contém apenas o que foi informado nas respostas ao roteiro. Junto com o mapa de processos, é a fonte de verdade para a elaboração dos requisitos funcionais e não funcionais.
 
 ---
@@ -204,4 +206,4 @@ Não há prazo definido pela paróquia. O projeto seguirá o cronograma acadêmi
 1. **Valores da quantidade de membros por tipo de celebração** (~2 semanal, ~4 dominical, ~6 solene) são estimativas — confirmar os números reais com os coordenadores.
 2. **Valor do mínimo de escalações por membro** — não informado; será definido pelos coordenadores na configuração do sistema.
 3. **Momento do lembrete:** hoje o aviso é dado no dia da celebração; o mapa de processos prevê aviso automático 24h antes. Mudança de processo a validar.
-4. **Boas-vindas e mensagem de aniversário:** mencionadas como desejadas, mas não constam do mapa de processos. Decidir se entram no escopo desta entrega.
+4. **Boas-vindas e mensagem de aniversário:** mencionadas como desejadas, mas não constam do mapa de processos. Decidir se entram no escopo desta entrega.

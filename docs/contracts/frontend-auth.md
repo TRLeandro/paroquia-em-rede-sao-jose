@@ -1,4 +1,4 @@
-# S1-FE-02 — contrato de autenticação e gestão de perfis
+# Contrato de autenticação e gestão de perfis
 
 Os contratos existentes seguem `backend/administrativo/serializers.py`, `models.py`
 e `urls.py`. Os adaptadores HTTP, mocks e testes do frontend usam esses campos
@@ -25,7 +25,10 @@ são intercambiáveis.
 
 | Método e rota                                    | Entrada                                                       | Resposta de sucesso                                                                   |
 | ------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| POST `/api/auth/login/`                          | `{email,password}`                                            | `{access,refresh,user:AuthUser}`                                                      |
+| POST `/api/auth/login/`                          | `{email,password}`                                            | `{access,refresh,user:AuthUser}` ou, com segundo fator, `{mfa_required:true,desafio,email}` (e-mail mascarado) |
+| POST `/api/auth/login/codigo/`                   | `{desafio,codigo}`                                            | `{access,refresh,user:AuthUser}`                                                      |
+| POST `/api/auth/logout/`                         | `{refresh}`                                                   | Cancela o refresh no servidor (lista de bloqueio do JWT)                              |
+| POST `/api/auth/aceitar-lgpd/`                   | Bearer access e `{aceito: true}`                               | `{aceito_em,termo_url}`: aceite do termo pelo Pároco ou Coordenador no primeiro acesso |
 | GET `/api/auth/me/`                              | Bearer access de usuário autenticado                          | `AuthUser`, com os perfis atuais do banco                                             |
 | POST `/api/auth/refresh/`                        | `{refresh}`                                                   | `{access}` (o frontend também aceita `refresh` rotacionado)                           |
 | POST `/api/auth/recuperar-senha/`                | `{email}`                                                     | `{detail}`, genérico para conta conhecida ou desconhecida                             |
@@ -54,6 +57,17 @@ de coordenação. Respostas 404/501 na carga exibem indisponibilidade, sem mostr
 listas vazias ou permitir ações com dados antigos. É possível tentar novamente.
 Falhas HTTP não ativam fallback para mock.
 
+## Segundo fator e sessão
+
+Com `MFA_EMAIL=true` (padrão em produção), o login com e-mail e senha corretos não devolve
+os tokens: envia um código de 6 dígitos ao e-mail da conta e devolve o `desafio`. O código
+vale 10 minutos, aceita até 5 tentativas e fica só no cache, com hash. A tela de login
+pede o código e conclui em `/auth/login/codigo/`.
+
+O access dura 30 minutos e o refresh 12 horas, com rotação. Ao sair, o frontend chama
+`/auth/logout/` para cancelar o refresh no servidor e limpa a sessão local (sincronizado
+entre abas).
+
 ## Definição de senha
 
 O link de recuperação ou de boas-vindas abre a rota pública
@@ -65,11 +79,14 @@ o token do link e a senha não são persistidos no navegador.
 
 ## Promoção e rebaixamento
 
-- O Pároco e o Administrador acessam `/perfis` e seus atalhos, conforme
-  UC2.1/RN-13. A mesma regra vale para o mock e para o envio do modal.
+- O Pároco e o Administrador gerenciam perfis no pop-up "Perfis de acesso", aberto
+  pelo botão ao lado de "Cadastrar membro" em Membros (`/perfis` redireciona para
+  `/membros?perfis=1`). Ao clicar em Promover, primeiro escolhe-se a pastoral e depois
+  vem a confirmação. A mesma regra vale para o mock e para o envio do modal.
   Coordenador não gerencia perfis. Ninguém altera o próprio perfil.
-- Pessoa ativa pode ser promovida, inclusive menor de idade e o Pároco. O
-  Administrador não é promovível, pois não participa das pastorais. Uma pessoa coordena no máximo uma pastoral;
+- Pessoa ativa pode ser promovida, inclusive menor de idade. O Pároco e o
+  Administrador não são promovíveis (o servidor recusa com 400); o Administrador
+  não participa das pastorais. Uma pessoa coordena no máximo uma pastoral;
   uma pastoral pode ter vários coordenadores. Promover não substitui ninguém.
 - Pessoa sem conta precisa de e-mail válido e único. O servidor cria a conta
   sem senha utilizável e envia um link para a pessoa definir sua senha.
@@ -99,17 +116,12 @@ estrita baseada em hashes dos scripts, sem liberar `unsafe-eval`. Essa proteçã
 reduz a possibilidade de execução de scripts injetados e preserva a persistência
 exigida pela issue; não torna os tokens inacessíveis ao JavaScript autorizado.
 Ver [segurança do Angular](https://angular.dev/best-practices/security).
-Guards e menus não substituem autorização no servidor. Logout é local e
-sincronizado entre abas; eventos remotos invalidam apenas a memória local e
-remoções já superadas por uma nova sessão são ignoradas. Não implementa revogação
-remota do refresh nem notificações WhatsApp.
+Guards e menus não substituem autorização no servidor.
 
-## Pendências de integração que exigem backend
+## Fora do escopo atual
 
-`GET /api/pessoas/`, `pastoral_nome` no login e em `/auth/me/`, e a recusa (400)
-da promoção de `ADMINISTRADOR` estão implementados no backend. Desenvolvimento
-e produção usam HTTP; o mock é ativado somente pela configuração `mock`.
-Ainda dependem de trabalho no servidor:
+Desenvolvimento e produção usam HTTP; o mock é ativado somente pela configuração `mock`.
+Não estão implementados:
 
 - O motivo opcional do rebaixamento e a notificação assíncrona de promoção e
   rebaixamento via WhatsApp não estão implementados no contrato/fluxo servidor.
@@ -136,3 +148,17 @@ não comprovam integração completa com a API real. Os testes de backend em
 perfis atualizados e rejeição de contas desativadas/removidas, além dos links de
 senha. Os testes preservam a distinção entre identidades Pessoa/Usuario.
 As regras de negócio adicionais listadas acima permanecem fora desse contrato.
+
+## Pastorais pela API
+
+A interface consulta o catálogo; não há tela de cadastro de pastorais.
+
+| Método e rota | Quem | Entrada e resultado |
+| --- | --- | --- |
+| `GET /api/pastorais/` | Todos os perfis de login | Pároco/Admin consultam todas; Coordenador consulta só a própria |
+| `POST /api/pastorais/` | Pároco/Admin | `{nome}`; retorna a pastoral criada com HTTP 201 |
+| `GET /api/pastorais/{id}/` | Pároco/Admin ou Coordenador da própria | Retorna o detalhe |
+| `PUT/PATCH /api/pastorais/{id}/` | Mesmo escopo do detalhe | Atualiza `{nome}` |
+| `DELETE /api/pastorais/{id}/` | Mesmo escopo do detalhe | HTTP 204; com membros, coordenadores ou vagas protegidos, 409 `pastoral_vinculada` |
+
+Os IDs de pastoral são independentes dos IDs de Pessoa e Usuario.

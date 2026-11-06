@@ -5,17 +5,9 @@ import {
   MANAGER_ROLES,
   MEMBER_EDITOR_ROLES,
 } from './core/auth/permissions';
-import { Router, Routes, UrlMatcher } from '@angular/router';
+import { Router, Routes } from '@angular/router';
 import { inject } from '@angular/core';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
-
-// Um único registro de rota preserva o formulário ao passar de criação para edição.
-export const missaUltimaHoraMatcher: UrlMatcher = (segments) => {
-  if (segments[0]?.path !== 'missa-ultima-hora' || segments.length > 2) return null;
-  return segments[1]
-    ? { consumed: segments, posParams: { id: segments[1] } }
-    : { consumed: segments };
-};
 
 export const routes: Routes = [
   { path: 'disponibilidade/:token', redirectTo: 'd/:token' },
@@ -145,11 +137,6 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         loadComponent: () => import('./features/missas/missas').then((m) => m.MissasComponent),
         data: { breadcrumb: 'Missas', roles: MANAGER_ROLES, mode: 'missas' },
-      },
-      // Missa de última hora virou pop-up em Missas (Nova missa > Missa de última hora).
-      {
-        matcher: missaUltimaHoraMatcher,
-        redirectTo: () => inject(Router).parseUrl('/missas?ultima=1'),
       },
       {
         path: 'homologacao',

@@ -31,7 +31,10 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: [
     {
-      command: 'node e2e/real/podman.mjs && node e2e/real/backend.mjs',
+      command:
+        process.env['E2E_EXTERNAL_DB'] === '1'
+          ? 'node e2e/real/backend.mjs'
+          : 'node e2e/real/podman.mjs && node e2e/real/backend.mjs',
       url: `http://127.0.0.1:${api}/api/schema/`,
       reuseExistingServer: false,
       timeout: 120000,

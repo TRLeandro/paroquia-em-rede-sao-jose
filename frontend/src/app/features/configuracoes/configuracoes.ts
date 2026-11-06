@@ -1,27 +1,49 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { A11yModule } from '@angular/cdk/a11y';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
 import { firstValueFrom } from 'rxjs';
 import { PastoralItem } from '../../core/models/membro.model';
-import { FuncaoPastoral, MensagemModelo } from '../../core/models/mvp.model';
-import { MVP_API } from '../../core/services/mvp-api';
+import {
+  AnoLiturgico,
+  FuncaoPastoral,
+  MensagemModelo,
+  PreviaCalendario,
+} from '../../core/models/calendario.model';
+import { CALENDARIO_API } from '../../core/services/calendario-api';
 import { ToastService } from '../../shared/services/toast.service';
 
 /** Configurações do sistema (só Administrador): pastorais, funções por pastoral e mensagens. */
 @Component({
   selector: 'app-configuracoes',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, A11yModule],
   templateUrl: './configuracoes.html',
   styleUrl: './configuracoes.css',
 })
 export class ConfiguracoesComponent implements OnInit {
-  private readonly api = inject(MVP_API);
+  private readonly api = inject(CALENDARIO_API);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
   readonly gerenciaPerfis = computed(() => hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES));
+
+  // Calendário litúrgico
+  readonly anosLiturgicos = signal<AnoLiturgico[]>([]);
+  readonly importarAberto = signal(false);
+  readonly previaCal = signal<PreviaCalendario | null>(null);
+  readonly arquivoNome = signal('');
+  readonly erroArquivo = signal('');
+  readonly lendoArquivo = signal(false);
+  private arquivo: File | null = null;
+  readonly coresPrevia = [
+    { chave: 'VERDE', nome: 'Verde' },
+    { chave: 'BRANCO', nome: 'Branco' },
+    { chave: 'VERMELHO', nome: 'Vermelho' },
+    { chave: 'ROXO', nome: 'Roxo' },
+    { chave: 'ROSA', nome: 'Rosa' },
+  ] as const;
 
   readonly pastorais = signal<PastoralItem[]>([]);
   readonly funcoes = signal<FuncaoPastoral[]>([]);
@@ -60,16 +82,37 @@ export class ConfiguracoesComponent implements OnInit {
     })),
   );
 
+  readonly pastoralSelecionadaId = signal<number | null>(null);
+  readonly pastoralSelecionada = computed(() => {
+    const grupos = this.porPastoral();
+    return grupos.find((g) => g.pastoral.id === this.pastoralSelecionadaId()) ?? grupos[0] ?? null;
+  });
+  readonly pastoralEmEdicao = computed(
+    () => this.pastorais().find((p) => p.id === this.editandoPastoralId()) ?? null,
+  );
+
+  selecionarPastoral(id: number) {
+    this.pastoralSelecionadaId.set(id);
+    this.editandoId = null;
+  }
+
+  fecharPastoral() {
+    this.criandoPastoral.set(false);
+    this.editandoPastoralId.set(null);
+  }
+
   async ngOnInit() {
-    const [pastorais, funcoes, mensagens] = await Promise.allSettled([
+    const [pastorais, funcoes, mensagens, anos] = await Promise.allSettled([
       firstValueFrom(this.api.pastorais()),
       firstValueFrom(this.api.funcoes()),
       firstValueFrom(this.api.mensagens()),
+      firstValueFrom(this.api.anosLiturgicos()),
     ]);
     if (pastorais.status === 'fulfilled') this.pastorais.set(pastorais.value);
     if (funcoes.status === 'fulfilled') this.funcoes.set(funcoes.value);
     if (mensagens.status === 'fulfilled') this.definirMensagens(mensagens.value);
-    if ([pastorais, funcoes, mensagens].some((r) => r.status === 'rejected'))
+    if (anos.status === 'fulfilled') this.anosLiturgicos.set(anos.value);
+    if ([pastorais, funcoes, mensagens, anos].some((r) => r.status === 'rejected'))
       this.toast.error('Parte das configurações não carregou. Tente recarregar a página.');
     this.carregando.set(false);
   }
@@ -108,6 +151,7 @@ export class ConfiguracoesComponent implements OnInit {
   }
 
   abrirNovaPastoral() {
+    this.editandoPastoralId.set(null);
     this.novaPastoral = '';
     this.criandoPastoral.set(true);
   }
@@ -116,7 +160,8 @@ export class ConfiguracoesComponent implements OnInit {
     const nome = this.novaPastoral.trim();
     if (!nome) return;
     void this.executar(async () => {
-      await firstValueFrom(this.api.salvarPastoral({ nome }));
+      const criada = await firstValueFrom(this.api.salvarPastoral({ nome }));
+      this.pastoralSelecionadaId.set(criada.id);
       this.novaPastoral = '';
       this.criandoPastoral.set(false);
       this.toast.success('Pastoral cadastrada.');
@@ -124,6 +169,7 @@ export class ConfiguracoesComponent implements OnInit {
   }
 
   editarPastoral(p: PastoralItem) {
+    this.criandoPastoral.set(false);
     this.editandoPastoralNome = p.nome;
     this.editandoPastoralId.set(p.id);
   }
@@ -264,5 +310,53 @@ export class ConfiguracoesComponent implements OnInit {
       () => firstValueFrom(this.api.restaurarMensagem(m.chave)),
       'Texto padrão restaurado.',
     );
+  }
+
+  abrirImportacao() {
+    this.arquivo = null;
+    this.previaCal.set(null);
+    this.arquivoNome.set('');
+    this.erroArquivo.set('');
+    this.importarAberto.set(true);
+  }
+  async escolherArquivo(ev: Event) {
+    const arq = (ev.target as HTMLInputElement).files?.[0];
+    this.arquivo = arq ?? null;
+    this.previaCal.set(null);
+    this.erroArquivo.set('');
+    this.arquivoNome.set(arq?.name ?? '');
+    if (!arq) return;
+    this.lendoArquivo.set(true);
+    try {
+      this.previaCal.set(await firstValueFrom(this.api.previaCalendario(arq)));
+    } catch (e) {
+      const err = e as { error?: { detail?: string; arquivo?: string[] } };
+      this.erroArquivo.set(
+        err.error?.detail ?? err.error?.arquivo?.[0] ?? 'Não foi possível ler o arquivo.',
+      );
+    } finally {
+      this.lendoArquivo.set(false);
+    }
+  }
+  async confirmarImportacao() {
+    const p = this.previaCal();
+    if (!p || !this.arquivo || this.busy()) return;
+    this.busy.set(true);
+    try {
+      await firstValueFrom(this.api.importarCalendario(this.arquivo));
+      this.anosLiturgicos.set(await firstValueFrom(this.api.anosLiturgicos()));
+      this.importarAberto.set(false);
+      this.toast.success(`Calendário litúrgico de ${p.ano} importado.`);
+    } catch (e) {
+      const err = e as { error?: { detail?: string } };
+      this.erroArquivo.set(err.error?.detail ?? 'Não foi possível importar o calendário.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  dataHora(iso: string | null) {
+    return iso
+      ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+      : '';
   }
 }

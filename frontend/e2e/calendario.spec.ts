@@ -31,7 +31,7 @@ for (const width of [360, 760, 1440])
     await dialog.getByLabel('Título litúrgico').fill('Missa editada');
     await dialog.getByRole('button', { name: 'Salvar', exact: true }).click();
     await page.getByRole('button', { name: 'Homologar calendário', exact: true }).click();
-    await page.getByRole('dialog').last().getByRole('button', { name: 'Sim, homologar' }).click();
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Confirmar', exact: true }).click();
     await expect(page.getByText('Calendário homologado', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nova missa', exact: true })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('missas.png'), fullPage: true });

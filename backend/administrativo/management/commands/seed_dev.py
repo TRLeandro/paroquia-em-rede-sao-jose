@@ -73,7 +73,7 @@ class Command(BaseCommand):
                     defaults={"quantidade_membros_sugerida": 2},
                 )
         grade = [(dia, time(19, 30), "Missa Semanal", TipoMissa.COMUM) for dia in range(1, 6)]
-        grade += [(6, time(18), "Vigília Dominical", TipoMissa.DOMINICAL),
+        grade += [(6, time(18), "Missa Dominical", TipoMissa.DOMINICAL),
                   (0, time(8), "Missa Dominical", TipoMissa.DOMINICAL),
                   (0, time(19), "Missa Dominical", TipoMissa.DOMINICAL)]
         for dia, hora, nome, tipo in grade:

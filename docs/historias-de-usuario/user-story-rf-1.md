@@ -1,5 +1,7 @@
 # User Story - Requisito Funcional 1: Gerenciar Usuários
 
+> **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-DESENVOLVIMENTO.md` e `frontend/NOTAS-DESENVOLVIMENTO.md`.
+
 | Caso de Uso | Quem | O que | Por quê |
 | --- | --- | --- | --- |
 | UC-1.1 | Admin e Coordenador | Cadastrar membros e responsáveis legais | Para ter controle sobre os membros e pais das pastorais |

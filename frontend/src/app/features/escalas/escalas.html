@@ -133,7 +133,7 @@
           >
             <span class="ic sm i-list"></span><span class="lbl-k">Filtro:</span
             ><span class="esc-v">{{ filtroAtual().label }}</span
-            ><span class="num" style="opacity: 0.6">{{ filtroAtual().n }}</span
+            ><span class="num">{{ filtroAtual().n }}</span
             ><span class="ic sm i-chevron-down"></span>
           </button>
           @if (filtroAberto()) {
@@ -185,7 +185,7 @@
                 (click)="open(m)"
               >
                 <span class="num">{{ time(m.data) }}</span
-                ><span class="mslot-f num">{{ filled(m) }}/{{ vacancy(m) }}</span>
+                >&ngsp;<span class="mslot-f num">{{ filled(m) }}/{{ vacancy(m) }}</span>
               </button>
             }
           </div>
@@ -471,10 +471,7 @@
 }
 
 @if (opening) {
-  <app-mvp-dialog
-    [error]="error()"
-    title="Abrir coleta de disponibilidade"
-    (closed)="opening = false"
+  <app-dialogo [error]="error()" title="Abrir coleta de disponibilidade" (closed)="opening = false"
     ><div class="grid-2 prazo">
       <div>
         <span class="label" id="prazo-l">Prazo para resposta<span class="req">*</span></span>
@@ -523,11 +520,11 @@
       >
         Abrir coleta
       </button>
-    </footer></app-mvp-dialog
+    </footer></app-dialogo
   >
 }
 @if (confirmation; as c) {
-  <app-mvp-dialog
+  <app-dialogo
     [error]="error()"
     [title]="c.titulo || 'Confirmar ação'"
     (closed)="confirmation = null"
@@ -547,6 +544,6 @@
         }
         {{ c.botao || 'Sim' }}
       </button>
-    </footer></app-mvp-dialog
+    </footer></app-dialogo
   >
 }

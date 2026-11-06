@@ -103,6 +103,22 @@
               } @else {
                 <div class="mcell-d num">{{ day }}</div>
               }
+              @if (celebracoes(day); as cs) {
+                @if (cs.length) {
+                  <div
+                    class="mlit"
+                    [title]="
+                      cs[0].nome + (cs.length > 1 ? ' (+' + (cs.length - 1) + ' opção)' : '')
+                    "
+                  >
+                    <span [class]="'lit-dot cor-' + cs[0].cor_liturgica.toLowerCase()"></span
+                    ><span class="mlit-t">{{ cs[0].nome }}</span>
+                    @if (cs.length > 1) {
+                      <span class="mlit-mais num">+{{ cs.length - 1 }}</span>
+                    }
+                  </div>
+                }
+              }
               @for (m of slots(day); track m.id) {
                 <button
                   type="button"
@@ -117,7 +133,7 @@
                   (click)="$event.stopPropagation(); open(m)"
                 >
                   <span class="num">{{ time(m.data) }}</span
-                  ><span class="mslot-f num">{{ vacancy(m) }}</span>
+                  >&ngsp;<span class="mslot-f num">{{ vacancy(m) }}</span>
                 </button>
               }
             </div>
@@ -132,18 +148,25 @@
               ><span>{{ diaCurto(day) }}</span>
             </div>
             <div class="ag-slots">
+              @if (celebracoes(day)[0]; as c) {
+                <div class="ag-lit">
+                  <span [class]="'lit-dot cor-' + c.cor_liturgica.toLowerCase()"></span>{{ c.nome }}
+                </div>
+              }
               @for (m of slots(day); track m.id) {
                 <button
                   type="button"
                   [class]="'ag-slot cor-' + color(m)"
                   [class.solene]="m.tipo_missa === 'SOLENE'"
                   [class.uh]="m.ultima_hora"
-                  [attr.aria-label]="time(m.data) + ' ' + m.nome + ' dia ' + day"
+                  [attr.aria-label]="
+                    time(m.data) + ' ' + m.nome + ' ' + vacancy(m) + ' vagas, dia ' + day
+                  "
                   (click)="open(m)"
                 >
                   <b class="num">{{ time(m.data) }}</b
-                  ><span class="ag-t">{{ m.nome }}</span
-                  ><span class="ag-f num">{{ vacancy(m) }}</span
+                  >&ngsp;<span class="ag-t">{{ m.nome }}</span
+                  >&ngsp;<span class="ag-f num">{{ vacancy(m) }}</span
                   ><span class="ic sm i-chevron-right"></span>
                 </button>
               }
@@ -375,7 +398,13 @@
           @if (weeklyEditor) {
             <div>
               <label class="label" for="cf-dia">Dia<span class="req">*</span></label>
-              <select id="cf-dia" class="input" name="weekday" [(ngModel)]="form.dia_semana">
+              <select
+                id="cf-dia"
+                class="input"
+                name="weekday"
+                [ngModel]="form.dia_semana"
+                (ngModelChange)="form.dia_semana = $event; alterarDataHora()"
+              >
                 @for (w of diasSemana; track w; let i = $index) {
                   <option [ngValue]="i">{{ w }}</option>
                 }
@@ -384,7 +413,13 @@
           } @else {
             <div>
               <label class="label" for="cf-dia">Dia<span class="req">*</span></label>
-              <select id="cf-dia" class="input num" name="day" [(ngModel)]="form.day">
+              <select
+                id="cf-dia"
+                class="input num"
+                name="day"
+                [ngModel]="form.day"
+                (ngModelChange)="form.day = $event; alterarDataHora()"
+              >
                 @for (d of days; track d) {
                   <option [ngValue]="d">{{ dayLabel(d) }}</option>
                 }
@@ -394,7 +429,13 @@
           <div>
             <label class="label">Horário<span class="req">*</span></label>
             <div class="hm">
-              <select class="input num" aria-label="Hora" name="hour" [(ngModel)]="form.hour">
+              <select
+                class="input num"
+                aria-label="Hora"
+                name="hour"
+                [ngModel]="form.hour"
+                (ngModelChange)="form.hour = $event; alterarDataHora()"
+              >
                 @for (h of hours; track h) {
                   <option>{{ h }}</option>
                 }
@@ -412,21 +453,64 @@
               </select>
             </div>
           </div>
+          @if (!weeklyEditor && celebracoesDoEditor().length) {
+            <div style="grid-column: 1 / -1">
+              <div class="label">Celebração do dia</div>
+              <div class="cel-opcoes" role="radiogroup" aria-label="Celebração do dia">
+                @for (c of celebracoesDoEditor(); track c.id) {
+                  <button
+                    type="button"
+                    class="cel-op"
+                    role="radio"
+                    [attr.aria-checked]="form.celebracao_id === c.id"
+                    [class.on]="form.celebracao_id === c.id"
+                    (click)="escolherCelebracao(c)"
+                  >
+                    <span [class]="'lit-dot cor-' + c.cor_liturgica.toLowerCase()"></span>
+                    <span class="cel-op-n">{{ c.nome }}</span>
+                    @if (nomeGrau(c.grau)) {
+                      <span class="cel-op-g">{{ nomeGrau(c.grau) }}</span>
+                    }
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="cel-op"
+                  role="radio"
+                  [attr.aria-checked]="form.celebracao_id === null"
+                  [class.on]="form.celebracao_id === null"
+                  (click)="personalizar(titulo)"
+                >
+                  <span class="ic sm i-pencil" aria-hidden="true"></span>
+                  <span class="cel-op-n">Personalizada</span>
+                  <span class="cel-op-g">Título e cor livres</span>
+                </button>
+              </div>
+            </div>
+          }
           <div style="grid-column: 1 / -1">
             <label class="label" for="cf-tit">Título litúrgico<span class="req">*</span></label>
             <input
+              #titulo
               id="cf-tit"
               class="input"
               name="name"
               [(ngModel)]="form.nome"
+              [readonly]="travadoPelaCelebracao()"
               required
-              maxlength="150"
+              [attr.maxlength]="weeklyEditor ? 150 : 200"
               placeholder="Ex.: Missa Dominical"
             />
           </div>
           <div>
             <label class="label" for="cf-cor">Cor litúrgica<span class="req">*</span></label>
-            <select id="cf-cor" class="input" name="color" [(ngModel)]="form.cor_liturgica">
+            <select
+              id="cf-cor"
+              class="input"
+              name="color"
+              [(ngModel)]="form.cor_liturgica"
+              [disabled]="travadoPelaCelebracao()"
+            >
               @for (c of colors; track c) {
                 <option [ngValue]="c">{{ c | titlecase }}</option>
               }
@@ -434,7 +518,13 @@
           </div>
           <div>
             <label class="label" for="cf-cat">Categoria<span class="req">*</span></label>
-            <select id="cf-cat" class="input" name="type" [(ngModel)]="form.categoria">
+            <select
+              id="cf-cat"
+              class="input"
+              name="type"
+              [ngModel]="form.categoria"
+              (ngModelChange)="alterarCategoria($event)"
+            >
               @for (category of categorias; track category) {
                 <option>{{ category }}</option>
               }
@@ -505,9 +595,9 @@
         disponibilidade e as escalas e não pode mais ser alterado.
       </p>
       <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
-        <button class="btn btn-secondary" (click)="homologarAberto.set(false)">Não</button>
+        <button class="btn btn-secondary" (click)="homologarAberto.set(false)">Cancelar</button>
         <button class="btn btn-primary" [disabled]="busy()" (click)="homologar()">
-          Sim, homologar
+          Confirmar
         </button>
       </div>
     </div>

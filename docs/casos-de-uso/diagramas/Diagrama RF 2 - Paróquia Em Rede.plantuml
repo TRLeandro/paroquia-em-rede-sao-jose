@@ -1,0 +1,16 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+actor "Administrador" as Admin
+actor "Pároco" as Paroco
+rectangle "RF 2: Gerenciar Perfis de Acesso" {
+  usecase "UC 2.1\nPromover a Coordenador" as UC2_1
+  usecase "UC 2.2\nRebaixar Coordenador" as UC2_2
+}
+Paroco --> UC2_1
+Paroco --> UC2_2
+Admin -|> Paroco : pode tudo
+@enduml

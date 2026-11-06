@@ -2,15 +2,15 @@ import { Component, computed, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MonthlyPage } from '../mvp/monthly-page';
-import { MvpDialogComponent } from '../../shared/components/mvp-dialog/mvp-dialog';
-import { FuncaoPastoral, MissaEscala, StatusEscala } from '../../core/models/mvp.model';
+import { MonthlyPage } from '../calendario/monthly-page';
+import { DialogoComponent } from '../../shared/components/dialogo/dialogo';
+import { FuncaoPastoral, MissaEscala, StatusEscala } from '../../core/models/calendario.model';
 
 type Filtro = 'all' | 'vaga' | 'fds' | 'solene';
 
 @Component({
   selector: 'app-escalas',
-  imports: [CommonModule, FormsModule, MvpDialogComponent],
+  imports: [CommonModule, FormsModule, DialogoComponent],
   templateUrl: './escalas.html',
   styleUrl: './escalas.css',
 })

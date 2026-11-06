@@ -10,175 +10,208 @@
     }
   </div>
 
+  <div class="panel" style="margin-bottom: 20px">
+    <div class="panel-hd">
+      <div>
+        <h2 class="h2">Calendário litúrgico</h2>
+        <div class="xs" style="margin-top: 2px">
+          Celebrações e cores de cada dia, usadas para preencher as missas.
+        </div>
+      </div>
+      <button class="btn btn-primary" (click)="abrirImportacao()">
+        <span class="ic i-upload"></span>Importar calendário
+      </button>
+    </div>
+    @for (a of anosLiturgicos(); track a.ano) {
+      <div class="lit-row">
+        <span class="lit-ano num">{{ a.ano }}</span>
+        <span class="lit-info"
+          ><b class="num">{{ a.dias }}</b> dias · <b class="num">{{ a.celebracoes }}</b> celebrações
+          · <b class="num">{{ a.dias_com_opcoes }}</b> dias com mais de uma opção</span
+        >
+        <span class="xs lit-data">Importado em {{ dataHora(a.importado_em) }}</span>
+      </div>
+    } @empty {
+      <div class="list-empty">Nenhum calendário importado.</div>
+    }
+  </div>
+
   <div class="panel">
-    <div class="panel-hd cfg-panel-hd">
+    <div class="panel-hd">
       <div>
         <h2 class="h2">Pastorais e funções</h2>
         <div class="xs" style="margin-top: 2px">
-          Pastorais da paróquia e as funções que o pároco e os coordenadores podem atribuir a cada
-          servidor na escala.
+          Selecione uma pastoral para gerenciar suas funções.
         </div>
       </div>
-      @if (!criandoPastoral()) {
-        <button
-          type="button"
-          class="btn btn-primary"
-          [disabled]="carregando()"
-          (click)="abrirNovaPastoral()"
-        >
-          <span class="ic i-plus"></span>Nova pastoral
-        </button>
-      }
     </div>
-
-    @if (criandoPastoral()) {
-      <form class="cfg-nova cfg-nova-pastoral" (ngSubmit)="criarPastoral()">
-        <input
-          class="input"
-          name="nova-pastoral"
-          aria-label="Nome da nova pastoral"
-          placeholder="Ex.: Pastoral dos Leitores"
-          maxlength="100"
-          [(ngModel)]="novaPastoral"
-          (keydown.escape)="criandoPastoral.set(false)"
-        />
-        <button type="button" class="btn btn-secondary" (click)="criandoPastoral.set(false)">
-          Cancelar
-        </button>
-        <button type="submit" class="btn btn-primary" [disabled]="busy() || !novaPastoral.trim()">
-          Cadastrar
-        </button>
-      </form>
-    }
-
-    @if (carregando()) {
-      <div class="list-empty" role="status">Carregando…</div>
-    } @else {
-      @for (g of porPastoral(); track g.pastoral.id) {
-        <section class="cfg-pastoral">
-          <div class="cfg-pastoral-hd">
-            @if (editandoPastoralId() === g.pastoral.id) {
-              <input
-                class="input cfg-pastoral-in"
-                [attr.aria-label]="'Novo nome para ' + g.pastoral.nome"
-                maxlength="100"
-                [(ngModel)]="editandoPastoralNome"
-                (keydown.enter)="salvarPastoral(g.pastoral)"
-                (keydown.escape)="editandoPastoralId.set(null)"
-              />
-              <div class="cfg-acoes">
-                <button class="btn btn-secondary btn-sm" (click)="editandoPastoralId.set(null)">
-                  Cancelar
-                </button>
-                <button
-                  class="btn btn-primary btn-sm"
-                  [disabled]="busy()"
-                  (click)="salvarPastoral(g.pastoral)"
+    <div class="cfg-grid">
+      <nav class="cfg-lista" aria-label="Pastorais">
+        <div class="cfg-lista-hd">
+          <span class="cfg-lista-label">Pastorais</span>
+          <button
+            class="btn btn-secondary btn-sm"
+            [disabled]="carregando() || busy()"
+            (click)="abrirNovaPastoral()"
+          >
+            <span class="ic i-plus" aria-hidden="true"></span>Nova pastoral
+          </button>
+        </div>
+        <div
+          class="cfg-pastorais-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Lista de pastorais"
+        >
+          @for (g of porPastoral(); track g.pastoral.id) {
+            <button
+              class="cfg-item"
+              [class.on]="pastoralSelecionada()?.pastoral.id === g.pastoral.id"
+              [attr.aria-current]="
+                pastoralSelecionada()?.pastoral.id === g.pastoral.id ? 'true' : null
+              "
+              (click)="selecionarPastoral(g.pastoral.id)"
+            >
+              <span class="ic lg i-users" aria-hidden="true"></span>
+              <span class="cfg-item-texto">
+                <strong>{{ g.pastoral.nome }}</strong>
+                <span class="xs"
+                  >{{ plural(g.pastoral.total_membros, 'membro', 'membros') }} ·
+                  {{ plural(g.funcoes.length, 'função', 'funções') }}</span
                 >
-                  Salvar
-                </button>
+              </span>
+            </button>
+          } @empty {
+            <div class="cfg-vazio" role="status">
+              {{ carregando() ? 'Carregando…' : 'Nenhuma pastoral cadastrada.' }}
+            </div>
+          }
+        </div>
+      </nav>
+      <div class="cfg-detalhe">
+        @if (pastoralSelecionada(); as g) {
+          <div class="cfg-detalhe-hd">
+            <div>
+              <div class="cfg-titulo-linha">
+                <h3 class="cfg-pastoral-t">{{ g.pastoral.nome }}</h3>
+                <span class="badge b-neutral">{{
+                  plural(g.pastoral.total_membros, 'membro', 'membros')
+                }}</span>
               </div>
-            } @else {
-              <h3 class="cfg-pastoral-t">{{ g.pastoral.nome }}</h3>
-              <span class="badge b-neutral">{{
-                plural(g.pastoral.total_membros, 'membro', 'membros')
-              }}</span>
-              <span class="badge b-neutral">{{
-                plural(g.funcoes.length, 'função', 'funções')
-              }}</span>
-              <div class="cfg-acoes cfg-pastoral-acoes">
-                <button
-                  class="icon-btn"
-                  [attr.aria-label]="'Renomear pastoral ' + g.pastoral.nome"
-                  title="Renomear pastoral"
-                  (click)="editarPastoral(g.pastoral)"
-                >
-                  <span class="ic i-pencil"></span>
-                </button>
-                <button
-                  class="icon-btn cfg-del"
-                  [attr.aria-label]="'Excluir pastoral ' + g.pastoral.nome"
-                  title="Excluir pastoral"
-                  (click)="excluindoPastoral.set(g.pastoral)"
-                >
-                  <span class="ic i-trash"></span>
-                </button>
-              </div>
-            }
+              <div class="xs">Pastoral selecionada</div>
+            </div>
+            <div class="cfg-acoes">
+              <button
+                type="button"
+                class="icon-btn"
+                [attr.aria-label]="'Renomear pastoral ' + g.pastoral.nome"
+                title="Renomear pastoral"
+                (click)="editarPastoral(g.pastoral)"
+              >
+                <span class="ic i-pencil" aria-hidden="true"></span>
+              </button>
+              <button
+                type="button"
+                class="icon-btn cfg-del"
+                [attr.aria-label]="'Excluir pastoral ' + g.pastoral.nome"
+                title="Excluir pastoral"
+                (click)="excluindoPastoral.set(g.pastoral)"
+              >
+                <span class="ic i-trash" aria-hidden="true"></span>
+              </button>
+            </div>
           </div>
-
-          @for (f of g.funcoes; track f.id) {
-            <div class="cfg-row">
-              @if (editandoId === f.id) {
-                <input
-                  class="input"
-                  [attr.aria-label]="'Novo nome para ' + f.nome"
-                  maxlength="60"
-                  [(ngModel)]="editandoNome"
-                  (keydown.enter)="salvarEdicao(f)"
-                  (keydown.escape)="editandoId = null"
-                />
-                <div class="cfg-acoes">
-                  <button class="btn btn-secondary btn-sm" (click)="editandoId = null">
-                    Cancelar
-                  </button>
-                  <button
-                    class="btn btn-primary btn-sm"
-                    [disabled]="busy()"
-                    (click)="salvarEdicao(f)"
-                  >
-                    Salvar
-                  </button>
+          <section aria-labelledby="cfg-funcoes-titulo">
+            <h4 class="h2" id="cfg-funcoes-titulo">Funções de {{ g.pastoral.nome }}</h4>
+            <p class="xs cfg-funcoes-descricao">
+              Atividades que os membros exercem durante as celebrações.
+            </p>
+            <div
+              class="cfg-funcoes-scroll"
+              tabindex="0"
+              role="region"
+              aria-label="Lista de funções"
+            >
+              @for (f of g.funcoes; track f.id) {
+                <div class="cfg-row">
+                  @if (editandoId === f.id) {
+                    <input
+                      class="input"
+                      [attr.aria-label]="'Novo nome para ' + f.nome"
+                      maxlength="60"
+                      [(ngModel)]="editandoNome"
+                      (keydown.enter)="salvarEdicao(f)"
+                      (keydown.escape)="editandoId = null"
+                    />
+                    <div class="cfg-acoes">
+                      <button class="btn btn-secondary btn-sm" (click)="editandoId = null">
+                        Cancelar
+                      </button>
+                      <button
+                        class="btn btn-primary btn-sm"
+                        [disabled]="busy()"
+                        (click)="salvarEdicao(f)"
+                      >
+                        Salvar
+                      </button>
+                    </div>
+                  } @else {
+                    <span class="cfg-dot" aria-hidden="true"></span>
+                    <div class="cfg-nome">{{ f.nome }}</div>
+                    <div class="cfg-acoes">
+                      <button
+                        class="icon-btn"
+                        [attr.aria-label]="'Renomear ' + f.nome"
+                        title="Renomear"
+                        (click)="editar(f)"
+                      >
+                        <span class="ic i-pencil"></span>
+                      </button>
+                      <button
+                        class="icon-btn cfg-del"
+                        [attr.aria-label]="'Excluir ' + f.nome"
+                        title="Excluir"
+                        (click)="excluindo.set(f)"
+                      >
+                        <span class="ic i-trash"></span>
+                      </button>
+                    </div>
+                  }
                 </div>
-              } @else {
-                <span class="cfg-dot" aria-hidden="true"></span>
-                <div class="cfg-nome">{{ f.nome }}</div>
-                <div class="cfg-acoes">
-                  <button
-                    class="icon-btn"
-                    [attr.aria-label]="'Renomear ' + f.nome"
-                    title="Renomear"
-                    (click)="editar(f)"
-                  >
-                    <span class="ic i-pencil"></span>
-                  </button>
-                  <button
-                    class="icon-btn cfg-del"
-                    [attr.aria-label]="'Excluir ' + f.nome"
-                    title="Excluir"
-                    (click)="excluindo.set(f)"
-                  >
-                    <span class="ic i-trash"></span>
-                  </button>
-                </div>
+              } @empty {
+                <div class="cfg-vazio">Nenhuma função cadastrada.</div>
               }
             </div>
-          } @empty {
-            <div class="cfg-vazio">Nenhuma função cadastrada.</div>
-          }
-
-          <form class="cfg-nova" (ngSubmit)="adicionar(g.pastoral)">
-            <input
-              class="input"
-              [name]="'nova-' + g.pastoral.id"
-              [attr.aria-label]="'Nova função para ' + g.pastoral.nome"
-              placeholder="Ex.: Turíbulo"
-              maxlength="60"
-              [(ngModel)]="novas[g.pastoral.id]"
-            />
-            <button
-              type="submit"
-              class="btn btn-secondary"
-              [disabled]="busy() || !(novas[g.pastoral.id] || '').trim()"
+            <label class="cfg-field-label" [for]="'nova-funcao-' + g.pastoral.id"
+              >Nova função</label
             >
-              <span class="ic i-plus"></span>Adicionar
-            </button>
-          </form>
-        </section>
-      } @empty {
-        <div class="list-empty">Nenhuma pastoral cadastrada.</div>
-      }
-    }
+            <form class="cfg-nova" (ngSubmit)="adicionar(g.pastoral)">
+              <input
+                class="input"
+                [id]="'nova-funcao-' + g.pastoral.id"
+                [name]="'nova-' + g.pastoral.id"
+                [attr.aria-label]="'Nova função para ' + g.pastoral.nome"
+                placeholder="Ex.: Naveta"
+                maxlength="60"
+                [(ngModel)]="novas[g.pastoral.id]"
+              />
+              <button
+                type="submit"
+                class="btn btn-primary"
+                [disabled]="busy() || !(novas[g.pastoral.id] || '').trim()"
+              >
+                <span class="ic i-plus"></span>Adicionar função
+              </button>
+            </form>
+            <p class="xs cfg-funcoes-nota">As funções pertencem somente à pastoral selecionada.</p>
+          </section>
+        } @else {
+          <div class="list-empty">
+            {{ carregando() ? 'Carregando…' : 'Cadastre uma pastoral para adicionar funções.' }}
+          </div>
+        }
+      </div>
+    </div>
   </div>
 
   <div class="panel" style="margin-top: 20px">
@@ -367,5 +400,154 @@
         }
       </div>
     </div>
+  </div>
+}
+
+@if (importarAberto()) {
+  <div class="scrim" (click)="importarAberto.set(false)">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="imp-t"
+      style="max-width: 520px"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="lit-hd">
+        <h2 class="h2" id="imp-t" style="font-size: 18px">Importar calendário litúrgico</h2>
+        <button class="icon-btn" aria-label="Fechar" (click)="importarAberto.set(false)">
+          <span class="ic lg i-x"></span>
+        </button>
+      </div>
+      <div style="padding: 0 24px 20px">
+        <label class="lit-file">
+          <input type="file" accept=".ics,text/calendar" (change)="escolherArquivo($event)" />
+          <span class="ic lg i-upload"></span>
+          <span>
+            <b>{{ arquivoNome() || 'Escolher arquivo .ics' }}</b>
+            <span class="xs">Calendário do ano inteiro (ex.: GCatholic, Brasil)</span>
+          </span>
+        </label>
+        @if (lendoArquivo()) {
+          <div class="list-empty" role="status">Lendo o arquivo…</div>
+        }
+        @if (erroArquivo()) {
+          <div class="note n-red" role="alert" style="margin-top: 12px">
+            <span class="ic i-alert"></span>
+            <div>{{ erroArquivo() }}</div>
+          </div>
+        }
+        @if (previaCal(); as p) {
+          @if (p.ignorados > 0) {
+            <div class="note n-red" role="alert">
+              {{ p.ignorados }} de {{ p.eventos }} eventos não foram reconhecidos e serão ignorados.
+              Confira o arquivo antes de confirmar a importação.
+            </div>
+          }
+          <div class="lit-prev">
+            <div class="lit-prev-ano num">{{ p.ano }}</div>
+            <div class="lit-prev-n">
+              <div>
+                <b class="num">{{ p.dias }}</b
+                ><span>dias</span>
+              </div>
+              <div>
+                <b class="num">{{ p.celebracoes }}</b
+                ><span>celebrações</span>
+              </div>
+              <div>
+                <b class="num">{{ p.dias_com_opcoes }}</b
+                ><span>dias com opções</span>
+              </div>
+            </div>
+            <div class="lit-cores">
+              @for (c of coresPrevia; track c.chave) {
+                <span class="lit-cor"
+                  ><span [class]="'lit-dot cor-' + c.chave.toLowerCase()"></span>{{ c.nome }}
+                  <b class="num">{{ p.cores[c.chave] }}</b></span
+                >
+              }
+            </div>
+          </div>
+          @if (p.ja_existe) {
+            <div class="note n-gold" style="margin-top: 12px">
+              <span class="ic i-alert"></span>
+              <div>
+                O calendário de {{ p.ano }} já foi importado. As celebrações serão substituídas,
+                exceto as que já estão em alguma missa ({{ p.mantidas }}). As missas não mudam.
+              </div>
+            </div>
+          }
+        }
+      </div>
+      <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
+        <button class="btn btn-secondary" (click)="importarAberto.set(false)">Cancelar</button>
+        <button
+          class="btn btn-primary"
+          [disabled]="!previaCal() || busy()"
+          (click)="confirmarImportacao()"
+        >
+          <span class="ic i-upload"></span>Importar
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (criandoPastoral() || pastoralEmEdicao()) {
+  <div class="scrim scrim-2" (click)="fecharPastoral()">
+    <form
+      class="dialog cfg-dialog"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cfg-pastoral-dialog-t"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="fecharPastoral()"
+      (ngSubmit)="pastoralEmEdicao() ? salvarPastoral(pastoralEmEdicao()!) : criarPastoral()"
+    >
+      <div class="cfg-dlg-hd">
+        <h2 class="h2" id="cfg-pastoral-dialog-t">
+          {{ criandoPastoral() ? 'Nova pastoral' : 'Renomear pastoral' }}
+        </h2>
+        <button type="button" class="icon-btn" aria-label="Fechar" (click)="fecharPastoral()">
+          <span class="ic i-x"></span>
+        </button>
+      </div>
+      <div class="cfg-dialog-bd">
+        <label class="cfg-field-label" for="cfg-pastoral-nome">Nome da pastoral</label>
+        @if (criandoPastoral()) {
+          <input
+            class="input"
+            cdkFocusInitial
+            id="cfg-pastoral-nome"
+            name="nome"
+            maxlength="100"
+            placeholder="Ex.: Pastoral dos Leitores"
+            [(ngModel)]="novaPastoral"
+          />
+        } @else {
+          <input
+            class="input"
+            cdkFocusInitial
+            id="cfg-pastoral-nome"
+            name="nome"
+            maxlength="100"
+            [(ngModel)]="editandoPastoralNome"
+          />
+        }
+      </div>
+      <div class="panel-ft cfg-dialog-ft">
+        <button type="button" class="btn btn-secondary" (click)="fecharPastoral()">Cancelar</button>
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="busy() || !(criandoPastoral() ? novaPastoral : editandoPastoralNome).trim()"
+        >
+          {{ criandoPastoral() ? 'Cadastrar' : 'Salvar' }}
+        </button>
+      </div>
+    </form>
   </div>
 }

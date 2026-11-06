@@ -14,9 +14,8 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/google/chrome/chrome \
 E2E_API_PORT=8002 npm run test:e2e:real
 ```
 
-Para produzir as capturas originais do protótipo, sirva-o na 5050 e execute
-`node e2e/real/capture-prototype.mjs`, a partir de `frontend/`. Os arquivos
-`prototipo-*.png` e `implementacao-*.png` são evidências locais temporárias.
+O protótipo antigo em HTML foi removido: as referências em `baselines/` comparam a
+própria implementação entre versões.
 
 ## Alcance da comparação
 

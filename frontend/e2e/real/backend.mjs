@@ -11,8 +11,9 @@ await new Promise((resolve, reject) => {
 await new Promise((resolve) => probe.close(resolve));
 mkdirSync('test-results/real', { recursive: true });
 const log = createWriteStream('test-results/real/backend.log');
-const child = spawn('../backend/.venv/bin/python', ['-u', 'e2e/real/backend.py'], {
-  env: { ...process.env, PYTHONUNBUFFERED: '1' },
+const python = process.env.E2E_PYTHON ?? (process.platform === 'win32' ? '../backend/.venv/Scripts/python.exe' : '../backend/.venv/bin/python');
+const child = spawn(python, ['-u', 'e2e/real/backend.py'], {
+  env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
 });
 child.stdout.on('data', (data) => log.write(data));
 child.stderr.on('data', (data) => log.write(data));
