@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC4.5] - [Excluir Missa]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC4.5 |
+| **Autorização-alvo** | missas.excluir; dependências e alcance conforme catálogo |
 | **Nome** | Excluir Missa |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membros escalados |
 | **Pré-condições** | 1. A missa existe. |
 | **Pós-condições (Sucesso)** | 1. A missa é apagada com suas escalações e disponibilidades. |
@@ -44,7 +45,7 @@ _Nenhum._
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-32** | Regra de Negócio | Só Pároco e Admin excluem missas. |
+| **RN-32** | Regra de Negócio | A operação exige sua permissão específica global sobre missas. |
 
 ---
 

@@ -9,7 +9,7 @@ import { MockAuthApi } from './mock-auth.api';
 import { AuthResponse, AuthUser } from './auth.models';
 import { token, usuarios, SENHA } from './mock-data';
 import { controlClock, deferred, isolatedStorage } from '../../../testing/helpers';
-const user: AuthUser = { ...usuarios[0], perfis: [...usuarios[0].perfis] };
+const user: AuthUser = structuredClone(usuarios[0]);
 const response = (): AuthResponse => ({
   user,
   access: token(),
@@ -41,6 +41,7 @@ beforeEach(() => {
     definePassword: vi.fn(() => of({ detail: 'Senha definida com sucesso.' })),
 
     loginCodigo: vi.fn(),
+    reenviarCodigo: vi.fn(),
     logout: vi.fn(() => of({})),
   };
 });
@@ -53,7 +54,9 @@ describe('AuthService', () => {
   it.each(['PAROCO', 'ADMINISTRADOR', 'COORDENADOR'] as const)(
     'autentica %s e emite usuário sem persistir senha',
     async (perfil) => {
-      const nextUser = { ...user, perfis: [perfil] };
+      const nextUser = structuredClone(
+        usuarios[perfil === 'ADMINISTRADOR' ? 1 : perfil === 'COORDENADOR' ? 2 : 0],
+      );
       vi.mocked(api.login).mockReturnValue(of({ ...response(), user: nextUser }));
       const auth = setup();
       const received = vi.fn();
@@ -79,15 +82,16 @@ describe('AuthService', () => {
     expect(auth.currentUser()).toEqual(user);
     expect(api.me).toHaveBeenCalledWith(response().access);
   });
-  it.each(['{', '{}', JSON.stringify({ ...response(), user: { ...user, perfis: ['INVALIDO'] } })])(
-    'descarta armazenamento inválido: %s',
-    async (value) => {
-      storage.setItem('paroquia.auth.v1.mock', value);
-      const auth = setup();
-      expect(await firstValueFrom(auth.ensureSession())).toBeNull();
-      expect(storage.length).toBe(0);
-    },
-  );
+  it.each([
+    '{',
+    '{}',
+    JSON.stringify({ ...response(), user: { ...user, conta_ativa: 'INVALIDO' } }),
+  ])('descarta armazenamento inválido: %s', async (value) => {
+    storage.setItem('paroquia.auth.v1.mock', value);
+    const auth = setup();
+    expect(await firstValueFrom(auth.ensureSession())).toBeNull();
+    expect(storage.length).toBe(0);
+  });
   it('não reaproveita sessão mock no modo HTTP', async () => {
     storage.setItem('paroquia.auth.v1.mock', JSON.stringify(response()));
     const auth = setup('http');
@@ -117,7 +121,7 @@ describe('AuthService', () => {
       'paroquia.auth.v1.mock',
       JSON.stringify({ ...response(), access: token(Date.now() / 1000 - 1) }),
     );
-    const changed = { ...user, perfis: ['ADMINISTRADOR' as const] };
+    const changed = { ...user, permissoes: [] };
     vi.mocked(api.me).mockReturnValue(of(changed));
     const auth = setup();
     expect(await firstValueFrom(auth.ensureSession())).toEqual(changed);
@@ -143,9 +147,9 @@ describe('AuthService', () => {
     expect(storage.length).toBe(1);
     expect(await firstValueFrom(auth.ensureSession())).toEqual(user);
   });
-  it('rejeita usuário rebaixado na restauração', async () => {
+  it('rejeita conta desativada na restauração', async () => {
     storage.setItem('paroquia.auth.v1.mock', JSON.stringify(response()));
-    vi.mocked(api.me).mockReturnValue(of({ ...user, perfis: [] }));
+    vi.mocked(api.me).mockReturnValue(of({ ...user, conta_ativa: false }));
     const auth = setup();
     expect(await firstValueFrom(auth.ensureSession())).toBeNull();
     expect(auth.currentUser()).toBeNull();
@@ -242,76 +246,48 @@ it('persiste somente tokens e usuário mínimo mesmo com campos extras na respos
   const stored = JSON.parse(storage.getItem(auth.storageKey)!);
   expect(Object.keys(stored).sort()).toEqual(['access', 'refresh', 'user']);
   expect(Object.keys(stored.user).sort()).toEqual([
+    'conta_ativa',
     'email',
     'id',
     'nome_completo',
-    'pastoral_id',
-    'pastoral_nome',
-    'perfis',
+    'permissoes',
+    'raiz',
   ]);
 });
 
-it('aceita o contrato Django com múltiplos perfis e mantém as permissões após reload', async () => {
-  const multi = {
-    ...user,
-    perfis: ['ADMINISTRADOR', 'COORDENADOR'] as AuthUser['perfis'],
-    pastoral_id: 2,
-  };
-  vi.mocked(api.login).mockReturnValue(of({ ...response(), user: multi }));
-  vi.mocked(api.me).mockReturnValue(of(multi));
+it('restaura e renova os acessos atuais sem reaproveitar concessões retiradas', async () => {
   const auth = setup('http');
-  expect(await firstValueFrom(auth.login({ email: multi.email, password: SENHA }))).toEqual(multi);
-  expect(JSON.parse(storage.getItem(auth.storageKey)!).user.perfis).toEqual([
-    'ADMINISTRADOR',
-    'COORDENADOR',
-  ]);
-  TestBed.resetTestingModule();
-  const restored = setup('http');
-  expect(await firstValueFrom(restored.ensureSession())).toEqual(multi);
-});
-
-it('preserva pastoral_nome do login, atualiza na restauração e no refresh', async () => {
-  const coordinator = structuredClone(usuarios[2]);
-  vi.mocked(api.login).mockReturnValue(of({ ...response(), user: coordinator }));
-  const auth = setup();
-  await firstValueFrom(auth.login({ email: coordinator.email, password: SENHA }));
-  expect(auth.currentUser()?.pastoral_nome).toBe('Coroinhas');
-  expect(JSON.parse(storage.getItem(auth.storageKey)!).user.pastoral_nome).toBe('Coroinhas');
-  TestBed.resetTestingModule();
-  const restored = setup();
-  vi.mocked(api.me).mockReturnValue(of({ ...coordinator, pastoral_nome: 'Coroinhas São José' }));
-  await firstValueFrom(restored.ensureSession());
-  expect(restored.currentUser()?.pastoral_nome).toBe('Coroinhas São José');
-  vi.mocked(api.me).mockReturnValue(
-    of({ ...coordinator, pastoral_id: 2, pastoral_nome: 'Acólitos' }),
-  );
-  await firstValueFrom(restored.refreshToken());
-  expect(restored.currentUser()?.pastoral_nome).toBe('Acólitos');
-  expect(JSON.parse(storage.getItem(restored.storageKey)!).user.pastoral_nome).toBe('Acólitos');
-});
-it('aceita sessão e API antigas sem pastoral_nome durante a transição', async () => {
-  const legacy = { ...usuarios[2] };
-  delete legacy.pastoral_nome;
-  storage.setItem('paroquia.auth.v1.mock', JSON.stringify({ ...response(), user: legacy }));
-  vi.mocked(api.me).mockReturnValue(of(legacy));
-  const auth = setup();
-  await firstValueFrom(auth.ensureSession());
-  expect(auth.currentUser()?.pastoral_id).toBe(1);
-  expect(auth.currentUser()?.pastoral_nome).toBeNull();
-});
-
-it('troca somente entre perfis concedidos e mantém a identidade autorizada', async () => {
-  const multi = { ...user, perfis: ['PAROCO', 'COORDENADOR'] as AuthUser['perfis'] };
-  vi.mocked(api.login).mockReturnValue(of({ ...response(), user: multi }));
-  const auth = setup();
   await firstValueFrom(auth.login({ email: user.email, password: SENHA }));
-  auth.selectProfile('COORDENADOR');
-  expect(auth.currentUser()?.perfis).toEqual(['COORDENADOR']);
-  expect(auth.availableProfiles()).toEqual(['PAROCO', 'COORDENADOR']);
-  auth.selectProfile('ADMINISTRADOR');
-  expect(auth.currentUser()?.perfis).toEqual(['COORDENADOR']);
-  auth.selectProfile('PAROCO');
-  expect(auth.currentUser()?.perfis).toEqual(['PAROCO']);
-  auth.logout();
-  expect(auth.availableProfiles()).toEqual([]);
+  const semAcesso = { ...user, raiz: false, permissoes: [] };
+  vi.mocked(api.me).mockReturnValue(of(semAcesso));
+  await firstValueFrom(auth.atualizarIdentidade());
+  expect(auth.currentUser()?.permissoes).toEqual([]);
+  await firstValueFrom(auth.refreshToken());
+  expect(auth.currentUser()?.permissoes).toEqual([]);
+});
+it('aceita conta ativa sem permissões, preservando identidade sem conceder acesso', async () => {
+  const auth = setup();
+  vi.mocked(api.login).mockReturnValue(
+    of({ ...response(), user: { ...user, raiz: false, permissoes: [] } }),
+  );
+  await firstValueFrom(auth.login({ email: user.email, password: SENHA }));
+  expect(auth.currentUser()?.id).toBe(user.id);
+  expect(auth.currentUser()?.permissoes).toEqual([]);
+});
+it('nega identidade antiga sem campos de autorização novos', async () => {
+  const auth = setup();
+  vi.mocked(api.login).mockReturnValue(
+    of({
+      ...response(),
+      user: {
+        id: 1,
+        email: user.email,
+        nome_completo: 'Teste',
+        perfis: ['PAROCO'],
+      } as unknown as AuthUser,
+    }),
+  );
+  await expect(
+    firstValueFrom(auth.login({ email: user.email, password: SENHA })),
+  ).rejects.toBeDefined();
 });

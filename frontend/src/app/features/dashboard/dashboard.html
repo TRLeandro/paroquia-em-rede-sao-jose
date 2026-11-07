@@ -100,7 +100,7 @@
         ></a>
       </div>
       @for (p of upcoming(); track p.id) {
-        <div class="tr" style="grid-template-columns: 56px minmax(0, 1fr) auto">
+        <div class="tr cel-row">
           <div class="m-date" style="width: auto">
             <b class="num">{{ p.data | date: 'dd' : '-0300' }}</b
             ><span>{{ dow(p.data) }}</span>
@@ -109,7 +109,7 @@
             <div class="who-n">{{ p.data | date: 'HH:mm' : '-0300' }} · {{ p.nome }}</div>
             <div class="who-s">{{ equipe(p) }}</div>
           </div>
-          <span class="badge" [class.b-green]="cheia(p)" [class.b-gold]="!cheia(p)"
+          <span class="badge cel-badge" [class.b-green]="cheia(p)" [class.b-gold]="!cheia(p)"
             >{{ p.escalados.length }} de {{ totalVagas(p) }} escalados</span
           >
         </div>

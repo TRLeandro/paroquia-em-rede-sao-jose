@@ -4,23 +4,37 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../auth/auth.service';
 import { SidebarComponent } from '../sidebar/sidebar';
 import { ToastComponent } from '../../../shared/components/toast/toast';
-import { DialogoComponent } from '../../../shared/components/dialogo/dialogo';
+import { InfoDialogoComponent } from '../../../shared/components/info-dialogo/info-dialogo';
+import { ChaveInformativo } from '../../../shared/components/info-dialogo/informativos';
 import { NotificacoesService } from '../../notificacoes/notificacoes.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { effect } from '@angular/core';
+const AJUDA_POR_ROTA: Record<string, ChaveInformativo> = {
+  dashboard: 'dashboard',
+  membros: 'membros',
+  homologacao: 'homologacao',
+  missas: 'missas',
+  calendario: 'missas',
+  escalas: 'escalas',
+  usuarios: 'usuarios',
+  configuracoes: 'configuracoes',
+};
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterOutlet, SidebarComponent, ToastComponent, DialogoComponent],
+  imports: [RouterOutlet, SidebarComponent, ToastComponent, InfoDialogoComponent],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.css',
 })
 export class AdminLayoutComponent {
   readonly auth = inject(AuthService);
   readonly help = signal(false);
-  readonly helpText = signal('');
+  /** Tela sem informativo próprio não mostra o botão de ajuda. */
+  readonly helpChave = signal<ChaveInformativo | null>(null);
   /** Esc fecha o pop-up ou menu aberto mais acima, como no protótipo. */
   @HostListener('document:keydown.escape')
   fecharTopo() {
+    // Pop-up nativo aberto (ex.: informações sobre um diálogo) fecha só ele mesmo.
+    if (document.querySelector('dialog[open]')) return;
     // Pop-ups do Angular Material (ex.: Promover) fecham sozinhos com Esc.
     if (document.querySelector('.cdk-overlay-container .mat-mdc-dialog-container')) return;
     const abertos = document.querySelectorAll<HTMLElement>('.scrim, .esc-menu-bd');
@@ -29,25 +43,8 @@ export class AdminLayoutComponent {
   constructor() {
     const router = inject(Router);
     const update = () => {
-      const path = router.url.split('/')[1];
-      this.helpText.set(
-        (
-          {
-            missas:
-              'Em Nova missa, cadastre missas avulsas, gere o mês a partir dos horários semanais ou crie uma missa de última hora com convocação direta. Defina as vagas de cada pastoral; zero indica que não participa. Depois de homologar, o calendário fica travado.',
-            escalas:
-              'Após homologar o calendário, abra a coleta e defina o prazo. Gere a escala prévia e ajuste os membros em cada missa. O coordenador envia ao pároco; pároco e administrador aprovam e publicam os PDFs.',
-            membros:
-              'Cadastre e consulte os membros da pastoral. Para menores, informe os dados do responsável. O cadastro precisa de homologação. O consentimento LGPD é dado posteriormente pelo membro ou responsável.',
-            perfis:
-              'Consulte as contas e altere os perfis autorizados. Confirme as alterações antes de aplicá-las.',
-            homologacao: 'Confira os dados dos cadastros pendentes antes de aprovar ou recusar.',
-            dashboard:
-              'Acompanhe os membros por pastoral, as respostas de disponibilidade e a situação do calendário e da escala.',
-          } as Record<string, string>
-        )[path] ??
-          'Preencha os dados obrigatórios, confira as informações e salve. Ações definitivas pedem confirmação.',
-      );
+      const path = router.url.split(/[?#]/)[0].split('/')[1];
+      this.helpChave.set(AJUDA_POR_ROTA[path] ?? null);
       this.help.set(false);
     };
     const avisos = inject(NotificacoesService);

@@ -1,5 +1,7 @@
 # Evidências visuais do MVP
 
+> **Nova gestão de acesso: especificação aprovada, implementação pendente.** Exemplos de perfis e contas deste guia ainda pertencem ao código anterior. Para o alvo sem perfis fixos, consulte [regras](../../../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../../../docs/contracts/frontend-auth.md). Não tratar resultados históricos como validação da mudança.
+
 `baselines/chromium/` guarda referências da implementação para `toHaveScreenshot`.
 São imagens deliberadamente versionadas, distintas das capturas temporárias na
 raiz desta pasta (ignoradas pelo Git). Cobrem 360, 390, 768, 1024 e 1440px.

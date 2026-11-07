@@ -25,3 +25,24 @@
 .button-link:hover {
   text-decoration: underline;
 }
+.button-link:disabled {
+  color: var(--muted, #667085);
+  cursor: default;
+  text-decoration: none;
+}
+.lembrar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.lembrar input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  flex: none;
+  accent-color: var(--navy, #16305a);
+}

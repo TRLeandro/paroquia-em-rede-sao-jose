@@ -1,11 +1,13 @@
 # Frontend
 
+> **Transição aprovada (05/11/2026):** implementar usuários/permissões/modelos conforme [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../docs/contracts/frontend-auth.md). O código ainda tem perfis antigos; a autorização explícita do mantenedor permite substituí-los. Não exigir nova confirmação das decisões já registradas. Não confundir especificação-alvo com entrega.
+
 Complementa o `AGENTS.md` da raiz, que aponta as regras de domínio e define os limites e o
 fluxo geral. Os comandos abaixo partem de `frontend/`.
 
 ## 1. Objetivo
 
-Interface administrativa de Pároco, Administrador e Coordenadores, mais as páginas
+Interface administrativa de contas com ações e alcances explícitos, mais as páginas
 públicas abertas por link no WhatsApp: disponibilidade, ciência e aceite LGPD. O uso
 pelo celular é prioritário. O mesmo código, em modo mock, é o protótipo publicado.
 
@@ -33,7 +35,7 @@ As rotas públicas `/d/:token`, `/c/:token` e `/l/:token` não usam sessão.
 As regras de domínio estão em `../docs/REGRAS_NEGOCIO.md`. Na interface:
 
 - Menus e guards apenas refletem as permissões, definidas em `core/auth/permissions.ts`.
-  O que o perfil não pode usar some da tela.
+  O que a conta não pode usar some da tela; cada ação tem seu alcance.
 - Formulários de membro exigem o responsável para menores e o telefone próprio para
   adultos, e não registram aceite LGPD.
 - A aprovação do cadastro e o campo `ativo` aparecem como informações distintas.
@@ -135,8 +137,8 @@ real cobre 360, 390, 768, 1024 e 1440px, com auditoria de acessibilidade por axe
   respostas e refreshes pendentes não podem restaurar a sessão anterior. Caminho
   seguro: manter a verificação de versão da sessão e testar respostas concorrentes.
 - A restauração/renovação da sessão deve consultar a identidade atual em `/auth/me/`
-  antes de autorizar acesso. Não confie apenas nos perfis de um JWT antigo. Preserve
-  a combinação de perfis e a distinção entre IDs de Pessoa e Usuario do contrato.
+  antes de autorizar acesso. Não confie apenas nos perfis de um JWT antigo. Na evolução aprovada, substitua perfis por capacidades e alcances atuais e preserve
+  a distinção entre IDs de Pessoa e Usuario do contrato.
   Guards e menus controlam a interface; a autorização definitiva pertence à API.
 
 ### API e comportamento das telas
@@ -149,3 +151,4 @@ real cobre 360, 390, 768, 1024 e 1440px, com auditoria de acessibilidade por axe
   para menores e o telefone próprio para adultos. Não registre aceite de LGPD pelo
   operador administrativo; o aceite é feito pelo membro/responsável no link de LGPD.
   Preserve a distinção entre aprovação do cadastro e o campo `ativo`.
+Na nova navegação, Usuários e grupos fica entre Missas e Configurações, que permanece por último. Editor, prévia de aplicação e dependências seguem o design e o contrato; não simular herança de modelos.

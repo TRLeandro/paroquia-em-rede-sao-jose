@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC1.6] - [Enviar Aviso a Membro]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC1.6 |
+| **Autorização-alvo** | membros.enviar_aviso; dependências e alcance conforme catálogo |
 | **Nome** | Enviar Aviso a Membro |
-| **Ator Principal** | Administrador, Pároco ou Coordenador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membro ou Responsável |
 | **Pré-condições** | 1. O ator tem acesso ao membro.<br>2. O membro ou responsável tem telefone utilizável. A API não exige atividade, aprovação ou aceite para este aviso. |
 | **Pós-condições (Sucesso)** | 1. O gateway aceita a mensagem e a API retorna o resultado do envio. |
@@ -49,4 +50,4 @@ _Nenhum._
 
 ---
 
-O Coordenador só envia avisos a membros da própria pastoral.
+Enviar aviso exige membros.enviar_aviso na pastoral do destinatário.

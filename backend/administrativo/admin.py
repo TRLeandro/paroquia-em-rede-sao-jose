@@ -5,6 +5,15 @@ from .models import CelebracaoLiturgica, FuncaoPastoral, Pastoral, Pessoa, Usuar
 
 @admin.register(Pessoa)
 class PessoaAdmin(admin.ModelAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).exclude(usuario__is_superuser=True)
+
+    def has_change_permission(self, request, obj=None):
+        return bool(obj is None or not Usuario.objects.filter(pessoa=obj, is_superuser=True).exists())
+
+    def has_delete_permission(self, request, obj=None):
+        return bool(obj is None or not Usuario.objects.filter(pessoa=obj, is_superuser=True).exists())
+
     list_display = ["nome_completo", "telefone", "data_nascimento", "ativo"]
     list_filter = ["ativo"]
     search_fields = ["nome_completo", "telefone"]
@@ -20,16 +29,20 @@ class PastoralAdmin(admin.ModelAdmin):
 
 @admin.register(Usuario)
 class UsuarioAdmin(admin.ModelAdmin):
-    """Logins são criados pela promoção (API) ou pelo comando criar_administrador."""
+    list_display = ["email", "pessoa", "conta_ativa", "last_login"]
+    readonly_fields = ["pessoa", "email", "conta_ativa", "last_login"]
+    fields = readonly_fields
 
-    list_display = ["email", "pessoa", "perfis", "pastoral", "last_login"]
-    list_filter = ["pastoral"]
-    search_fields = ["email", "pessoa__nome_completo"]
-    fields = ["pessoa", "email", "perfis", "pastoral", "is_superuser", "last_login",
-              "data_cadastro", "data_atualizacao", "version"]
-    readonly_fields = ["pessoa", "last_login", "data_cadastro", "data_atualizacao", "version"]
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(is_superuser=False)
 
     def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False
 
 

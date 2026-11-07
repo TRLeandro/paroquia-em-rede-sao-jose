@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC3.1] - [Abrir o Calendário do Mês]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC3.1 |
+| **Autorização-alvo** | calendario.consultar / calendario.criar; dependências e alcance conforme catálogo |
 | **Nome** | Abrir o Calendário do Mês |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Nenhum |
 | **Pré-condições** | 1. Não existe registro para o mês e ano. |
 | **Pós-condições (Sucesso)** | 1. Existe o mês (EscalaMes) em EM_ELABORACAO, com escala em RASCUNHO. |
@@ -44,8 +45,8 @@ _Nenhum._
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
 | **RN-50** | Regra de Negócio | Um único calendário por mês e ano, compartilhado por todas as pastorais. |
-| **RN-51** | Regra de Negócio | Só Pároco e Admin criam e alteram o calendário. O Coordenador não vê a área de Missas. |
+| **RN-51** | Regra de Negócio | Criar mês exige calendario.criar; as demais ações de calendário/missas têm permissões próprias globais. |
 
 ---
 
-Não existe submissão do calendário pelo Coordenador.
+A homologação depende da permissão própria, sem nome de grupo obrigatório.

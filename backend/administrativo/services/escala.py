@@ -29,7 +29,7 @@ def gerar_previa(mes, pastoral_id=None, algoritmo="RODIZIO"):
     for missa in mes.missas.order_by("data", "pk"):
         vagas = missa.vagas.all()
         if pastoral_id:
-            vagas = vagas.filter(pastoral_id=pastoral_id)
+            vagas = vagas.filter(pastoral_id__in=[pastoral_id] if isinstance(pastoral_id, int) else pastoral_id)
         for vaga in vagas:
             respostas = Disponibilidade.objects.filter(
                 missa=missa, membro__pastoral=vaga.pastoral,
@@ -54,6 +54,6 @@ def aplicar_algoritmo(mes, algoritmo, pastoral_id=None):
     """
     antigas = Escalacao.objects.filter(missa__escala_mes=mes, convocacao_direta=False)
     if pastoral_id:
-        antigas = antigas.filter(membro__pastoral_id=pastoral_id)
+        antigas = antigas.filter(membro__pastoral_id__in=[pastoral_id] if isinstance(pastoral_id, int) else pastoral_id)
     antigas.delete()
     gerar_previa(mes, pastoral_id, algoritmo)

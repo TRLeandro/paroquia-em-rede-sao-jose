@@ -10,9 +10,9 @@
 | :--- | :--- |
 | **Identificador** | UC00 |
 | **Nome** | [Nome claro e no infinitivo, ex: Cadastrar Membro] |
-| **Ator Principal** | [Ex: Secretária Paroquial, Administrador, Fiel] |
-| **Atores Secundários / Interessados** | [Ex: Gateway de Pagamento, Sistema de E-mail, Coordenador de Pastoral] |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema.<br>2. O usuário deve ter perfil com permissão de acesso. |
+| **Ator Principal** | [Ex: Usuário com a permissão específica, titular por link] |
+| **Atores Secundários / Interessados** | [Ex: Sistema de E-mail, membro, responsável] |
+| **Pré-condições** | 1. O usuário deve estar autenticado no sistema.<br>2. O usuário deve possuir a permissão da ação e o alcance necessário. |
 | **Pós-condições (Sucesso)** | [Estado do sistema após a conclusão com sucesso, ex: Registro salvo e e-mail de confirmação enviado.] |
 
 ---
@@ -51,7 +51,7 @@
 | Código | Tipo | Descrição |
 | :---: | :---: | :--- |
 | **RN-01** | Regra de Negócio | [Ex: O CPF deve ser único por paroquiano cadastrado.] |
-| **RN-02** | Regra de Negócio | [Ex: Apenas usuários com perfil Administrador podem aprovar a solicitação.] |
+| **RN-02** | Regra de Negócio | [Ex: Aprovar exige a permissão específica; indicar se o alcance é global ou por pastoral.] |
 | **RNF-01** | Requisito Não Funcional | [Ex: Tempo de resposta do salvamento não deve exceder 2 segundos.] |
 | **RNF-02** | Requisito Não Funcional | [Ex: Em conformidade com a LGPD para dados sensíveis.] |
 

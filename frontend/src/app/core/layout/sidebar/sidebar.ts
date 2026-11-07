@@ -22,21 +22,8 @@ export class SidebarComponent {
   readonly reconectando = signal(false);
   readonly account = signal(false);
   readonly profiles = signal(false);
-  readonly availableProfiles = computed(
-    () => this.auth.availableProfiles?.() ?? this.auth.currentUser()?.perfis ?? [],
-  );
-  readonly roleLabel = computed(
-    () =>
-      this.auth
-        .currentUser()
-        ?.perfis.map(
-          (p) =>
-            ({ PAROCO: 'Pároco', ADMINISTRADOR: 'Administrador', COORDENADOR: 'Coordenador' })[p] +
-            (p === 'COORDENADOR' && this.auth.currentUser()?.pastoral_nome
-              ? ' · ' + this.auth.currentUser()?.pastoral_nome
-              : ''),
-        )
-        .join(' / ') ?? '',
+  readonly roleLabel = computed(() =>
+    this.auth.currentUser()?.raiz ? 'Conta raiz' : 'Conta de acesso',
   );
   readonly userName = computed(() => this.auth.currentUser()?.nome_completo ?? '');
   readonly initials = computed(() => {
@@ -47,13 +34,6 @@ export class SidebarComponent {
         : (partes[0] ?? '').slice(0, 2);
     return ini.toUpperCase();
   });
-  readonly pastoralLabel = computed(() => {
-    const nome = this.auth.currentUser()?.pastoral_nome;
-    return nome ? 'Pastoral dos ' + nome : 'Sua pastoral';
-  });
-  profileName(p: string): string {
-    return p === 'PAROCO' ? 'Pároco' : p === 'ADMINISTRADOR' ? 'Administrador' : 'Coordenador';
-  }
   readonly manager = computed(() => hasRole(this.auth.currentUser(), MANAGER_ROLES));
   readonly navItems = computed(() =>
     NAV_ITEMS.filter(

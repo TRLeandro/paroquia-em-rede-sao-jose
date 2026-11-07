@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC5.2] - [Gerar a Escala Prévia]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC5.2 |
+| **Autorização-alvo** | escalas.gerar_previa; dependências e alcance conforme catálogo |
 | **Nome** | Gerar a Escala Prévia |
-| **Ator Principal** | Pároco, Administrador ou Coordenador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Sistema |
 | **Pré-condições** | 1. Calendário HOMOLOGADO.<br>2. Escala EM_COLETA com prazo encerrado, ou EM_MONTAGEM. |
 | **Pós-condições (Sucesso)** | 1. As vagas restantes de cada missa são preenchidas e a escala fica EM_MONTAGEM. |
@@ -30,7 +31,7 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **1a** | **Coordenador** | Gera só para a própria pastoral. |
+| **1a** | **Alcance restrito** | Gera somente nas pastorais concedidas para gerar prévia. |
 
 ---
 

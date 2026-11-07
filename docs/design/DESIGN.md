@@ -436,12 +436,15 @@ Firmes e discretos; o marinho carrega a decisão.
 
 ### Navigation
 - **Sidebar:** marinho da sidebar, 240px, wordmark no topo (nome 14px/600 branco + instituição 12px `#93A3BF`), grupos com título 12px/500 em caixa de frase, itens de 34px com ícone 16px. Hover véu branco 6%; ativo véu branco 10%, texto branco 500 e **ícone dourado**; itens indisponíveis apagados (`#7F90AE`).
-- **Rodapé da sidebar:** rótulo "Pastoral" (12px/500 `#8093B3`) e o nome da pastoral do Coordenador em texto fixo (Pároco e Admin filtram a pastoral dentro de cada tela). Abaixo, separado por fio branco 8%: bloco da conta (avatar 32px em véu branco 12%, nome 13,5px/500 branco, perfil 12px `#8093B3`, com reticências) que abre o menu **para cima** (sh-2, raio 10px, itens 6px; "Trocar perfil" e "Sair" em vermelho), e o sino de 34px com ponto dourado, onde ficam todas as notificações e avisos pendentes.
+- **Rodapé da sidebar:** identidade da conta e notificações autorizadas; sem seletor Trocar perfil e sem pastoral única de coordenação. Menu de conta abre para cima e preserva Sair, avatar, cores e dimensões existentes. A raiz é identificada para si sem aparecer na gestão de contas.
 - **Tabs:** 52px, 14px/500 muted; ativa em ink com sublinhado marinho de 2px; contador em pílula (ativo navy-50/navy).
 - **Mobile:** sem navegação global; cabeçalho marinho com wordmark e voltar.
 
+### Filtros da lista de membros
+Pastoral e Situação usam menus de seleção com o mesmo estilo, dentro do painel da lista e na mesma linha da busca por nome no desktop. A faixa usa 8px de espaçamento vertical e 20px nas laterais, acompanhando a altura compacta do cabeçalho de Usuários e grupos. Situação oferece Todos, Ativos, Pendentes e Inativos com os contadores existentes. O filtro de pastoral continua visível apenas quando há mais de uma pastoral consultável. No celular, os campos empilham sem rolagem horizontal.
+
 ### Member rows (tabela)
-Colunas: Membro, Idade, **Pastoral** (não "Função") e Situação, sem coluna de ações: clicar na linha abre o perfil, onde ficam editar, aviso e desativar. O coordenador só vê os membros da própria pastoral e, na barra lateral, a pastoral aparece como texto fixo. Pároco e administrador filtram a pastoral na própria tela; em Todas, a lista traz todas as pastorais juntas. Contadores das abas e o aviso de pendentes acompanham a pastoral.
+Colunas: Membro, Idade, **Pastoral** e Situação. Clicar na linha abre o detalhe e as ações autorizadas. Listagem, contadores, filtros e pendências respeitam membros.consultar; editar, homologar, aviso e desativar têm permissões e alcances próprios. Não presumir acesso pelo nome da conta ou modelo.
 Linha em grid de 64px: avatar 32px (iniciais, navy-50; gold quando pendente) + nome 500 ink + ID em mono; colunas em ink-2 tabular; badge de situação; ações de ícone à direita. Hover `#FAFBFC`. Linha inativa em texto `#667085`.
 
 ### Mobile mass list (assinatura)
@@ -457,10 +460,10 @@ Branco, raio 14px, até 520px, sh-3, sobre scrim `rgba(14,26,46,.48)`. Entrada: 
 Explicações, legendas e dicas não ficam fixas na tela nem nos diálogos: ficam atrás de um ícone de informação (i) no canto superior direito, ao lado do fechar. Ao clicar, aparece uma nota marinho-clara logo abaixo do título; clicar de novo esconde. Erros de validação continuam junto do campo.
 
 ### Padrão em todas as telas administrativas
-Cabeçalho com título (e badges, quando houver), as ações e o botão de ajuda (i) no canto direito, que abre "Como funciona" com os passos daquela tela. Sem subtítulos explicativos, dicas fixas abaixo de campos ou notas de instrução: esse conteúdo vai para a ajuda. Notas fixas só para pendências que pedem ação (ex.: cadastros aguardando homologação, com o botão para resolver). Resultados de ações aparecem em aviso flutuante; ações que não se desfazem (homologar, aprovar cadastro, publicar escala, convocar, promover, rebaixar, desativar) pedem confirmação num diálogo Não / Sim. Pop-ups são usados para detalhes e formulários curtos abertos a partir de uma lista ou grade (missa, horário, escala da missa, aviso); formulários longos (cadastro de membro) continuam como página. As telas públicas do celular (disponibilidade, ciência, minha escala) mantêm seus textos de orientação, porque o membro não tem treinamento no sistema.
+Cabeçalho com título (e badges, quando houver), as ações e o botão de ajuda (i) no canto direito, que abre "Como funciona" com os passos daquela tela. Sem subtítulos explicativos, dicas fixas abaixo de campos ou notas de instrução: esse conteúdo vai para a ajuda. Notas fixas só para pendências que pedem ação (ex.: cadastros aguardando homologação, com o botão para resolver). Resultados de ações aparecem em aviso flutuante; ações que não se desfazem (homologar, aprovar cadastro, publicar escala, convocar, aplicar modelo, excluir conta, desativar) pedem confirmação num diálogo Não / Sim. Pop-ups são usados para detalhes e formulários curtos abertos a partir de uma lista ou grade (missa, horário, escala da missa, aviso); formulários longos (cadastro de membro) continuam como página. As telas públicas do celular (disponibilidade, ciência, minha escala) mantêm seus textos de orientação, porque o membro não tem treinamento no sistema.
 
 ### Filtro por pastoral
-Pároco e administrador veem todas as pastorais e filtram por tela, (Todas e cada pastoral cadastrada, hoje Coroinhas e Acólitos; novas pastorais aparecem do mesmo jeito): Membros e Escalas (seletor em pop-up) e a convocação de última hora (Todos/Coroinhas/Acólitos ao lado da busca). Missas e a missa de última hora mostram sempre todas as pastorais; Perfis de acesso não tem filtro. A barra lateral não tem mais seletor de pastoral. O coordenador vê só a própria pastoral, sem filtro, e a barra lateral mostra o nome dela.
+Filtros de pastoral exibem somente o alcance da consulta naquela tela. Cada ação tem seu próprio alcance; consulta ampla não implica edição ampla. Operações globais mostram seu efeito sobre o mês inteiro, sem filtro que sugira restrição. Não existe pastoral fixa de coordenação na barra lateral.
 Cores litúrgicas na grade de Missas: verde #E8F4EC, branco #FFFFFF, vermelho #F7CFC9 (borda #D9796C), rosa #FFE8F3 (borda #F5A3C9) e roxo #D9CFF5 (borda #8E78D6), escolhidas para se diferenciarem bem entre si.
 
 ### Responsividade
@@ -477,14 +480,14 @@ Um formulário secundário aberto a partir de um diálogo (ex.: Novo horário e 
 Resultado de ações (salvo, criado, gerado, homologado, erro) aparece num aviso flutuante no canto inferior direito (largura total no celular), até 420px, raio 10px, sh-2, nas cores de nota (verde, marinho ou vermelho), com ícone e botão de fechar; some sozinho em 6 segundos. Não usar notas fixas na página para isso. Erros de validação continuam junto do campo.
 
 ### Telas de gestão mensal (Painel, Escalas, Missas)
-- **Escalas no mesmo padrão de Missas:** cabeçalho com título, badges de situação, ações (Baixar PDF e Enviar ao pároco / Aprovar e publicar) e botão de ajuda (i); sem subtítulo, notas fixas ou legenda. A grade ocupa a largura toda; clicar numa missa abre um diálogo de até 480px com escalados, barra de ocupação e listas para escalar (quem marcou disponibilidade e outros membros), com (i) para a explicação. Enviar ou publicar pede confirmação e o resultado aparece em aviso flutuante.
+- **Escalas no mesmo padrão de Missas:** cabeçalho com título, badges de situação, ações (Baixar PDF e Enviar para aprovação / Aprovar e publicar) e botão de ajuda (i); sem subtítulo, notas fixas ou legenda. A grade ocupa a largura toda; clicar numa missa abre um diálogo de até 480px com escalados, barra de ocupação e listas para escalar (quem marcou disponibilidade e outros membros), com (i) para a explicação. Enviar ou publicar pede confirmação e o resultado aparece em aviso flutuante.
 
 - **Grade do mês:** 7 colunas iguais, cabeçalho de dias 12.5px/500 em `surface-2`, células com altura mínima de 108px separadas por borda 1px `line`. Dias sem celebração ficam com número apagado; dias fora do mês ficam em `surface-2`. O dia de hoje tem o número em quadrado marinho.
 - **Slot de celebração:** botão de 24px de altura, raio 6px, horário à esquerda e ocupação à direita (`4/4` na escala; em Missas, as vagas da pastoral selecionada na barra lateral, ou a soma de coroinhas e acólitos em Todas as Pastorais), em números tabulares. Com vaga: fundo `gold-50`, borda `gold-200`, ocupação em `gold-ink`. Solene: filete dourado de 3px à esquerda por sombra interna. Selecionado: fundo marinho, texto branco. Fora do filtro: opacidade 30%.
-- **Missas (`/calendario`):** o nome visível da área é "Missas". O formulário da missa tem uma linha de vagas por pastoral cadastrada (inteiros, 0 ou mais; 0 = a pastoral não participa). A cor litúrgica fica na própria missa (ou vem da celebração escolhida). Cabeçalho limpo: título, badge de situação do calendário, as ações e, no canto direito, o botão de ajuda (i) com "Como funciona". A grade ocupa a largura toda; o formulário da missa é um diálogo de até 480px que abre ao clicar numa missa (editar), num dia da grade (nova missa já com o dia e a celebração padrão preenchidos) ou em Nova missa. Mês e ano vêm do calendário aberto: Dia em lista ("01 · Qui") e Horário em duas listas, hora (00 a 23) e minutos (00 a 59), também nos horários semanais; Cancelar e Salvar (e Excluir na edição). "Nova missa" abre um diálogo de escolha com três cartões: Missa avulsa, Gerar missas do mês (diálogo de até 760px com os horários semanais e a ação de gerar no rodapé) e Missa de última hora (pop-up maior, com botão "Criar missa", que já convoca). "Homologar calendário" fica desabilitado até existir ao menos uma missa e pede confirmação ("Tem certeza que deseja homologar este calendário?", Não / Sim, homologar). Homologado, o calendário vale para a disponibilidade e as escalas e fica travado: só a missa de última hora continua disponível em Nova missa. A área de Missas é exclusiva de pároco e administrador e não aparece para o coordenador. O resultado da geração diz quantas missas foram criadas e quais horários já existentes foram mantidos.
+- **Missas (`/calendario`):** o nome visível da área é "Missas". O formulário da missa tem uma linha de vagas por pastoral cadastrada (inteiros, 0 ou mais; 0 = a pastoral não participa). A cor litúrgica fica na própria missa (ou vem da celebração escolhida). Cabeçalho limpo: título, badge de situação do calendário, as ações e, no canto direito, o botão de ajuda (i) com "Como funciona". A grade ocupa a largura toda; o formulário da missa é um diálogo de até 480px que abre ao clicar numa missa (editar), num dia da grade (nova missa já com o dia e a celebração padrão preenchidos) ou em Nova missa. Mês e ano vêm do calendário aberto: Dia em lista ("01 · Qui") e Horário em duas listas, hora (00 a 23) e minutos (00 a 59), também nos horários semanais; Cancelar e Salvar (e Excluir na edição). "Nova missa" abre um diálogo de escolha com três cartões: Missa avulsa, Gerar missas do mês (diálogo de até 760px com os horários semanais e a ação de gerar no rodapé) e Missa de última hora (pop-up maior, com botão "Criar missa", que já convoca). "Homologar calendário" fica desabilitado até existir ao menos uma missa e pede confirmação ("Tem certeza que deseja homologar este calendário?", Não / Sim, homologar). Homologado, o calendário vale para a disponibilidade e as escalas e fica travado: só a missa de última hora continua disponível em Nova missa. A área de Missas exige consulta própria e cada ação global exige sua permissão. O resultado da geração diz quantas missas foram criadas e quais horários já existentes foram mantidos.
 - **Detalhe em pop-up:** clicar numa missa abre o pop-up de detalhe (não há painel lateral fixo). Rodapé com "Excluir" à esquerda e "Fechar" à direita; botões de excluir do cabeçalho (Excluir missas, Excluir escala) ficam sempre na ponta direita.
 - **Calendário litúrgico em Missas:** cada dia da grade mostra, abaixo do número, uma linha de 11px com a bolinha da cor litúrgica e o nome da celebração padrão (reticências), mais "+N" em marinho quando há outras opções; no celular, a celebração aparece acima das missas do dia. No pop-up da missa, "Celebração do dia" lista as opções como botões de rádio (bolinha da cor, nome e grau à direita) e, por último, "Personalizada" (ícone de lápis, "Título e cor livres"). Com uma celebração escolhida, título litúrgico e cor ficam travados em `surface-2`; "Personalizada" libera os dois e põe o foco no título.
-- **Configurações (só Administrador):** painéis "Calendário litúrgico" (anos importados e botão "Importar calendário", que abre pop-up com área de arquivo `.ics` tracejada e prévia com dias, celebrações, dias com opções e contagem por cor), "Funções nas missas" e "Mensagens do WhatsApp".
+- **Configurações (por capacidade):** exibir somente painéis e ações permitidos: "Calendário litúrgico" (anos importados e botão "Importar calendário", que abre pop-up com área de arquivo `.ics` tracejada e prévia com dias, celebrações, dias com opções e contagem por cor), "Funções nas missas" e "Mensagens do WhatsApp". A área de edição de mensagens mantém altura estável ao trocar a opção selecionada: 432px no desktop e 552px até 760px de largura, incluindo o seletor móvel de 72px. A lista e o conteúdo do editor têm rolagem interna para conteúdo excedente, preservando a responsividade sem variar a altura do painel entre mensagens. O rodapé com Salvar e Restaurar padrão permanece fixo na base do editor, fora da área rolável, sem mudar de posição ao alternar mensagens.
 - **Barra horizontal (`hbar`):** 8px, trilho `#EDEFF3`, preenchimento marinho; dourado quando o dado pede atenção (sobrecarga, cobertura abaixo de 100%); azul suave `#8FA3C4` para a faixa secundária.
 - **Ciclo da escala (painel geral):** 5 etapas em colunas iguais, cada uma com barra de 4px (marinho = concluída, dourado = em andamento com progresso, cinza = pendente), título 14px e legenda 12px.
 
@@ -501,7 +504,7 @@ Resultado de ações (salvo, criado, gerado, homologado, erro) aparece num aviso
 - **Do** usar ícones de linha 1,5px em `currentColor`, 16px por padrão.
 
 ### Don't:
-- **Don't** mostrar tela ou ação que o perfil não pode usar (desabilitada ou com aviso de bloqueio): ela simplesmente não aparece.
+- **Don't** mostrar tela ou ação que a conta não pode usar (desabilitada ou com aviso de bloqueio): ela simplesmente não aparece.
 - **Don't** inventar logotipo, selo, monograma ou quadrado dourado como marca: não existe logo oficial.
 - **Don't** simular barra de status do aparelho (horário, "link seguro") nem moldura de celular em página pública que também abre no computador.
 - **Don't** usar dourado como texto sobre branco (use gold-ink) nem como enfeite sem pendência.
@@ -510,3 +513,131 @@ Resultado de ações (salvo, criado, gerado, homologado, erro) aparece num aviso
 - **Don't** voltar ao visual antigo: papel creme, serifa Lora, rótulos dourados espaçados em caixa alta.
 - **Don't** usar `<table>` dentro dos templates x-dc do protótipo (use linhas em grid); no Angular, tabelas reais são o correto.
 - **Don't** introduzir uma segunda família tipográfica ou pesos fora de 400/500/600/700.
+
+## Usuários e grupos: especificação-alvo
+
+O cabeçalho segue o padrão de Missas: título `h1`, ação Novo usuário/Novo grupo conforme a aba ativa, com ícone de adição à direita, e ajuda (i) no canto superior direito. As abas ficam logo abaixo, seguidas pelo painel de registros, sem uma linha separada para a ação de criação. No celular, a ação ocupa a linha seguinte e a ajuda permanece no topo; durante a edição, a ação de criação fica oculta.
+
+Em Usuários e grupos, o aviso de espera usa Carregando… abaixo do título da página, com texto small, role=status e margem inferior de 20px, seguindo o Painel geral; não inserir Processando dentro da tabela.
+
+A listagem segue o painel de Membros: abas Usuários/Grupos com contadores dentro do painel, busca local por nome à direita (ignorando caixa e acentos), cabeçalho de colunas em fundo suave, avatar de iniciais e situação da conta em etiqueta. O rodapé informa a quantidade exibida e o total da aba; a lista apresenta todos os resultados, sem paginação. No celular, busca e ações quebram linha, e os registros empilham sem rolagem horizontal. Não há filtro por pastoral nesta gestão, pois os alcances pertencem a cada permissão.
+
+Página entre Missas e Configurações (última), com contas e modelos. Editor por ação com Permitir/Negar e alcance: fixo sem pastoral/global ou seletor múltiplo com etiquetas removíveis e Todas incluindo futuras. Permitir tudo marca Todas as pastorais nas ações por pastoral; Negar tudo preserva os alcances. Ambos só gravam em Salvar. Aplicar grupo exige prévia e confirmação de substituição integral. Mostrar Último modelo aplicado, sem herança. Criar conta para Pessoa existente/nova; raiz oculta e protegida; confirmação para retirar a própria gestão, sem autoexclusão/autodesativação. Seguir [RF 2](../casos-de-uso/rf-2/) e [regras](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Usar rótulos acessíveis, teclado, foco visível e layout responsivo sem ocultar alcance.
+
+### Pontuação dos textos
+
+Não usar travessão nos textos da interface. Usar frases diretas, dois-pontos ou parênteses conforme o contexto.
+
+### Colunas da lista de usuários
+
+Exibir Usuário (nome e e-mail), Último grupo aplicado e Situação. Quando não houver histórico, mostrar Nenhum grupo aplicado. Toda a linha abre a edição, inclusive avatar, e-mail, grupo, situação e espaços vazios. O botão do nome estende sua área de clique à linha inteira e mantém acesso nativo por teclado (Enter e Espaço), foco visível e indicação de hover. Editar, Desativar e Excluir não aparecem como ações nas linhas de usuários; desativação/reativação e exclusão ficam no editor, com as confirmações e proteções existentes. A coluna de grupo é informação histórica, sem associação permanente. No celular, exibir seu rótulo junto ao valor. A aba Grupos preserva suas ações atuais.
+
+### Identificação e interação na lista de membros
+
+A linha inteira abre o perfil, com destaque de fundo suave ao passar o mouse, como na lista de usuários, preservando o link acessível por teclado e as ações de homologação. Não exibir códigos derivados da pastoral e do ID (como #AC-015) na lista ou no cabeçalho do perfil. Nome, avatar, pastoral e situação identificam o membro; o ID permanece interno.
+
+### Cabeçalho da edição de usuário
+
+Seguir o perfil de Membros: caminho Usuários e grupos > nome, avatar grande, nome como título, situação em etiqueta e e-mail abaixo. O caminho volta à lista. Desativar/Reativar e Excluir ficam à direita no cabeçalho, preservando confirmações e a proteção da própria conta. Os campos e permissões ficam no painel abaixo, sem as abas da listagem. Os nomes na listagem não recebem sublinhado, inclusive no hover e no foco; manter destaque de fundo na linha e foco visível.
+
+### Dados da conta em pop-up
+
+No cabeçalho do usuário, Editar abre um diálogo curto para alterar o e-mail, com Cancelar e Salvar alterações, validação, foco contido e retorno ao botão ao fechar. Salvar envia somente e-mail e versão, preservando permissões salvas e alterações ainda pendentes no editor. Grupos e permissões permanecem na página. Nome, nascimento e telefone da Pessoa não são editáveis por esse contrato. A criação de conta mantém os campos atuais.
+
+### Acabamentos e navegação de edição
+
+Usuários usa somente a ajuda global do layout, sem segundo ícone local. O editor respeita o arredondamento externo do painel; a busca mantém margem vertical de 8px e recuo lateral de 20px no desktop. A edição de membro mostra Membros > nome do membro > Editar, com links para lista e perfil. O nome no caminho vem do cadastro carregado, sem acompanhar o rascunho do formulário.
+
+### Ordem das permissões e rodapé
+
+Manter próximas as permissões do mesmo assunto, na sequência: gestão de usuários e grupos, membros (incluindo Gerenciar usuários em Membros e LGPD), pastorais, funções, painel, calendário e coleta, horários, missas, escala e disponibilidades, convocações, calendário litúrgico, mensagens e WhatsApp. É só ordenação: não criar divisões, títulos ou seções por assunto na tabela. Preservar a ordem do catálogo dentro de cada assunto, inclusive ao buscar, sem reordenar pelas seleções do usuário. No desktop, Permitir tudo e Negar tudo ficam à esquerda e Cancelar e Salvar à direita no mesmo rodapé, alinhados verticalmente. Permitir quebra responsiva no celular sem rolagem horizontal.
+
+### Avisos e modelos de grupo
+
+Resultados e falhas de operações de usuários e grupos usam o ToastService padrão, no canto inferior direito, sem faixas fixas de sucesso/erro no topo. Erros de validação permanecem junto ao formulário e falhas de carga oferecem nova tentativa. Grupos seguem a lista de usuários: avatar, nome sem sublinhado e linha inteira clicável, sem coluna de ações. Ao abrir, mostrar caminho, avatar e nome no cabeçalho, com Editar (nome em pop-up) e Excluir (com confirmação). Permissões permanecem na página e são salvas separadamente do nome do grupo.
+
+### Ritmo de espaçamento em Usuários e grupos
+
+Preservar itens, ações e ordem. Usar o ritmo das listas administrativas: linhas com mínimo de 64px, padding 10px 20px no desktop, cabeçalho de colunas com mínimo de 40px e intervalo de 16px entre colunas. No editor, separar título e conteúdo por 20px, configuração de grupo e busca por 24px e busca e tabela por 16px. Busca de permissão com rótulo acima e gap de 8px. Linhas de permissão com padding 12px 20px e etiquetas compactas; rodapé separado por 24px, sem margem inferior acumulada. No celular, padding de 16px nas linhas e espaçamentos de seção de 16–20px. Diálogos usam 20px após o título e 24px antes das ações.
+
+### Diálogos de usuários e grupos
+
+Usar o componente compartilhado app-dialogo, como em Missas, para confirmação, edição de dados e prévia de aplicação de grupo. Manter título h2, botão de fechar, conteúdo com padding do sistema e rodapé action-row com fundo suave e separador. Preservar campos, confirmações e validações. Diálogos curtos usam 480px; a prévia comparativa usa 840px, sempre limitada pela largura da tela. Fechar por X, Esc ou fundo equivale a cancelar e não grava; durante uma operação, aguardar sua conclusão antes de fechar.
+
+Na edição de usuários e grupos, alinhar verticalmente o ícone de ajuda ao centro da barra de ações do cabeçalho, reservando espaço à direita para evitar sobreposição.
+
+No perfil de Membros, a ajuda também acompanha o centro da barra de ações (Desativar, Editar e Enviar aviso), com espaço reservado à direita no celular.
+
+### Editor de permissões aprovado em cartões
+
+Aplicar a proposta visual 3: barra compacta com modelo, aplicar e busca; um cartão por permissão, com Permitir e Negar rotulados à direita. Somente permissões POR_PASTORAL têm expansão pelo nome/seta. Na expansão, manter seletor de pastorais e etiquetas removíveis por X, inclusive a etiqueta Todas as pastorais. Usar somente Todas as pastorais no rótulo; a ajuda explica que inclui futuras pastorais e difere da seleção nominal das atuais. GLOBAL e SEM_PASTORAL não têm expansão nem seletor. Preservar ordem por assunto, dependências, confirmação de aplicação, salvamento e rodapé. No celular, o nome fica acima das duas escolhas, sem rolagem horizontal.
+
+### Escolha segmentada de permissão
+
+Permitir/Negar usam um único controle segmentado à direita, com opções lado a lado e seleção em fundo marinho e texto branco. Manter rádios nativos, rótulos explícitos, navegação por teclado e foco visível. O cartão mantém a mesma superfície e borda nas duas opções. A seleção é indicada apenas pelo segmento marinho; o círculo fica vazado, sem ponto interno. No celular, o controle ocupa a linha abaixo do nome. Seleção de pastorais, dependências e salvamento não mudam.
+
+Os avisos de dependências e das ações Permitir tudo/Negar tudo usam toast informativo no canto inferior direito, sem faixa fixa no editor. O seletor de modelo usa a seta padrão do sistema, com recuo de 14px da borda direita e padding de 40px para não sobrepor o texto.
+
+O botão Aplicar grupo usa esse rótulo curto, mantendo a prévia e confirmação existentes. Permitir tudo marca Todas as pastorais para as ações por pastoral, sem gravar antes de Salvar.
+
+Confirmações de atividade e exclusão em Usuários e grupos usam título específico com ação e nome da conta/grupo. O corpo explica a preservação de dados ou permissões. O botão de confirmação repete Desativar, Reativar ou Excluir; desativar e excluir usam btn-danger-soft (contorno vermelho), reativar mantém a ação primária. Cancelar permanece secundário.
+
+Modelo de grupo usa o select.input padrão de Categoria em Missas, com os mesmos estilos e foco, sem sobrescritas locais de preenchimento. A listagem de grupos tem colunas Grupo e Usuários; a quantidade indica contas cujo último modelo aplicado é aquele grupo, inclusive desativadas. A ajuda esclarece o significado histórico, sem associação permanente.
+
+Na edição de modelos de grupo, o título Grupos e permissões e a busca compartilham a mesma linha no desktop, com título à esquerda e busca à direita; no celular, empilham. Os demais campos e ações permanecem iguais.
+
+A coluna Usuários na lista de grupos começa junto ao meio do painel no desktop, alinhando título e contagem. A prévia de aplicação compartilha a ordem do editor (por assunto) e usa Todas as pastorais nos resumos; a explicação sobre futuras pastorais fica apenas na ajuda.
+
+Na coluna Usuários dos grupos, manter a posição do título e centralizar as quantidades abaixo do texto do cabeçalho, sem deslocar a coluna inteira.
+
+Ajuste da lista de grupos: posicionar a coluna Usuários à direita do painel (120px no desktop), mantendo as quantidades centralizadas abaixo do título.
+
+### Coordenadores em Membros
+
+Quem possui coordenacoes.gerenciar ou gestão de acessos vê Coordenadores no cabeçalho de Membros. Abrir app-dialogo com seletor de pastoral e duas listas: nomeações atuais com modelo e ações Alterar modelo/Retirar; membros aprovados aptos ainda não nomeados, busca pelo nome e Nomear. Gestor de acessos vê Configurar modelos, com seleção múltipla por pastoral; modelos que concedem administração não são elegíveis. No celular, empilhar as listas. Manter as cores, campos, botões e rodapés do sistema.
+
+Nomear abre formulário curto com modelo autorizado e e-mail somente para conta nova; Continuar abre prévia com permissões e alcances explícitos, inclusive globais. Confirmar nomeação salva; Cancelar não grava. Retirar mostra título com nome e explica preservação de conta e outros acessos, com botão vermelho vazado. Resultados em toast. Ajuda explica cópia sem herança, origens independentes e limitações globais. O editor de usuários sinaliza nomeações adicionais e indica onde retirá-las.
+
+### Usuários no contexto de Membros
+
+O cabeçalho de Membros oferece apenas Usuários para a gestão simplificada; remover dali o botão que redirecionava a Usuários e grupos. A janela usa Usuários, Usuários com acesso, Permitir acesso, Alterar modelo e Retirar acesso, sem títulos organizacionais fixos. Busca por pessoa e Nova pessoa abrangem funcionários e outros não membros, preservando os modelos autorizados por pastoral. Nova pessoa pede nome, nascimento, telefone opcional, e-mail e modelo; a prévia confirma a criação antes de gravar. Não alterar a entrada administrativa Usuários e grupos do menu principal.
+
+
+Em Usuários de Membros, as ações Alterar modelo e Retirar ficam agrupadas com 8px entre si. O cadastro usa o rótulo Novo usuário, campos com 20px de intervalo e indicação visual dos obrigatórios; telefone é identificado como opcional. A criação continua vinculada à confirmação da conta.
+
+O botão Novo usuário da gestão administrativa abre um diálogo de identificação e e-mail, com o mesmo espaçamento do cadastro simplificado. Mantém a opção de vincular Pessoa existente sem conta. A criação não exibe o editor de permissões: solicita um modelo de grupo e copia seus acessos após confirmar; o perfil individual concentra ajustes detalhados.
+
+
+Os diálogos Novo usuário em Membros e em Usuários e grupos apresentam nome, nascimento, telefone opcional, modelo obrigatório e E-mail para a nova conta, na mesma ordem e com botão Continuar. A gestão administrativa permite todos os modelos; a simplificada somente os autorizados na pastoral. A confirmação administrativa cria a conta já com a cópia do modelo; permissões detalhadas permanecem no perfil.
+
+A explicação sobre acessos diretos e concessões da gestão simplificada aparece na ajuda do ícone de informação em Usuários e grupos, sem aviso permanente acima do editor de permissões.
+
+Os perfis individuais de usuário e de grupo não repetem o título Grupos e permissões dentro do cartão. Os campos e a busca de permissões permanecem disponíveis.
+
+No editor de grupos, Buscar permissão ocupa toda a largura disponível do cartão.
+
+
+Editar dados do usuário apresenta nome, nascimento, telefone e e-mail em coluna, com o mesmo intervalo de 20px do cadastro. Modelo de grupo é opcional em Usuários e grupos, tanto na criação quanto na edição de acessos. Na criação administrativa, Sem modelo de grupo permite continuar e criar conta sem permissões. Em Membros permanece obrigatório.
+
+
+A janela Usuários em Membros segue a prévia aprovada com Com acesso, Permitir acesso e Configurar modelos em abas. Novo usuário, informação e fechar ficam no cabeçalho. A busca sem lupa e a lista seguem os espaçamentos de Usuários e grupos. No celular, abas rolam horizontalmente dentro da janela e linhas se reorganizam sem rolagem da página. Configurar modelos só existe para gestores completos. Não há filtro de pastoral na listagem; cada concessão identifica sua pastoral, e a escolha ocorre ao conceder acesso ou configurar modelos.
+
+
+Revisão de 06/11/2026 (substitui o fluxo anterior por pastoral): a janela Usuários em Membros não solicita nem exibe pastoral. Configurar modelos libera uma lista geral; operadores podem aplicar qualquer modelo autorizado, com cópia exata de seus alcances, inclusive fora das pastorais do operador. Configuração exige gestão completa; modelos administrativos continuam bloqueados. Migration 0022 preserva concessões antigas e inicia a lista geral vazia, para liberação explícita pelo administrador. Ver regras 2.8 e contrato frontend-auth para o fluxo atual.
+
+A janela Usuários em Membros mantém altura estável de até 720px, limitada à altura útil da tela. Título, ações, abas, busca, cabeçalhos de coluna e contagem permanecem fora da área rolável. Somente as linhas ou a lista de modelos rolam internamente. O aviso de modelos não autorizados fica visível acima do rodapé, sem margem vazia excessiva. Outros diálogos preservam seu dimensionamento habitual.
+
+
+### Confirmação de novo usuário e grupos em Membros
+
+A confirmação de novo usuário usa parágrafos sem margens acumuladas, com 12px entre eles e 24px antes das ações. Somente essa confirmação tem rodapé sem divisória e com a mesma superfície do conteúdo. Preservar os demais diálogos.
+
+Em Membros > Usuários, usar Grupo aplicado, Alterar grupo, Configurar grupos, Salvar grupos e Grupo no seletor. A configuração apresenta apenas o título Grupos disponíveis para conceder acesso antes das opções. Grupos inelegíveis continuam desabilitados conforme a seção 2.8 das regras de negócio, com motivo visível e associado ao checkbox: permite gerenciar acessos ou usuários. A ajuda mantém a explicação da cópia independente das permissões e dos alcances.
+
+### Pop-ups de informação
+
+Componente único `app-info-dialogo` (textos em `shared/components/info-dialogo/informativos.ts`). Cabeçalho no estilo dos painéis: título de 18px com linha divisória e X à direita. Abaixo, resumo de uma frase em cinza, de 2 a 4 tópicos com ícone em quadro de 32px (título 14px/600, texto 13px) e, se necessário, um alerta final: azul para informação, dourado para efeito amplo, vermelho para ação irreversível. Só entra o que não é óbvio na tela, sem texto genérico; tela sem informativo próprio não mostra o botão de ajuda. Diálogos internos (escalar missa, gerar missas do mês) abrem o mesmo pop-up em vez de faixa embutida.
+
+### Ajustes de celular (até 760px)
+
+Usuários e grupos: abas com o número ao lado do nome; cartão de usuário com nome, e-mail e situação na mesma linha e "Último grupo" em linha discreta abaixo. Editor de permissões: alcance sempre abaixo do nome; rodapé com Permitir tudo e Negar tudo lado a lado e, após uma linha, Cancelar e Salvar com a mesma largura. Membros > Usuários: abas dividem a largura, sem rolagem lateral. Escalas: mês em linha própria e filtros lado a lado. Painel: etiqueta de escalados abaixo do nome da celebração. Configurações: botão de importar abaixo do título. Perfil do membro e Usuários: ajuda (i) no canto superior, com as ações ocupando a largura toda.

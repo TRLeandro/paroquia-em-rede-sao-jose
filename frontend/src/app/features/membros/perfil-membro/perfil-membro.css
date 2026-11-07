@@ -69,3 +69,16 @@
     padding-right: 14px;
   }
 }
+
+.page-hd > .hd-actions {
+  anchor-name: --acoes-perfil-membro;
+}
+@media (max-width: 760px) {
+  .page-hd > .hd-actions {
+    margin-right: 0;
+  }
+  /* No celular a ajuda fica na linha do caminho, acima do título: as ações usam a largura toda. */
+  .page-hd {
+    padding-right: 0;
+  }
+}

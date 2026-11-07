@@ -1,6 +1,8 @@
 # Calendário do mês, missas e calendário litúrgico
 
-Contrato atual da API (base `/api/`). Fonte: `backend/administrativo/calendario_views.py`,
+> **Transição aprovada, implementada nesta branch (05/11/2026).** Formatos de domínio existentes são referência para adaptação; autorização-alvo por ação e alcance está no [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento). Não inferir entrega pelo texto desta especificação.
+
+Formatos existentes da API em transição (base `/api/`). Fonte: `backend/administrativo/calendario_views.py`,
 `calendario_serializers.py` e `services/calendario_liturgico.py`. Erros seguem
 `{"detail": "...", "code": "..."}`. Datas de resposta usam `America/Sao_Paulo` com offset.
 
@@ -11,23 +13,23 @@ Um registro por `(ano, mes)`, compartilhado por todas as pastorais. Tem dois sta
 | Campo | Valores | Significado |
 | --- | --- | --- |
 | `status_calendario` | `EM_ELABORACAO` → `HOMOLOGADO` | Calendário de missas do mês |
-| `status_escala` | `RASCUNHO` → `EM_COLETA` → `EM_MONTAGEM` → `AGUARDANDO_PAROCO` → `PUBLICADA` | Escala dos servidores |
+| `status_escala` | `RASCUNHO` → `EM_COLETA` → `EM_MONTAGEM` → `AGUARDANDO_APROVACAO` → `PUBLICADA` | Escala dos servidores |
 
 | Método e rota | Quem | Regra |
 | --- | --- | --- |
-| `GET escalas-mes/?ano=&mes=` | Todos os perfis | Coordenador só no escopo da própria pastoral |
-| `POST escalas-mes/` `{ano, mes}` | Pároco, Admin | `409 mes_existente` se já existir |
-| `POST escalas-mes/{id}/gerar-missas/` | Pároco, Admin | Só com calendário em elaboração. Cria uma missa por ocorrência dos horários semanais; instantes já existentes são mantidos. Resposta `{criadas, mantidas}` |
-| `POST escalas-mes/{id}/homologar-calendario/` | Pároco, Admin | Exige ao menos uma missa (`400 sem_missas`). Depois disso, criar, editar e gerar missas retorna `409 calendario_homologado` |
-| `POST escalas-mes/{id}/excluir-missas/` | Pároco, Admin | Apaga as missas do mês (com escalas, disponibilidades e convocações) e volta o mês para `EM_ELABORACAO`/`RASCUNHO` |
+| `GET escalas-mes/?ano=&mes=` | `calendario.consultar` | Calendário compartilhado; dados de membros/escala exigem permissões próprias |
+| `POST escalas-mes/` `{ano, mes}` | Permissão específica global da operação | `409 mes_existente` se já existir |
+| `POST escalas-mes/{id}/gerar-missas/` | Permissão específica global da operação | Só com calendário em elaboração. Cria uma missa por ocorrência dos horários semanais; instantes já existentes são mantidos. Resposta `{criadas, mantidas}` |
+| `POST escalas-mes/{id}/homologar-calendario/` | Permissão específica global da operação | Exige ao menos uma missa (`400 sem_missas`). Depois disso, criar, editar e gerar missas retorna `409 calendario_homologado` |
+| `POST escalas-mes/{id}/excluir-missas/` | Permissão específica global da operação | Apaga as missas do mês (com escalas, disponibilidades e convocações) e volta o mês para `EM_ELABORACAO`/`RASCUNHO` |
 
 ## Missas e horários semanais
 
 | Método e rota | Quem | Regra |
 | --- | --- | --- |
-| `GET missas/?escala_mes=&pastoral=` | Pároco, Admin | |
-| `POST missas/`, `PATCH/DELETE missas/{id}/` | Pároco, Admin | Criar e editar só com calendário em elaboração. Excluir vale mesmo homologado (cancelamento) |
-| `GET/POST horarios-semanais/`, `PATCH/DELETE horarios-semanais/{id}/` | Pároco, Admin | Grade fixa usada por "Gerar missas do mês" |
+| `GET missas/?escala_mes=&pastoral=` | Permissão específica global da operação | |
+| `POST missas/`, `PATCH/DELETE missas/{id}/` | Permissão específica global da operação | Criar e editar só com calendário em elaboração. Excluir vale mesmo homologado (cancelamento) |
+| `GET/POST horarios-semanais/`, `PATCH/DELETE horarios-semanais/{id}/` | Permissão específica global da operação | Grade fixa usada por "Gerar missas do mês" |
 
 Missa: `{id, escala_mes, nome, data, cor_liturgica, tipo_missa, vagas[{pastoral_id, pastoral_nome, vagas}], ultima_hora, celebracao_id}`.
 
@@ -59,7 +61,7 @@ uma `CelebracaoLiturgica` `{id, data, nome, cor_liturgica, grau, tipo_missa, pad
 | --- | --- | --- |
 | `POST calendario-liturgico/importar/` (multipart `arquivo`, `confirmar`) | Admin | Sem `confirmar`: só a prévia `{ano, dias, celebracoes, dias_com_opcoes, cores, ja_existe, mantidas, eventos, ignorados}`. Com `confirmar=true`: grava. Arquivo até 2 MB, UTF-8, de um único ano; senão `400 arquivo_invalido` |
 | `GET calendario-liturgico/anos/` | Admin | `[{ano, dias, celebracoes, dias_com_opcoes, importado_em}]` |
-| `GET calendario-liturgico/?ano=&mes=` | Pároco, Admin | Celebrações do período (`ano` obrigatório) |
+| `GET calendario-liturgico/?ano=&mes=` | Permissão específica global da operação | Celebrações do período (`ano` obrigatório) |
 
 **Reimportar um ano** substitui as celebrações dele, exceto as que já estão em alguma
 missa (essas são mantidas e só têm cor, grau e tipo atualizados). As missas não mudam.
@@ -72,7 +74,7 @@ Registros históricos ausentes do arquivo permanecem vinculados às missas, mas 
   `SOLENE` em solenidade. Horários `DOMINICAL` aos sábados são vigílias e usam a celebração
   padrão do domingo seguinte, inclusive na virada do mês ou ano. Os demais horários de sábado
   usam a celebração do próprio sábado. Dia litúrgico sem celebração importada usa os dados do horário semanal.
-- Pároco e Admin trocam a celebração missa a missa (`celebracao_id`). A celebração precisa
+- Quem possui a permissão específica trocam a celebração missa a missa (`celebracao_id`). A celebração precisa
   ser do mesmo dia litúrgico da missa (`400` se não for): para a vigília dominical de sábado,
   é o domingo seguinte. Uma solenidade desse domingo pode manter o tipo `SOLENE` na vigília.
   Com celebração escolhida, o servidor grava o nome e a cor dela, ignorando os valores enviados,
@@ -103,3 +105,7 @@ A prévia informa o total de eventos lidos e quantos foram ignorados por formato
 data inválida ou duplicidade de data/nome. Símbolos conhecidos com seletor de variação são aceitos.
 Importações simultâneas do mesmo ano são serializadas; data/nome é único no banco.
 O nome da missa aceita até 200 caracteres, assim como o nome da celebração.
+
+## Autorização-alvo
+
+Usar as ações distintas `calendario.*`, `missas.*` e `horarios.*` do catálogo, com alcance global. Importação e consultas litúrgicas usam `liturgia.importar`, `liturgia.consultar_anos` e `liturgia.consultar`, sem pastoral. Agrupamentos GET/POST/PATCH/DELETE das tabelas não significam uma única permissão. `AGUARDANDO_APROVACAO` é nome-alvo, ainda não migrado no código.

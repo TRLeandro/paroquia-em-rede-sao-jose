@@ -1,3 +1,4 @@
+import { usuarioTeste } from '../../../testing/auth-stub';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { authMembros, providersMembros } from '../../../testing/membros';
@@ -34,12 +35,12 @@ describe('HomologacaoComponent', () => {
   });
 
   it('deve exibir mensagem de acesso restrito quando perfil for Coordenador', () => {
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
+    auth.currentUser.set(usuarioTeste('COORDENADOR'));
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.empty-state-title')?.textContent).toContain(
-      'Só Pároco e Administrador homologam cadastros',
+      'É necessário acesso para homologar cadastros',
     );
   });
 

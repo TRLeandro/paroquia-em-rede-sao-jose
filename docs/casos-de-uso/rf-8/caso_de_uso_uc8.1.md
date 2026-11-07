@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC8.1] - [Visualizar o Painel Geral]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC8.1 |
+| **Autorização-alvo** | painel.consultar; dependências e alcance conforme catálogo |
 | **Nome** | Visualizar o Painel Geral |
-| **Ator Principal** | Pároco, Administrador ou Coordenador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Nenhum |
 | **Pré-condições** | 1. O ator está autenticado. |
 | **Pós-condições (Sucesso)** | 1. O ator vê a situação do mês. |
@@ -29,7 +30,7 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **1a** | **Coordenador** | Vê os números da própria pastoral. |
+| **1a** | **Alcance restrito** | Vê somente agregações das pastorais concedidas em painel.consultar. |
 
 ---
 

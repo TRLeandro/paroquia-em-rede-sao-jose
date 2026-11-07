@@ -4,12 +4,12 @@
       <h1 class="h1">Membros</h1>
     </div>
     <div class="hd-actions" style="display: flex; gap: 8px; align-items: center">
-      @if (podeGerirPerfis()) {
-        <button type="button" class="btn btn-secondary" (click)="perfisAberto.set(true)">
-          <span class="ic i-shield"></span>Perfis de acesso
+      @if (podeGerirCoordenadores()) {
+        <button type="button" class="btn btn-secondary" (click)="coordenadoresAbertos.set(true)">
+          <span class="ic i-users" aria-hidden="true"></span>Usuários
         </button>
       }
-      @if (authService.canEditar()) {
+      @if (pode('membros.cadastrar')) {
         <a routerLink="/membros/novo" class="btn btn-primary"
           ><span class="ic i-user-plus"></span>Cadastrar membro</a
         >
@@ -17,16 +17,26 @@
     </div>
   </div>
 
-  @if (authService.visaoGlobal()) {
-    <div class="pfilter">
-      <div class="esc-tools">
+  @if (erro()) {
+    <div role="alert" class="note n-red" style="margin-bottom: 16px; align-items: center">
+      <span class="ic i-alert"></span>
+      <div style="flex: 1">{{ erro() }}</div>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="carregarMembros()">
+        Tentar novamente
+      </button>
+    </div>
+  }
+
+  <div class="panel">
+    <div class="membros-filtros">
+      @if (pastoraisVisiveis().length > 1) {
         <div class="esc-dd">
           <button
             type="button"
             class="btn btn-secondary esc-past-btn"
             aria-haspopup="menu"
             [attr.aria-expanded]="pastoralMenu()"
-            (click)="pastoralMenu.set(!pastoralMenu())"
+            (click)="situacaoMenu.set(false); pastoralMenu.set(!pastoralMenu())"
           >
             <span class="ic sm i-users"></span><span class="lbl-k">Pastoral:</span
             ><span class="esc-v">{{ pastoralAtualNome() }}</span
@@ -60,52 +70,45 @@
             </div>
           }
         </div>
-      </div>
-    </div>
-  }
+      }
 
-  @if (erro()) {
-    <div role="alert" class="note n-red" style="margin-bottom: 16px; align-items: center">
-      <span class="ic i-alert"></span>
-      <div style="flex: 1">{{ erro() }}</div>
-      <button type="button" class="btn btn-secondary btn-sm" (click)="carregarMembros()">
-        Tentar novamente
-      </button>
-    </div>
-  }
-
-  <div class="panel">
-    <div
-      style="
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 0 20px;
-        border-bottom: 1px solid var(--line);
-        flex-wrap: wrap;
-      "
-    >
-      <div class="tabs" role="tablist" aria-label="Filtrar por situação">
-        @for (t of abas(); track t.id) {
-          <button
-            type="button"
-            role="tab"
-            class="tab"
-            [class.on]="abaAtual() === t.id"
-            [attr.aria-selected]="abaAtual() === t.id"
-            (click)="filtrarAba(t.id)"
+      <div class="esc-dd">
+        <button
+          type="button"
+          class="btn btn-secondary esc-situacao-btn"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="situacaoMenu()"
+          (click)="pastoralMenu.set(false); situacaoMenu.set(!situacaoMenu())"
+          (keydown.escape)="situacaoMenu.set(false)"
+        >
+          <span class="ic sm i-users" aria-hidden="true"></span>
+          <span class="lbl-k">Situação:</span><span class="esc-v">{{ situacaoAtualNome() }}</span>
+          <span class="ic sm i-chevron-down" aria-hidden="true"></span>
+        </button>
+        @if (situacaoMenu()) {
+          <div class="esc-menu-bd" (click)="situacaoMenu.set(false)"></div>
+          <div
+            class="menu esc-menu"
+            role="menu"
+            aria-label="Filtrar por situação"
+            (keydown.escape)="situacaoMenu.set(false)"
           >
-            {{ t.label }}
-            <span
-              class="count num"
-              [style.background]="t.id === 'PENDENTES' ? 'var(--gold-50)' : null"
-              [style.color]="t.id === 'PENDENTES' ? 'var(--gold-ink)' : null"
-              >{{ t.n }}</span
-            >
-          </button>
+            @for (t of abas(); track t.id) {
+              <button
+                type="button"
+                role="menuitemradio"
+                class="menu-i"
+                [class.on]="abaAtual() === t.id"
+                [attr.aria-checked]="abaAtual() === t.id"
+                (click)="filtrarAba(t.id); situacaoMenu.set(false)"
+              >
+                {{ t.label }}<span class="num xs">{{ t.n }}</span>
+              </button>
+            }
+          </div>
         }
       </div>
-      <div class="search" style="margin-left: auto; width: 260px">
+      <div class="search membros-busca">
         <span class="ic i-search"></span
         ><input
           class="input"
@@ -144,7 +147,6 @@
                   [attr.aria-label]="'Ver perfil de ' + membro.nome"
                   >{{ membro.nome }}</a
                 >
-                <div class="who-s mono">{{ codigo(membro) }}</div>
               </div>
             </div>
             <div class="num" role="cell">
@@ -153,7 +155,7 @@
             <div role="cell">{{ membro.pastoral }}</div>
             <div role="cell">
               @if (membro.status_aprovacao === 'PENDENTE') {
-                @if (authService.visaoGlobal()) {
+                @if (podeHomologar(membro.pastoral)) {
                   <a class="btn btn-gold btn-sm acima-link" routerLink="/homologacao"
                     ><span class="ic sm i-clock"></span>Homologar</a
                   >
@@ -210,6 +212,6 @@
 
 <app-membro-dialogos [acoes]="this" />
 
-@if (perfisAberto()) {
-  <app-perfis (fechar)="fecharPerfis()" />
+@if (coordenadoresAbertos()) {
+  <app-coordenadores (closed)="coordenadoresAbertos.set(false)" />
 }

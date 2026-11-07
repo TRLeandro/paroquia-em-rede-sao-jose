@@ -1,5 +1,7 @@
 # Cadastro, edição, homologação e desligamento de membros
 
+> **Transição aprovada, implementada nesta branch (05/11/2026).** Formatos de domínio existentes são referência para adaptação; autorização-alvo por ação e alcance está no [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento). Não inferir entrega pelo texto desta especificação.
+
 Referências: [issue 6](https://github.com/DaviRSuassuna/Paroquia-Em-Rede/issues/6),
 [UC 1.1](../casos-de-uso/rf-1/caso_de_uso_uc1-1.md),
 [UC 1.2](../casos-de-uso/rf-1/caso_de_uso_uc1.2.md),
@@ -9,18 +11,9 @@ Referências: [issue 6](https://github.com/DaviRSuassuna/Paroquia-Em-Rede/issues
 
 ## Permissões
 
-| Ação | Quem |
-| --- | --- |
-| Listar e ver o perfil | Pároco e Admin (todas as pastorais); Coordenador (só a própria pastoral, sem coluna de outra) |
-| Cadastrar e editar | Admin, Pároco e Coordenador (este só na própria pastoral) |
-| Homologar (aprovar/recusar) | Pároco e Admin |
-| Desativar, desligar e reativar | Pároco e Admin |
-| Revogar consentimento (anonimiza na hora) | Só Admin |
-| Enviar aviso e reenviar o link LGPD | Admin, Pároco e Coordenador da pastoral |
+Listar/detalhar exige `membros.consultar`; cadastrar, editar, homologar, desativar e reativar exigem suas ações distintas. Aviso, reenvio LGPD, consulta de anonimizados e revogação também são permissões próprias, todas com alcance por pastoral. Edição confere origem e destino. Seletores e agregações não podem ampliar o alcance. Ver [regras](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo).
 
-O que o perfil não pode usar não aparece na tela. A lista de Membros não tem ícones
-de ação: clicar na linha abre o perfil, onde ficam editar, aviso e desativar.
-Guards e ações ocultas não substituem a validação no servidor.
+A lista abre o perfil do membro; ações aparecem somente quando autorizadas. Gestão de contas fica na aba Usuários e grupos, sem promoção/rebaixamento em Membros. Guards não substituem validação da API.
 
 ## Formatos HTTP
 
@@ -33,7 +26,7 @@ Guards e ações ocultas não substituem a validação no servidor.
 | PATCH `/api/membros/{id}/homologar/` | `{acao: "APROVAR" \| "RECUSAR"}` | `{id,status_aprovacao}` |
 | PATCH `/api/membros/{id}/desativar/` | `{modo: "TEMPORARIO" \| "DESLIGAR"}` | `{id,ativo,...}` |
 | PATCH `/api/membros/{id}/reativar/` | sem corpo | Desfaz a desativação ou cancela o desligamento agendado |
-| POST `/api/membros/{id}/revogar-consentimento/` | `{confirmacao: <nome completo>}` | Anonimiza na hora (só Admin) |
+| POST `/api/membros/{id}/revogar-consentimento/` | `{confirmacao: <nome completo>}` | Anonimiza na hora, com `lgpd.revogar` no alcance |
 | POST `/api/membros/{id}/enviar-aviso/` | `{mensagem}` | Aviso pelo WhatsApp (menor: telefone do responsável) |
 | POST `/api/membros/{id}/reenviar-lgpd/` | sem corpo | Reenvia o link do termo |
 | GET `/api/membros/{id}/funcoes/` | sem corpo | Quantas vezes serviu em cada função (`servidas`, `agendadas`) |
@@ -45,18 +38,17 @@ O responsável é obrigatório para menores de 18 anos.
 
 ## Estado, homologação e LGPD
 
-- Cadastro feito pelo **Coordenador** nasce `PENDENTE` e vai para a homologação do Pároco.
-  Cadastro feito pelo **Pároco ou Admin** já nasce `APROVADO`.
+- Cadastro nasce `APROVADO` quando o autor possui `membros.homologar` na pastoral do novo membro; caso contrário nasce `PENDENTE`. A permissão de cadastrar sozinha não concede aprovação.
 - `status_aprovacao` serve só para a entrada no sistema; estar ativo é `ativo`.
 - Depois de aprovado, o membro recebe pelo WhatsApp o link do termo LGPD (`/l/:token`) e só
   entra nas escalas depois de aceitar. O aceite é um único checkbox, e a data fica em
-  `data_consentimento_lgpd`. Pároco e Coordenador aceitam no primeiro acesso; o Administrador é isento.
+  `data_consentimento_lgpd`. Contas comuns aceitam no primeiro acesso; somente a raiz é isenta.
 - **Desativar temporariamente:** fica inativo, deixa de ser elegível para novas
   escalações e envios automáticos e pode reativar. Os registros de escalação existentes
   não são apagados.
 - **Desligar:** desativa e agenda a anonimização para 90 dias depois (`anonimizar_em`);
   reativar antes disso cancela o agendamento. Dados anonimizados não podem ser restaurados.
-- **Revogar consentimento:** só o Admin, a pedido do titular; anonimiza na hora.
+- **Revogar consentimento:** exige `lgpd.revogar` no alcance, a pedido do titular; anonimiza na hora.
 - A confirmação de recusa e a desativação não pedem motivo.
 - O aviso individual é síncrono, não persiste o texto e não exige atividade, aprovação
   ou aceite. Falha do gateway retorna 502 `whatsapp_indisponivel`; os envios automáticos
@@ -87,3 +79,5 @@ de desenvolvimento já aberta.
 E2E HTTP intercepta respostas no navegador e não comprova integração com um
 backend real. A suíte inclui cadastro/edição, perfis, homologação, falhas HTTP e
 verificações de largura em 360px, 480px, 1024px e desktop.
+
+Desativar membro não desativa sua conta; desativar/excluir conta não desativa o membro. Anonimizar Pessoa remove a conta, com proteção da raiz em todos os caminhos.

@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { hasRole, PROFILE_MANAGER_ROLES } from '../../core/auth/permissions';
+import { hasRole, PROFILE_MANAGER_ROLES, pode } from '../../core/auth/permissions';
 import { firstValueFrom } from 'rxjs';
 import { PastoralItem } from '../../core/models/membro.model';
 import {
@@ -24,6 +24,10 @@ import { ToastService } from '../../shared/services/toast.service';
   styleUrl: './configuracoes.css',
 })
 export class ConfiguracoesComponent implements OnInit {
+  can(codigo: string, pastoral?: number) {
+    return pode(this.auth.currentUser(), codigo, pastoral);
+  }
+
   private readonly api = inject(CALENDARIO_API);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
@@ -103,10 +107,12 @@ export class ConfiguracoesComponent implements OnInit {
 
   async ngOnInit() {
     const [pastorais, funcoes, mensagens, anos] = await Promise.allSettled([
-      firstValueFrom(this.api.pastorais()),
-      firstValueFrom(this.api.funcoes()),
-      firstValueFrom(this.api.mensagens()),
-      firstValueFrom(this.api.anosLiturgicos()),
+      this.can('pastorais.consultar') ? firstValueFrom(this.api.pastorais()) : Promise.resolve([]),
+      this.can('funcoes.consultar') ? firstValueFrom(this.api.funcoes()) : Promise.resolve([]),
+      this.can('mensagens.consultar') ? firstValueFrom(this.api.mensagens()) : Promise.resolve([]),
+      this.can('liturgia.consultar_anos')
+        ? firstValueFrom(this.api.anosLiturgicos())
+        : Promise.resolve([]),
     ]);
     if (pastorais.status === 'fulfilled') this.pastorais.set(pastorais.value);
     if (funcoes.status === 'fulfilled') this.funcoes.set(funcoes.value);
@@ -120,8 +126,8 @@ export class ConfiguracoesComponent implements OnInit {
   /** Recarrega pastorais e funções: contagens e versões mudam a cada gravação. */
   private async recarregar() {
     const [pastorais, funcoes] = await Promise.all([
-      firstValueFrom(this.api.pastorais()),
-      firstValueFrom(this.api.funcoes()),
+      this.can('pastorais.consultar') ? firstValueFrom(this.api.pastorais()) : Promise.resolve([]),
+      this.can('funcoes.consultar') ? firstValueFrom(this.api.funcoes()) : Promise.resolve([]),
     ]);
     this.pastorais.set(pastorais);
     this.funcoes.set(funcoes);
@@ -245,7 +251,7 @@ export class ConfiguracoesComponent implements OnInit {
       ? ` junto com ${this.plural(p.total_funcoes, 'função cadastrada', 'funções cadastradas')}`
       : '';
     return (
-      `"${p.nome}" deixa de existir${funcoes}. Se ela ainda tiver coordenador, vagas em missas ` +
+      `"${p.nome}" deixa de existir${funcoes}. Se ela ainda tiver configurações de acesso, vagas em missas ` +
       'ou escalas registradas, a exclusão será recusada.'
     );
   }
@@ -344,7 +350,9 @@ export class ConfiguracoesComponent implements OnInit {
     this.busy.set(true);
     try {
       await firstValueFrom(this.api.importarCalendario(this.arquivo));
-      this.anosLiturgicos.set(await firstValueFrom(this.api.anosLiturgicos()));
+      this.anosLiturgicos.set(
+        this.can('liturgia.consultar_anos') ? await firstValueFrom(this.api.anosLiturgicos()) : [],
+      );
       this.importarAberto.set(false);
       this.toast.success(`Calendário litúrgico de ${p.ano} importado.`);
     } catch (e) {

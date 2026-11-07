@@ -42,23 +42,13 @@ export class AuthService {
   private readonly mode = inject(AUTH_MODE);
   private readonly router = inject(Router);
   readonly storageKey = `paroquia.auth.v1.${this.mode}`;
+  /** Dispositivo lembrado no segundo fator; sobrevive ao logout e é validado pelo servidor. */
+  readonly dispositivoKey = `paroquia.mfa-dispositivo.v1.${this.mode}`;
   private session: AuthResponse | null = this.read();
   private readonly subject = new BehaviorSubject<AuthUser | null>(null);
   readonly currentUser$ = this.subject.asObservable();
   private readonly userState = signal<AuthUser | null>(null);
-  private readonly selectedProfile = signal<AuthUser['perfis'][number] | null>(null);
-  readonly availableProfiles = computed(() => this.userState()?.perfis ?? []);
-  readonly currentUser = computed(() => {
-    const user = this.userState();
-    const profile = this.selectedProfile();
-    return user && profile && user.perfis.includes(profile) ? { ...user, perfis: [profile] } : user;
-  });
-  selectProfile(profile: AuthUser['perfis'][number]) {
-    if (!this.availableProfiles().includes(profile)) return;
-    this.selectedProfile.set(profile);
-    this.subject.next(this.currentUser());
-    void this.router.navigate(['/dashboard']);
-  }
+  readonly currentUser = this.userState.asReadonly();
   readonly notice = signal('');
   private epoch = 0;
   private refreshing?: Observable<string>;
@@ -92,7 +82,8 @@ export class AuthService {
     return defer(() => {
       this.reset();
       const version = this.epoch;
-      return this.api.login(credentials).pipe(
+      const dispositivo = this.lerDispositivo(credentials.email);
+      return this.api.login(dispositivo ? { ...credentials, dispositivo } : credentials).pipe(
         map((response) => {
           this.checkVersion(version);
           if (isMfaChallenge(response)) return response;
@@ -102,17 +93,45 @@ export class AuthService {
       );
     });
   }
-  confirmarCodigo(desafio: string, codigo: string): Observable<AuthUser> {
+  confirmarCodigo(desafio: string, codigo: string, lembrar = false): Observable<AuthUser> {
     return defer(() => {
       const version = this.epoch;
-      return this.api.loginCodigo(desafio, codigo).pipe(
+      return this.api.loginCodigo(desafio, codigo, lembrar).pipe(
         map((response) => {
           this.checkVersion(version);
           this.commit(response);
+          if (lembrar && response.dispositivo)
+            this.gravarDispositivo(response.user.email, response.dispositivo);
           return this.currentUser()!;
         }),
       );
     });
+  }
+  reenviarCodigo(desafio: string) {
+    return this.api.reenviarCodigo(desafio);
+  }
+  private lerDispositivo(email: string): string | undefined {
+    try {
+      const salvo = JSON.parse(this.storage?.getItem(this.dispositivoKey) ?? 'null') as {
+        email?: unknown;
+        token?: unknown;
+      } | null;
+      return salvo && typeof salvo.token === 'string' && salvo.email === email.trim().toLowerCase()
+        ? salvo.token
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  private gravarDispositivo(email: string, token: string) {
+    try {
+      this.storage?.setItem(
+        this.dispositivoKey,
+        JSON.stringify({ email: email.trim().toLowerCase(), token }),
+      );
+    } catch {
+      /* Sem storage: o código volta a ser pedido no próximo login. */
+    }
   }
   recuperarSenha(email: string) {
     return this.api.recover(email);
@@ -127,7 +146,6 @@ export class AuthService {
         map(() => this.currentUser()),
         catchError(() => of(null)),
       );
-    if (this.currentUser()) return of(this.currentUser());
     if (!this.restoring) {
       const version = this.epoch;
       const session = this.session;
@@ -212,20 +230,24 @@ export class AuthService {
       tokenExpiry(response.refresh) <= Date.now()
     )
       throw new HttpErrorResponse({ status: 401, error: { detail: 'Sessão inválida.' } });
-    const { id, nome_completo, email, perfis, pastoral_id, pastoral_nome, precisa_aceitar_lgpd } =
-      response.user;
+    const u = response.user;
     this.session = {
       access: response.access,
       refresh: response.refresh,
       user: {
-        id,
-        nome_completo,
-        email,
-        perfis: [...perfis],
-        pastoral_id,
-        pastoral_nome: pastoral_nome ?? null,
-        // Só guarda quando o backend informar (API antiga ou mock não mandam o campo).
-        ...(precisa_aceitar_lgpd ? { precisa_aceitar_lgpd } : {}),
+        id: u.id,
+        nome_completo: u.nome_completo,
+        email: u.email,
+        raiz: u.raiz,
+        conta_ativa: u.conta_ativa,
+        ...(u.pessoa_id == null ? {} : { pessoa_id: u.pessoa_id }),
+        ...(u.precisa_aceitar_lgpd == null ? {} : { precisa_aceitar_lgpd: u.precisa_aceitar_lgpd }),
+        permissoes: u.permissoes.map((p) => ({
+          codigo: p.codigo,
+          permitido: p.permitido,
+          todas_pastorais: p.todas_pastorais,
+          pastorais: [...p.pastorais],
+        })),
       },
     };
     this.publish(this.session.user);
@@ -236,9 +258,11 @@ export class AuthService {
       /* Sessão em memória. */
     }
   }
+  atualizarIdentidade(): Observable<AuthUser | null> {
+    this.restoring = undefined;
+    return this.ensureSession();
+  }
   private publish(user: AuthUser | null) {
-    if (user?.id !== this.userState()?.id || !user?.perfis.includes(this.selectedProfile()!))
-      this.selectedProfile.set(null);
     this.userState.set(user);
     this.subject.next(this.currentUser());
   }

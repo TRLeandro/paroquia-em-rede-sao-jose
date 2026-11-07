@@ -1,5 +1,7 @@
 # Backend do MVP
 
+> **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
+
 Notas do backend em produção. Para visão técnica atual, consulte
 [`CONTEXTO_PROJETO.md`](../docs/CONTEXTO_PROJETO.md); regras consolidadas ficam em
 [`REGRAS_NEGOCIO.md`](../docs/REGRAS_NEGOCIO.md). Os resultados de testes abaixo são
@@ -10,7 +12,7 @@ das sprints 2 a 4. Contratos detalhados: [`docs/contracts/`](../docs/contracts/)
 
 Base `/api/`. Todas as rotas abaixo usam os nomes fornecidos no pedido:
 
-- `auth/*`, `pessoas/`, `pessoas/{id}/alterar-perfil/`, `pastorais/` e `membros/`
+- `auth/*` (inclui `login/codigo/reenviar/`), `usuarios/`, `grupos/`, `acessos/catalogo/`, `coordenacoes/`, `pastorais/` e `membros/`
   com suas subrotas existentes.
 - `GET/POST escalas-mes/`, filtros `ano` e `mes`.
 - `POST escalas-mes/{id}/gerar-missas/` e `homologar-calendario/`.
@@ -93,8 +95,8 @@ Os corpos de sucesso de autenticação e cadastro continuam com os campos anteri
     Adição manual pode ultrapassar a quantidade sugerida de vagas (escalar à força),
     mas exige membro ativo/aprovado de uma pastoral participante. POST repetido
     para o mesmo membro/missa retorna 201 e mantém uma única linha.
-11. Enviar ao pároco exige `EM_MONTAGEM`. Publicar (só Pároco/Admin) aceita
-    `EM_MONTAGEM` ou `AGUARDANDO_PAROCO`: eles também montam e publicam direto.
+11. Enviar para aprovação exige `EM_MONTAGEM` e `escalas.enviar_aprovacao`. Publicar exige
+    `escalas.publicar` e aceita `EM_MONTAGEM` ou `AGUARDANDO_APROVACAO`: quem tem as duas monta e publica direto.
     Uma publicação dispara um PDF individual para cada membro escalado ativo e
     aprovado. Repetir publicar é rejeitado e não dispara novamente. O PDF
     individual contém apenas as participações e o nome do destinatário.
@@ -225,7 +227,7 @@ PDF publicado com o frontend (`/termos/termo-lgpd-v2.pdf`) e o aceite fica em
 - **LGPD:** aceite por link (membro/responsável) e no primeiro acesso (Pároco/Coordenador;
   Admin isento); desativar temporariamente, desligar com anonimização em 90 dias, reativar
   e revogar consentimento (só Admin, anonimiza na hora).
-- **Segundo fator** por código no e-mail (`MFA_EMAIL`), logout com revogação do refresh.
+- **Segundo fator** por código no e-mail (`MFA_EMAIL`), com reenvio (60 s, até 3 por desafio) e navegador lembrado por `MFA_DISPOSITIVO_HORAS` (padrão 24, 0 desativa); logout com revogação do refresh. Troca de senha ou e-mail, desativação e exclusão encerram os refresh tokens da conta.
 - **Funções por pastoral** (`FuncaoPastoral`) e função na escalação.
 - **Mensagens editáveis** (`ModeloMensagem`), com texto padrão em `services/mensagens.py`.
 - **Calendário litúrgico importado** (`CelebracaoLiturgica`), ver
@@ -273,3 +275,20 @@ aprovados, incluindo 29 subtestes. `pytest.ini` registra as etiquetas histórica
 de rastreabilidade e aponta para `config.settings`; não remove etiquetas nem
 filtra funcionalidades para esconder falhas. O banco de testes segue o isolamento
 do Django/pytest-django, distinto do banco de desenvolvimento e de `paroquia_e2e`.
+
+## Gestão de acessos — validação de 06/11/2026
+
+371 testes aprovados com PostgreSQL temporário isolado; Ruff aprovado; OpenAPI validado sem avisos; nenhuma migration adicional detectada. Migration 0018 exercitada nos bancos descartáveis de teste. Não aplicada no banco do mantenedor. Após migrate, criar a raiz com `python manage.py criar_administrador`; recuperação por `--redefinir`.
+
+## 06/11/2026: nomeações de coordenação com origem de concessão
+
+Migration 0020 cadastra coordenacoes.gerenciar (negada por ausência), cria configuração de modelos por pastoral e nomeações com cópia JSON normalizada. Não converte títulos/perfis em capacidade e não configura modelos iniciais. Nomeações e concessões diretas são independentes; acesso efetivo usa união na identidade e em cada autorização HTTP. A API de gestão mantém a configuração direta e informa nomeações adicionais.
+
+A API de coordenação valida modelos autorizados, alcance, status do membro, conta e raiz; prévia assinada vinculada às versões expira em cinco minutos. Não concede administração por modelos delegados. Globais autorizadas mantêm seus efeitos e consultas dependentes amplas. Convite para definir senha sai após commit. Retirada versionada preserva conta e outras origens. Rodar testes.api.test_coordenacoes em banco descartável e validar schema após alterar as rotas.
+
+Validação desta entrega: testes de coordenação/acessos, autenticação, segurança, desempenho e permissões em PostgreSQL temporário, schema validado e ausência de migrations não geradas. A migration 0020 foi aplicada isoladamente no banco local de desenvolvimento; produção não foi acessada e nenhuma concessão ou nomeação foi criada.
+
+Generalização posterior: a janela é Usuários em Membros e aceita Pessoas sem Membro, inclusive nova Pessoa criada junto da conta na confirmação. Capacidade coordenacoes.gerenciar e rotas legadas permanecem estáveis; migration 0021 altera o rótulo para Gerenciar usuários em Membros. O cabeçalho não redireciona mais a Usuários e grupos.
+
+
+Revisão de 06/11/2026 (substitui o fluxo anterior por pastoral): a janela Usuários em Membros não solicita nem exibe pastoral. Configurar modelos libera uma lista geral; operadores podem aplicar qualquer modelo autorizado, com cópia exata de seus alcances, inclusive fora das pastorais do operador. Configuração exige gestão completa; modelos administrativos continuam bloqueados. Migration 0022 preserva concessões antigas e inicia a lista geral vazia, para liberação explícita pelo administrador. Ver regras 2.8 e contrato frontend-auth para o fluxo atual.

@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC6.3] - [Escalar Manualmente e Definir Função]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC6.3 |
+| **Autorização-alvo** | escalas.adicionar / escalas.remover / escalas.definir_funcao; dependências e alcance conforme catálogo |
 | **Nome** | Escalar Manualmente e Definir Função |
-| **Ator Principal** | Pároco, Administrador ou Coordenador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membro |
 | **Pré-condições** | 1. Para adicionar ou remover: escala EM_MONTAGEM.<br>2. Para definir função de membro já escalado: não há restrição pelo status da escala. |
 | **Pós-condições (Sucesso)** | 1. O membro fica escalado (ou removido) na missa, com a função escolhida. |
@@ -48,10 +49,10 @@
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-25** | Regra de Negócio | Coordenador só escala membros da própria pastoral. |
+| **RN-25** | Regra de Negócio | Adicionar, remover e definir função são permissões distintas, verificadas na pastoral do membro. |
 | **RN-26** | Regra de Negócio | Escalações manuais contam no rodízio dos meses seguintes. |
 | **RNF-4.2** | Requisito Não Funcional | Repetir a escalação não duplica o membro na missa. |
 
 ---
 
-As funções são cadastradas pelo Administrador por pastoral (UC 9.1).
+As funções são cadastradas com funcoes.cadastrar no alcance da pastoral (UC 9.1).

@@ -1,4 +1,5 @@
 """S3-BE-02: montagem manual e unicidade inclusive em concorrência real."""
+
 import threading
 
 from django.db import IntegrityError, connection, transaction
@@ -94,6 +95,7 @@ class EscalarTest(BaseAPITest):
 class ConcorrenciaTest(TransactionTestCase):
     def test_duas_requisicoes_mesmo_membro(self):
         from rest_framework.test import APIClient
+
         cor = f.pastoral("Coroinhas")
         coord = f.usuario("coord@example.test", f.COORDENADOR, pastoral=cor)
         cal = f.calendario(status=f.CAL_PUBLICADO)
@@ -110,6 +112,7 @@ class ConcorrenciaTest(TransactionTestCase):
                 resultados.append(c.post(f"/api/missas/{missa.pk}/escalacoes/", {"membro_id": m.pk}).status_code)
             finally:
                 connection.close()
+
         threads = [threading.Thread(target=executar) for _ in range(2)]
         for t in threads:
             t.start()
@@ -130,7 +133,14 @@ class EscopoMissaTest(BaseAPITest):
         c = self.cliente(self.coord)
         self.assertStatus(c.post(f"/api/missas/{missa.pk}/escalacoes/", {"membro_id": m.pk}), 403)
         self.assertStatus(c.delete(f"/api/missas/{missa.pk}/escalacoes/{m.pk}/"), 403)
-        for rota in ("escala/", "pdf/", "gerar-escala-previa/", "enviar-ao-paroco/"):
+        for rota in ("escala/", "pdf/", "gerar-escala-previa/"):
             url = f"/api/escalas-mes/{cal.pk}/{rota}"
             resposta = c.get(url) if rota in ("escala/", "pdf/") else c.post(url)
             self.assertStatus(resposta, 403)
+
+    def test_envio_global_nao_depende_da_pastoral_do_montador(self):
+        cal = f.calendario(status=f.CAL_PUBLICADO)
+        f.escala(cal)
+        r = self.cliente(self.coord).post(f"/api/escalas-mes/{cal.pk}/enviar-para-aprovacao/")
+        self.assertStatus(r, 200)
+        self.assertEqual(r.data["status_escala"], "AGUARDANDO_APROVACAO")

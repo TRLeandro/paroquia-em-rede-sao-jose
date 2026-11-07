@@ -34,7 +34,7 @@
   <div class="side-ft">
     @if (!manager()) {
       <div class="side-l">Pastoral</div>
-      <div class="side-past">{{ pastoralLabel() }}</div>
+      <div class="side-past"></div>
     }
     <div class="side-acct">
       <button
@@ -108,21 +108,6 @@
       }
       @if (account()) {
         <div class="menu side-menu" role="menu">
-          <button type="button" class="menu-i" role="menuitem" (click)="profiles.set(!profiles())">
-            <span class="ic i-users"></span>Trocar perfil
-          </button>
-          @if (profiles()) {
-            @for (p of availableProfiles(); track p) {
-              <button
-                type="button"
-                class="menu-i"
-                style="padding-left: 36px"
-                (click)="auth.selectProfile(p); account.set(false); profiles.set(false)"
-              >
-                {{ profileName(p) }}
-              </button>
-            }
-          }
           <button type="button" class="menu-i danger" role="menuitem" (click)="auth.logout()">
             <span class="ic i-log-out"></span>Sair
           </button>

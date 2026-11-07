@@ -73,7 +73,7 @@ class MagicLinkTest(ComWhatsAppFalso, BaseAPITest):
                 self.assertEqual(r.data["code"], "prazo_encerrado")
 
     def test_fecha_ao_montar_ou_publicar(self):
-        for estado in ("EM_MONTAGEM", "AGUARDANDO_PAROCO", "PUBLICADA"):
+        for estado in ("EM_MONTAGEM", "AGUARDANDO_APROVACAO", "PUBLICADA"):
             self.cal.status_escala = estado
             self.cal.save()
             self.assertStatus(self.pub.get(self.url), 410)

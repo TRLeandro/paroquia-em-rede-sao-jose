@@ -1,12 +1,11 @@
 @startuml
+title Modelo-alvo aprovado — implementação pendente
 left to right direction
+actor "Usuário autorizado\n(raiz: todas as ações)" as Autorizado
 skinparam packageStyle rectangle
 skinparam usecaseBackgroundColor #F2F5FA
 skinparam usecaseBorderColor #102F5D
 skinparam actorStyle awesome
-actor "Administrador" as Admin
-actor "Pároco" as Paroco
-actor "Coordenador" as Coord
 actor "Membro / Responsável" as Membro
 rectangle "RF 6: Gerenciar Disponibilidades" {
   usecase "UC 6.1\nEnviar Disponibilidade" as UC6_1
@@ -15,10 +14,8 @@ rectangle "RF 6: Gerenciar Disponibilidades" {
   usecase "UC 6.4\nEditar Disponibilidade" as UC6_4
 }
 Membro --> UC6_1
-Paroco --> UC6_2
-Coord --> UC6_2
-Paroco --> UC6_3
-Coord --> UC6_3
+Autorizado --> UC6_2 : disponibilidades.consultar
+Autorizado --> UC6_3 : escalas.adicionar / escalas.remover / escalas.definir_funcao
 Membro --> UC6_4
-Admin -|> Paroco : pode tudo
+note "Cada ação exige sua permissão e alcance do catálogo.\nLinks públicos mantêm finalidade própria e não dão sessão administrativa." as Regras
 @enduml

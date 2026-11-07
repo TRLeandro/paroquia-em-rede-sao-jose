@@ -10,7 +10,12 @@
     </div>
     <div class="hd-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
       @if (monthState() && schedule().length > 0) {
-        <button class="btn btn-secondary" [disabled]="busy()" (click)="download()">
+        <button
+          class="btn btn-secondary"
+          [disabled]="busy()"
+          (click)="download()"
+          [hidden]="!can('escalas.exportar_pdf')"
+        >
           <span class="ic i-download"></span>Baixar PDF
         </button>
       }
@@ -24,7 +29,7 @@
           <span class="ic i-zap"></span>Escalar
         </button>
       }
-      @if (manager() && locked() && monthState()?.status_escala === 'RASCUNHO') {
+      @if (can('coleta.abrir') && locked() && monthState()?.status_escala === 'RASCUNHO') {
         <button class="btn btn-primary esc-adv-btn" (click)="abrirPrazo()">
           <span class="ic i-send"></span>Abrir coleta
         </button>
@@ -33,23 +38,24 @@
         <button
           class="btn btn-primary esc-adv-btn"
           (click)="action('gerar-escala-previa', 'Gerar a escala prévia deste mês?')"
+          [hidden]="!can('escalas.gerar_previa')"
         >
           <span class="ic i-list"></span>Gerar escala prévia
         </button>
       }
-      @if (!manager() && monthState()?.status_escala === 'EM_MONTAGEM') {
+      @if (can('escalas.enviar_aprovacao') && monthState()?.status_escala === 'EM_MONTAGEM') {
         <button
           class="btn btn-primary esc-adv-btn"
           [disabled]="vagasAbertas() > 0"
           [title]="vagasAbertas() > 0 ? 'Preencha todas as vagas antes de enviar' : ''"
-          (click)="action('enviar-ao-paroco', 'Enviar a escala ao pároco para aprovação?')"
+          (click)="action('enviar-para-aprovacao', 'Enviar a escala para aprovação?')"
         >
-          <span class="ic i-send"></span>Enviar ao pároco
+          <span class="ic i-send"></span>Enviar para aprovação
         </button>
       }
       @if (
-        manager() &&
-        (monthState()?.status_escala === 'AGUARDANDO_PAROCO' ||
+        can('escalas.publicar') &&
+        (monthState()?.status_escala === 'AGUARDANDO_APROVACAO' ||
           monthState()?.status_escala === 'EM_MONTAGEM')
       ) {
         <button
@@ -70,7 +76,7 @@
           <span class="ic i-check"></span>Publicada
         </button>
       }
-      @if (manager() && temEscala()) {
+      @if (can('escalas.excluir') && temEscala()) {
         <button
           class="btn btn-danger-soft"
           [disabled]="busy()"
@@ -110,7 +116,7 @@
             <span class="ic sm i-chevron-right"></span>
           </button>
         </div>
-        @if (manager()) {
+        @if (pastorals().length > 1) {
           <button
             type="button"
             class="btn btn-secondary esc-past-btn"
@@ -268,10 +274,9 @@
         <div style="display: flex; gap: 2px">
           <button
             class="icon-btn dlg-info"
-            [class.on]="infoAberta()"
-            aria-label="Informações"
-            title="Informações"
-            (click)="infoAberta.set(!infoAberta())"
+            aria-label="Como funciona a escalação nesta missa"
+            title="Como funciona"
+            (click)="infoAberta.set(true)"
           >
             <span class="ic lg i-info"></span>
           </button>
@@ -280,12 +285,6 @@
           </button>
         </div>
       </div>
-      @if (infoAberta()) {
-        <div class="dlg-note">
-          Escale primeiro quem marcou disponibilidade para esta missa. Quem não marcou também pode
-          ser escalado e recebe a convocação manual pelo WhatsApp.
-        </div>
-      }
       <div class="esc-bd">
         <div class="hbar" style="margin-bottom: 16px">
           <div [style.width.%]="vacancy(m) ? (100 * filled(m)) / vacancy(m) : 0"></div>
@@ -343,6 +342,7 @@
                 [disabled]="busy()"
                 [attr.aria-label]="'Remover ' + p.nome + ' desta missa'"
                 (click)="assign(p.membro_id, true)"
+                [hidden]="!can('escalas.remover')"
               >
                 <span class="ic sm i-x"></span>Remover
               </button>
@@ -370,6 +370,7 @@
                     class="btn btn-primary btn-sm"
                     [disabled]="busy()"
                     (click)="assign(p.membro_id)"
+                    [hidden]="!can('escalas.adicionar')"
                   >
                     Escalar
                   </button>
@@ -392,6 +393,7 @@
                     class="btn btn-secondary btn-sm"
                     [disabled]="busy()"
                     (click)="assign(p.membro_id)"
+                    [hidden]="!can('escalas.adicionar')"
                   >
                     Escalar
                   </button>
@@ -546,4 +548,7 @@
       </button>
     </footer></app-dialogo
   >
+}
+@if (infoAberta()) {
+  <app-info-dialogo chave="escalarMissa" (closed)="infoAberta.set(false)" />
 }

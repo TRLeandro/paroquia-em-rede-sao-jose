@@ -1118,6 +1118,9 @@ select.input {
   .esc-tools > :only-child {
     grid-column: 1 / -1;
   }
+  .esc-tools > .month-nav {
+    grid-column: 1 / -1;
+  }
   .esc-tools .esc-past-btn,
   .esc-tools .esc-filt-btn {
     width: 100%;

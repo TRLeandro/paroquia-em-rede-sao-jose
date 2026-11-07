@@ -1,5 +1,7 @@
 # Backend
 
+> **Transição aprovada (05/11/2026):** implementar usuários/permissões/modelos conforme [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../docs/contracts/frontend-auth.md). O código ainda tem perfis antigos; a autorização explícita do mantenedor permite substituí-los. Não exigir nova confirmação das decisões já registradas. Não confundir especificação-alvo com entrega.
+
 Complementa o `AGENTS.md` da raiz, que aponta as regras de domínio e define os limites e o
 fluxo geral. Os comandos abaixo partem de `backend/`, com o ambiente virtual ativo.
 
@@ -21,7 +23,7 @@ PostgreSQL 16, Celery, Redis e ReportLab. Há um único app de domínio.
 | `administrativo/calendario_views.py`, `calendario_serializers.py` | Ciclo mensal, calendário litúrgico, missas, escala, funções, mensagens, rotas públicas e painel |
 | `administrativo/lgpd.py`, `mfa.py` | Aceite LGPD e segundo fator por e-mail |
 | `administrativo/whatsapp_views.py` | Estado e reconexão do WhatsApp |
-| `administrativo/permissions.py` | Permissões DRF por perfil e objeto |
+| `administrativo/permissions.py` | Permissões DRF, a adaptar por ação e alcance e objeto |
 | `administrativo/excecoes.py` | Formato de erro e conversão de `ConflitoDeVersao` em HTTP 409 |
 | `administrativo/services/` | Calendário litúrgico, escala, grade, Magic Link, mensagens, WhatsApp, PDF e anonimização |
 | `administrativo/tasks.py` | Tarefas Celery e rotinas do Beat |
@@ -145,17 +147,9 @@ O CI usa `MFA_EMAIL=false`, `WHATSAPP_BACKEND=console` e `CELERY_TASK_ALWAYS_EAG
 
 ### Autorização e contratos
 
-- Preserve a autorização no servidor por ação e objeto. Coordenadores devem ficar
-  restritos à pastoral coordenada nas operações que têm esse escopo, incluindo
-  listagens, filtros e a pastoral de destino de uma edição. Permissões de Pároco e
-  Administrador variam por ação: não conceda acesso global apenas pelo nome do perfil.
-  Caminho seguro: conferir permissões da ação e escopo do objeto/queryset, com testes
-  para outra pastoral; guards do frontend não substituem essa validação.
-- `Pessoa` e `Usuario` são entidades distintas. Preserve os identificadores esperados
-  nas rotas e respostas; os perfis de login são `PAROCO`, `ADMINISTRADOR` e
-  `COORDENADOR`, combináveis. Não introduza `MEMBRO` como perfil de login nem
-  confunda o ID da Pessoa com o da conta. Alterações intencionais exigem atualização
-  coordenada do contrato e dos consumidores.
+- Validar cada ação e seu alcance no servidor, incluindo filtros, objetos, agregações e pastoral de destino. Não autorizar por nome de grupo ou perfil antigo; modelos são cópias sem herança. Conferir o catálogo das regras e testar outra pastoral.
+- Pessoa e Usuario continuam distintos; preservar IDs e uma conta opcional por Pessoa. Proteger raiz em todos os caminhos web, inclusive Django Admin e Pessoa vinculada. Conta comum pode existir sem Membro e sem permissões.
+- Adaptar as verificações antigas de perfis, atividade e sessão coordenadamente com migrations, contratos, frontend, mocks e testes. Não manter perfis antigos como fallback permissivo e manter a documentação sincronizada.
 
 ### Membros e efeitos persistentes
 

@@ -33,12 +33,12 @@ export interface CalendarioApi {
       | 'homologar-calendario'
       | 'abrir-coleta'
       | 'gerar-escala-previa'
-      | 'enviar-ao-paroco'
+      | 'enviar-para-aprovacao'
       | 'publicar'
       | 'excluir-escala'
       | 'excluir-missas'
       | 'aplicar-algoritmo',
-    body?: { fim_coleta?: string; algoritmo?: string },
+    body?: { fim_coleta?: string; algoritmo?: string; pastoral?: number },
   ): Observable<EscalaMes | { criadas: number; mantidas: string[] }>;
   missas(mes: number, pastoral?: number): Observable<Missa[]>;
   salvarMissa(body: MissaPayload, id?: number): Observable<Missa>;
@@ -114,7 +114,7 @@ export class HttpCalendarioApi implements CalendarioApi {
   acaoMes(
     id: number,
     acao: Parameters<CalendarioApi['acaoMes']>[1],
-    body?: { fim_coleta?: string; algoritmo?: string },
+    body?: { fim_coleta?: string; algoritmo?: string; pastoral?: number },
   ) {
     return this.http.post<EscalaMes | { criadas: number; mantidas: string[] }>(
       `${this.base}escalas-mes/${id}/${acao}/`,

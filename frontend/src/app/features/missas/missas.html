@@ -17,6 +17,7 @@
         [class.btn-secondary]="hasMasses() && !locked()"
         [disabled]="busy() || pastorals().length === 0"
         (click)="choice = true"
+        [hidden]="!(can('missas.cadastrar') || can('missas.gerar') || can('convocacoes.criar'))"
       >
         <span class="ic i-plus"></span>Nova missa
       </button>
@@ -28,6 +29,7 @@
           [disabled]="busy() || !hasMasses()"
           [title]="hasMasses() ? '' : 'Gere ou crie ao menos uma missa antes de homologar'"
           (click)="homologarAberto.set(true)"
+          [hidden]="!can('calendario.homologar')"
         >
           <span class="ic i-check"></span>Homologar calendário
         </button>
@@ -45,6 +47,7 @@
               { titulo: 'Excluir as missas do mês?', botao: 'Excluir missas', perigo: true }
             )
           "
+          [hidden]="!can('missas.excluir_mes')"
         >
           <span class="ic i-trash"></span>Excluir missas
         </button>
@@ -202,14 +205,24 @@
       </div>
       <div class="choose">
         @if (!locked()) {
-          <button type="button" class="choose-i" (click)="openEditor()">
+          <button
+            type="button"
+            class="choose-i"
+            (click)="openEditor()"
+            [hidden]="!can('missas.cadastrar')"
+          >
             <span class="choose-ic"><span class="ic lg i-plus"></span></span
             ><span
               ><b>Missa avulsa</b
               ><span>Uma celebração específica, como Finados ou uma solenidade.</span></span
             ><span class="ic i-chevron-right"></span>
           </button>
-          <button type="button" class="choose-i" (click)="openGeneration()">
+          <button
+            type="button"
+            class="choose-i"
+            (click)="openGeneration()"
+            [hidden]="!can('missas.gerar')"
+          >
             <span class="choose-ic"><span class="ic lg i-zap"></span></span
             ><span
               ><b>Gerar missas do mês</b
@@ -217,7 +230,12 @@
             ><span class="ic i-chevron-right"></span>
           </button>
         }
-        <button type="button" class="choose-i" (click)="choice = false; ultimaAberta.set(true)">
+        <button
+          type="button"
+          class="choose-i"
+          (click)="choice = false; ultimaAberta.set(true)"
+          [hidden]="!can('convocacoes.criar')"
+        >
           <span class="choose-ic"><span class="ic lg i-send"></span></span
           ><span
             ><b>Missa de última hora</b
@@ -237,10 +255,9 @@
         <div style="display: flex; gap: 2px">
           <button
             class="icon-btn dlg-info"
-            [class.on]="infoGrade()"
-            aria-label="Informações"
-            title="Informações"
-            (click)="infoGrade.set(!infoGrade())"
+            aria-label="Como funciona a geração do mês"
+            title="Como funciona"
+            (click)="infoGrade.set(true)"
           >
             <span class="ic lg i-info"></span>
           </button>
@@ -249,13 +266,6 @@
           </button>
         </div>
       </div>
-      @if (infoGrade()) {
-        <div class="dlg-note">
-          Confira os horários semanais e gere as missas recorrentes do mês. A geração cria só os
-          horários que ainda não têm missa; as existentes não mudam. Alterar um horário vale para as
-          próximas gerações.
-        </div>
-      }
       @if (error()) {
         <div class="note n-red" role="alert" style="margin: 4px 24px 8px">
           <span class="ic i-alert"></span>
@@ -272,7 +282,11 @@
           "
         >
           <div class="h3">Horários semanais</div>
-          <button class="btn btn-secondary btn-sm" (click)="editWeekly()">
+          <button
+            class="btn btn-secondary btn-sm"
+            (click)="editWeekly()"
+            [hidden]="!can('horarios.cadastrar')"
+          >
             <span class="ic sm i-plus"></span>Novo horário
           </button>
         </div>
@@ -313,6 +327,7 @@
                   title="Editar"
                   [attr.aria-label]="'Editar horário ' + h.nome"
                   (click)="editWeekly(h)"
+                  [hidden]="!can('horarios.editar')"
                 >
                   <span class="ic sm i-pencil"></span><span class="bt-l">Editar</span></button
                 ><button
@@ -320,6 +335,7 @@
                   title="Remover"
                   [attr.aria-label]="'Remover horário ' + h.nome"
                   (click)="removeWeekly(h)"
+                  [hidden]="!can('horarios.excluir')"
                 >
                   <span class="ic sm i-x"></span><span class="bt-l">Remover</span>
                 </button></span
@@ -553,7 +569,14 @@
       </div>
       <div class="panel-ft" style="border-radius: 0">
         @if (editingId && !weeklyEditor && manager()) {
-          <button type="button" class="btn btn-danger-soft" (click)="removeMass()">Excluir</button>
+          <button
+            type="button"
+            class="btn btn-danger-soft"
+            (click)="removeMass()"
+            [hidden]="!can('missas.excluir')"
+          >
+            Excluir
+          </button>
         } @else {
           <span></span>
         }
@@ -596,9 +619,7 @@
       </p>
       <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
         <button class="btn btn-secondary" (click)="homologarAberto.set(false)">Cancelar</button>
-        <button class="btn btn-primary" [disabled]="busy()" (click)="homologar()">
-          Confirmar
-        </button>
+        <button class="btn btn-primary" [disabled]="busy()" (click)="homologar()">Confirmar</button>
       </div>
     </div>
   </div>
@@ -655,4 +676,7 @@
 
 @if (ultimaAberta() || ultimaMissa()) {
   <app-ultima-hora [missa]="ultimaMissa()" (fechar)="fecharUltima($event)" />
+}
+@if (infoGrade()) {
+  <app-info-dialogo chave="gerarMissas" (closed)="infoGrade.set(false)" />
 }

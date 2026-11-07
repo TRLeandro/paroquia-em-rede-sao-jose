@@ -1,3 +1,4 @@
+import { pode } from '../../core/auth/permissions';
 import { Directive, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -11,6 +12,9 @@ export interface AvisoTemplate {
 }
 @Directive()
 export abstract class MembroAcoes {
+  pode(codigo: string, pastoral?: number) {
+    return pode(this.authService.usuario(), codigo, pastoral);
+  }
   protected readonly membroService = inject(MembroService);
   readonly authService = inject(AuthPerfilService);
   protected readonly toastService = inject(ToastService);
@@ -151,11 +155,12 @@ export abstract class MembroAcoes {
   // -------------------------------------------------------------
   abrirConfirmarDesativar(membro: MembroItem): void {
     if (
-      !this.authService.canDesativar() ||
+      (!this.pode('membros.desativar', membro.pastoral_id) &&
+        !this.pode('lgpd.revogar', membro.pastoral_id)) ||
       membro.anonimizado ||
       membro.status_aprovacao !== 'APROVADO'
     ) {
-      this.toastService.error('Apenas Pároco e Administradores podem desativar membros.');
+      this.toastService.error('Você não possui permissão para alterar a situação deste membro.');
       return;
     }
     // Já desativado: a escolha é entre desligar (anonimização agendada) e revogar.
@@ -186,7 +191,15 @@ export abstract class MembroAcoes {
 
   confirmarDesativacao(): void {
     const membro = this.membroParaDesativar();
-    if (!membro || !this.authService.canDesativar() || !this.podeConfirmarDesativacao()) return;
+    if (
+      !membro ||
+      !this.pode(
+        this.modoDesativacao() === 'REVOGAR' ? 'lgpd.revogar' : 'membros.desativar',
+        membro.pastoral_id,
+      ) ||
+      !this.podeConfirmarDesativacao()
+    )
+      return;
     const modo = this.modoDesativacao();
     const req =
       modo === 'REVOGAR'
@@ -214,7 +227,7 @@ export abstract class MembroAcoes {
   }
 
   reativar(membro: MembroItem): void {
-    if (!this.authService.canDesativar() || this.isReativando()) return;
+    if (!this.pode('membros.reativar', membro.pastoral_id) || this.isReativando()) return;
     this.isReativando.set(true);
     this.membroService
       .reativar(membro.id)

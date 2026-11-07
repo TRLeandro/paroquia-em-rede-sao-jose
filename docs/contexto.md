@@ -1,5 +1,7 @@
 # Levantamento de requisitos — Paróquia em Rede
 
+> **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
+
 **Instituição:** Santuário Nossa Senhora de Fátima
 **Documento:** consolidação das respostas ao roteiro de levantamento de requisitos.
 
@@ -206,4 +208,4 @@ Não há prazo definido pela paróquia. O projeto seguirá o cronograma acadêmi
 1. **Valores da quantidade de membros por tipo de celebração** (~2 semanal, ~4 dominical, ~6 solene) são estimativas — confirmar os números reais com os coordenadores.
 2. **Valor do mínimo de escalações por membro** — não informado; será definido pelos coordenadores na configuração do sistema.
 3. **Momento do lembrete:** hoje o aviso é dado no dia da celebração; o mapa de processos prevê aviso automático 24h antes. Mudança de processo a validar.
-4. **Boas-vindas e mensagem de aniversário:** mencionadas como desejadas, mas não constam do mapa de processos. Decidir se entram no escopo desta entrega.
+4. **Boas-vindas e mensagem de aniversário:** mencionadas como desejadas, mas não constam do mapa de processos. Decidir se entram no escopo desta entrega.

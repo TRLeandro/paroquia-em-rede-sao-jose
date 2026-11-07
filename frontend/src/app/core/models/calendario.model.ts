@@ -1,7 +1,7 @@
 export type CorLiturgica = 'VERDE' | 'BRANCO' | 'VERMELHO' | 'ROXO' | 'ROSA';
 export type TipoMissa = 'DOMINICAL' | 'COMUM' | 'SOLENE';
 export type StatusEscala =
-  'RASCUNHO' | 'EM_COLETA' | 'EM_MONTAGEM' | 'AGUARDANDO_PAROCO' | 'PUBLICADA';
+  'RASCUNHO' | 'EM_COLETA' | 'EM_MONTAGEM' | 'AGUARDANDO_APROVACAO' | 'PUBLICADA';
 export interface Vaga {
   pastoral_id: number;
   pastoral_nome?: string;

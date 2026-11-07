@@ -16,5 +16,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'calendar',
     route: '/missas',
   },
+  { label: 'Usuários e grupos', shortLabel: 'Acessos', icon: 'users', route: '/usuarios' },
   { label: 'Configurações', shortLabel: 'Config.', icon: 'settings', route: '/configuracoes' },
 ];

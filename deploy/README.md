@@ -1,5 +1,7 @@
 # Deploy em produção
 
+> **Nova gestão de acesso: especificação aprovada, implementação pendente.** Exemplos de perfis e contas deste guia ainda pertencem ao código anterior. Para o alvo sem perfis fixos, consulte [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../docs/contracts/frontend-auth.md). Não tratar resultados históricos como validação da mudança.
+
 | Parte | Onde | Como atualiza |
 |---|---|---|
 | Frontend (Angular) | Cloudflare Pages | Automático a cada push na `master` |

@@ -1,0 +1,582 @@
+@if (nomeEmEdicao()) {
+  <nav class="crumb" aria-label="Caminho de navegação">
+    <button type="button" class="breadcrumb-back" (click)="edicao.set(null)" [disabled]="ocupado()">
+      Usuários e grupos
+    </button>
+    <span class="ic sm i-chevron-right" aria-hidden="true"></span>
+    <span aria-current="page">{{ nomeEmEdicao() }}</span>
+  </nav>
+}
+<header class="page-hd">
+  @if (contaEmEdicao(); as conta) {
+    <div class="user-heading">
+      <div class="avatar lg" aria-hidden="true">{{ iniciais(conta.nome_completo) }}</div>
+      <div>
+        <div class="user-title">
+          <h1 class="h1">{{ conta.nome_completo }}</h1>
+          <span
+            class="badge"
+            [class.b-green]="conta.conta_ativa"
+            [class.b-muted]="!conta.conta_ativa"
+            ><span class="dot"></span>{{ conta.conta_ativa ? 'Ativo' : 'Inativo' }}</span
+          >
+        </div>
+        <p class="sub">{{ conta.email }}</p>
+      </div>
+    </div>
+    @if (podeGerir()) {
+      <div class="hd-actions user-heading-actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="ocupado()"
+          (click)="abrirDados()"
+        >
+          <span class="ic i-pencil" aria-hidden="true"></span>Editar
+        </button>
+        @if (conta.id !== auth.currentUser()?.id) {
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="ocupado()"
+            (click)="atividade(conta)"
+          >
+            {{ conta.conta_ativa ? 'Desativar' : 'Reativar' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger-soft"
+            [disabled]="ocupado()"
+            (click)="excluir('usuarios', conta)"
+          >
+            Excluir
+          </button>
+        }
+      </div>
+    }
+  } @else if (grupoEmEdicao(); as grupo) {
+    <div class="user-heading">
+      <div class="avatar lg" aria-hidden="true">{{ iniciais(grupo.nome) }}</div>
+      <h1 class="h1">{{ grupo.nome }}</h1>
+    </div>
+    @if (podeGerir()) {
+      <div class="hd-actions user-heading-actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="ocupado()"
+          (click)="abrirDados()"
+        >
+          <span class="ic i-pencil" aria-hidden="true"></span>Editar
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger-soft"
+          [disabled]="ocupado()"
+          (click)="excluir('grupos', grupo)"
+        >
+          Excluir
+        </button>
+      </div>
+    }
+  } @else {
+    <h1 class="h1">Usuários e grupos</h1>
+  }
+  @if (podeGerir() && !edicao()) {
+    <div class="hd-actions">
+      <button class="btn btn-primary" [disabled]="ocupado()" (click)="abrirNovo()">
+        <span class="ic i-plus" aria-hidden="true"></span>
+        {{ aba() === 'usuarios' ? 'Novo usuário' : 'Novo grupo' }}
+      </button>
+    </div>
+  }
+</header>
+@if (ocupado()) {
+  <p class="small" role="status" style="margin: 0 0 20px">Carregando…</p>
+}
+@if (erro() && !edicao()) {
+  <button class="btn btn-secondary" (click)="carregar()" [disabled]="ocupado()">
+    Tentar novamente
+  </button>
+}
+@if (podeConsultar()) {
+  <div class="panel access-panel">
+    @if (!nomeEmEdicao()) {
+      <div class="access-toolbar">
+        <nav class="tabs" aria-label="Gestão de acessos">
+          <button
+            type="button"
+            class="tab"
+            [class.on]="aba() === 'usuarios'"
+            (click)="aba.set('usuarios'); edicao.set(null)"
+          >
+            Usuários <span class="count num" aria-hidden="true">{{ contas().length }}</span></button
+          ><button
+            type="button"
+            class="tab"
+            [class.on]="aba() === 'grupos'"
+            (click)="aba.set('grupos'); edicao.set(null)"
+          >
+            Grupos <span class="count num" aria-hidden="true">{{ grupos().length }}</span>
+          </button>
+        </nav>
+        @if (!edicao()) {
+          <div class="search access-search">
+            <span class="ic i-search" aria-hidden="true"></span>
+            <input
+              class="input"
+              placeholder="Buscar por nome"
+              aria-label="Buscar usuários ou grupos por nome"
+              [ngModel]="busca()"
+              (ngModelChange)="busca.set($event)"
+            />
+          </div>
+        }
+      </div>
+    }
+    @if (!edicao()) {
+      <div class="records" [class.group-records]="aba() === 'grupos'">
+        <div class="record-heading" aria-hidden="true">
+          <span>{{ aba() === 'usuarios' ? 'Usuário' : 'Grupo' }}</span>
+          @if (aba() === 'usuarios') {
+            <span>Último grupo aplicado</span>
+            <span>Situação</span>
+          } @else {
+            <span>Usuários</span>
+          }
+        </div>
+        @if (aba() === 'usuarios') {
+          @for (c of contasFiltradas(); track c.id) {
+            <article class="record record-user">
+              <div class="who">
+                <div class="avatar" aria-hidden="true">{{ iniciais(c.nome_completo) }}</div>
+                <div class="identity">
+                  <button
+                    type="button"
+                    class="who-n record-name"
+                    (click)="editar('usuarios', c)"
+                    [disabled]="ocupado()"
+                    [attr.aria-label]="'Editar usuário ' + c.nome_completo"
+                  >
+                    {{ c.nome_completo }}
+                  </button>
+                  <div class="who-s">{{ c.email }}</div>
+                </div>
+              </div>
+              <div class="last-group">
+                <span class="mobile-label">Último grupo: </span
+                >{{ c.ultimo_modelo_nome || 'Nenhum grupo aplicado' }}
+              </div>
+              <div>
+                <span class="badge" [class.b-green]="c.conta_ativa" [class.b-muted]="!c.conta_ativa"
+                  ><span class="dot"></span>{{ c.conta_ativa ? 'Ativo' : 'Inativo' }}</span
+                >
+              </div>
+            </article>
+          } @empty {
+            <p class="empty">
+              {{ busca() ? 'Nenhum usuário encontrado.' : 'Nenhuma conta comum cadastrada.' }}
+            </p>
+          }
+        } @else {
+          @for (g of gruposFiltrados(); track g.id) {
+            <article class="record record-user">
+              <div class="who">
+                <div class="avatar" aria-hidden="true">{{ iniciais(g.nome) }}</div>
+                <button
+                  type="button"
+                  class="who-n record-name"
+                  (click)="editar('grupos', g)"
+                  [disabled]="ocupado()"
+                  [attr.aria-label]="'Editar grupo ' + g.nome"
+                >
+                  {{ g.nome }}
+                </button>
+              </div>
+              <div
+                class="model-count"
+                [attr.aria-label]="
+                  usuariosDoModelo(g.id) + ' usuários com este último modelo aplicado'
+                "
+              >
+                {{ usuariosDoModelo(g.id) }}
+              </div>
+            </article>
+          } @empty {
+            <p class="empty">
+              {{ busca() ? 'Nenhum grupo encontrado.' : 'Nenhum modelo de grupo cadastrado.' }}
+            </p>
+          }
+        }
+      </div>
+      <div class="panel-ft">
+        <div class="small">
+          Mostrando
+          <b class="num">{{
+            aba() === 'usuarios' ? contasFiltradas().length : gruposFiltrados().length
+          }}</b>
+          de <span class="num">{{ aba() === 'usuarios' ? contas().length : grupos().length }}</span>
+        </div>
+      </div>
+    } @else {
+      <section class="editor" [attr.aria-busy]="ocupado()">
+        @if (!nomeEmEdicao() || grupoEmEdicao()) {
+          <div class="section-heading">
+            @if (!nomeEmEdicao()) {
+              <h2 class="h3">
+                {{ edicao()?.id ? 'Editar' : 'Criar' }}
+                {{ edicao()?.tipo === 'usuarios' ? 'usuário' : 'modelo de grupo' }}
+              </h2>
+            }
+            @if (grupoEmEdicao()) {
+              <label class="permission-search"
+                >Buscar permissão<input
+                  class="input"
+                  type="search"
+                  [ngModel]="buscaPermissoes()"
+                  (ngModelChange)="buscaPermissoes.set($event)"
+              /></label>
+            }
+          </div>
+        }
+        @if (contaEmEdicao()?.acessos_por_nomeacao?.length) {
+          <section class="nomeacao-info" aria-labelledby="nomeacao-titulo">
+            <h3 id="nomeacao-titulo" class="h3">Acessos concedidos em Membros</h3>
+            <p class="small">
+              Estes acessos valem além das permissões abaixo, mesmo que estejam como Negar. Para
+              retirá-los, use Membros &gt; Usuários.
+            </p>
+            <ul>
+              @for (
+                item of contaEmEdicao()!.acessos_por_nomeacao!;
+                track item.nomeacao_id + item.codigo
+              ) {
+                <li>
+                  <strong>{{ nomePermissao(item.codigo) }}</strong>
+                  @if (alcanceNomeacao(item); as alcance) {
+                    <span> · {{ alcance }}</span>
+                  }
+                  <span class="small"> (modelo {{ item.modelo_nome }})</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        <fieldset [disabled]="ocupado() || !podeGerir()">
+          <div class="fields">
+            @if (edicao()?.tipo === 'grupos') {
+              @if (!edicao()?.id) {
+                <label>Nome do grupo<input [(ngModel)]="nome" maxlength="100" required /></label>
+              }
+            } @else {
+              @if (!edicao()?.id) {
+                <label
+                  >Pessoa<select [(ngModel)]="pessoaId">
+                    <option [ngValue]="0">Cadastrar nova Pessoa</option>
+                    @for (p of catalogo()?.pessoas; track p.id) {
+                      <option [ngValue]="p.id">{{ p.nome_completo }}</option>
+                    }
+                  </select></label
+                >
+                @if (!pessoaId) {
+                  <label>Nome completo<input [(ngModel)]="nome" maxlength="150" required /></label
+                  ><label
+                    >Data de nascimento<input
+                      type="date"
+                      [(ngModel)]="nascimento"
+                      required /></label
+                  ><label>Telefone<input type="tel" [(ngModel)]="telefone" maxlength="20" /></label>
+                }
+              }
+              @if (!edicao()?.id) {
+                <label>E-mail<input type="email" [(ngModel)]="email" required /></label>
+              }
+              @if (edicao()?.id && podeGerir()) {
+                <label
+                  >Modelo de grupo (opcional)<select class="input" [(ngModel)]="grupoId">
+                    <option [ngValue]="0">Selecione um modelo</option>
+                    @for (g of grupos(); track g.id) {
+                      <option [ngValue]="g.id">{{ g.nome }}</option>
+                    }
+                  </select></label
+                ><button
+                  type="button"
+                  class="btn btn-secondary"
+                  (click)="aplicar()"
+                  [disabled]="!grupoId"
+                >
+                  Aplicar grupo
+                </button>
+              }
+            }
+            @if (!grupoEmEdicao()) {
+              <label class="permission-search"
+                >Buscar permissão<input
+                  type="search"
+                  [ngModel]="buscaPermissoes()"
+                  (ngModelChange)="buscaPermissoes.set($event)"
+              /></label>
+            }
+          </div>
+          @if (catalogo(); as c) {
+            <app-editor-permissoes
+              [catalogo]="c.permissoes"
+              [pastorais]="c.pastorais"
+              [(value)]="permissoes"
+              [(busca)]="buscaPermissoes"
+              [mostrarBusca]="false"
+            >
+              @if (podeGerir()) {
+                <button class="btn btn-secondary" (click)="edicao.set(null)">Cancelar</button>
+                <button class="btn btn-primary" (click)="salvar()">Salvar</button>
+              }
+            </app-editor-permissoes>
+          }
+        </fieldset>
+      </section>
+    }
+  </div>
+}
+@if (previa(); as p) {
+  <app-dialogo
+    [title]="'Aplicar ' + p.dados.grupo_nome"
+    width="840px"
+    (closed)="!ocupado() && previa.set(null)"
+  >
+    <p>
+      A configuração salva será substituída integralmente. Revise permissões e pastorais antes de
+      confirmar.
+    </p>
+    <div class="diff-table">
+      <div class="diff-row headings">
+        <strong>Permissão</strong><strong>Antes</strong><strong>Depois</strong>
+      </div>
+      @for (c of catalogoOrdenado(); track c.codigo) {
+        <div
+          class="diff-row"
+          [class.changed]="resumo(p.dados.antes, c.codigo) !== resumo(p.dados.depois, c.codigo)"
+        >
+          <strong>{{ c.nome }}</strong
+          ><span>{{ resumo(p.dados.antes, c.codigo) }}</span
+          ><span>{{ resumo(p.dados.depois, c.codigo) }}</span>
+        </div>
+      }
+    </div>
+    <footer class="action-row">
+      <button class="btn btn-secondary" (click)="previa.set(null)" [disabled]="ocupado()">
+        Cancelar</button
+      ><button class="btn btn-primary" (click)="confirmarAplicacao()" [disabled]="ocupado()">
+        Confirmar substituição
+      </button>
+    </footer>
+  </app-dialogo>
+}
+@if (confirmacao(); as c) {
+  <app-dialogo
+    [title]="c.titulo || 'Confirmar alteração'"
+    (closed)="!ocupado() && confirmacao.set(null)"
+  >
+    <p>{{ c.texto }}</p>
+    <footer class="action-row">
+      <button class="btn btn-secondary" (click)="confirmacao.set(null)" [disabled]="ocupado()">
+        Cancelar</button
+      ><button
+        class="btn"
+        [class.btn-danger-soft]="c.perigo"
+        [class.btn-primary]="!c.perigo"
+        (click)="c.executar()"
+        [disabled]="ocupado()"
+      >
+        {{ c.botao || 'Confirmar' }}
+      </button>
+    </footer>
+  </app-dialogo>
+}
+
+@if (editarDados()) {
+  <app-dialogo
+    [title]="grupoEmEdicao() ? 'Editar grupo' : 'Editar dados do usuário'"
+    (closed)="!ocupado() && editarDados.set(false)"
+  >
+    <form class="edit-user-form" #dadosForm="ngForm" (ngSubmit)="dadosForm.valid && salvarDados()">
+      <fieldset [disabled]="ocupado()">
+        <div class="fields">
+          @if (grupoEmEdicao()) {
+            <label
+              >Nome do grupo<input
+                name="nomeDados"
+                [(ngModel)]="nomeDados"
+                maxlength="100"
+                required
+                pattern=".*\S.*"
+            /></label>
+          } @else {
+            <label
+              >Nome completo <span class="required" aria-hidden="true">*</span
+              ><input
+                name="nomeDados"
+                class="input"
+                [(ngModel)]="nomeDados"
+                required
+                maxlength="150"
+            /></label>
+            <label
+              >Data de nascimento <span class="required" aria-hidden="true">*</span
+              ><input
+                name="nascimentoDados"
+                class="input"
+                type="date"
+                [(ngModel)]="nascimentoDados"
+                required
+            /></label>
+            <label
+              >Telefone<input
+                name="telefoneDados"
+                class="input"
+                type="tel"
+                [(ngModel)]="telefoneDados"
+                maxlength="20"
+            /></label>
+            <label
+              >E-mail<input
+                type="email"
+                class="input"
+                name="emailDados"
+                [(ngModel)]="emailDados"
+                required
+                email
+                #campoEmail="ngModel"
+            /></label>
+            @if (campoEmail.invalid && (campoEmail.touched || dadosForm.submitted)) {
+              <p role="alert" class="danger">Informe um e-mail válido.</p>
+            }
+          }
+        </div>
+        @if (erro()) {
+          <p role="alert" class="error">{{ erro() }}</p>
+        }
+        <footer class="action-row">
+          <button type="button" class="btn btn-secondary" (click)="editarDados.set(false)">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="dadosForm.invalid">
+            Salvar alterações
+          </button>
+        </footer>
+      </fieldset>
+    </form>
+  </app-dialogo>
+}
+
+@if (novoUsuario()) {
+  <app-dialogo title="Novo usuário" (closed)="!ocupado() && novoUsuario.set(false)">
+    <form
+      class="new-user-form"
+      #novoForm="ngForm"
+      (ngSubmit)="novoForm.valid && revisarNovo.set(true)"
+    >
+      @if (catalogo()?.pessoas?.length) {
+        <label
+          >Pessoa<select class="input" name="pessoa" [(ngModel)]="pessoaId" [disabled]="ocupado()">
+            <option [ngValue]="0">Cadastrar novo usuário</option>
+            @for (p of catalogo()?.pessoas; track p.id) {
+              <option [ngValue]="p.id">{{ p.nome_completo }}</option>
+            }
+          </select></label
+        >
+      }
+      @if (!pessoaId) {
+        <label
+          >Nome completo <span class="required" aria-hidden="true">*</span
+          ><input
+            class="input"
+            name="nome"
+            [(ngModel)]="nome"
+            maxlength="150"
+            required
+            [disabled]="ocupado()"
+        /></label>
+        <label
+          >Data de nascimento <span class="required" aria-hidden="true">*</span
+          ><input
+            class="input"
+            type="date"
+            name="nascimento"
+            [(ngModel)]="nascimento"
+            required
+            [disabled]="ocupado()"
+        /></label>
+        <label
+          >Telefone (opcional)<input
+            class="input"
+            type="tel"
+            name="telefone"
+            [(ngModel)]="telefone"
+            maxlength="20"
+            [disabled]="ocupado()"
+        /></label>
+      }
+      <label
+        >Modelo de grupo (opcional)<select
+          class="input"
+          name="grupoNovo"
+          [(ngModel)]="grupoId"
+          [disabled]="ocupado()"
+        >
+          <option [ngValue]="0">Sem modelo de grupo</option>
+          @for (g of grupos(); track g.id) {
+            <option [ngValue]="g.id">{{ g.nome }}</option>
+          }
+        </select></label
+      >
+      <label
+        >E-mail para a nova conta <span class="required" aria-hidden="true">*</span
+        ><input
+          class="input"
+          type="email"
+          name="email"
+          [(ngModel)]="email"
+          required
+          email
+          [disabled]="ocupado()"
+      /></label>
+      <footer>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="novoUsuario.set(false)"
+          [disabled]="ocupado()"
+        >
+          Cancelar
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="ocupado() || novoForm.invalid">
+          Continuar
+        </button>
+      </footer>
+    </form>
+  </app-dialogo>
+}
+
+@if (revisarNovo()) {
+  <app-dialogo title="Confirmar novo usuário" (closed)="!ocupado() && revisarNovo.set(false)">
+    <div class="new-user-confirmation">
+      <p>Será criada uma conta e enviado o link para definir senha.</p>
+      @if (grupoId) {
+        <p>
+          Os acessos serão copiados do grupo selecionado. Alterações posteriores no grupo não
+          modificam esta conta.
+        </p>
+      } @else {
+        <p>A conta será criada sem permissões. Você poderá configurá-las no perfil individual.</p>
+      }
+    </div>
+    <footer class="new-user-confirmation-actions">
+      <button class="btn btn-secondary" (click)="revisarNovo.set(false)" [disabled]="ocupado()">
+        Cancelar
+      </button>
+      <button class="btn btn-primary" (click)="criarUsuario()" [disabled]="ocupado()">
+        Criar usuário
+      </button>
+    </footer>
+  </app-dialogo>
+}

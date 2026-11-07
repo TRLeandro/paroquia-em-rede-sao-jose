@@ -1,3 +1,7 @@
+import { COORDENACOES_API } from '../../features/membros/coordenacoes.api';
+import { MockCoordenacoesApi } from '../../features/membros/mock-coordenacoes.api';
+import { ACESSOS_API } from '../../features/usuarios/acessos.api';
+import { MockAcessosApi } from '../../features/usuarios/mock-acessos.api';
 import { environment } from '../../../environments/environment';
 import { CALENDARIO_API } from '../services/calendario-api';
 import { MockCalendarioApi } from '../services/mock-calendario-api';
@@ -10,6 +14,8 @@ import { AUTH_API } from './auth.api';
 import { MockAuthApi } from './mock-auth.api';
 export const authBackendProviders: Provider[] = environment.useMock
   ? [
+      { provide: COORDENACOES_API, useExisting: MockCoordenacoesApi },
+      { provide: ACESSOS_API, useExisting: MockAcessosApi },
       { provide: CALENDARIO_API, useExisting: MockCalendarioApi },
       { provide: MEMBRO_BACKEND, useExisting: MockMembroBackend },
       { provide: AUTH_API, useExisting: MockAuthApi },

@@ -63,7 +63,7 @@ class CicloMensalTest(ComWhatsAppFalso, BaseAPITest):
             self.assertStatus(c.post(base + "gerar-escala-previa/"), 200)
         self.assertTrue(Escalacao.objects.filter(membro=m, missa_id=missa).exists())
         self.assertStatus(self.cliente(self.coord).post(base + "publicar/"), 403)
-        self.assertStatus(self.cliente(self.coord).post(base + "enviar-ao-paroco/"), 200)
+        self.assertStatus(self.cliente(self.coord).post(base + "enviar-para-aprovacao/"), 200)
         self.assertStatus(c.post(base + "publicar/"), 200)
         self.assertStatus(pub.get(url), 410)
         pdf = c.get(base + "pdf/")

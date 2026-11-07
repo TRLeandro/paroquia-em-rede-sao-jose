@@ -11,7 +11,10 @@ for (const width of [360, 480, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await login(page, 'coord@paroquia.org');
     await page.goto('/membros/novo');
-    const salvar = page.getByRole('button', { name: 'Salvar e enviar ao pároco', exact: true });
+    const salvar = page.getByRole('button', {
+      name: 'Salvar e enviar para homologação',
+      exact: true,
+    });
     await salvar.click();
     await expect(page.getByText(/Não foi possível salvar/)).toBeVisible();
     await page.locator('#campo-nome').fill('Menor Teste');
@@ -25,7 +28,7 @@ for (const width of [360, 480, 1024, 1440]) {
     expect((await page.locator('#campo-pastoral').boundingBox())!.width).toBeGreaterThan(120);
     await page.screenshot({ path: info.outputPath('cadastro.png'), fullPage: true });
     await salvar.click();
-    await expect(page.getByText('Cadastro enviado ao pároco para homologação.')).toBeVisible();
+    await expect(page.getByText('Cadastro enviado para homologação.')).toBeVisible();
     await expect(page).toHaveURL(/\/membros(\?|$)/);
     const row = page
       .locator('.tr-membro:visible, .member-mobile-card:visible')
@@ -114,7 +117,7 @@ for (const width of [360, 480, 1440]) {
 }
 
 for (const width of [360, 1440]) {
-  test(`painel integrado: abas, filtros e aviso em ${width}px`, async ({ page }, info) => {
+  test(`painel integrado: menus, filtros e aviso em ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page, 'admin@paroquia.org');
     await page.goto('/membros');
@@ -123,7 +126,8 @@ for (const width of [360, 1440]) {
     await page.getByRole('button', { name: /Pastoral:/ }).click();
     await page.getByRole('menuitemradio', { name: /Coroinhas/ }).click();
     await expect(items).toHaveCount(4);
-    await page.getByRole('tab', { name: /Pendentes/ }).click();
+    await page.getByRole('button', { name: /Situação:/ }).click();
+    await page.getByRole('menuitemradio', { name: /Pendentes/ }).click();
     await expect(items).toHaveCount(2);
     await expect(page).toHaveURL(/status_aprovacao=PENDENTE/);
     await page.getByLabel('Buscar membros por nome', { exact: true }).fill('Beatrice');
@@ -191,3 +195,43 @@ test('abas do Coordenador resistem à URL; perfil do Pároco oferece aviso', asy
   await expect(page.getByRole('button', { name: 'Enviar aviso', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Desativar membro', exact: true })).toBeVisible();
 });
+
+for (const width of [390, 1440]) {
+  test(`linha inteira do membro abre perfil sem código em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await login(page, 'admin@paroquia.org');
+    await page.goto('/membros');
+    const linha = page.locator('.tr-membro').first();
+    await expect(linha).toBeVisible();
+    await expect(linha).not.toContainText(/#[A-Z]{2}-[0-9]+/);
+    const area = await linha.boundingBox();
+    await linha.click({ position: { x: area!.width - 8, y: area!.height - 8 } });
+    await expect(page).toHaveURL(/\/membros\/\d+$/);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('.page-hd')).not.toContainText(/#[A-Z]{2}-[0-9]+/);
+    const nome = await page.locator('h1').innerText();
+    const ajudaArea = await page
+      .getByRole('button', { name: 'Como funciona esta tela', exact: true })
+      .boundingBox();
+    const acoesArea = await page.locator('.page-hd > .hd-actions').boundingBox();
+    if (width > 760)
+      expect(
+        Math.abs(ajudaArea!.y + ajudaArea!.height / 2 - (acoesArea!.y + acoesArea!.height / 2)),
+      ).toBeLessThan(2);
+    // No celular a ajuda fica no canto de cima, acima das ações, que usam a largura toda.
+    else expect(ajudaArea!.y + ajudaArea!.height).toBeLessThanOrEqual(acoesArea!.y);
+    await page.getByRole('link', { name: 'Editar membro', exact: true }).click();
+    const caminho = page.getByRole('navigation', { name: 'Caminho de navegação' });
+    await expect(caminho.getByRole('link', { name: nome, exact: true })).toBeVisible();
+    await expect(caminho.locator('[aria-current="page"]')).toHaveText('Editar');
+    await caminho.getByRole('link', { name: nome, exact: true }).click();
+    await expect(page).toHaveURL(/\/membros\/\d+$/);
+    await page.goto('/membros');
+    await page.locator('.tr-membro').first().locator('.link-membro').focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/membros\/\d+$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  });
+}

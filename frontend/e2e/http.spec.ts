@@ -1,6 +1,7 @@
 import type { MembroDetalhe } from '../src/app/core/models/membro.model';
 import { expect, test, Page } from '@playwright/test';
-import { usuarios, pessoas, pastorais } from '../src/app/core/auth/mock-data';
+import { usuarios, pastorais } from '../src/app/core/auth/mock-data';
+import { CATALOGO_ACESSOS } from '../src/app/core/auth/catalogo-acessos';
 function jwt(seconds: number, id = 1) {
   return `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + seconds, user_id: id })).toString('base64url')}.http-test`;
 }
@@ -30,14 +31,32 @@ async function backend(page: Page) {
     salvarMembroStatus: 200,
     decidirStatus: 200,
     user: structuredClone(usuarios[0]),
-    pessoas: structuredClone(pessoas),
+    contas: [
+      {
+        id: 4,
+        pessoa_id: 104,
+        nome_completo: 'Maria Silva',
+        email: 'maria@paroquia.org',
+        conta_ativa: true,
+        version: 0,
+        ultimo_modelo_id: null,
+        ultimo_modelo_nome: null,
+        ultimo_modelo_aplicado_em: null,
+        permissoes: [],
+        acessos_por_nomeacao: [],
+        coordenacoes: [],
+      },
+    ],
     access: jwt(900),
     refresh: jwt(86400),
     refreshCalls: 0,
     loginStatus: 200,
     refreshStatus: 200,
     defineStatus: 200,
-    pessoasStatus: 200,
+    contasStatus: 200,
+    /** Segundo fator ligado: o login devolve o desafio em vez dos tokens. */
+    mfa: false,
+    reenvios: 0,
     defineError: { detail: 'Link inválido ou expirado.' } as Record<string, string | string[]>,
     failProtectedOnce: false,
     failed: new Set<string>(),
@@ -50,6 +69,30 @@ async function backend(page: Page) {
     const authorization = request.headers()['authorization'];
     state.requests.push({ path, method: request.method(), body, authorization });
     const send = (status: number, json: unknown) => route.fulfill({ status, json });
+    if (path === '/api/auth/login/' && state.mfa && body.dispositivo !== 'dispositivo-http')
+      return send(200, {
+        mfa_required: true,
+        desafio: 'desafio-http',
+        email: 'p***@paroquia.org',
+        reenvio_em_segundos: 1,
+        lembrar_horas: 24,
+      });
+    if (path === '/api/auth/login/codigo/reenviar/') {
+      state.reenvios++;
+      return send(200, {
+        detail: 'Enviamos um novo código.',
+        email: 'p***@paroquia.org',
+        reenvio_em_segundos: 1,
+        reenvios_restantes: 2,
+      });
+    }
+    if (path === '/api/auth/login/codigo/')
+      return send(200, {
+        user: state.user,
+        access: state.access,
+        refresh: state.refresh,
+        ...(body.lembrar ? { dispositivo: 'dispositivo-http' } : {}),
+      });
     if (path === '/api/auth/login/')
       return send(
         state.loginStatus,
@@ -64,6 +107,7 @@ async function backend(page: Page) {
       state.access = jwt(1800);
       return send(200, { access: state.access });
     }
+    if (path === '/api/auth/logout/') return send(200, {});
     if (path === '/api/auth/recuperar-senha/')
       return send(200, { detail: 'Instruções enviadas por e-mail se cadastrado.' });
     if (path === '/api/auth/definir-senha/')
@@ -77,11 +121,29 @@ async function backend(page: Page) {
       state.failed.add(path);
       return send(401, { detail: 'Access expirado.' });
     }
-    if (path === '/api/pessoas/')
+    if (path === '/api/usuarios/')
       return send(
-        state.pessoasStatus,
-        state.pessoasStatus === 200 ? state.pessoas : { detail: 'Indisponível.' },
+        state.contasStatus,
+        state.contasStatus === 200 ? state.contas : { detail: 'Indisponível.' },
       );
+    if (path === '/api/grupos/') return send(200, []);
+    if (path === '/api/acessos/catalogo/')
+      return send(200, {
+        permissoes: CATALOGO_ACESSOS,
+        pastorais,
+        pessoas: [{ id: 105, nome_completo: 'Pedro Santos' }],
+      });
+    const contaMatch = path.match(/^\/api\/usuarios\/(\d+)\/(atividade\/)?$/);
+    if (contaMatch) {
+      const conta = state.contas.find((c) => c.id === Number(contaMatch[1]));
+      if (!conta) return send(404, { detail: 'Conta não encontrada.' });
+      if (contaMatch[2]) {
+        if (body.version !== conta.version) return send(409, { detail: 'Conflito.' });
+        conta.conta_ativa = body.conta_ativa;
+        conta.version++;
+      }
+      return send(200, conta);
+    }
     if (path === '/api/dashboard/')
       return send(200, {
         membros_por_pastoral: [],
@@ -162,27 +224,6 @@ async function backend(page: Page) {
       const { pastoral_id, ...response } = m;
       return send(200, response);
     }
-    const match = path.match(/^\/api\/pessoas\/(\d+)\/alterar-perfil\/$/);
-    if (match) {
-      const pessoa = state.pessoas.find((p) => p.id === Number(match[1]))!;
-      if (body.acao === 'PROMOVER') {
-        pessoa.usuario = {
-          id: 4,
-          nome_completo: pessoa.nome_completo,
-          email: body.email,
-          perfis: ['COORDENADOR'],
-          pastoral_id: body.pastoral_id,
-          pastoral_nome:
-            pastorais.find((pastoral) => pastoral.id === body.pastoral_id)?.nome ?? null,
-        };
-      } else pessoa.usuario = null;
-      return send(200, {
-        id: pessoa.id,
-        nome_completo: pessoa.nome_completo,
-        perfis: pessoa.usuario?.perfis ?? [],
-        pastoral_id: pessoa.usuario?.pastoral_id ?? null,
-      });
-    }
     return send(404, { detail: 'Endpoint não simulado.' });
   });
   return state;
@@ -193,55 +234,20 @@ async function login(page: Page, destination = '/dashboard') {
   await page.getByLabel('Senha', { exact: true }).fill('senha-http');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 }
-// Fluxo/texto mudou no redesenho do frontend; atualizar este teste (issue de atualização dos E2E).
-test.fixme('navbar usa pastoral_nome do login e atualiza a partir de /auth/me/ no reload', async ({
-  page,
-}) => {
+test('produção usa HTTP no login e na gestão de usuários', async ({ page }) => {
   const state = await backend(page);
-  state.user = structuredClone(usuarios[2]);
-  await login(page);
-  await expect(page.getByLabel('Pastoral')).toHaveText('Coroinhas');
-  await expect(page.locator('.user-role')).toHaveText('Coordenador · Coroinhas');
-  state.user.pastoral_id = 2;
-  state.user.pastoral_nome = 'Acólitos';
-  await page.reload();
-  await expect(page.getByLabel('Pastoral')).toHaveText('Acólitos');
-  await expect(page.locator('.user-role')).toHaveText('Coordenador · Acólitos');
-  expect(state.requests.some((request) => request.path === '/api/auth/me/')).toBe(true);
-});
-test('produção usa HTTP no login e nas alterações de perfil', async ({ page }) => {
-  const state = await backend(page);
-  await login(page, '/perfis');
-  await page.getByRole('button', { name: 'Promover Maria Silva', exact: true }).click();
-  const modal = page.getByRole('dialog');
-  await modal.getByLabel('Pastoral de destino').selectOption({ label: 'Acólitos' });
-  await modal.getByLabel('E-mail do novo acesso').fill('maria@paroquia.org');
-  await modal.getByRole('button', { name: 'Sim' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'promovida' })).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Rebaixar Maria Silva', exact: true }),
-  ).toBeVisible();
+  await login(page, '/usuarios');
+  await page.getByRole('button', { name: 'Editar usuário Maria Silva', exact: true }).click();
+  await page.getByRole('button', { name: 'Desativar', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Desativar', exact: true }).click();
+  await expect(page.locator('.user-heading')).toContainText('Inativo');
   expect(
-    state.requests.find((request) => request.path === '/api/pessoas/104/alterar-perfil/')?.body,
-  ).toEqual({ acao: 'PROMOVER', pastoral_id: 2, email: 'maria@paroquia.org' });
-  expect(state.requests.some((request) => request.path.includes('/4/'))).toBe(false);
-  await page.getByRole('button', { name: 'Rebaixar Maria Silva', exact: true }).click();
-  await expect(modal.getByRole('alert')).toContainText('sem Coordenador ativo');
-  await modal
-    .getByRole('checkbox', {
-      name: 'Confirmo o rebaixamento mesmo sem outro Coordenador ativo.',
-      exact: true,
-    })
-    .check();
-  await modal.getByRole('button', { name: 'Sim' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'retirado' })).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Promover Maria Silva', exact: true }),
-  ).toBeVisible();
+    state.requests.find((request) => request.path === '/api/usuarios/4/atividade/')?.body,
+  ).toEqual({ conta_ativa: false, version: 0 });
   expect(
     state.requests.find((request) => request.path === '/api/auth/login/')?.authorization,
   ).toBeUndefined();
-  expect(state.requests.find((request) => request.path === '/api/pessoas/')?.authorization).toBe(
+  expect(state.requests.find((request) => request.path === '/api/usuarios/')?.authorization).toBe(
     `Bearer ${state.access}`,
   );
 });
@@ -263,17 +269,17 @@ test('produção renova access expirado no reload', async ({ page }) => {
     refresh: state.refresh,
   });
 });
-test('listagem ausente mostra indisponibilidade sem mock nem ações de perfil', async ({ page }) => {
+test('listagem ausente mostra erro sem mock e permite tentar de novo', async ({ page }) => {
   const state = await backend(page);
-  state.pessoasStatus = 404;
-  await login(page, '/perfis');
-  await expect(page.getByRole('alert')).toContainText('gestão de perfis está indisponível');
-  await expect(page.getByRole('button', { name: /^Promover/ })).toHaveCount(0);
+  state.contasStatus = 503;
+  await login(page, '/usuarios');
+  await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Editar usuário/ })).toHaveCount(0);
   expect(state.requests.some((request) => request.method === 'PATCH')).toBe(false);
-  state.pessoasStatus = 200;
+  state.contasStatus = 200;
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(
-    page.getByRole('button', { name: 'Promover Maria Silva', exact: true }),
+    page.getByRole('button', { name: 'Editar usuário Maria Silva', exact: true }),
   ).toBeVisible();
 });
 async function injectInlineScript(page: Page, removeCsp = false) {
@@ -311,9 +317,9 @@ test('controle sem CSP executa o mesmo script inline injetado', async ({ page })
 test('produção compartilha refresh entre respostas 401 concorrentes', async ({ page }) => {
   const state = await backend(page);
   state.failProtectedOnce = true;
-  await login(page, '/perfis');
+  await login(page, '/usuarios');
   await expect(
-    page.getByRole('button', { name: 'Promover Maria Silva', exact: true }),
+    page.getByRole('button', { name: 'Editar usuário Maria Silva', exact: true }),
   ).toBeVisible();
   expect(state.refreshCalls).toBe(1);
 });
@@ -321,7 +327,7 @@ test('refresh inválido encerra sessão e retorna ao login', async ({ page }) =>
   const state = await backend(page);
   state.failProtectedOnce = true;
   state.refreshStatus = 401;
-  await login(page, '/perfis');
+  await login(page, '/usuarios');
   await expect(page.getByRole('alert')).toContainText('sessão expirou');
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate(() => localStorage.getItem('paroquia.auth.v1.http'))).toBeNull();
@@ -343,14 +349,24 @@ test('falha HTTP não usa mock e permite nova tentativa', async ({ page }) => {
     state.requests.find((request) => request.path === '/api/auth/recuperar-senha/')?.body,
   ).toEqual({ email: 'desconhecido@paroquia.org' });
 });
-test('perfil rebaixado perde acesso na restauração', async ({ page }) => {
+test('conta desativada perde acesso na restauração', async ({ page }) => {
   const state = await backend(page);
   await login(page);
   await expect(page).toHaveURL(/\/dashboard$/);
-  state.user.perfis = [];
+  state.user.conta_ativa = false;
   await page.reload();
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole('heading', { name: 'Acesso administrativo' })).toBeVisible();
+});
+test('permissões retiradas valem na restauração da sessão', async ({ page }) => {
+  const state = await backend(page);
+  await login(page);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  state.user.permissoes = [];
+  await page.reload();
+  await expect(page).toHaveURL(/\/sem-acesso$/);
+  // O logotipo leva ao painel, mas o menu não oferece o painel sem a permissão.
+  await expect(page.getByRole('link', { name: 'Painel geral' })).toHaveCount(0);
 });
 test('storage corrompido e returnUrl externo não concedem acesso', async ({ page }) => {
   await backend(page);
@@ -625,7 +641,11 @@ test('Missas HTTP envia campos do contrato, homologa por POST e trava o mês', a
   await expect(page.locator('.mslot')).toHaveCount(1);
   expect(posts).toBe(1);
   await page.getByRole('button', { name: 'Homologar calendário', exact: true }).click();
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .last()
+    .getByRole('button', { name: 'Confirmar', exact: true })
+    .click();
   await expect(page.getByText('Calendário homologado', { exact: true })).toBeVisible();
   // Homologado, "Nova missa" só oferece a Missa de última hora.
   await expect(page.getByRole('button', { name: 'Homologar calendário', exact: true })).toHaveCount(
@@ -756,4 +776,37 @@ test('Missa gravada não é reenviada quando a atualização da grade falha', as
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
   await expect(page.locator('.mslot')).toHaveCount(1);
   expect(posts).toBe(1);
+});
+test('segundo fator: reenviar código e lembrar o navegador', async ({ page }) => {
+  const state = await backend(page);
+  state.mfa = true;
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Confirme o acesso' })).toBeVisible();
+  const reenviar = page.getByRole('button', { name: /^Reenviar código/ });
+  await expect(reenviar).toBeDisabled();
+  await expect(reenviar).toBeEnabled({ timeout: 5000 });
+  await reenviar.click();
+  await expect(page.getByText('Enviamos um novo código')).toBeVisible();
+  expect(state.reenvios).toBe(1);
+  expect(state.requests.find((r) => r.path === '/api/auth/login/codigo/reenviar/')?.body).toEqual({
+    desafio: 'desafio-http',
+  });
+  await expect(
+    page.getByRole('checkbox', { name: /Não pedir código neste navegador/ }),
+  ).toBeChecked();
+  await page.getByLabel('Código de acesso').fill('123456');
+  await page.getByRole('button', { name: 'Confirmar e entrar' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect(state.requests.find((r) => r.path === '/api/auth/login/codigo/')?.body).toEqual({
+    desafio: 'desafio-http',
+    codigo: '123456',
+    lembrar: true,
+  });
+  await page.getByRole('button', { name: 'Menu do usuário' }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await login(page);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const ultimoLogin = state.requests.filter((r) => r.path === '/api/auth/login/').at(-1);
+  expect(ultimoLogin?.body.dispositivo).toBe('dispositivo-http');
 });

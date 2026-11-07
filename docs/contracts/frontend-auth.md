@@ -1,164 +1,121 @@
-# Contrato de autenticação e gestão de perfis
+# Contrato de autenticação, usuários e modelos de grupo
 
-Os contratos existentes seguem `backend/administrativo/serializers.py`, `models.py`
-e `urls.py`. Os adaptadores HTTP, mocks e testes do frontend usam esses campos
-e valores. A identidade atual em `/auth/me/` é necessária para restauração
-e refresh da sessão. A listagem de pessoas e o nome da pastoral foram
-entregues na S1-BE-02; os limites restantes estão descritos ao final.
+> Contrato implementado localmente em 06/11/2026. Não há perfis fixos, pastoral única de coordenação ou promoção/rebaixamento. Regras e catálogo estão em [REGRAS_NEGOCIO.md, seção 2](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo); entidades conceituais no [diagrama](../diagramas/administrativo.plantuml).
 
-## Identidade e permissões
+## Identidade e concessões
 
-`AuthUser` é `{id,nome_completo,email,perfis,pastoral_id,pastoral_nome}`. `id` identifica
-**Usuario**; `perfis` é um array não vazio de `PAROCO`, `ADMINISTRADOR` e/ou
-`COORDENADOR`. A permissão é concedida se qualquer perfil do usuário permitir
-a ação. `pastoral_id` identifica a pastoral coordenada ou é `null`.
-`pastoral_nome` é o nome dessa pastoral ou `null`. O frontend preserva o nome
-do login e atualiza pelo `/auth/me/` na restauração e no refresh. Para compatibilidade
-com sessões e versões antigas da API, aceita a ausência do campo; o seletor
-mostra “Pastoral não informada” quando há vínculo sem nome.
+A identidade autenticada precisa identificar Usuario e Pessoa sem confundir os IDs e informar nome, e-mail, atividade da conta, condição de raiz, necessidade de aceite inicial e permissões atuais com seus alcances. Eliminar perfis fixos e pastoral única de coordenação como fontes de autorização. A raiz é reconhecida pela própria sessão, mas fica fora das consultas da gestão.
 
-Pessoa e conta são entidades distintas. Pessoas sem conta têm `usuario: null`;
-não existe perfil de login `MEMBRO`. Identificadores de Pessoa e Usuario não
-são intercambiáveis.
+Cada configuração identifica uma permissão do catálogo, permitir/negar e, somente para alcance por pastoral, Todas ou IDs selecionados. Ausência significa negar; catálogo fornece tipo fixo e dependências. Não confiar em nomes de grupo ou claims antigas. Leituras auxiliares da gestão retornam dados mínimos e não substituem autorização operacional de membros.
 
-## Endpoints existentes no backend
+Identidade: `{id,pessoa_id,nome_completo,email,raiz,conta_ativa,permissoes,precisa_aceitar_lgpd}`. Cada concessão contém `{codigo,permitido,todas_pastorais,pastorais:[id]}`. A resposta de gestão usa `nome_completo`, acrescenta `version`, `ultimo_modelo_id` (ID histórico anulável, somente leitura), `ultimo_modelo_nome` e `ultimo_modelo_aplicado_em`.
 
-| Método e rota                                    | Entrada                                                       | Resposta de sucesso                                                                   |
-| ------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| POST `/api/auth/login/`                          | `{email,password}`                                            | `{access,refresh,user:AuthUser}` ou, com segundo fator, `{mfa_required:true,desafio,email}` (e-mail mascarado) |
-| POST `/api/auth/login/codigo/`                   | `{desafio,codigo}`                                            | `{access,refresh,user:AuthUser}`                                                      |
-| POST `/api/auth/logout/`                         | `{refresh}`                                                   | Cancela o refresh no servidor (lista de bloqueio do JWT)                              |
-| POST `/api/auth/aceitar-lgpd/`                   | Bearer access e `{aceito: true}`                               | `{aceito_em,termo_url}`: aceite do termo pelo Pároco ou Coordenador no primeiro acesso |
-| GET `/api/auth/me/`                              | Bearer access de usuário autenticado                          | `AuthUser`, com os perfis atuais do banco                                             |
-| POST `/api/auth/refresh/`                        | `{refresh}`                                                   | `{access}` (o frontend também aceita `refresh` rotacionado)                           |
-| POST `/api/auth/recuperar-senha/`                | `{email}`                                                     | `{detail}`, genérico para conta conhecida ou desconhecida                             |
-| POST `/api/auth/definir-senha/`                  | `{uid,token,password}`                                        | `{detail}`; link inválido ou senha recusada retorna 400                               |
-| GET `/api/pastorais/`                            | Bearer access                                                 | Array de `{id,nome,data_cadastro,data_atualizacao,version,total_membros,total_funcoes}`; a maioria das telas usa `id` e `nome` |
-| POST `/api/pastorais/` | `{nome}`; só Administrador | 201 com a pastoral; nome repetido (sem diferenciar maiúsculas) retorna 400 |
-| PATCH `/api/pastorais/{id}/` | `{nome,version?}`; só Administrador | Pastoral atualizada; `version` desatualizada retorna 409 `conflito_versao` |
-| DELETE `/api/pastorais/{id}/` | Só Administrador | 204; 409 `pastoral_vinculada` (membros, coordenador, vagas) ou `pastoral_com_historico` (funções usadas em escalas) |
-| PATCH `/api/pessoas/{pessoa_id}/alterar-perfil/` | `{acao:"PROMOVER",pastoral_id,email?}` ou `{acao:"REBAIXAR"}` | `{id,nome_completo,perfis,pastoral_id}`; `id` é o da Pessoa                           |
-| GET `/api/pessoas/` | Bearer access de Pároco ou Administrador | Array de `{id,nome_completo,ativo,usuario}`; `usuario` é `AuthUser` ou `null`; `id` é o da Pessoa |
+## Autenticação preservada
 
-Pároco e Coordenador recebem 403 ao gravar pastorais; o Coordenador consulta só a própria.
-Em `/api/funcoes/`, `PATCH` também aceita `version` (409 em conflito) e não muda a pastoral da
-função; `DELETE` de função já usada em escalas a arquiva (some das listas, o histórico fica) e
-recadastrar o mesmo nome a reativa.
+| Método e rota existente | Comportamento a preservar/adaptar |
+| --- | --- |
+| POST `/api/auth/login/` | E-mail/senha; tokens e identidade atual ou desafio MFA |
+| POST `/api/auth/login/codigo/` | Desafio, código e `lembrar` opcional; emissão somente após validação; com `lembrar`, a resposta traz `dispositivo` |
+| POST `/api/auth/login/codigo/reenviar/` | Desafio; novo código após 60 s (429 com `Retry-After` antes disso), até 3 reenvios (`mfa_reenvio_limite`) |
+| GET `/api/auth/me/` | Identidade e acessos atuais do banco; não confiar em perfis do JWT |
+| POST `/api/auth/refresh/` | Refresh rotativo; restauração consulta identidade atual |
+| POST `/api/auth/logout/` | Bloqueia refresh e limpa sessão local, inclusive entre abas |
+| POST `/api/auth/recuperar-senha/` | Resposta genérica para e-mail conhecido ou desconhecido |
+| POST `/api/auth/definir-senha/` | `{uid,token,password}`; valida token e senha, sem Bearer |
+| POST `/api/auth/aceitar-lgpd/` | Aceite inicial de contas comuns; somente raiz isenta |
 
-A listagem de pessoas é um array sem paginação. Uma futura paginação precisa
-alterar coordenadamente servidor, adaptador e testes.
+MFA: seis dígitos, dez minutos, até cinco tentativas, hash no cache. O desafio informa `reenvio_em_segundos` e `lembrar_horas`. O frontend guarda o `dispositivo` por e-mail em `paroquia.mfa-dispositivo.v1.<modo>` (fora da chave de sessão, preservado no logout) e o envia no login; token inválido ou vencido apenas volta a pedir o código. Access: trinta minutos; refresh: doze horas. Preservar proteções de concorrência de sessão, interceptor limitado à API configurada, rotação e logout. Tokens/identidade mínima continuam sujeitos aos limites de armazenamento descritos em [SECURITY.md](../../SECURITY.md).
 
-A restauração e o refresh dependem de `/auth/me/` antes de autorizar a sessão.
-O endpoint exige access válido e consulta a conta atual; conta removida ou Pessoa
-inativa retorna 401, mesmo que o token tenha sido emitido anteriormente.
-A tela de gestão de perfis consome a listagem de pessoas. A listagem
-existente de membros não a substitui: não informa a conta, os perfis ou o vínculo
-de coordenação. Respostas 404/501 na carga exibem indisponibilidade, sem mostrar
-listas vazias ou permitir ações com dados antigos. É possível tentar novamente.
-Falhas HTTP não ativam fallback para mock.
+Nova conta não recebe senha escolhida pelo gestor: enviar link de definição por e-mail após a transação. A página pública de definição usa senha/confirmação e não persiste senha ou token. Testes não enviam mensagens reais.
 
-## Segundo fator e sessão
+## Operações da gestão implementadas
 
-Com `MFA_EMAIL=true` (padrão em produção), o login com e-mail e senha corretos não devolve
-os tokens: envia um código de 6 dígitos ao e-mail da conta e devolve o `desafio`. O código
-vale 10 minutos, aceita até 5 tentativas e fica só no cache, com hash. A tela de login
-pede o código e conclui em `/auth/login/codigo/`.
+Leituras (GET) exigem `acessos.consultar`; gravações exigem `acessos.gerenciar`; ambas sem pastoral, ou raiz. Isso não concede as demais permissões. O detalhe da conta inclui `acessos_por_nomeacao` (somente leitura).
 
-O access dura 30 minutos e o refresh 12 horas, com rotação. Ao sair, o frontend chama
-`/auth/logout/` para cancelar o refresh no servidor e limpa a sessão local (sincronizado
-entre abas).
+| Operação | Contrato funcional |
+| --- | --- |
+| Consultar catálogo | Ações detalhadas, tipo fixo, dependências e textos em português |
+| Listar contas | Somente contas comuns; não expor a raiz nem dados pessoais desnecessários |
+| Selecionar Pessoa | Pessoa existente ou nova, sem obrigar Membro; uma conta por Pessoa |
+| Criar conta | E-mail válido/único, Pessoa e configuração explícita; link inicial de senha |
+| Editar conta/permissões | Substituir configuração validada, conferindo versão; raiz rejeitada por ID |
+| Desativar/reativar | Atividade da conta independente de Membro; revogação imediata de acesso |
+| Excluir conta | Preservar Pessoa e histórico; remover concessões da conta |
+| Criar/editar/excluir modelo | Não alterar acessos de usuários já configurados; sem modelos iniciais |
+| Prévia de aplicação | Mostrar mudanças reais de permitir/negar e alcance, sem persistir |
+| Confirmar aplicação | Substituir integralmente e atomicamente permissões/alcances pela versão confirmada |
 
-## Definição de senha
+Prévia não autoriza aplicar uma configuração diferente em silêncio: conferir versões de usuário/modelo e reavaliar autorização no momento da confirmação. Mostrar Último modelo aplicado como histórico, inclusive após edição individual; exclusão do modelo não revoga a cópia.
 
-O link de recuperação ou de boas-vindas abre a rota pública
-`/definir-senha?uid=...&token=...`. O formulário exige senha e confirmação iguais,
-envia somente `uid`, `token` e `password` à API, sem Bearer, e exibe as validações
-de senha ou de validade do link retornadas pelo servidor. Links incompletos não
-permitem envio e oferecem nova recuperação. Após sucesso, a pessoa volta ao login;
-o token do link e a senha não são persistidos no navegador.
+Autoedição é permitida. Perda da própria gestão exige confirmação explícita na interface, também por aplicação ou Negar tudo; depois de salvar, retirar a gestão da interface e negar requisições subsequentes. Autoexclusão e autodesativação são proibidas na API. Não criar endpoints para manutenção web da raiz nem permitir esse efeito por Pessoa, Django Admin ou lote.
 
-## Promoção e rebaixamento
+## Editor e alcance
 
-- O Pároco e o Administrador gerenciam perfis no pop-up "Perfis de acesso", aberto
-  pelo botão ao lado de "Cadastrar membro" em Membros (`/perfis` redireciona para
-  `/membros?perfis=1`). Ao clicar em Promover, primeiro escolhe-se a pastoral e depois
-  vem a confirmação. A mesma regra vale para o mock e para o envio do modal.
-  Coordenador não gerencia perfis. Ninguém altera o próprio perfil.
-- Pessoa ativa pode ser promovida, inclusive menor de idade. O Pároco e o
-  Administrador não são promovíveis (o servidor recusa com 400); o Administrador
-  não participa das pastorais. Uma pessoa coordena no máximo uma pastoral;
-  uma pastoral pode ter vários coordenadores. Promover não substitui ninguém.
-- Pessoa sem conta precisa de e-mail válido e único. O servidor cria a conta
-  sem senha utilizável e envia um link para a pessoa definir sua senha.
-- Promoção de conta existente acrescenta `COORDENADOR` e preserva os outros perfis.
-- Rebaixar retira apenas `COORDENADOR` e limpa `pastoral_id`. Se não restar perfil,
-  o servidor apaga a conta de acesso e mantém o cadastro da Pessoa.
-- Ao retirar o último Coordenador ativo de uma pastoral, a tela exige uma
-  confirmação explícita adicional. Outros coordenadores inativos ou de outra
-  pastoral não dispensam esse alerta. Cancelar não envia alteração. A confirmação
-  usa a listagem carregada; o servidor precisa validar mudanças concorrentes.
-- Motivo e confirmação não fazem parte do contrato atual do endpoint. A
-  confirmação é local; o frontend envia somente `acao: "REBAIXAR"` e não coleta
-  motivo que o servidor não possa registrar. Não há substituição automática nem
-  exigência de maioridade.
+Tabela com Permissão, Permitir, Negar e Pastoral/alcance. Sem pastoral: Não se aplica. Global: Todas as pastorais — ação global. Por pastoral: seletor múltiplo com etiquetas removíveis e opção Todas incluindo futuras. Não aceitar ação permitida sem alcance obrigatório, IDs inexistentes, códigos desconhecidos ou combinações inconsistentes.
 
-## Erros e limites
+Permitir tudo/Negar tudo só editam o formulário. Permitir tudo marca Todas as pastorais nas ações POR_PASTORAL e limpa suas seleções nominais; não concede ações futuras. As demais ações mantêm seu alcance fixo. Negar tudo preserva alcances. Dependências de consulta são selecionadas e explicadas no mesmo alcance; a API valida. Cancelar não grava.
 
-400 indica validação (`detail` ou erros por campo, como `{email:["..."]}`),
-401 indica sessão inválida, 403 falta de permissão e 404 recurso inexistente.
-Falhas HTTP nunca ativam o mock. O interceptor só envia Bearer à API configurada,
-compartilha refresh entre requisições concorrentes e repete cada requisição
-protegida no máximo uma vez.
+## Transição e compatibilidade
 
-Tokens e identidade mínima ficam no localStorage, acessível por JavaScript/XSS.
-O build de produção habilita `security.autoCsp` do Angular para gerar uma CSP
-estrita baseada em hashes dos scripts, sem liberar `unsafe-eval`. Essa proteção
-reduz a possibilidade de execução de scripts injetados e preserva a persistência
-exigida pela issue; não torna os tokens inacessíveis ao JavaScript autorizado.
-Ver [segurança do Angular](https://angular.dev/best-practices/security).
-Guards e menus não substituem autorização no servidor.
+- A rota antiga `PATCH /api/pessoas/{pessoa_id}/alterar-perfil/` e o pop-up Perfis de acesso foram removidos; não reintroduzir promoção/rebaixamento ou associação permanente a grupo.
+- GET `/api/pessoas/` foi removido (migration 0023 / revisão de segurança). Pessoas sem conta aparecem só no catálogo da gestão.
+- As rotas de pastorais continuam sendo catálogo de domínio; acesso passa a depender das permissões específicas, sem inferência de grupo ou conta administrativa.
+- API, consumidor HTTP, mock, testes e documentação foram atualizados juntos. Falha HTTP não ativa mock nem simula sucesso.
+- Não há exigência de preservar acessos antigos nos dados de teste; não executar limpeza como efeito de consultar a gestão ou iniciar sessão.
 
-## Fora do escopo atual
+## Erros e validação
 
-Desenvolvimento e produção usam HTTP; o mock é ativado somente pela configuração `mock`.
-Não estão implementados:
+Preservar formato de erro do projeto: 400 validação, 401 sessão inválida, 403 ação/alcance negado, 404 recurso inexistente e 409 conflito de versão. A proteção de consulta da raiz deve evitar sua exposição e retorna 404 na gestão por ID.
 
-- O motivo opcional do rebaixamento e a notificação assíncrona de promoção e
-  rebaixamento via WhatsApp não estão implementados no contrato/fluxo servidor.
-  O cliente não simula envio real nem persiste o motivo apenas no navegador.
-- Suspender a geração de escala de pastoral sem Coordenador (RN-17), verificar
-  responsabilidades pendentes e validar o último Coordenador de forma atômica
-  dependem das regras no servidor. O alerta da tela não garante essas regras.
+Validar criação sem Membro, duplicidade de Pessoa/e-mail, raiz por ID e Pessoa, autoexclusão, autodesativação, autoedição, perda imediata de gestão, exclusão preservando Pessoa, aplicação concorrente, alcances por ação e permissão futura negada. Cobrir JWT real no backend, unitários frontend, mock, HTTP e E2E real relevantes. Execuções futuras não são comprovadas por este documento.
 
-Nenhuma dessas pendências é resolvida substituindo erros reais por mocks ou
-inferindo identidades de Pessoa/Usuario a partir da listagem de membros.
+## Rotas e corpos da gestão
 
-O mock mantém dados apenas na execução e não envia e-mails. Contas criadas por
-promoção permanecem sem login utilizável no mock, pois a definição de senha não
-é simulada. O build de produção exclui providers e fixtures do mock.
+| Método/rota | Entrada e resposta |
+| --- | --- |
+| GET `/api/acessos/catalogo/` | `{permissoes:[{codigo,nome,alcance,dependencias}],pastorais:[{id,nome}],pessoas:[{id,nome_completo}]}`; pessoas sem conta, não anonimizadas e sem raiz |
+| GET `/api/usuarios/` e GET `/api/usuarios/{id}/` | Lista sem paginação e objeto de conta, respectivamente |
+| POST `/api/usuarios/` | `{email,pessoa_id,permissoes}` ou `{email,pessoa:{nome_completo,data_nascimento,telefone},permissoes}`; pessoa existente e nova são exclusivos; retorna conta |
+| PATCH `/api/usuarios/{id}/` | `{version,email?,permissoes?,confirmar_perda_gestao?}`; não transfere nem edita Pessoa |
+| DELETE `/api/usuarios/{id}/` | Corpo `{version}`; 204 |
+| POST `/api/usuarios/{id}/atividade/` | `{version,conta_ativa}`; retorna conta |
+| POST `/api/usuarios/{id}/aplicar-grupo/` | `{grupo_id}` gera prévia com antes/depois e token `previa`; repetir com `{grupo_id,previa,confirmar_perda_gestao?}` confirma e retorna conta |
+| GET/POST `/api/grupos/` | Lista; criação `{nome,permissoes}` |
+| PATCH/DELETE `/api/grupos/{id}/` | Edição `{version,nome?,permissoes?}` ou exclusão `{version}` |
 
-## Verificação reproduzível
+Prévia assinada expira em dez minutos e confere versões da conta e modelo; alteração posterior exige nova prévia (409). Concessões são substituídas integralmente quando enviadas. Códigos duplicados/desconhecidos, tipos incorretos, alcance vazio permitido e dependências insuficientes retornam 400. Raiz retorna 404 nas operações da gestão. Versão ausente: 400; versão desatualizada: 409.
 
-No frontend: `npm test -- --watch=false`, `npm run build` e
-`npm run test:e2e` (Chromium instalado).
+## Operação local e migração
 
-Os testes HTTP interceptam as chamadas e verificam o contrato esperado;
-não comprovam integração completa com a API real. Os testes de backend em
-`tests.api.test_s1_be_02_auth_perfis` cobrem `/auth/me/` com JWT real, renovação,
-perfis atualizados e rejeição de contas desativadas/removidas, além dos links de
-senha. Os testes preservam a distinção entre identidades Pessoa/Usuario.
-As regras de negócio adicionais listadas acima permanecem fora desse contrato.
+Executar `python manage.py migrate`, depois `python manage.py criar_administrador`. A migration 0018 preserva pessoas/contas, remove perfis antigos, desmarca superusuários anteriores e cria o catálogo sem conceder acessos comuns ou criar modelos. Recuperação exclusiva pelo terminal: `python manage.py criar_administrador --redefinir`. Somente a raiz recebe `is_staff` para o Django Admin; esse painel também não permite manutenção web da raiz.
 
-## Pastorais pela API
+O e-mail inicial é enviado depois do commit, com senha inutilizável até definição pelo titular. Falha de envio não reverte a conta; não há outbox ou garantia de entrega. O fluxo de recuperação permite solicitar novo link para conta comum ativa.
 
-A interface consulta o catálogo; não há tela de cadastro de pastorais.
+A coluna Usuários dos modelos conta as contas comuns carregadas com ultimo_modelo_id igual ao ID do grupo, incluindo desativadas. Não representa membros permanentes do grupo. Excluir modelo anula o ID e preserva o nome histórico.
 
-| Método e rota | Quem | Entrada e resultado |
-| --- | --- | --- |
-| `GET /api/pastorais/` | Todos os perfis de login | Pároco/Admin consultam todas; Coordenador consulta só a própria |
-| `POST /api/pastorais/` | Pároco/Admin | `{nome}`; retorna a pastoral criada com HTTP 201 |
-| `GET /api/pastorais/{id}/` | Pároco/Admin ou Coordenador da própria | Retorna o detalhe |
-| `PUT/PATCH /api/pastorais/{id}/` | Mesmo escopo do detalhe | Atualiza `{nome}` |
-| `DELETE /api/pastorais/{id}/` | Mesmo escopo do detalhe | HTTP 204; com membros, coordenadores ou vagas protegidos, 409 `pastoral_vinculada` |
+## Gestão simplificada de usuários em Membros
 
-Os IDs de pastoral são independentes dos IDs de Pessoa e Usuario.
+Contrato revisado em 06/11/2026, migration 0022. Códigos técnicos `coordenacoes.*` permanecem por compatibilidade, sem papéis fixos. A autorização exige `coordenacoes.gerenciar` (sem pastoral desde a migration 0023) ou `acessos.gerenciar`; a delegação usa a lista geral liberada pelo administrador. Na gestão simplificada, `GET /api/coordenacoes/` e a prévia só aceitam pessoas que já têm conta, pessoas sem vínculo de membro ou membros das pastorais em que o operador tem `membros.consultar` (fora disso, 404); conceder ou retirar acesso da própria conta retorna 403. A gestão completa de conta continua exigindo `acessos.gerenciar`.
+
+| Rota | Entrada e resposta |
+| --- | --- |
+| GET /api/coordenacoes/ | Retorna `pode_configurar`, `pastorais:[{id,nome}]` como catálogo de rótulos para a prévia (sem campo seletor), `configuracoes:[{pastoral_id:null,version,modelos:[{id,nome}]}]`, `pessoas:[{id,nome,pastoral_id,tem_conta,conta_ativa}]`, `nomeacoes:[{id,version,usuario_id,pessoa_id,membro_id,nome,pastoral_id,modelo_nome}]`. A configuração tem um único item geral. Pastoral de Pessoa identifica vínculo de Membro quando houver; nas novas concessões é null e nas legadas é preservada. Campos membros/membro_id são legados e não representam filtros. |
+| PUT /api/coordenacoes/configuracao/ | Apenas gestor completo/raiz. `{version,grupos:[id]}` confere versão da configuração geral. 200 com version e detail. Versão inicial 0, sem modelos liberados automaticamente. |
+| PUT /api/coordenacoes/configuracoes/{pastoral_id}/ | Rota antiga rejeitada com 400 e orientação para recarregar. Não altera nenhuma configuração. |
+| POST /api/coordenacoes/previa/ | Exatamente uma origem: `pessoa_id`, `pessoa:{nome_completo,data_nascimento,telefone?}` ou `membro_id` legado. Demais campos: `grupo_id,email?,nomeacao_id?`. E-mail exigido só para conta nova. `nomeacao_id` identifica a origem existente que será substituída e deve pertencer à Pessoa escolhida. Sem ID, usa/cria a origem geral da conta. Campo pastoral_id não é aceito (400: recarregar). Retorna `{previa,nome,modelo_nome,cria_conta,permissoes}` com cópia exata dos alcances do modelo. |
+| POST /api/coordenacoes/nomear/ | Mesma entrada e token `previa`. Revalida política/modelo/versões, cria Pessoa e conta se necessário e substitui somente a origem selecionada. 200 com detail. Nenhum dado parcial nem convite em caso de falha. |
+| POST /api/coordenacoes/{id}/retirar/ | `{version}`, confirma e remove só a origem identificada. Preserva conta e demais concessões. |
+
+401 para sessão inválida; 403 para falta de capacidade, modelo não autorizado ou conta protegida/desativada; 404 para Pessoa, política, modelo ou concessão indisponível; 400 para dados inválidos, origem ambígua, entrada antiga, modelo administrativo bloqueado ou prévia inválida/expirada; 409 para prévia/versão desatualizada. Modelos vazios são válidos e não concedem ações operacionais. Nome e nascimento são obrigatórios para nova Pessoa; data futura é inválida.
+
+Cópias existentes não herdam edições ou exclusão de modelos. A identidade autenticada retorna permissões efetivas; a gestão completa retorna permissões diretas e `coordenacoes` para distinguir origens. Migration 0022 preserva concessões e configurações antigas, mas a nova lista geral começa vazia para liberação explícita de alcances potencialmente mais amplos. Tokens da versão anterior não são reutilizados.
+
+POST /api/usuarios/ aceita grupo_id opcional na criação, exclusivo de permissoes. A API bloqueia o modelo, copia os acessos e registra ultimo_modelo_id/nome/data na mesma transação da Pessoa e conta. Modelo inexistente retorna 404; combinar modelo e permissões retorna 400. PATCH não aceita grupo_id: contas existentes usam a aplicação com prévia. Criação sem modelo continua compatível com consumidores anteriores.
+
+
+GET /api/usuarios/{id}/ e PATCH bem-sucedido acrescentam data_nascimento, telefone e pessoa_version para o formulário pessoal; a listagem permanece sem esses dados. PATCH aceita dados_pessoais:{nome_completo,data_nascimento,telefone?}, acompanhado de pessoa_version e version da conta. A edição não transfere pessoa_id. Versão pessoal desatualizada retorna 409; ausente retorna 400. Dados de Membro usam as validações existentes de telefone e responsável. Gravar exige acessos.gerenciar ou raiz; se a Pessoa for Membro, alterar dados_pessoais exige também membros.editar na pastoral dele (403 sem isso). A conta raiz permanece indisponível por ID. Trocar o e-mail avisa o endereço antigo e encerra as sessões da conta. Modelo é opcional no cadastro administrativo; sem grupo_id a conta nasce sem concessões.
+
+
+Revisão de 07/11/2026, autorizada pelo mantenedor: editar dados pessoais de um responsável legal pela conta exige `acessos.gerenciar` e `membros.editar` em todas as pastorais dos membros vinculados, inclusive se a Pessoa também for Membro (nesse caso, exige também edição na própria pastoral). Sem alcance completo, a API retorna 403 e não grava nenhuma parte da edição. Responsável sem membros vinculados segue a regra de Pessoa sem Membro. Trocar somente o e-mail da conta não altera dados pessoais do responsável.
+
+PATCH `/api/usuarios/{id}/`: e-mail já utilizado retorna HTTP 400 (`code=invalid`, `campos.email`), inclusive se a colisão ocorrer após a consulta preventiva. A edição inteira é revertida, incluindo dados pessoais e permissões; nenhum aviso de troca é enviado.
