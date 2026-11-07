@@ -1,0 +1,44 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+actor "Gestor de acessos\n(acessos.gerenciar)" as Gestor
+actor "Operador da gestão simplificada\n(coordenacoes.gerenciar)" as Operador
+actor "Operador do terminal" as Terminal
+rectangle "RF 2: Usuários e grupos — alvo aprovado, pendente" {
+ usecase "UC 2.1\nCriar e editar contas" as UC2_1
+ usecase "UC 2.2\nConfigurar permissões e alcances" as UC2_2
+ usecase "UC 2.3\nCriar e aplicar modelos" as UC2_3
+ usecase "UC 2.4\nDesativar, reativar e excluir contas" as UC2_4
+ usecase "UC 2.6\nGerenciar usuários em Membros" as UC2_6
+ usecase "UC 2.5\nCriar e manter raiz única" as UC2_5
+}
+Gestor --> UC2_1
+Gestor --> UC2_2
+Gestor --> UC2_3
+Gestor --> UC2_4
+Terminal --> UC2_5
+Gestor --> UC2_6 : configura modelos autorizados
+Operador --> UC2_6 : aplica qualquer modelo liberado
+note bottom of UC2_1
+ Dados pessoais: membros.editar na pastoral do Membro
+ e em todas as pastorais dos membros do responsável.
+ Falta de alcance: 403; colisão de e-mail: 400.
+ Gravação atômica, sem alterações parciais.
+end note
+note bottom of UC2_3
+ Prévia + confirmação; substitui permissões e alcances.
+ Sem herança. Edição do modelo não altera usuários.
+end note
+note bottom of UC2_5
+ Raiz tem todas as ações atuais e futuras.
+ Protegida em todos os caminhos web.
+end note
+note bottom of UC2_6
+  Pessoas com ou sem vínculo de Membro.
+  Lista geral de modelos; prévia e confirmação.
+  Cópia exata dos alcances, inclusive globais autorizadas.
+  Retirar preserva conta e demais acessos.
+end note
+@enduml

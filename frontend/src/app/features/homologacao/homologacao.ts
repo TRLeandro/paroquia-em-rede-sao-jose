@@ -1,4 +1,4 @@
-import { MvpDialogComponent } from '../../shared/components/mvp-dialog/mvp-dialog';
+import { DialogoComponent } from '../../shared/components/dialogo/dialogo';
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,7 +13,7 @@ type EstadoDecisao = 'idle' | 'recusando' | 'aprovado' | 'recusado';
 @Component({
   selector: 'app-homologacao',
   standalone: true,
-  imports: [CommonModule, MvpDialogComponent, RouterLink],
+  imports: [CommonModule, DialogoComponent, RouterLink],
   templateUrl: './homologacao.html',
   styleUrl: './homologacao.css',
 })
@@ -25,8 +25,8 @@ export class HomologacaoComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  readonly papelAtual = computed(() => this.auth.currentUser()?.perfis.join(', ') ?? '');
-  readonly isParoco = computed(() => hasRole(this.auth.currentUser(), MANAGER_ROLES));
+  readonly papelAtual = computed(() => 'Acesso por permissão');
+  readonly isParoco = computed(() => hasRole(this.auth.currentUser(), ['membros.homologar']));
   readonly filaPendentes = this.membroService.pendentes;
   readonly carregando = signal(false);
   readonly salvando = signal(false);

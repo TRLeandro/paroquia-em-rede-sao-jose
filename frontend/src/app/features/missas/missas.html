@@ -17,6 +17,7 @@
         [class.btn-secondary]="hasMasses() && !locked()"
         [disabled]="busy() || pastorals().length === 0"
         (click)="choice = true"
+        [hidden]="!(can('missas.cadastrar') || can('missas.gerar') || can('convocacoes.criar'))"
       >
         <span class="ic i-plus"></span>Nova missa
       </button>
@@ -28,8 +29,27 @@
           [disabled]="busy() || !hasMasses()"
           [title]="hasMasses() ? '' : 'Gere ou crie ao menos uma missa antes de homologar'"
           (click)="homologarAberto.set(true)"
+          [hidden]="!can('calendario.homologar')"
         >
           <span class="ic i-check"></span>Homologar calendário
+        </button>
+      }
+      @if (manager() && hasMasses()) {
+        <button
+          class="btn btn-danger-soft"
+          [disabled]="busy()"
+          (click)="
+            action(
+              'excluir-missas',
+              'Todas as missas de ' +
+                monthName +
+                ' serão removidas, junto com as escalas, as disponibilidades e as convocações de última hora. Essa ação não pode ser desfeita.',
+              { titulo: 'Excluir as missas do mês?', botao: 'Excluir missas', perigo: true }
+            )
+          "
+          [hidden]="!can('missas.excluir_mes')"
+        >
+          <span class="ic i-trash"></span>Excluir missas
         </button>
       }
     </div>
@@ -86,23 +106,78 @@
               } @else {
                 <div class="mcell-d num">{{ day }}</div>
               }
+              @if (celebracoes(day); as cs) {
+                @if (cs.length) {
+                  <div
+                    class="mlit"
+                    [title]="
+                      cs[0].nome + (cs.length > 1 ? ' (+' + (cs.length - 1) + ' opção)' : '')
+                    "
+                  >
+                    <span [class]="'lit-dot cor-' + cs[0].cor_liturgica.toLowerCase()"></span
+                    ><span class="mlit-t">{{ cs[0].nome }}</span>
+                    @if (cs.length > 1) {
+                      <span class="mlit-mais num">+{{ cs.length - 1 }}</span>
+                    }
+                  </div>
+                }
+              }
               @for (m of slots(day); track m.id) {
                 <button
                   type="button"
                   class="mslot"
                   [class]="'mslot cor-' + color(m)"
                   [class.solene]="m.tipo_missa === 'SOLENE'"
-                  [title]="m.nome"
+                  [class.uh]="m.ultima_hora"
+                  [title]="m.ultima_hora ? m.nome + ' (última hora)' : m.nome"
                   [attr.aria-label]="
                     time(m.data) + ' ' + vacancy(m) + ' · ' + m.nome + ' dia ' + day
                   "
                   (click)="$event.stopPropagation(); open(m)"
                 >
                   <span class="num">{{ time(m.data) }}</span
-                  ><span class="mslot-f num">{{ vacancy(m) }}</span>
+                  >&ngsp;<span class="mslot-f num">{{ vacancy(m) }}</span>
                 </button>
               }
             </div>
+          }
+        }
+      </div>
+      <div class="esc-agenda">
+        @for (day of diasAgenda(); track day) {
+          <div class="ag-day" [class.today]="isToday(day)">
+            <div class="ag-d">
+              <b class="num">{{ day < 10 ? '0' + day : day }}</b
+              ><span>{{ diaCurto(day) }}</span>
+            </div>
+            <div class="ag-slots">
+              @if (celebracoes(day)[0]; as c) {
+                <div class="ag-lit">
+                  <span [class]="'lit-dot cor-' + c.cor_liturgica.toLowerCase()"></span>{{ c.nome }}
+                </div>
+              }
+              @for (m of slots(day); track m.id) {
+                <button
+                  type="button"
+                  [class]="'ag-slot cor-' + color(m)"
+                  [class.solene]="m.tipo_missa === 'SOLENE'"
+                  [class.uh]="m.ultima_hora"
+                  [attr.aria-label]="
+                    time(m.data) + ' ' + m.nome + ' ' + vacancy(m) + ' vagas, dia ' + day
+                  "
+                  (click)="open(m)"
+                >
+                  <b class="num">{{ time(m.data) }}</b
+                  >&ngsp;<span class="ag-t">{{ m.nome }}</span
+                  >&ngsp;<span class="ag-f num">{{ vacancy(m) }}</span
+                  ><span class="ic sm i-chevron-right"></span>
+                </button>
+              }
+            </div>
+          </div>
+        } @empty {
+          @if (!busy()) {
+            <div class="list-empty">Nenhuma missa neste mês.</div>
           }
         }
       </div>
@@ -130,14 +205,24 @@
       </div>
       <div class="choose">
         @if (!locked()) {
-          <button type="button" class="choose-i" (click)="openEditor()">
+          <button
+            type="button"
+            class="choose-i"
+            (click)="openEditor()"
+            [hidden]="!can('missas.cadastrar')"
+          >
             <span class="choose-ic"><span class="ic lg i-plus"></span></span
             ><span
               ><b>Missa avulsa</b
               ><span>Uma celebração específica, como Finados ou uma solenidade.</span></span
             ><span class="ic i-chevron-right"></span>
           </button>
-          <button type="button" class="choose-i" (click)="openGeneration()">
+          <button
+            type="button"
+            class="choose-i"
+            (click)="openGeneration()"
+            [hidden]="!can('missas.gerar')"
+          >
             <span class="choose-ic"><span class="ic lg i-zap"></span></span
             ><span
               ><b>Gerar missas do mês</b
@@ -145,7 +230,12 @@
             ><span class="ic i-chevron-right"></span>
           </button>
         }
-        <button type="button" class="choose-i" (click)="choice = false; ultimaAberta.set(true)">
+        <button
+          type="button"
+          class="choose-i"
+          (click)="choice = false; ultimaAberta.set(true)"
+          [hidden]="!can('convocacoes.criar')"
+        >
           <span class="choose-ic"><span class="ic lg i-send"></span></span
           ><span
             ><b>Missa de última hora</b
@@ -165,10 +255,9 @@
         <div style="display: flex; gap: 2px">
           <button
             class="icon-btn dlg-info"
-            [class.on]="infoGrade()"
-            aria-label="Informações"
-            title="Informações"
-            (click)="infoGrade.set(!infoGrade())"
+            aria-label="Como funciona a geração do mês"
+            title="Como funciona"
+            (click)="infoGrade.set(true)"
           >
             <span class="ic lg i-info"></span>
           </button>
@@ -177,13 +266,6 @@
           </button>
         </div>
       </div>
-      @if (infoGrade()) {
-        <div class="dlg-note">
-          Confira os horários semanais e gere as missas recorrentes do mês. A geração cria só os
-          horários que ainda não têm missa; as existentes não mudam. Alterar um horário vale para as
-          próximas gerações.
-        </div>
-      }
       @if (error()) {
         <div class="note n-red" role="alert" style="margin: 4px 24px 8px">
           <span class="ic i-alert"></span>
@@ -200,7 +282,11 @@
           "
         >
           <div class="h3">Horários semanais</div>
-          <button class="btn btn-secondary btn-sm" (click)="editWeekly()">
+          <button
+            class="btn btn-secondary btn-sm"
+            (click)="editWeekly()"
+            [hidden]="!can('horarios.cadastrar')"
+          >
             <span class="ic sm i-plus"></span>Novo horário
           </button>
         </div>
@@ -241,6 +327,7 @@
                   title="Editar"
                   [attr.aria-label]="'Editar horário ' + h.nome"
                   (click)="editWeekly(h)"
+                  [hidden]="!can('horarios.editar')"
                 >
                   <span class="ic sm i-pencil"></span><span class="bt-l">Editar</span></button
                 ><button
@@ -248,6 +335,7 @@
                   title="Remover"
                   [attr.aria-label]="'Remover horário ' + h.nome"
                   (click)="removeWeekly(h)"
+                  [hidden]="!can('horarios.excluir')"
                 >
                   <span class="ic sm i-x"></span><span class="bt-l">Remover</span>
                 </button></span
@@ -326,7 +414,13 @@
           @if (weeklyEditor) {
             <div>
               <label class="label" for="cf-dia">Dia<span class="req">*</span></label>
-              <select id="cf-dia" class="input" name="weekday" [(ngModel)]="form.dia_semana">
+              <select
+                id="cf-dia"
+                class="input"
+                name="weekday"
+                [ngModel]="form.dia_semana"
+                (ngModelChange)="form.dia_semana = $event; alterarDataHora()"
+              >
                 @for (w of diasSemana; track w; let i = $index) {
                   <option [ngValue]="i">{{ w }}</option>
                 }
@@ -335,7 +429,13 @@
           } @else {
             <div>
               <label class="label" for="cf-dia">Dia<span class="req">*</span></label>
-              <select id="cf-dia" class="input num" name="day" [(ngModel)]="form.day">
+              <select
+                id="cf-dia"
+                class="input num"
+                name="day"
+                [ngModel]="form.day"
+                (ngModelChange)="form.day = $event; alterarDataHora()"
+              >
                 @for (d of days; track d) {
                   <option [ngValue]="d">{{ dayLabel(d) }}</option>
                 }
@@ -345,7 +445,13 @@
           <div>
             <label class="label">Horário<span class="req">*</span></label>
             <div class="hm">
-              <select class="input num" aria-label="Hora" name="hour" [(ngModel)]="form.hour">
+              <select
+                class="input num"
+                aria-label="Hora"
+                name="hour"
+                [ngModel]="form.hour"
+                (ngModelChange)="form.hour = $event; alterarDataHora()"
+              >
                 @for (h of hours; track h) {
                   <option>{{ h }}</option>
                 }
@@ -363,21 +469,64 @@
               </select>
             </div>
           </div>
+          @if (!weeklyEditor && celebracoesDoEditor().length) {
+            <div style="grid-column: 1 / -1">
+              <div class="label">Celebração do dia</div>
+              <div class="cel-opcoes" role="radiogroup" aria-label="Celebração do dia">
+                @for (c of celebracoesDoEditor(); track c.id) {
+                  <button
+                    type="button"
+                    class="cel-op"
+                    role="radio"
+                    [attr.aria-checked]="form.celebracao_id === c.id"
+                    [class.on]="form.celebracao_id === c.id"
+                    (click)="escolherCelebracao(c)"
+                  >
+                    <span [class]="'lit-dot cor-' + c.cor_liturgica.toLowerCase()"></span>
+                    <span class="cel-op-n">{{ c.nome }}</span>
+                    @if (nomeGrau(c.grau)) {
+                      <span class="cel-op-g">{{ nomeGrau(c.grau) }}</span>
+                    }
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="cel-op"
+                  role="radio"
+                  [attr.aria-checked]="form.celebracao_id === null"
+                  [class.on]="form.celebracao_id === null"
+                  (click)="personalizar(titulo)"
+                >
+                  <span class="ic sm i-pencil" aria-hidden="true"></span>
+                  <span class="cel-op-n">Personalizada</span>
+                  <span class="cel-op-g">Título e cor livres</span>
+                </button>
+              </div>
+            </div>
+          }
           <div style="grid-column: 1 / -1">
             <label class="label" for="cf-tit">Título litúrgico<span class="req">*</span></label>
             <input
+              #titulo
               id="cf-tit"
               class="input"
               name="name"
               [(ngModel)]="form.nome"
+              [readonly]="travadoPelaCelebracao()"
               required
-              maxlength="150"
+              [attr.maxlength]="weeklyEditor ? 150 : 200"
               placeholder="Ex.: Missa Dominical"
             />
           </div>
           <div>
             <label class="label" for="cf-cor">Cor litúrgica<span class="req">*</span></label>
-            <select id="cf-cor" class="input" name="color" [(ngModel)]="form.cor_liturgica">
+            <select
+              id="cf-cor"
+              class="input"
+              name="color"
+              [(ngModel)]="form.cor_liturgica"
+              [disabled]="travadoPelaCelebracao()"
+            >
               @for (c of colors; track c) {
                 <option [ngValue]="c">{{ c | titlecase }}</option>
               }
@@ -385,7 +534,13 @@
           </div>
           <div>
             <label class="label" for="cf-cat">Categoria<span class="req">*</span></label>
-            <select id="cf-cat" class="input" name="type" [(ngModel)]="form.categoria">
+            <select
+              id="cf-cat"
+              class="input"
+              name="type"
+              [ngModel]="form.categoria"
+              (ngModelChange)="alterarCategoria($event)"
+            >
               @for (category of categorias; track category) {
                 <option>{{ category }}</option>
               }
@@ -413,8 +568,15 @@
         </fieldset>
       </div>
       <div class="panel-ft" style="border-radius: 0">
-        @if (editingId && !weeklyEditor && !locked()) {
-          <button type="button" class="btn btn-danger-soft" (click)="removeMass()">Excluir</button>
+        @if (editingId && !weeklyEditor && manager()) {
+          <button
+            type="button"
+            class="btn btn-danger-soft"
+            (click)="removeMass()"
+            [hidden]="!can('missas.excluir')"
+          >
+            Excluir
+          </button>
         } @else {
           <span></span>
         }
@@ -456,10 +618,8 @@
         disponibilidade e as escalas e não pode mais ser alterado.
       </p>
       <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
-        <button class="btn btn-secondary" (click)="homologarAberto.set(false)">Não</button>
-        <button class="btn btn-primary" [disabled]="busy()" (click)="homologar()">
-          Sim, homologar
-        </button>
+        <button class="btn btn-secondary" (click)="homologarAberto.set(false)">Cancelar</button>
+        <button class="btn btn-primary" [disabled]="busy()" (click)="homologar()">Confirmar</button>
       </div>
     </div>
   </div>
@@ -475,8 +635,11 @@
       style="max-width: 440px"
       (click)="$event.stopPropagation()"
     >
-      <div style="padding: 22px 24px 6px">
-        <h2 class="h2" id="cc-t" style="font-size: 18px">Confirmar ação</h2>
+      <div class="cc-hd">
+        <h2 class="h2" id="cc-t" style="font-size: 18px">{{ c.titulo || 'Confirmar ação' }}</h2>
+        <button class="icon-btn" aria-label="Fechar" (click)="confirmation = null">
+          <span class="ic lg i-x"></span>
+        </button>
       </div>
       <p
         class="small"
@@ -491,13 +654,29 @@
         </div>
       }
       <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
-        <button class="btn btn-secondary" (click)="confirmation = null">Não</button>
-        <button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Sim</button>
+        <button class="btn btn-secondary" (click)="confirmation = null">
+          {{ c.perigo ? 'Cancelar' : 'Não' }}
+        </button>
+        <button
+          class="btn"
+          [class.btn-danger]="c.perigo"
+          [class.btn-primary]="!c.perigo"
+          [disabled]="busy()"
+          (click)="confirm()"
+        >
+          @if (c.perigo) {
+            <span class="ic i-trash"></span>
+          }
+          {{ c.botao || 'Sim' }}
+        </button>
       </div>
     </div>
   </div>
 }
 
-@if (ultimaAberta()) {
-  <app-ultima-hora (fechar)="fecharUltima($event)" />
+@if (ultimaAberta() || ultimaMissa()) {
+  <app-ultima-hora [missa]="ultimaMissa()" (fechar)="fecharUltima($event)" />
+}
+@if (infoGrade()) {
+  <app-info-dialogo chave="gerarMissas" (closed)="infoGrade.set(false)" />
 }

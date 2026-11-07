@@ -1,8 +1,12 @@
 # Levantamento de requisitos — Paróquia em Rede
 
+> **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
+
 **Instituição:** Santuário Nossa Senhora de Fátima
 **Documento:** consolidação das respostas ao roteiro de levantamento de requisitos.
 
+> **Registro histórico do levantamento.** Desde então o projeto mudou em alguns pontos, por decisão do mantenedor: existem **funções na escala** (cadastradas por pastoral), a hospedagem é **Azure + Cloudflare** (não Oracle), o calendário litúrgico é importado, e o mínimo de escalações por membro e as mensagens de boas-vindas e aniversário **não foram implementados**. O comportamento vigente está no código e em `docs/contracts/`.
+>
 > Este documento contém apenas o que foi informado nas respostas ao roteiro. Junto com o mapa de processos, é a fonte de verdade para a elaboração dos requisitos funcionais e não funcionais.
 
 ---

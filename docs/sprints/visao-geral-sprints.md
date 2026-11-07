@@ -1,12 +1,16 @@
 # Planejamento Geral de Sprints — Paróquia em Rede
 
-**Projeto:** Paróquia em Rede — Sistema de Gestão de Pastorais  
-**Instituição:** UNITINS — Universidade Estadual do Tocantins  
-**Fase:** Fase 3 — Desenvolvimento do Protótipo Funcional MVP (28/09/2026 a 25/10/2026)  
-**Metodologia:** Scrum Adaptado / Kanban com Sprints Semanais (Timeboxing de 1 semana)  
-**Equipe:** 5 Integrantes divididos em dois squads operacionais:  
-- 🛠️ **Equipe Backend:** Davi R. Suassuna ([@DaviRSuassuna](https://github.com/DaviRSuassuna)) e Rhuan Honorato ([@rhuan1234](https://github.com/rhuan1234))  
-- 🎨 **Equipe Frontend:** Leandro T. Rosendo ([@TRLeandro](https://github.com/TRLeandro)), José Guilherme S. Lira ([@oJoseguilherme](https://github.com/oJoseguilherme)) e Guilherme B. de S. Maia ([@Guilhermebarbosamaia](https://github.com/Guilhermebarbosamaia))  
+> **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
+
+> **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-DESENVOLVIMENTO.md` e `frontend/NOTAS-DESENVOLVIMENTO.md`.
+
+**Projeto:** Paróquia em Rede — Sistema de Gestão de Pastorais
+**Instituição:** UNITINS — Universidade Estadual do Tocantins
+**Fase:** Fase 3 — Desenvolvimento do Protótipo Funcional MVP (28/09/2026 a 25/10/2026)
+**Metodologia:** Scrum Adaptado / Kanban com Sprints Semanais (Timeboxing de 1 semana)
+**Equipe:** 5 Integrantes divididos em dois squads operacionais:
+- 🛠️ **Equipe Backend:** Davi R. Suassuna ([@DaviRSuassuna](https://github.com/DaviRSuassuna)) e Rhuan Honorato ([@rhuan1234](https://github.com/rhuan1234))
+- 🎨 **Equipe Frontend:** Leandro T. Rosendo ([@TRLeandro](https://github.com/TRLeandro)), José Guilherme S. Lira ([@oJoseguilherme](https://github.com/oJoseguilherme)) e Guilherme B. de S. Maia ([@Guilhermebarbosamaia](https://github.com/Guilhermebarbosamaia))
 **Organização:** Estrutura Monorepo (`/backend` e `/frontend`).
 
 ---

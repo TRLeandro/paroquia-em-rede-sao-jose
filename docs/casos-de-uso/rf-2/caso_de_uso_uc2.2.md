@@ -1,56 +1,29 @@
-# Casos de Uso Expandido
+# UC 2.2 — Configurar permissões e alcances
 
-### [UC2.2] - [Rebaixar Perfil]
+> Especificação aprovada em 05/11/2026; implementado nesta branch. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
 
-#### Informações Gerais
+## Atores e condições
 
-| Item | Detalhes |
-| :--- | :--- |
-| **Identificador** | UC2.2 |
-| **Nome** | Rebaixar Perfil |
-| **Ator Principal** | Pároco ou Administrador |
-| **Atores Secundários / Interessados** | Coordenador e Membro |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco ou Administrador.<br>2. O usuário a ser rebaixado deve estar cadastrado com perfil "Coordenador". |
-| **Pós-condições (Sucesso)** | 1. O perfil "Coordenador" e a pastoral são retirados do usuário. Se ele não tiver outro perfil, o login é apagado (membro não tem acesso ao sistema).<br>2. O usuário perde o acesso às funcionalidades administrativas de gestão da pastoral. |
+- Ator: conta raiz ou usuário com acessos.gerenciar; essa permissão não concede outras funcionalidades. Quem tem só acessos.consultar vê contas, grupos e permissões, sem gravar.
+- Pré-condições: conta comum existente ou formulário de modelo.
+- Sucesso: configuração efetiva atualizada; a interface reflete a perda de acesso sem depender de novo login.
 
----
+## Fluxo
 
-#### Fluxo Principal (Caminho Feliz)
+| Passo | Ação | Resposta |
+| --- | --- | --- |
+| 1 | Edita uma ação | Mostra Permitir/Negar exclusivos e alcance fixo ou seletor por pastoral |
+| 2 | Seleciona pastorais | Etiquetas com ×; Todas inclui futuras; seleção nominal não inclui |
+| 3 | Permite edição | Inclui e explica consultas dependentes no alcance necessário |
+| 4 | Usa Permitir tudo ou Negar tudo | Altera formulário sem gravar: Permitir tudo marca Todas nas ações por pastoral; Negar tudo preserva alcances |
+| 5 | Salva inclusive o próprio acesso | Valida configuração/versão; se perder a própria gestão, exige confirmação explícita |
 
-| Passo | Ação do Ator | Resposta do Sistema |
-| :---: | :--- | :--- |
-| **1** | O Pároco (ou o Administrador) localiza o Coordenador na tela de Perfis de acesso e clica em "Rebaixar a Membro". | O sistema exibe um modal de confirmação, solicitando o motivo do rebaixamento (opcional). |
-| **2** | O Pároco (ou o Administrador) confirma o rebaixamento. | O sistema valida a permissão e retira o perfil "Coordenador" e a pastoral no banco de dados. Se não restar nenhum perfil, apaga o login. |
-| **3** | — | O sistema revoga as permissões administrativas da pastoral. |
-| **4** | — | O sistema enfileira o disparo assíncrono de mensagem de notificação via WhatsApp ao usuário rebaixado. |
-| **5** | — | O sistema exibe mensagem de sucesso: *"Coordenador rebaixado a Membro com sucesso!"* e atualiza a listagem. |
+## Exceções e critérios de aceite
 
----
+- Sem concessão e novas permissões significam negar, exceto raiz.
+- Falta de pastoral obrigatória impede salvar.
+- Gerenciar usuários não concede as demais ações automaticamente.
+- Retirar de si a gestão é permitido; depois só outro gestor ou raiz restaura.
+- Cancelar confirmação não altera acesso. Dependências não podem produzir configuração contraditória.
 
-#### Fluxos Alternativos e Extensões
-
-| Identificador | Condição / Ponto de Extensão | Sequência de Ações |
-| :---: | :--- | :--- |
-| ***a** | **Cancelamento da Operação**<br>*(Pode ocorrer a qualquer momento)* | 1. O Pároco (ou o Administrador) clica em "Cancelar" no modal de confirmação.<br>2. O sistema fecha o modal sem alterar o perfil do usuário.<br>3. O caso de uso é encerrado. |
-
----
-
-#### Fluxos de Exceção
-
-| Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
-| :---: | :--- | :--- |
-| **2a** | **Coordenador possui responsabilidades pendentes na escala do mês corrente**<br>*(passo 2)* | 1. O sistema identifica que a pastoral ficará sem Coordenador ativo.<br>2. O sistema exibe alerta: *"Esta pastoral ficará sem Coordenador até que um novo seja promovido. Deseja continuar?"*<br>3. Se o Pároco (ou o Administrador) confirmar, o rebaixamento prossegue; caso contrário, a operação é cancelada. |
-| **2b** | **Falha de comunicação com o banco de dados**<br>*(passo 2)* | 1. O sistema registra o log de erro.<br>2. O sistema exibe: *"Erro interno ao rebaixar o Coordenador. Tente novamente mais tarde."*<br>3. O caso de uso termina em falha sem persistir dados. |
-
----
-
-#### Regras de Negócio e Requisitos Especiais
-
-| Código | Tipo | Descrição |
-| :---: | :---: | :--- |
-| **RN-17** | Regra de Negócio | Enquanto uma pastoral não possuir Coordenador ativo, o processo de geração da Escala Mensal para essa pastoral permanece suspenso até nova promoção (UC 2.1). |
-| **RNF-2.1** | Requisito Não Funcional | A notificação de rebaixamento deve ser enviada ao membro via integração assíncrona com o WhatsApp. |
-
----
-
-O rebaixamento de perfil não implica desativação da pessoa (UC 1.5): ela permanece ativa como membro, apenas perdendo o perfil de Coordenador e, se não tiver outro perfil, o acesso ao sistema.
+Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. Não afirmar execução integral enquanto a implementação não existir.

@@ -13,14 +13,12 @@ from django.utils import timezone
 from .interfaces import carregar
 
 # ------------------------------------------------------------------ valores das issues
-ADMIN, PADRE, COORDENADOR = "ADMINISTRADOR", "PAROCO", "COORDENADOR"   # S1-BE-02 (enum Perfil do diagrama)
+ADMIN, PADRE, COORDENADOR = "ADMINISTRADOR", "PAROCO", "COORDENADOR"  # S1-BE-02 (enum Perfil do diagrama)
 PENDENTE, APROVADO, RECUSADO = "PENDENTE", "APROVADO", "RECUSADO"  # enum StatusAprovacao do diagrama
-CAL_RASCUNHO, CAL_PENDENTE, CAL_PUBLICADO, CAL_CANCELADO = (               # S2-BE-01
-    "EM_ELABORACAO", "AGUARDANDO_PAROCO", "HOMOLOGADO", "CANCELADO")
-ESC_RASCUNHO, ESC_PENDENTE, ESC_PUBLICADA, ESC_CANCELADA = (               # S3-BE-03
-    "EM_MONTAGEM", "AGUARDANDO_PAROCO", "PUBLICADA", "CANCELADA")
-AUTOMATICA, MANUAL, FORCADO = "AUTOMATICA", "MANUAL", "FORCADO"           # S3-BE-02
-MAGIC_LINK = "MAGIC_LINK"                                                   # S3-BE-01
+CAL_RASCUNHO, CAL_PUBLICADO = "EM_ELABORACAO", "HOMOLOGADO"  # S2-BE-01
+ESC_RASCUNHO, ESC_PENDENTE, ESC_PUBLICADA = "EM_MONTAGEM", "AGUARDANDO_APROVACAO", "PUBLICADA"  # S3-BE-03
+AUTOMATICA, MANUAL, FORCADO = "AUTOMATICA", "MANUAL", "FORCADO"  # S3-BE-02
+MAGIC_LINK = "MAGIC_LINK"  # S3-BE-01
 
 SENHA = "Senha-Forte-2026"
 
@@ -46,32 +44,86 @@ def pessoa(nome="Pessoa Teste", nascimento=date(1980, 1, 1), telefone="+55639999
 
 def usuario(email, perfil, pastoral=None, nome=None):
     """Pessoa + Usuario (login). ``perfil`` pode ser um perfil ou uma lista de perfis."""
+    from administrativo.catalogo_acessos import CATALOGO
+    from administrativo.models import Permissao, PermissaoUsuario
+
     perfis = list(perfil) if isinstance(perfil, (list, tuple)) else [perfil]
-    return M("Usuario").objects.create_user(
-        email=email, pessoa=pessoa(nome or email.split("@")[0].title()), perfis=perfis,
-        password=SENHA, pastoral=pastoral,
-    )
+    conta = M("Usuario").objects.create_user(email=email, pessoa=pessoa(nome or email.split("@")[0].title()), password=SENHA)
+    for codigo, info in CATALOGO.items():
+        if COORDENADOR in perfis and PADRE not in perfis and ADMIN not in perfis:
+            permitidas = {
+                "membros.consultar",
+                "membros.cadastrar",
+                "membros.editar",
+                "membros.enviar_aviso",
+                "lgpd.reenviar",
+                "pastorais.consultar",
+                "funcoes.consultar",
+                "painel.consultar",
+                "calendario.consultar",
+                "disponibilidades.consultar",
+                "escalas.consultar",
+                "escalas.gerar_previa",
+                "escalas.aplicar_algoritmo",
+                "escalas.adicionar",
+                "escalas.remover",
+                "escalas.definir_funcao",
+                "escalas.exportar_pdf",
+                "escalas.enviar_aprovacao",
+            }
+            if codigo not in permitidas:
+                continue
+        elif PADRE in perfis and ADMIN not in perfis:
+            if codigo in {
+                "liturgia.importar",
+                "liturgia.consultar_anos",
+                "lgpd.revogar",
+                "whatsapp.reconectar",
+                "funcoes.cadastrar",
+                "funcoes.editar",
+                "funcoes.excluir",
+                "pastorais.cadastrar",
+                "pastorais.editar",
+                "pastorais.excluir",
+            } or codigo.startswith("mensagens."):
+                continue
+        permissao, _ = Permissao.objects.get_or_create(codigo=codigo, defaults=info)
+        restrito = COORDENADOR in perfis and PADRE not in perfis and ADMIN not in perfis and info["alcance"] == "POR_PASTORAL"
+        grant = PermissaoUsuario.objects.create(
+            usuario=conta, permissao=permissao, permitido=True, todas_pastorais=info["alcance"] == "POR_PASTORAL" and not restrito
+        )
+        if restrito and pastoral:
+            grant.pastorais.add(pastoral)
+    return conta
 
 
 def responsavel(nome="Ana Souza", telefone="+5563999990002", nascimento=date(1985, 1, 1)):
     return M("Responsavel").objects.create(
-        nome_completo=nome, telefone=telefone, data_nascimento=nascimento, data_consentimento_lgpd=timezone.now(),
+        nome_completo=nome,
+        telefone=telefone,
+        data_nascimento=nascimento,
+        data_consentimento_lgpd=timezone.now(),
     )
 
 
-def membro(nome, pastoral, status=APROVADO, ativo=True, telefone="+5563999990001", nascimento=date(2000, 1, 1),
-           resp=None, **extra):
+def membro(nome, pastoral, status=APROVADO, ativo=True, telefone="+5563999990001", nascimento=date(2000, 1, 1), resp=None, **extra):
     return M("Membro").objects.create(
-        nome_completo=nome, data_nascimento=nascimento, telefone=telefone, pastoral=pastoral,
-        status_aprovacao=status, ativo=ativo, data_consentimento_lgpd=timezone.now(), responsavel=resp, **extra,
+        nome_completo=nome,
+        data_nascimento=nascimento,
+        telefone=telefone,
+        pastoral=pastoral,
+        status_aprovacao=status,
+        ativo=ativo,
+        data_consentimento_lgpd=timezone.now(),
+        responsavel=resp,
+        **extra,
     )
 
 
 def menor(nome, pastoral, status=APROVADO, ativo=True, telefone="+5563999990011", resp=None):
     hoje = date.today()
     nasc = date(hoje.year - 12, 1, 1)
-    return membro(nome, pastoral, status=status, ativo=ativo, telefone=telefone, nascimento=nasc,
-                  resp=resp or responsavel())
+    return membro(nome, pastoral, status=status, ativo=ativo, telefone=telefone, nascimento=nasc, resp=resp or responsavel())
 
 
 # ------------------------------------------------------------------ calendário e missas
@@ -81,8 +133,8 @@ def calendario(ano=2026, mes=11, status=CAL_RASCUNHO, descricao=""):
 
 def config_grade(dia_semana, horario, titulo="Missa", vagas_coroinhas=4, vagas_acolitos=2, is_solene=False):
     from administrativo.models import HorarioSemanal, VagasPastoral
-    regra = HorarioSemanal.objects.create(dia_semana=dia_semana, hora=horario, nome=titulo,
-                                         tipo_missa="SOLENE" if is_solene else "COMUM")
+
+    regra = HorarioSemanal.objects.create(dia_semana=dia_semana, hora=horario, nome=titulo, tipo_missa="SOLENE" if is_solene else "COMUM")
     for nome, vagas in (("Coroinhas", vagas_coroinhas), ("Acólitos", vagas_acolitos)):
         pastoral_, _ = M("Pastoral").objects.get_or_create(nome=nome)
         VagasPastoral.objects.create(horario=regra, pastoral=pastoral_, vagas=vagas)
@@ -91,8 +143,8 @@ def config_grade(dia_semana, horario, titulo="Missa", vagas_coroinhas=4, vagas_a
 
 def missa(cal, data_hora, titulo="Missa", vagas_coroinhas=2, vagas_acolitos=2, esporadica=False, is_solene=False):
     from administrativo.models import VagasPastoral
-    obj = M("Missa").objects.create(escala_mes=cal, data=data_hora, nome=titulo,
-                                    tipo_missa="SOLENE" if is_solene else "COMUM")
+
+    obj = M("Missa").objects.create(escala_mes=cal, data=data_hora, nome=titulo, tipo_missa="SOLENE" if is_solene else "COMUM")
     for nome, vagas in (("Coroinhas", vagas_coroinhas), ("Acólitos", vagas_acolitos)):
         pastoral_, _ = M("Pastoral").objects.get_or_create(nome=nome)
         VagasPastoral.objects.create(missa=obj, pastoral=pastoral_, vagas=vagas)
@@ -107,7 +159,9 @@ def escala(cal, pastoral=None, status=ESC_RASCUNHO):
 
 def disponibilidade(membro_, missa_, data_resposta=None):
     return M("Disponibilidade").objects.create(
-        membro=membro_, missa=missa_, data_resposta=data_resposta or timezone.now(),
+        membro=membro_,
+        missa=missa_,
+        data_resposta=data_resposta or timezone.now(),
     )
 
 

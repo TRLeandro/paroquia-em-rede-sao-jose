@@ -1,0 +1,22 @@
+@startuml
+title Modelo-alvo aprovado — implementação pendente
+left to right direction
+actor "Usuário autorizado\n(raiz: todas as ações)" as Autorizado
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+actor "Sistema" as Sistema
+rectangle "RF 9: Configurações do Sistema" {
+  usecase "UC 9.1\nGerenciar Funções nas Missas" as UC9_1
+  usecase "UC 9.2\nEditar Mensagens do WhatsApp" as UC9_2
+  usecase "UC 9.3\nImportar o Calendário Litúrgico" as UC9_3
+  usecase "UC 9.4\nAcompanhar e Reconectar o WhatsApp" as UC9_4
+}
+Autorizado --> UC9_1 : funcoes.consultar / funcoes.cadastrar / funcoes.editar / funcoes.excluir
+Autorizado --> UC9_2 : mensagens.consultar / mensagens.editar / mensagens.restaurar
+Autorizado --> UC9_3 : liturgia.importar / liturgia.consultar_anos / liturgia.consultar
+Autorizado --> UC9_4 : whatsapp.consultar / whatsapp.reconectar
+Sistema --> UC9_4
+note "Cada ação exige sua permissão e alcance do catálogo.\nLinks públicos mantêm finalidade própria e não dão sessão administrativa." as Regras
+@enduml

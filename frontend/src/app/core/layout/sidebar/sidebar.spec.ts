@@ -15,7 +15,7 @@ describe('Sidebar MVP', () => {
     expect(el.textContent).not.toContain('Relatórios');
     (el.querySelector('[aria-label^="Menu do usuário:"]') as HTMLButtonElement).click();
     f.detectChanges();
-    expect(el.textContent).toContain('Trocar perfil');
+    expect(el.textContent).not.toContain('Trocar perfil');
     expect(el.textContent).toContain('Sair');
   });
 });

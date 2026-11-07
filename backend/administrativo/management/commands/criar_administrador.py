@@ -1,13 +1,4 @@
-"""Cria um Administrador ou um Pároco (Pessoa + Usuario com o perfil escolhido).
-
-Substitui o createsuperuser, que não sabe criar a Pessoa ligada ao Usuario.
-Pároco e Administrador só são criados por aqui (ou pelo Django Admin); o
-Coordenador entra pela tela Perfis de acesso (Promover).
-
-Uso:
-  python manage.py criar_administrador                    # Administrador
-  python manage.py criar_administrador --perfil PAROCO    # Pároco
-"""
+"""Cria ou recupera a raiz única; nenhuma conta comum é criada por perfil."""
 
 from datetime import datetime
 from getpass import getpass
@@ -15,23 +6,32 @@ from getpass import getpass
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from administrativo.models import Perfil, Pessoa, Usuario
+from administrativo.models import Pessoa, Usuario
 from administrativo.serializers import validar_senha
 
 
 class Command(BaseCommand):
-    help = "Cria uma Pessoa e o seu Usuario com perfil ADMINISTRADOR (padrão) ou PAROCO."
+    help = "Cria a raiz única, ou recupera sua senha exclusivamente pelo terminal."
 
     def add_arguments(self, parser):
-        parser.add_argument(
-            "--perfil",
-            choices=[Perfil.ADMINISTRADOR, Perfil.PAROCO],
-            default=Perfil.ADMINISTRADOR,
-            help="Perfil da nova conta: ADMINISTRADOR (acesso ao Django Admin) ou PAROCO.",
-        )
+        parser.add_argument("--redefinir", action="store_true", help="Redefine a senha da raiz existente pelo terminal.")
 
     def handle(self, *args, **options):
-        perfil = options["perfil"]
+        raiz = Usuario.objects.filter(is_superuser=True).first()
+        if options["redefinir"]:
+            if raiz is None:
+                raise CommandError("Não existe raiz para recuperar.")
+            senha = getpass("Nova senha: ")
+            if senha != getpass("Nova senha (de novo): "):
+                raise CommandError("As senhas não conferem.")
+            validar_senha(senha, raiz)
+            raiz.set_password(senha)
+            raiz.conta_ativa = True
+            raiz.save()
+            self.stdout.write(self.style.SUCCESS("Raiz recuperada pelo terminal."))
+            return
+        if raiz:
+            raise CommandError("Já existe uma raiz. Use --redefinir para recuperar a senha pelo terminal.")
         nome = input("Nome completo: ").strip()
         nascimento = self._data(input("Data de nascimento (DD/MM/AAAA): ").strip())
         telefone = input("Telefone (opcional): ").strip()
@@ -47,18 +47,13 @@ class Command(BaseCommand):
 
         with transaction.atomic():
             pessoa = Pessoa.objects.create(nome_completo=nome, data_nascimento=nascimento, telefone=telefone)
-            usuario = Usuario(email=email, pessoa=pessoa, perfis=[perfil])
+            usuario = Usuario(email=email, pessoa=pessoa)
             try:
                 validar_senha(senha, usuario)
             except Exception as exc:
                 raise CommandError(f"Senha recusada: {getattr(exc, 'detail', exc)}") from None
-            if perfil == Perfil.ADMINISTRADOR:
-                Usuario.objects.create_superuser(email, pessoa, senha)
-            else:
-                # Pároco usa o sistema, mas não entra no Django Admin.
-                Usuario.objects.create_user(email, pessoa, [Perfil.PAROCO], senha)
-        nome_perfil = "Administrador" if perfil == Perfil.ADMINISTRADOR else "Pároco"
-        self.stdout.write(self.style.SUCCESS(f"{nome_perfil} {email} criado."))
+            Usuario.objects.create_superuser(email, pessoa, senha)
+        self.stdout.write(self.style.SUCCESS("Conta raiz criada. Configure usuários e modelos pela aplicação."))
 
     @staticmethod
     def _data(texto):

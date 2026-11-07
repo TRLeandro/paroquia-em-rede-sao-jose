@@ -10,11 +10,13 @@ import {
   MfaChallenge,
   PasswordDefinition,
   RefreshResponse,
+  ReenvioCodigo,
 } from './auth.models';
 export const BYPASS_AUTH = new HttpContextToken<boolean>(() => false);
 export interface AuthApi {
   login(credentials: Credentials): Observable<AuthResponse | MfaChallenge>;
-  loginCodigo(desafio: string, codigo: string): Observable<AuthResponse>;
+  loginCodigo(desafio: string, codigo: string, lembrar: boolean): Observable<AuthResponse>;
+  reenviarCodigo(desafio: string): Observable<ReenvioCodigo>;
   refresh(refresh: string): Observable<RefreshResponse>;
   logout(refresh: string): Observable<unknown>;
   me(access: string): Observable<AuthUser>;
@@ -41,10 +43,17 @@ export class HttpAuthApi implements AuthApi {
       this.options(),
     );
   }
-  loginCodigo(desafio: string, codigo: string) {
+  loginCodigo(desafio: string, codigo: string, lembrar: boolean) {
     return this.http.post<AuthResponse>(
       `${this.base}/auth/login/codigo/`,
-      { desafio, codigo },
+      { desafio, codigo, lembrar },
+      this.options(),
+    );
+  }
+  reenviarCodigo(desafio: string) {
+    return this.http.post<ReenvioCodigo>(
+      `${this.base}/auth/login/codigo/reenviar/`,
+      { desafio },
       this.options(),
     );
   }

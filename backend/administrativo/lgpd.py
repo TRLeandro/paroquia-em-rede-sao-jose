@@ -4,20 +4,25 @@ Membro (ou o responsável, se menor) aceita pelo link enviado no WhatsApp.
 Pároco e Coordenador aceitam no primeiro acesso. O Administrador é isento.
 Sem aceite, o membro não entra em coleta, escala nem convocação.
 """
+
 from django.conf import settings
-from django.db import transaction
+from django.core.cache import caches
+from django.db import DatabaseError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.cache import patch_cache_control
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import Membro, Perfil, Pessoa, StatusAprovacao
-from .permissions import IsAdmin, IsAdminOrCoordenadorOfPastoral, IsPadreOrAdmin
+from .models import Membro, Pessoa, StatusAprovacao
+from .permissions import PermissaoDaAcao
 from .services.anonimizacao import anonimizar
 from .services.magic_link import TokenInvalido, ler_token
 from .utils import calcular_idade
@@ -26,7 +31,7 @@ TERMO_URL = "/termos/termo-lgpd-v2.pdf"
 
 
 def precisa_aceitar(usuario):
-    return Perfil.ADMINISTRADOR not in usuario.perfis and usuario.pessoa.data_consentimento_lgpd is None
+    return not usuario.raiz and usuario.pessoa.data_consentimento_lgpd is None
 
 
 def registrar_aceite(pessoa):
@@ -39,6 +44,7 @@ def agendar_link(membro):
     """Envia o link de aceite após o commit, se o membro estiver apto a recebê-lo."""
     if membro.ativo and membro.status_aprovacao == StatusAprovacao.APROVADO and not membro.data_consentimento_lgpd:
         from . import tasks
+
         transaction.on_commit(lambda: tasks.enviar_link_lgpd.delay(membro.pk))
 
 
@@ -62,8 +68,11 @@ class LgpdPublicaView(APIView):
     def membro(self, token):
         try:
             dados = ler_token(token, "lgpd")
-            membro = Membro.objects.select_related("responsavel").filter(
-                pk=dados["membro"], ativo=True, status_aprovacao=StatusAprovacao.APROVADO).first()
+            membro = (
+                Membro.objects.select_related("responsavel")
+                .filter(pk=dados["membro"], ativo=True, status_aprovacao=StatusAprovacao.APROVADO)
+                .first()
+            )
         except (TokenInvalido, KeyError, TypeError, ValueError):
             membro = None
         if not membro:
@@ -72,19 +81,21 @@ class LgpdPublicaView(APIView):
 
     def resposta(self, m):
         menor = calcular_idade(m.data_nascimento) < 18
-        return Response({
-            "membro_nome": m.nome_completo,
-            "menor": menor,
-            "responsavel_nome": m.responsavel.nome_completo if menor and m.responsavel else None,
-            "aceito_em": m.data_consentimento_lgpd,
-            "termo_url": TERMO_URL,
-        })
+        return Response(
+            {
+                "membro_nome": m.nome_completo,
+                "menor": menor,
+                "responsavel_nome": m.responsavel.nome_completo if menor and m.responsavel else None,
+                "aceito_em": m.data_consentimento_lgpd,
+                "termo_url": TERMO_URL,
+            }
+        )
 
     @extend_schema(responses={200: inline_serializer("LgpdPublico", {"membro_nome": serializers.CharField()})})
     def get(self, request, token):
         return self.resposta(self.membro(token))
 
-    @extend_schema(request=AceiteSerializer)
+    @extend_schema(request=AceiteSerializer, responses={200: OpenApiTypes.OBJECT})
     @transaction.atomic
     def post(self, request, token):
         m = self.membro(token)
@@ -101,8 +112,10 @@ class AceiteUsuarioView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=AceiteSerializer)
+    @extend_schema(request=AceiteSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
+        if request.user.raiz:
+            raise ValidationError("A raiz é isenta; sua Pessoa é mantida pelo terminal.")
         AceiteSerializer(data=request.data).is_valid(raise_exception=True)
         pessoa = request.user.pessoa
         if not pessoa.data_consentimento_lgpd:
@@ -113,7 +126,7 @@ class AceiteUsuarioView(APIView):
 class ReenviarLinkLgpdView(APIView):
     """POST /api/membros/<pk>/reenviar-lgpd/: reenvia o link de aceite pelo WhatsApp."""
 
-    permission_classes = [IsAdminOrCoordenadorOfPastoral]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, pk):
@@ -134,11 +147,14 @@ def link_publico(token):
 class ReativarMembroView(APIView):
     """PATCH /api/membros/<pk>/reativar/: desfaz a desativação ou cancela o desligamento agendado."""
 
-    permission_classes = [IsPadreOrAdmin]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
+    @transaction.atomic
     def patch(self, request, pk):
-        membro = get_object_or_404(Membro, pk=pk)
+        # Trava a linha: a rotina de anonimização espera esta reativação terminar e confere de novo.
+        membro = get_object_or_404(Membro.objects.select_for_update(), pk=pk)
+        self.check_object_permissions(request, membro)
         if membro.anonimizado:
             raise ValidationError({"detail": "Os dados deste membro já foram anonimizados; não é possível reativar."})
         if membro.ativo:
@@ -155,11 +171,12 @@ class RevogarConsentimentoView(APIView):
     Só o Administrador, a pedido do titular pela secretaria. Anonimiza na hora.
     """
 
-    permission_classes = [IsAdmin]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, pk):
         membro = get_object_or_404(Membro, pk=pk)
+        self.check_object_permissions(request, membro)
         if membro.anonimizado:
             raise ValidationError({"detail": "Este membro já foi anonimizado."})
         confirmacao = str((request.data or {}).get("confirmacao", "")).strip().casefold()
@@ -169,15 +186,41 @@ class RevogarConsentimentoView(APIView):
         return Response({"id": membro.pk, "ativo": False, "anonimizado": True, "nome": membro.nome_completo})
 
 
+class HealthThrottle(ScopedRateThrottle):
+    # Independente do Redis: a rota precisa responder mesmo se o cache cair.
+    cache = caches["health"]
+
+    def get_cache_key(self, request, view):
+        if request.META.get("REMOTE_ADDR") in ("127.0.0.1", "::1"):
+            return None
+        return super().get_cache_key(request, view)
+
+
 class HealthView(APIView):
-    """GET /api/health/: usado pelo Docker e pelo Caddy para saber se a API está de pé."""
+    """Saúde API/PostgreSQL; acesso externo protegido pelo Caddy, interno pelo Docker."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    renderer_classes = [JSONRenderer]
+    http_method_names = ["get", "head"]
+    throttle_classes = [HealthThrottle]
+    throttle_scope = "health"
 
-    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        patch_cache_control(response, no_store=True, private=True)
+        return response
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT, 503: OpenApiTypes.OBJECT})
     def get(self, request):
         from django.db import connection
-        with connection.cursor() as c:
-            c.execute("SELECT 1")
+
+        try:
+            with transaction.atomic(), connection.cursor() as c:
+                c.execute("SET LOCAL statement_timeout = '2s'")
+                c.execute("SELECT 1")
+        except DatabaseError:
+            return Response(
+                {"detail": "Serviço temporariamente indisponível.", "code": "servico_indisponivel"}, status=503,
+            )
         return Response({"status": "ok"})

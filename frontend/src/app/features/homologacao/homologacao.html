@@ -5,11 +5,10 @@
       <div class="empty-state-icon">
         <span class="icon lg i-lock"></span>
       </div>
-      <h1 class="empty-state-title">Só Pároco e Administrador homologam cadastros</h1>
+      <h1 class="empty-state-title">É necessário acesso para homologar cadastros</h1>
       <p class="empty-state-desc">
         Com o perfil <b>{{ papelAtual() }}</b> você pode cadastrar e enviar voluntários para
-        análise, mas a aprovação formal e inclusão definitiva nas escalas é exclusiva do Pároco e do
-        Administrador.
+        análise, mas a aprovação exige a permissão de homologar na pastoral do cadastro.
       </p>
     </div>
   } @else {
@@ -225,20 +224,20 @@
 </div>
 
 @if (confirmarAprovacaoAberto()) {
-  <app-mvp-dialog title="Aprovar cadastro" (closed)="confirmarAprovacaoAberto.set(false)"
+  <app-dialogo title="Aprovar cadastro" (closed)="confirmarAprovacaoAberto.set(false)"
     ><p>Aprovar o cadastro de {{ membroAtual()?.nome }}?</p>
     <div class="action-row mt-3">
       <button class="btn btn-secondary" (click)="confirmarAprovacaoAberto.set(false)">Não</button
       ><button class="btn btn-primary" (click)="confirmarAprovacao()">Sim</button>
-    </div></app-mvp-dialog
+    </div></app-dialogo
   >
 }
 @if (estadoDecisao() === 'recusando') {
-  <app-mvp-dialog title="Recusar cadastro" (closed)="cancelarRecusa()"
+  <app-dialogo title="Recusar cadastro" (closed)="cancelarRecusa()"
     ><p>Recusar o cadastro de {{ membroAtual()?.nome }}?</p>
     <div class="action-row mt-3">
       <button class="btn btn-secondary" (click)="cancelarRecusa()">Não</button
       ><button class="btn btn-danger" (click)="confirmarRecusa()">Sim</button>
-    </div></app-mvp-dialog
+    </div></app-dialogo
   >
 }

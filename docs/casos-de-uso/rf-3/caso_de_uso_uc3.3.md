@@ -1,17 +1,20 @@
 # Casos de Uso Expandido
 
-### [UC3.3] - [Visualizar Calendário de Celebrações]
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
+
+### [UC3.3] - [Visualizar o Calendário do Mês]
 
 #### Informações Gerais
 
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC3.3 |
-| **Nome** | Visualizar Calendário de Celebrações |
-| **Ator Principal** | Pároco, Coordenador e Admin |
-| **Atores Secundários / Interessados** | Membro e Responsável |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema. |
-| **Pós-condições (Sucesso)** | 1. O sistema apresenta a listagem de celebrações do mês, com dados completos para Pároco, Coordenador e Admin.<br>2. Membros e Responsáveis visualizam apenas as celebrações vinculadas à pastoral do respectivo membro. |
+| **Autorização-alvo** | calendario.consultar; dependências e alcance conforme catálogo |
+| **Nome** | Visualizar o Calendário do Mês |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
+| **Atores Secundários / Interessados** | Nenhum |
+| **Pré-condições** | 1. O ator está autenticado. |
+| **Pós-condições (Sucesso)** | 1. O ator vê a grade do mês com as missas e as celebrações litúrgicas de cada dia. |
 
 ---
 
@@ -19,8 +22,8 @@
 
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
-| **1** | O Ator acessa o menu "Calendário de Celebrações". | O sistema exibe a listagem de celebrações do mês, organizada por data, com tipo, horário, pastoral e status de vagas (preenchidas/pendentes). |
-| **2** | — | O sistema aplica o filtro de visibilidade conforme o perfil do Ator (visão completa para Pároco/Coordenador/Admin; visão restrita à pastoral vinculada para Membro/Responsável). |
+| **1** | Abre Missas. | Mostra a grade do mês com o status do calendário, as missas (horário, vagas e cor) e a celebração padrão de cada dia, com "+N" quando há opções. |
+| **2** | Navega entre os meses. | Carrega o mês escolhido. |
 
 ---
 
@@ -28,27 +31,23 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **1a** | **Filtragem por Mês, Pastoral ou Tipo de Celebração** | 1. O Ator seleciona filtros de mês, pastoral ou tipo de celebração.<br>2. O sistema atualiza a listagem com os registros correspondentes. |
-| **1b** | **Extensão: Editar Calendário de Celebrações (UC 3.2)** | 1. O Ator (Pároco ou Coordenador) clica em "Editar" na celebração desejada.<br>2. O sistema executa o caso de uso estendido UC 3.2. |
-| **1c** | **Extensão: Excluir Calendário de Celebrações (UC 3.4)** | 1. O Pároco clica em "Excluir" na celebração desejada.<br>2. O sistema executa o caso de uso estendido UC 3.4. |
+| **1a** | **Celular** | Mostra a lista de dias com missa, com a celebração acima das missas. |
 
 ---
 
 #### Fluxos de Exceção
 
-| Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
-| :---: | :--- | :--- |
-| **1d** | **Falha no carregamento dos dados**<br>*(passo 1)* | 1. O sistema detecta indisponibilidade no banco de dados.<br>2. O sistema exibe: *"Não foi possível carregar o calendário de celebrações. Tente novamente mais tarde."*<br>3. O caso de uso é encerrado em falha. |
+_Nenhum._
 
 ---
 
 #### Regras de Negócio e Requisitos Especiais
 
 | Código | Tipo | Descrição |
-| :---: | :---: | :--- |
-| **RN-22** | Regra de Negócio | Membros e Responsáveis visualizam apenas as celebrações vinculadas à pastoral à qual o membro pertence. |
-| **RNF-3.2** | Requisito Não Funcional | A interface do calendário deve ser ergonômica e responsiva, com indicação clara de vagas preenchidas e pendentes por celebração. |
+| :---: | :--- | :--- |
+| **RN-53** | Regra de Negócio | Missas mostram sempre todas as pastorais (sem filtro de pastoral). |
+| **RN-54** | Regra de Negócio | A cor de fundo de cada horário é a cor litúrgica da missa; solenidade tem filete dourado. |
 
 ---
 
-O calendário funciona como painel central de referência para Pároco, Coordenadores e membros, sendo o ponto de partida para as extensões de edição e exclusão de celebrações.
+Acesso a Missas exige sua consulta global; a consulta de escala é separada e respeita alcance por pastoral.

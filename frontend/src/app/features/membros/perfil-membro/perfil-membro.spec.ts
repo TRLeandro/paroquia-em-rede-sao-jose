@@ -1,3 +1,6 @@
+import { usuarioTeste } from '../../../../testing/auth-stub';
+import { CALENDARIO_API } from '../../../core/services/calendario-api';
+import { of } from 'rxjs';
 import { ViewportScroller } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -17,6 +20,7 @@ describe('Perfil dedicado do membro', () => {
       providers: [
         provideRouter([]),
         ...providersMembros(auth),
+        { provide: CALENDARIO_API, useValue: { funcoesMembro: () => of([]) } },
         { provide: ViewportScroller, useValue: { scrollToPosition: vi.fn() } },
         { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],
@@ -51,7 +55,7 @@ describe('Perfil dedicado do membro', () => {
     expect(c.perfil()?.id).toBe(2);
   });
   it('não revela outro membro ao Coordenador quando a API recusa o acesso', () => {
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
+    auth.currentUser.set(usuarioTeste('COORDENADOR'));
     params.next(convertToParamMap({ id: '5' }));
     const f = criar();
     expect(f.componentInstance.perfil()).toBeNull();

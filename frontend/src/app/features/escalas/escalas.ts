@@ -1,15 +1,17 @@
+import { InfoDialogoComponent } from '../../shared/components/info-dialogo/info-dialogo';
 import { Component, computed, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MonthlyPage } from '../mvp/monthly-page';
-import { MvpDialogComponent } from '../../shared/components/mvp-dialog/mvp-dialog';
-import { MissaEscala, StatusEscala } from '../../core/models/mvp.model';
+import { MonthlyPage } from '../calendario/monthly-page';
+import { DialogoComponent } from '../../shared/components/dialogo/dialogo';
+import { FuncaoPastoral, MissaEscala, StatusEscala } from '../../core/models/calendario.model';
 
 type Filtro = 'all' | 'vaga' | 'fds' | 'solene';
 
 @Component({
   selector: 'app-escalas',
-  imports: [CommonModule, FormsModule, MvpDialogComponent],
+  imports: [CommonModule, FormsModule, DialogoComponent, InfoDialogoComponent],
   templateUrl: './escalas.html',
   styleUrl: './escalas.css',
 })
@@ -26,11 +28,7 @@ export class EscalasComponent extends MonthlyPage {
       RASCUNHO: ['Rascunho', 'b-neutral', ''],
       EM_COLETA: ['Coleta aberta', 'b-navy', 'd-navy'],
       EM_MONTAGEM: ['Em montagem', 'b-navy', 'd-navy'],
-      AGUARDANDO_PAROCO: [
-        this.manager() ? 'Aguardando você' : 'Aguardando o pároco',
-        'b-gold',
-        'd-gold',
-      ],
+      AGUARDANDO_APROVACAO: ['Aguardando aprovação', 'b-gold', 'd-gold'],
       PUBLICADA: ['Publicada', 'b-green', 'd-green'],
     };
     const [label, cls, dot] = mapa[this.monthState()?.status_escala ?? 'RASCUNHO'];
@@ -40,10 +38,6 @@ export class EscalasComponent extends MonthlyPage {
     () => this.pastorals().find((p) => p.id === this.pastoralSel())?.nome ?? 'Todas',
   );
   readonly pastoralFull = computed(() => {
-    if (!this.manager()) {
-      const nome = this.auth.currentUser()?.pastoral_nome;
-      return nome ? 'Pastoral dos ' + nome : '';
-    }
     const p = this.pastorals().find((x) => x.id === this.pastoralSel());
     return p ? 'Pastoral dos ' + p.nome : 'Todas as pastorais';
   });
@@ -68,7 +62,8 @@ export class EscalasComponent extends MonthlyPage {
   readonly notaBloqueio = computed(() => {
     const st = this.monthState()?.status_escala;
     if (st === 'PUBLICADA') return 'Escala publicada: os servidores já receberam a convocação.';
-    if (st === 'AGUARDANDO_PAROCO') return 'Escala enviada ao pároco; aguardando aprovação.';
+    if (st === 'AGUARDANDO_APROVACAO')
+      return 'Escala enviada para aprovação; aguardando aprovação.';
     return 'A escala só pode ser editada depois de gerada a escala prévia.';
   });
 
@@ -124,5 +119,55 @@ export class EscalasComponent extends MonthlyPage {
     this.pastoralDlg.set(false);
     this.pastoralSel.set(id);
     await this.filter(id);
+  }
+  /** A escala já foi gerada (prévia, aguardando aprovação ou publicada). */
+  temEscala() {
+    const s = this.monthState()?.status_escala;
+    return s === 'EM_MONTAGEM' || s === 'AGUARDANDO_APROVACAO' || s === 'PUBLICADA';
+  }
+  /** Pode escalar automaticamente: coleta encerrada ou escala em montagem. */
+  podeAplicarAlgoritmo() {
+    const s = this.monthState()?.status_escala;
+    return (
+      this.can('escalas.aplicar_algoritmo') &&
+      (s === 'EM_MONTAGEM' || (s === 'EM_COLETA' && this.collectionClosed()))
+    );
+  }
+  /** Monta a escala direto (quem marcou disponibilidade primeiro entra primeiro), sem pop-up. */
+  async escalarFifo() {
+    await this.run(async () => {
+      const m = await this.ensureMonth();
+      const r = await firstValueFrom(
+        this.api.acaoMes(m.id, 'aplicar-algoritmo', { algoritmo: 'FIFO', pastoral: this.scope() }),
+      );
+      if (!('criadas' in r)) this.monthState.set(r);
+      await this.refresh();
+      this.toast.success('Escala montada por ordem de disponibilidade.');
+    });
+  }
+  /** Funções cadastradas pelo Administrador, para atribuir aos escalados. */
+  readonly funcoes = signal<FuncaoPastoral[]>([]);
+  override async ngOnInit() {
+    await super.ngOnInit();
+    try {
+      this.funcoes.set(await firstValueFrom(this.api.funcoes()));
+    } catch {
+      this.funcoes.set([]);
+    }
+  }
+  funcoesDe(pastoral?: number) {
+    return pastoral ? this.funcoes().filter((f) => f.pastoral_id === pastoral) : [];
+  }
+  temFuncao(pastoral: number | undefined, funcao: number) {
+    return this.funcoesDe(pastoral).some((f) => f.id === funcao);
+  }
+  async definirFuncao(membro: number, funcao: number | null) {
+    const missa = this.selected();
+    if (!missa) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.definirFuncao(missa.id, membro, funcao));
+      await this.refresh();
+      this.selected.set(this.schedule().find((m) => m.id === missa.id) ?? null);
+    });
   }
 }

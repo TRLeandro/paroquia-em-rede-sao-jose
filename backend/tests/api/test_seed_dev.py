@@ -19,9 +19,10 @@ class SeedDevTests(TestCase):
     @override_settings(DEBUG=True)
     def test_idempotente_preserva_contas_e_cadastros(self):
         pessoa = Pessoa.objects.create(nome_completo="Admin existente", data_nascimento="1980-01-01")
-        usuario = Usuario.objects.create_user("admin@admin", pessoa, ["ADMINISTRADOR"], "SenhaOriginal123!")
+        usuario = Usuario.objects.create_user("admin@admin", pessoa, "SenhaOriginal123!")
         call_command("seed_dev", stdout=StringIO())
-        seed_admin = Usuario.objects.get(email="admin@paroquia.local")
+        seed_pessoa = Pessoa.objects.create(nome_completo="Conta fictícia prévia", data_nascimento="1980-01-01")
+        seed_admin = Usuario.objects.create_user("admin@paroquia.local", seed_pessoa)
         seed_admin.set_password("SenhaAlterada123!")
         seed_admin.save()
         antes = (Pessoa.objects.count(), Usuario.objects.count(), HorarioSemanal.objects.count())

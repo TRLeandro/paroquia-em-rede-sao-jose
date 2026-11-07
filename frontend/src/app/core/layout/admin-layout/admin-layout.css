@@ -17,3 +17,25 @@
     right: 16px;
   }
 }
+
+/* A ajuda acompanha a altura das ações de usuários e grupos. */
+.content:has(app-usuarios .user-heading-actions) > .layout-help {
+  position-anchor: --acoes-usuarios;
+  top: anchor(center);
+  transform: translateY(-50%);
+}
+
+.content:has(app-perfil-membro .hd-actions) > .layout-help {
+  position-anchor: --acoes-perfil-membro;
+  top: anchor(center);
+  transform: translateY(-50%);
+}
+
+/* No celular as ações quebram em duas linhas: a ajuda volta ao canto do título. */
+@media (max-width: 760px) {
+  .content:has(app-usuarios .user-heading-actions) > .layout-help,
+  .content:has(app-perfil-membro .hd-actions) > .layout-help {
+    top: 20px;
+    transform: none;
+  }
+}

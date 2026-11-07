@@ -25,216 +25,70 @@
         </div>
       }
 
-      <div class="uh-grid">
-        <div class="panel">
+      @if (createdId) {
+        <div class="panel" style="margin-bottom: 16px">
           <div class="panel-hd"><h2 class="h2">Celebração</h2></div>
           <div class="panel-bd">
-            <fieldset class="grid-2 uh-fs" style="margin-bottom: 16px" [disabled]="!!createdId">
+            <fieldset class="uh-fs uh-ver" disabled>
               <div>
-                <label class="label" for="uh-data">Data<span class="req">*</span></label>
-                <input
-                  id="uh-data"
-                  class="input num"
-                  type="date"
-                  [ngModel]="dataISO"
-                  (ngModelChange)="setData($event)"
-                />
+                <label class="label" for="uv-tit">Título litúrgico</label>
+                <input id="uv-tit" class="input" [ngModel]="form.nome" />
               </div>
               <div>
-                <span class="label">Horário<span class="req">*</span></span>
+                <label class="label" for="uv-data">Data</label>
+                <input id="uv-data" class="input num" type="date" [ngModel]="dataISO" />
+              </div>
+              <div>
+                <span class="label">Horário</span>
                 <div class="hm">
-                  <select class="input num" aria-label="Hora" [(ngModel)]="form.hour">
-                    @for (h of hours; track h) {
-                      <option>{{ h }}</option>
-                    }
+                  <select class="input num" aria-label="Hora" [ngModel]="form.hour">
+                    <option>{{ form.hour }}</option>
                   </select>
                   <span class="hm-sep">:</span>
-                  <select class="input num" aria-label="Minutos" [(ngModel)]="form.minute">
-                    @for (m of minutes; track m) {
-                      <option>{{ m }}</option>
-                    }
+                  <select class="input num" aria-label="Minutos" [ngModel]="form.minute">
+                    <option>{{ form.minute }}</option>
                   </select>
                 </div>
               </div>
-              <div style="grid-column: 1 / -1">
-                <label class="label" for="uh-tit">Título litúrgico<span class="req">*</span></label>
-                <input
-                  id="uh-tit"
-                  class="input"
-                  [(ngModel)]="form.nome"
-                  maxlength="150"
-                  placeholder="Ex.: Missa Exequial"
-                />
-              </div>
               <div>
-                <label class="label" for="uh-cat">Categoria</label>
-                <select id="uh-cat" class="input" [(ngModel)]="form.categoria">
-                  @for (c of categoriasUH; track c) {
-                    <option>{{ c }}</option>
-                  }
+                <label class="label" for="uv-cat">Categoria</label>
+                <select id="uv-cat" class="input" [ngModel]="form.categoria">
+                  <option>{{ form.categoria }}</option>
                 </select>
               </div>
-              <div class="cf-vagas" [class.one]="form.vagas.length < 2">
-                <div class="vg-hd">Vagas por pastoral</div>
-                @for (v of form.vagas; track v.pastoral_id) {
-                  <div>
-                    <label class="label" [for]="'uh-v' + v.pastoral_id">{{
-                      v.pastoral_nome
-                    }}</label>
-                    <input
-                      [id]="'uh-v' + v.pastoral_id"
-                      class="input num"
-                      type="number"
-                      inputmode="numeric"
-                      min="0"
-                      step="1"
-                      [(ngModel)]="v.vagas"
-                    />
-                  </div>
-                }
-              </div>
+              @for (v of form.vagas; track v.pastoral_id) {
+                <div>
+                  <label class="label" [for]="'uv-v' + v.pastoral_id">{{ v.pastoral_nome }}</label>
+                  <input [id]="'uv-v' + v.pastoral_id" class="input num" [ngModel]="v.vagas" />
+                </div>
+              }
             </fieldset>
           </div>
         </div>
 
         <div class="panel">
           <div class="panel-hd">
-            <div>
-              <h2 class="h2">Convocar servidores</h2>
-              <div class="xs num" style="margin-top: 2px">{{ resumoVagas() }}</div>
-            </div>
-            <span
-              class="badge num"
-              [class]="
-                'badge num ' +
-                (convocados.length > 0 && convocados.length >= totalVagas()
-                  ? 'b-green'
-                  : 'b-neutral')
-              "
-              >{{ convocados.length }} de {{ totalVagas() }}</span
-            >
-          </div>
-          <div class="panel-bd" style="padding-bottom: 0">
-            <div class="lm-tools">
-              <div class="search">
-                <span class="ic i-search"></span
-                ><input
-                  class="input"
-                  placeholder="Buscar membro"
-                  aria-label="Buscar membro"
-                  [(ngModel)]="memberSearch"
-                />
-              </div>
-              <div class="esc-dd">
-                <button
-                  type="button"
-                  class="btn btn-secondary lm-filt-btn"
-                  aria-haspopup="menu"
-                  aria-label="Filtrar por pastoral"
-                  [attr.aria-expanded]="filtroAberto()"
-                  (click)="filtroAberto.set(!filtroAberto())"
-                >
-                  <span class="ic sm i-list"></span><span class="esc-v">{{ filtroLabel() }}</span
-                  ><span class="ic sm i-chevron-down"></span>
-                </button>
-                @if (filtroAberto()) {
-                  <div class="esc-menu-bd" (click)="filtroAberto.set(false)"></div>
-                  <div class="menu esc-menu lm-menu" role="menu">
-                    <button
-                      type="button"
-                      class="menu-i"
-                      [class.on]="pastoral === 0"
-                      role="menuitemradio"
-                      [attr.aria-checked]="pastoral === 0"
-                      (click)="pastoral = 0; filtroAberto.set(false)"
-                    >
-                      <span>Todos</span
-                      ><span class="num" style="opacity: 0.7">{{ members.ativos().length }}</span>
-                    </button>
-                    @for (p of pastorals(); track p.id) {
-                      <button
-                        type="button"
-                        class="menu-i"
-                        [class.on]="pastoral === p.id"
-                        role="menuitemradio"
-                        [attr.aria-checked]="pastoral === p.id"
-                        (click)="pastoral = p.id; filtroAberto.set(false)"
-                      >
-                        <span>{{ p.nome }}</span
-                        ><span class="num" style="opacity: 0.7">{{ contar(p.nome) }}</span>
-                      </button>
-                    }
-                  </div>
-                }
-              </div>
-            </div>
-            <div
-              class="scroll"
-              style="
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                max-height: 340px;
-                overflow: auto;
-                padding: 2px 2px 16px;
-              "
-            >
-              @for (m of filteredMembers; track m.id) {
-                <div
-                  class="pick"
-                  role="checkbox"
-                  tabindex="0"
-                  [class.on]="convocados.includes(m.id)"
-                  [attr.aria-checked]="convocados.includes(m.id)"
-                  (click)="!createdId && toggleMember(m.id)"
-                  (keydown.space)="$event.preventDefault(); !createdId && toggleMember(m.id)"
-                >
-                  <div class="box"><span class="ic sm i-check"></span></div>
-                  <div style="min-width: 0; flex: 1">
-                    <div style="font-weight: 500; color: var(--ink)">{{ m.nome }}</div>
-                    <div class="xs">{{ infoMembro(m) }}</div>
-                  </div>
-                </div>
-              } @empty {
-                <div class="list-empty">Nenhum membro encontrado.</div>
-              }
-            </div>
-          </div>
-          <div class="panel-ft" style="display: block">
-            @if (createdId) {
-              <div class="note n-green" style="margin-bottom: 4px">
-                <span class="ic i-check"></span>
-                <div>
-                  <b>Convocação enviada.</b> Os servidores recebem o link de ciência no WhatsApp.
-                </div>
-              </div>
-            } @else {
-              <button
-                class="btn btn-primary btn-lg btn-block"
-                [disabled]="busy() || convocados.length === 0"
-                (click)="summon()"
-              >
-                <span class="ic i-send"></span>{{ textoBotao() }}
-              </button>
-            }
-          </div>
-        </div>
-      </div>
-
-      @if (createdId) {
-        <div class="panel" style="margin-top: 20px">
-          <div class="panel-hd">
             <h2 class="h2">Ciências da convocação</h2>
-            <button class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="reloadSciences()">
-              Atualizar
-            </button>
+            <div style="display: flex; gap: 8px; align-items: center">
+              <span
+                class="badge num"
+                [class.b-green]="cientes() === sciences().length && sciences().length > 0"
+                [class.b-gold]="cientes() < sciences().length"
+                >{{ cientes() }} de {{ sciences().length }}</span
+              >
+              <button
+                class="btn btn-secondary btn-sm"
+                [disabled]="busy()"
+                (click)="reloadSciences()"
+              >
+                Atualizar
+              </button>
+            </div>
           </div>
           @for (c of sciences(); track c.membro_id) {
-            <div class="tr" style="grid-template-columns: minmax(0, 1fr) auto">
-              <div class="who">
-                <div class="avatar">{{ ini(c.nome) }}</div>
-                <div class="who-n">{{ c.nome }}</div>
-              </div>
+            <div class="uh-ci">
+              <div class="avatar">{{ ini(c.nome) }}</div>
+              <div class="uh-ci-n">{{ c.nome }}</div>
               @if (c.confirmado_em) {
                 <span class="badge b-green"
                   ><span class="dot"></span>Ciência em
@@ -248,8 +102,208 @@
             <div class="list-empty">Nenhum servidor convocado.</div>
           }
         </div>
+      } @else {
+        <div class="uh-grid">
+          <div class="panel">
+            <div class="panel-hd"><h2 class="h2">Celebração</h2></div>
+            <div class="panel-bd">
+              <fieldset class="grid-2 uh-fs" style="margin-bottom: 16px" [disabled]="!!createdId">
+                <div>
+                  <label class="label" for="uh-data">Data<span class="req">*</span></label>
+                  <input
+                    id="uh-data"
+                    class="input num"
+                    type="date"
+                    (click)="abrirCalendario($event)"
+                    [ngModel]="dataISO"
+                    (ngModelChange)="setData($event)"
+                  />
+                </div>
+                <div>
+                  <span class="label">Horário<span class="req">*</span></span>
+                  <div class="hm">
+                    <select class="input num" aria-label="Hora" [(ngModel)]="form.hour">
+                      @for (h of hours; track h) {
+                        <option>{{ h }}</option>
+                      }
+                    </select>
+                    <span class="hm-sep">:</span>
+                    <select class="input num" aria-label="Minutos" [(ngModel)]="form.minute">
+                      @for (m of minutes; track m) {
+                        <option>{{ m }}</option>
+                      }
+                    </select>
+                  </div>
+                </div>
+                <div style="grid-column: 1 / -1">
+                  <label class="label" for="uh-tit"
+                    >Título litúrgico<span class="req">*</span></label
+                  >
+                  <input
+                    id="uh-tit"
+                    class="input"
+                    [(ngModel)]="form.nome"
+                    maxlength="200"
+                    placeholder="Ex.: Missa Exequial"
+                  />
+                </div>
+                <div>
+                  <label class="label" for="uh-cat">Categoria</label>
+                  <select id="uh-cat" class="input" [(ngModel)]="form.categoria">
+                    @for (c of categoriasUH; track c) {
+                      <option>{{ c }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="cf-vagas" [class.one]="form.vagas.length < 2">
+                  <div class="vg-hd">Vagas por pastoral</div>
+                  @for (v of form.vagas; track v.pastoral_id) {
+                    <div>
+                      <label class="label" [for]="'uh-v' + v.pastoral_id">{{
+                        v.pastoral_nome
+                      }}</label>
+                      <input
+                        [id]="'uh-v' + v.pastoral_id"
+                        class="input num"
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        step="1"
+                        [(ngModel)]="v.vagas"
+                      />
+                    </div>
+                  }
+                </div>
+              </fieldset>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-hd">
+              <div>
+                <h2 class="h2">Convocar servidores</h2>
+                <div class="xs num" style="margin-top: 2px">{{ resumoVagas() }}</div>
+              </div>
+              <span
+                class="badge num"
+                [class]="
+                  'badge num ' +
+                  (convocados.length > 0 && convocados.length >= totalVagas()
+                    ? 'b-green'
+                    : 'b-neutral')
+                "
+                >{{ convocados.length }} de {{ totalVagas() }}</span
+              >
+            </div>
+            <div class="panel-bd" style="padding-bottom: 0">
+              <div class="lm-tools">
+                <div class="search">
+                  <span class="ic i-search"></span
+                  ><input
+                    class="input"
+                    placeholder="Buscar membro"
+                    aria-label="Buscar membro"
+                    [(ngModel)]="memberSearch"
+                  />
+                </div>
+                <div class="esc-dd">
+                  <button
+                    type="button"
+                    class="btn btn-secondary lm-filt-btn"
+                    aria-haspopup="menu"
+                    aria-label="Filtrar por pastoral"
+                    [attr.aria-expanded]="filtroAberto()"
+                    (click)="filtroAberto.set(!filtroAberto())"
+                  >
+                    <span class="ic sm i-list"></span><span class="esc-v">{{ filtroLabel() }}</span
+                    ><span class="ic sm i-chevron-down"></span>
+                  </button>
+                  @if (filtroAberto()) {
+                    <div class="esc-menu-bd" (click)="filtroAberto.set(false)"></div>
+                    <div class="menu esc-menu lm-menu" role="menu">
+                      <button
+                        type="button"
+                        class="menu-i"
+                        [class.on]="pastoral === 0"
+                        role="menuitemradio"
+                        [attr.aria-checked]="pastoral === 0"
+                        (click)="pastoral = 0; filtroAberto.set(false)"
+                      >
+                        <span>Todos</span
+                        ><span class="num" style="opacity: 0.7">{{ members.ativos().length }}</span>
+                      </button>
+                      @for (p of pastorals(); track p.id) {
+                        <button
+                          type="button"
+                          class="menu-i"
+                          [class.on]="pastoral === p.id"
+                          role="menuitemradio"
+                          [attr.aria-checked]="pastoral === p.id"
+                          (click)="pastoral = p.id; filtroAberto.set(false)"
+                        >
+                          <span>{{ p.nome }}</span
+                          ><span class="num" style="opacity: 0.7">{{ contar(p.nome) }}</span>
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+              <div
+                class="scroll"
+                style="
+                  display: flex;
+                  flex-direction: column;
+                  gap: 6px;
+                  max-height: 340px;
+                  overflow: auto;
+                  padding: 2px 2px 16px;
+                "
+              >
+                @for (m of filteredMembers; track m.id) {
+                  <div
+                    class="pick"
+                    role="checkbox"
+                    tabindex="0"
+                    [class.on]="convocados.includes(m.id)"
+                    [class.off]="m.lgpd_aceito === false"
+                    [attr.aria-disabled]="m.lgpd_aceito === false"
+                    [attr.aria-checked]="convocados.includes(m.id)"
+                    (click)="m.lgpd_aceito !== false && toggleMember(m.id)"
+                    (keydown.space)="
+                      $event.preventDefault(); m.lgpd_aceito !== false && toggleMember(m.id)
+                    "
+                  >
+                    <div class="box"><span class="ic sm i-check"></span></div>
+                    <div style="min-width: 0; flex: 1">
+                      <div style="font-weight: 500; color: var(--ink)">{{ m.nome }}</div>
+                      <div class="xs">{{ infoMembro(m) }}</div>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="list-empty">Nenhum membro encontrado.</div>
+                }
+              </div>
+            </div>
+            <div class="panel-ft" style="display: block">
+              <button
+                class="btn btn-primary btn-lg btn-block"
+                [disabled]="busy() || convocados.length === 0"
+                (click)="summon()"
+              >
+                <span class="ic i-send"></span>{{ textoBotao() }}
+              </button>
+            </div>
+          </div>
+        </div>
       }
     </div>
+    @if (createdId) {
+      <div class="uh-ft">
+        <button class="btn btn-danger-soft" [disabled]="busy()" (click)="excluir()">Excluir</button>
+        <button class="btn btn-secondary" (click)="fecharPopup()">Fechar</button>
+      </div>
+    }
   </div>
 </div>
 
@@ -263,8 +317,13 @@
       style="max-width: 440px"
       (click)="$event.stopPropagation()"
     >
-      <div style="padding: 22px 24px 6px">
-        <h2 class="h2" id="uc-t" style="font-size: 18px">Convocar servidores?</h2>
+      <div class="uc-hd">
+        <h2 class="h2" id="uc-t" style="font-size: 18px">
+          {{ c.titulo || 'Convocar servidores?' }}
+        </h2>
+        <button class="icon-btn" aria-label="Fechar" (click)="confirmation = null">
+          <span class="ic lg i-x"></span>
+        </button>
       </div>
       <p
         class="small"
@@ -279,9 +338,20 @@
         </div>
       }
       <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
-        <button class="btn btn-secondary" (click)="confirmation = null">Não</button>
-        <button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">
-          Sim, convocar
+        <button class="btn btn-secondary" (click)="confirmation = null">
+          {{ c.perigo ? 'Cancelar' : 'Não' }}
+        </button>
+        <button
+          class="btn"
+          [class.btn-danger]="c.perigo"
+          [class.btn-primary]="!c.perigo"
+          [disabled]="busy()"
+          (click)="confirm()"
+        >
+          @if (c.perigo) {
+            <span class="ic i-trash"></span>
+          }
+          {{ c.botao || 'Sim, convocar' }}
         </button>
       </div>
     </div>

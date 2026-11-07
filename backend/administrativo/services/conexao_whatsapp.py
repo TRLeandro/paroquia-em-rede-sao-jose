@@ -11,7 +11,7 @@ from django.core.cache import cache
 from django.core.mail import send_mail
 from django.utils import timezone
 
-from ..models import Perfil, Usuario
+from ..models import Usuario
 from . import whatsapp
 
 logger = logging.getLogger(__name__)
@@ -23,8 +23,8 @@ def estado_atual():
 
 
 def _avisar_admins(conectado):
-    emails = list(Usuario.objects.filter(perfis__contains=[Perfil.ADMINISTRADOR], pessoa__ativo=True)
-                  .values_list("email", flat=True))
+    emails = [u.email for u in Usuario.objects.filter(conta_ativa=True).select_related("pessoa")
+              if u.pode("whatsapp.reconectar")]
     if not emails:
         return
     painel = settings.FRONTEND_URL.rstrip("/")

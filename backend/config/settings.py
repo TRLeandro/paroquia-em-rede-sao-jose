@@ -36,6 +36,11 @@ if not SECRET_KEY:
     SECRET_KEY = "dev-inseguro-somente-para-desenvolvimento-local"
 
 ALLOWED_HOSTS = env_lista("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+# O healthcheck do Docker e do deploy chama http://127.0.0.1:8000/api/health/ de dentro do
+# container. A porta 8000 não sai da rede interna e o Caddy só repassa o domínio da API.
+for _interno in ("127.0.0.1", "localhost"):
+    if _interno not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_interno)
 CSRF_TRUSTED_ORIGINS = env_lista("CSRF_TRUSTED_ORIGINS", "")
 
 # Produção atrás do Caddy (HTTPS termina no proxy, que repassa X-Forwarded-Proto).
@@ -182,11 +187,13 @@ REST_FRAMEWORK = {
         "login": os.getenv("THROTTLE_LOGIN", "10/min"),
         "senha": os.getenv("THROTTLE_SENHA", "5/min"),
         "publico": os.getenv("THROTTLE_PUBLICO", "60/min"),
+        "health": "60/min",
     },
 }
 # Cache do throttle: Redis em produção (vale entre os processos do gunicorn).
 _REDIS_CACHE = os.getenv("CACHE_REDIS_URL", "")
 CACHES = {
+    "health": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "health"},
     "default": (
         {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": _REDIS_CACHE}
         if _REDIS_CACHE
@@ -225,6 +232,8 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Paróquia em Rede <nao-res
 
 # Segundo fator por e-mail no login: ligado em produção (desligue só em teste/CI).
 MFA_EMAIL = env_bool("MFA_EMAIL", not DEBUG)
+# Horas em que um navegador confirmado com "lembrar" dispensa o código. 0 desativa.
+MFA_DISPOSITIVO_HORAS = int(os.getenv("MFA_DISPOSITIVO_HORAS", "24"))
 
 # Endereço do frontend, usado no link de redefinição de senha enviado por e-mail.
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:4200")

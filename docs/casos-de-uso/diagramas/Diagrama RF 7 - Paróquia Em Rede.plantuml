@@ -1,0 +1,18 @@
+@startuml
+title Modelo-alvo aprovado — implementação pendente
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+actor "Membro / Responsável" as Membro
+actor "Sistema" as Sistema
+rectangle "RF 7: Gerenciar Notificações" {
+  usecase "UC 7.1\nEnviar Notificações" as UC7_1
+  usecase "UC 7.2\nReceber Notificação e Confirmar Ciência" as UC7_2
+}
+Sistema --> UC7_1
+Membro --> UC7_1
+Membro --> UC7_2
+note "Cada ação exige sua permissão e alcance do catálogo.\nLinks públicos mantêm finalidade própria e não dão sessão administrativa." as Regras
+@enduml

@@ -1,0 +1,16 @@
+@startuml
+title Modelo-alvo aprovado — implementação pendente
+left to right direction
+actor "Usuário autorizado\n(raiz: todas as ações)" as Autorizado
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+rectangle "RF 8: Acompanhar o Mês" {
+  usecase "UC 8.1\nVisualizar o Painel Geral" as UC8_1
+  usecase "UC 8.2\nAcompanhar Notificações" as UC8_2
+}
+Autorizado --> UC8_1 : painel.consultar
+Autorizado --> UC8_2 : Permissão de cada pendência apresentada
+note "Cada ação exige sua permissão e alcance do catálogo.\nLinks públicos mantêm finalidade própria e não dão sessão administrativa." as Regras
+@enduml

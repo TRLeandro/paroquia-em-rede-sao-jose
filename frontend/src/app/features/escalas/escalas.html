@@ -10,11 +10,26 @@
     </div>
     <div class="hd-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
       @if (monthState() && schedule().length > 0) {
-        <button class="btn btn-secondary" [disabled]="busy()" (click)="download()">
+        <button
+          class="btn btn-secondary"
+          [disabled]="busy()"
+          (click)="download()"
+          [hidden]="!can('escalas.exportar_pdf')"
+        >
           <span class="ic i-download"></span>Baixar PDF
         </button>
       }
-      @if (manager() && locked() && monthState()?.status_escala === 'RASCUNHO') {
+      @if (podeAplicarAlgoritmo()) {
+        <button
+          class="btn btn-secondary"
+          [disabled]="busy()"
+          title="Quem marcou disponibilidade primeiro é escalado primeiro"
+          (click)="escalarFifo()"
+        >
+          <span class="ic i-zap"></span>Escalar
+        </button>
+      }
+      @if (can('coleta.abrir') && locked() && monthState()?.status_escala === 'RASCUNHO') {
         <button class="btn btn-primary esc-adv-btn" (click)="abrirPrazo()">
           <span class="ic i-send"></span>Abrir coleta
         </button>
@@ -23,23 +38,24 @@
         <button
           class="btn btn-primary esc-adv-btn"
           (click)="action('gerar-escala-previa', 'Gerar a escala prévia deste mês?')"
+          [hidden]="!can('escalas.gerar_previa')"
         >
           <span class="ic i-list"></span>Gerar escala prévia
         </button>
       }
-      @if (!manager() && monthState()?.status_escala === 'EM_MONTAGEM') {
+      @if (can('escalas.enviar_aprovacao') && monthState()?.status_escala === 'EM_MONTAGEM') {
         <button
           class="btn btn-primary esc-adv-btn"
           [disabled]="vagasAbertas() > 0"
           [title]="vagasAbertas() > 0 ? 'Preencha todas as vagas antes de enviar' : ''"
-          (click)="action('enviar-ao-paroco', 'Enviar a escala ao pároco para aprovação?')"
+          (click)="action('enviar-para-aprovacao', 'Enviar a escala para aprovação?')"
         >
-          <span class="ic i-send"></span>Enviar ao pároco
+          <span class="ic i-send"></span>Enviar para aprovação
         </button>
       }
       @if (
-        manager() &&
-        (monthState()?.status_escala === 'AGUARDANDO_PAROCO' ||
+        can('escalas.publicar') &&
+        (monthState()?.status_escala === 'AGUARDANDO_APROVACAO' ||
           monthState()?.status_escala === 'EM_MONTAGEM')
       ) {
         <button
@@ -58,6 +74,23 @@
       @if (monthState()?.status_escala === 'PUBLICADA') {
         <button class="btn btn-primary esc-adv-btn" disabled>
           <span class="ic i-check"></span>Publicada
+        </button>
+      }
+      @if (can('escalas.excluir') && temEscala()) {
+        <button
+          class="btn btn-danger-soft"
+          [disabled]="busy()"
+          (click)="
+            action(
+              'excluir-escala',
+              'Os servidores escalados em ' +
+                monthName +
+                ' serão removidos e a escala volta para a montagem. As missas, as disponibilidades e as convocações de última hora continuam.',
+              { titulo: 'Excluir a escala do mês?', botao: 'Excluir escala', perigo: true }
+            )
+          "
+        >
+          <span class="ic i-trash"></span>Excluir escala
         </button>
       }
     </div>
@@ -83,7 +116,7 @@
             <span class="ic sm i-chevron-right"></span>
           </button>
         </div>
-        @if (manager()) {
+        @if (pastorals().length > 1) {
           <button
             type="button"
             class="btn btn-secondary esc-past-btn"
@@ -106,7 +139,7 @@
           >
             <span class="ic sm i-list"></span><span class="lbl-k">Filtro:</span
             ><span class="esc-v">{{ filtroAtual().label }}</span
-            ><span class="num" style="opacity: 0.6">{{ filtroAtual().n }}</span
+            ><span class="num">{{ filtroAtual().n }}</span
             ><span class="ic sm i-chevron-down"></span>
           </button>
           @if (filtroAberto()) {
@@ -148,6 +181,7 @@
                 class="mslot"
                 [class.vaga]="filled(m) < vacancy(m)"
                 [class.solene]="m.tipo_missa === 'SOLENE'"
+                [class.uh]="m.ultima_hora"
                 [class.sel]="selected()?.id === m.id"
                 [class.dim]="!combina(m)"
                 [title]="m.nome"
@@ -157,7 +191,7 @@
                 (click)="open(m)"
               >
                 <span class="num">{{ time(m.data) }}</span
-                ><span class="mslot-f num">{{ filled(m) }}/{{ vacancy(m) }}</span>
+                >&ngsp;<span class="mslot-f num">{{ filled(m) }}/{{ vacancy(m) }}</span>
               </button>
             }
           </div>
@@ -179,6 +213,7 @@
                   class="ag-slot"
                   [class.vaga]="filled(m) < vacancy(m)"
                   [class.solene]="m.tipo_missa === 'SOLENE'"
+                  [class.uh]="m.ultima_hora"
                   (click)="open(m)"
                 >
                   <b class="num">{{ time(m.data) }}</b
@@ -231,15 +266,17 @@
               [class.b-gold]="filled(m) < vacancy(m)"
               >{{ filled(m) }}/{{ vacancy(m) }}</span
             >
+            @if (m.ultima_hora) {
+              <span class="badge b-gold"><span class="dot"></span>Última hora</span>
+            }
           </div>
         </div>
         <div style="display: flex; gap: 2px">
           <button
             class="icon-btn dlg-info"
-            [class.on]="infoAberta()"
-            aria-label="Informações"
-            title="Informações"
-            (click)="infoAberta.set(!infoAberta())"
+            aria-label="Como funciona a escalação nesta missa"
+            title="Como funciona"
+            (click)="infoAberta.set(true)"
           >
             <span class="ic lg i-info"></span>
           </button>
@@ -248,12 +285,6 @@
           </button>
         </div>
       </div>
-      @if (infoAberta()) {
-        <div class="dlg-note">
-          Escale primeiro quem marcou disponibilidade para esta missa. Quem não marcou também pode
-          ser escalado e recebe a convocação manual pelo WhatsApp.
-        </div>
-      }
       <div class="esc-bd">
         <div class="hbar" style="margin-bottom: 16px">
           <div [style.width.%]="vacancy(m) ? (100 * filled(m)) / vacancy(m) : 0"></div>
@@ -266,17 +297,52 @@
         }
         <div class="xs" style="font-weight: 500; margin-bottom: 6px">Escalados</div>
         @for (p of m.escalados; track p.membro_id) {
-          <div class="who" style="padding: 6px 0">
+          <div class="who esc-who" style="padding: 6px 0">
             <div class="avatar" style="width: 26px; height: 26px; font-size: 11px">
               {{ ini(p.nome) }}
             </div>
-            <div class="who-n" style="font-size: 13.5px; flex: 1">{{ p.nome }}</div>
+            <div class="who-n esc-nome" style="font-size: 13.5px">
+              <span>{{ p.nome }}</span>
+              @if (p.funcao) {
+                <span class="esc-fn">: {{ p.funcao }}</span>
+              }
+            </div>
+            @if (funcoesDe(p.pastoral_id).length > 0) {
+              <select
+                class="input esc-fn-sel"
+                [attr.aria-label]="'Função de ' + p.nome"
+                [disabled]="busy()"
+                [ngModel]="p.funcao_id ?? null"
+                (ngModelChange)="definirFuncao(p.membro_id, $event)"
+              >
+                <option [ngValue]="null">Sem função</option>
+                @if (p.funcao_id && !temFuncao(p.pastoral_id, p.funcao_id)) {
+                  <!-- Função excluída depois de atribuída: o histórico continua mostrando-a. -->
+                  <option [ngValue]="p.funcao_id" disabled>{{ p.funcao }} (excluída)</option>
+                }
+                @for (f of funcoesDe(p.pastoral_id); track f.id) {
+                  <option [ngValue]="f.id">{{ f.nome }}</option>
+                }
+              </select>
+            }
+            @if (m.ultima_hora) {
+              @if (p.confirmado_em) {
+                <span
+                  class="badge b-green"
+                  [title]="'Ciência em ' + (p.confirmado_em | date: 'dd/MM HH:mm' : '-0300')"
+                  ><span class="dot"></span>Ciente</span
+                >
+              } @else {
+                <span class="badge b-gold"><span class="dot"></span>Aguardando ciência</span>
+              }
+            }
             @if (editableScale()) {
               <button
                 class="btn btn-ghost btn-sm esc-rm"
                 [disabled]="busy()"
                 [attr.aria-label]="'Remover ' + p.nome + ' desta missa'"
                 (click)="assign(p.membro_id, true)"
+                [hidden]="!can('escalas.remover')"
               >
                 <span class="ic sm i-x"></span>Remover
               </button>
@@ -304,6 +370,7 @@
                     class="btn btn-primary btn-sm"
                     [disabled]="busy()"
                     (click)="assign(p.membro_id)"
+                    [hidden]="!can('escalas.adicionar')"
                   >
                     Escalar
                   </button>
@@ -326,6 +393,7 @@
                     class="btn btn-secondary btn-sm"
                     [disabled]="busy()"
                     (click)="assign(p.membro_id)"
+                    [hidden]="!can('escalas.adicionar')"
                   >
                     Escalar
                   </button>
@@ -405,10 +473,7 @@
 }
 
 @if (opening) {
-  <app-mvp-dialog
-    [error]="error()"
-    title="Abrir coleta de disponibilidade"
-    (closed)="opening = false"
+  <app-dialogo [error]="error()" title="Abrir coleta de disponibilidade" (closed)="opening = false"
     ><div class="grid-2 prazo">
       <div>
         <span class="label" id="prazo-l">Prazo para resposta<span class="req">*</span></span>
@@ -416,6 +481,7 @@
           class="input num"
           type="date"
           aria-label="Prazo para resposta"
+          (click)="abrirCalendario($event)"
           [ngModel]="prazoData"
           (ngModelChange)="prazoData = $event; montarPrazo()"
         />
@@ -456,15 +522,33 @@
       >
         Abrir coleta
       </button>
-    </footer></app-mvp-dialog
+    </footer></app-dialogo
   >
 }
 @if (confirmation; as c) {
-  <app-mvp-dialog [error]="error()" title="Confirmar ação" (closed)="confirmation = null"
+  <app-dialogo
+    [error]="error()"
+    [title]="c.titulo || 'Confirmar ação'"
+    (closed)="confirmation = null"
     ><p>{{ c.text }}</p>
     <footer>
-      <button class="btn btn-secondary" (click)="confirmation = null">Não</button
-      ><button class="btn btn-primary" [disabled]="busy()" (click)="confirm()">Sim</button>
-    </footer></app-mvp-dialog
+      <button class="btn btn-secondary" (click)="confirmation = null">
+        {{ c.perigo ? 'Cancelar' : 'Não' }}</button
+      ><button
+        class="btn"
+        [class.btn-danger]="c.perigo"
+        [class.btn-primary]="!c.perigo"
+        [disabled]="busy()"
+        (click)="confirm()"
+      >
+        @if (c.perigo) {
+          <span class="ic i-trash"></span>
+        }
+        {{ c.botao || 'Sim' }}
+      </button>
+    </footer></app-dialogo
   >
+}
+@if (infoAberta()) {
+  <app-info-dialogo chave="escalarMissa" (closed)="infoAberta.set(false)" />
 }

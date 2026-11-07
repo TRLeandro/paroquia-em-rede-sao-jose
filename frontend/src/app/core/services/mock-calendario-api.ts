@@ -1,0 +1,777 @@
+import { pode, pastoraisPermitidas } from '../auth/permissions';
+import { inject, Injectable } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { defer, map, of, throwError } from 'rxjs';
+import { AuthService } from '../auth/auth.service';
+import { lerIcs, MockCalendarioLiturgico } from '../liturgia/mock-calendario-liturgico';
+import { CalendarioApi, WhatsAppPareamento, WhatsAppStatus } from './calendario-api';
+import {
+  Ciencia,
+  CienciaMembro,
+  Disponibilidade,
+  EscalaMes,
+  FuncaoExercida,
+  FuncaoPastoral,
+  HorarioSemanal,
+  MensagemModelo,
+  Missa,
+  MissaPayload,
+  Vaga,
+  Escalado,
+} from '../models/calendario.model';
+@Injectable({ providedIn: 'root' })
+export class MockCalendarioApi implements CalendarioApi {
+  private auth = inject(AuthService);
+  private liturgia = inject(MockCalendarioLiturgico);
+
+  private next = 100;
+  private months: EscalaMes[] = [];
+  private masses: Missa[] = [];
+  private weekly: HorarioSemanal[] = [];
+  private assigned = new Map<number, Escalado[]>();
+  private roles: FuncaoPastoral[] = [];
+  private templates: MensagemModelo[] = [
+    {
+      chave: 'lembrete',
+      titulo: 'Lembrete da véspera',
+      descricao: 'Enviado cerca de 24 horas antes de cada missa.',
+      variaveis: [
+        { nome: 'nome', descricao: 'Nome do servidor' },
+        { nome: 'missa', descricao: 'Título da missa' },
+        { nome: 'funcao', descricao: 'Função na missa' },
+      ],
+      padrao: 'Lembrete: {nome}, você serve em {missa}. Função: {funcao}.',
+      texto: 'Lembrete: {nome}, você serve em {missa}. Função: {funcao}.',
+      alterada: false,
+      exemplo: 'Lembrete: Ana Souza, você serve em Missa Dominical. Função: Turíbulo.',
+    },
+  ];
+  private acknowledgements = new Map<number, CienciaMembro[]>();
+  private selected: number[] = [];
+  private confirmed: string | null = null;
+  private catalog = [
+    { id: 1, nome: 'Coroinhas', version: 0 },
+    { id: 2, nome: 'Acólitos', version: 0 },
+  ];
+  private people = [
+    { membro_id: 1, nome: 'Lucas Oliveira', pastoral_id: 1 },
+    { membro_id: 2, nome: 'Ana Santos', pastoral_id: 1 },
+    { membro_id: 3, nome: 'Pedro Almeida', pastoral_id: 2 },
+    { membro_id: 4, nome: 'Maria Costa', pastoral_id: 2 },
+    { membro_id: 5, nome: 'João Lima', pastoral_id: 2 },
+    { membro_id: 6, nome: 'Clara Souza', pastoral_id: 1 },
+  ];
+  constructor() {
+    this.liturgia.usadas = () =>
+      new Set(this.masses.map((m) => m.celebracao_id).filter((x): x is number => !!x));
+    this.weekly = [0, 2, 4, 6].map((dia_semana, i) => ({
+      id: i + 1,
+      dia_semana,
+      hora: i === 0 ? '08:00' : '19:00',
+      nome:
+        dia_semana === 0
+          ? 'Missa Dominical'
+          : dia_semana === 6
+            ? 'Missa Dominical'
+            : 'Missa Semanal',
+      cor_liturgica: 'VERDE',
+      tipo_missa: dia_semana === 0 || dia_semana === 6 ? 'DOMINICAL' : 'COMUM',
+      vagas: this.catalog.map((p) => ({
+        pastoral_id: p.id,
+        pastoral_nome: p.nome,
+        vagas: 2,
+      })),
+    }));
+  }
+  private copy<T>(value: T) {
+    return of(structuredClone(value));
+  }
+  private fail(status: number, code: string) {
+    return throwError(
+      () => new HttpErrorResponse({ status, error: { code, detail: code.replaceAll('_', ' ') } }),
+    );
+  }
+  private month(id: number) {
+    return this.months.find((m) => m.id === id)!;
+  }
+  private locked(id: number) {
+    return this.month(id)?.status_calendario === 'HOMOLOGADO';
+  }
+  private scope(pastoral?: number) {
+    return pastoral;
+  }
+  catalogoPastorais() {
+    return this.catalog.map((p) => ({ id: p.id, nome: p.nome }));
+  }
+  pastorais() {
+    if (!pode(this.auth.currentUser(), 'pastorais.consultar'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(
+      [...this.catalog]
+        .filter((p) => pode(this.auth.currentUser(), 'pastorais.consultar', p.id))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .map((p) => ({
+          ...p,
+          total_membros: this.people.filter((x) => x.pastoral_id === p.id).length,
+          total_funcoes: this.roles.filter((f) => f.pastoral_id === p.id).length,
+        })),
+    );
+  }
+  salvarPastoral(body: { nome: string; version?: number }, id?: number) {
+    if (!pode(this.auth.currentUser(), id ? 'pastorais.editar' : 'pastorais.cadastrar', id))
+      return this.fail(403, 'sem_permissao');
+
+    const nome = body.nome.trim();
+    const chave = nome.toLocaleLowerCase('pt-BR');
+    if (this.catalog.some((p) => p.id !== id && p.nome.toLocaleLowerCase('pt-BR') === chave))
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { detail: 'Já existe uma pastoral com esse nome.', code: 'invalid' },
+          }),
+      );
+    if (id) {
+      const p = this.catalog.find((x) => x.id === id);
+      if (!p) return this.fail(404, 'nao_encontrado');
+      if (body.version !== undefined && body.version !== p.version)
+        return this.fail(409, 'conflito_versao');
+      Object.assign(p, { nome, version: p.version + 1 });
+      for (const f of this.roles) if (f.pastoral_id === id) f.pastoral_nome = nome;
+      return this.copy({ ...p, total_membros: 0, total_funcoes: 0 });
+    }
+    const p = { id: this.next++, nome, version: 0 };
+    this.catalog.push(p);
+    return this.copy({ ...p, total_membros: 0, total_funcoes: 0 });
+  }
+  excluirPastoral(id: number) {
+    if (!pode(this.auth.currentUser(), 'pastorais.excluir', id))
+      return this.fail(403, 'sem_permissao');
+
+    if (this.people.some((x) => x.pastoral_id === id)) return this.fail(409, 'pastoral_vinculada');
+    this.catalog = this.catalog.filter((p) => p.id !== id);
+    this.roles = this.roles.filter((f) => f.pastoral_id !== id);
+    return of(null);
+  }
+  meses(ano: number, mes: number) {
+    if (!pode(this.auth.currentUser(), 'calendario.consultar'))
+      return this.fail(403, 'sem_permissao');
+    const u = this.auth.currentUser();
+    if (
+      u &&
+      !pode(u, 'calendario.criar') &&
+      !this.months.some((m) => m.ano === ano && m.mes === mes)
+    ) {
+      const m: EscalaMes = {
+        id: this.next++,
+        ano,
+        mes,
+        status_calendario: 'EM_ELABORACAO',
+        status_escala: 'RASCUNHO',
+        inicio_coleta: null,
+        fim_coleta: null,
+      };
+      this.months.push(m);
+      this.acaoMes(m.id, 'gerar-missas');
+      m.status_calendario = 'HOMOLOGADO';
+      m.status_escala = 'EM_MONTAGEM';
+    }
+    return this.copy(this.months.filter((m) => m.ano === ano && m.mes === mes));
+  }
+  criarMes(ano: number, mes: number) {
+    if (!pode(this.auth.currentUser(), 'calendario.criar')) return this.fail(403, 'sem_permissao');
+    if (this.months.some((m) => m.ano === ano && m.mes === mes))
+      return this.fail(409, 'mes_existente');
+    const m: EscalaMes = {
+      id: this.next++,
+      ano,
+      mes,
+      status_calendario: 'EM_ELABORACAO',
+      status_escala: 'RASCUNHO',
+      inicio_coleta: null,
+      fim_coleta: null,
+    };
+    this.months.push(m);
+    return this.copy(m);
+  }
+  acaoMes(
+    id: number,
+    acao: Parameters<CalendarioApi['acaoMes']>[1],
+    body?: { fim_coleta?: string; algoritmo?: string; pastoral?: number },
+  ): ReturnType<CalendarioApi['acaoMes']> {
+    const capacidade = {
+      'gerar-missas': 'missas.gerar',
+      'homologar-calendario': 'calendario.homologar',
+      'abrir-coleta': 'coleta.abrir',
+      'gerar-escala-previa': 'escalas.gerar_previa',
+      'enviar-para-aprovacao': 'escalas.enviar_aprovacao',
+      publicar: 'escalas.publicar',
+      'excluir-escala': 'escalas.excluir',
+      'excluir-missas': 'missas.excluir_mes',
+      'aplicar-algoritmo': 'escalas.aplicar_algoritmo',
+    }[acao];
+    if (!pode(this.auth.currentUser(), capacidade)) return this.fail(403, 'sem_permissao');
+
+    const m = this.month(id);
+    if (!m) return this.fail(404, 'mes_invalido');
+    if (acao === 'gerar-missas') {
+      if (this.locked(id)) return this.fail(409, 'calendario_homologado');
+      let criadas = 0;
+      const mantidas: string[] = [];
+      for (let d = 1; d <= new Date(m.ano, m.mes, 0).getDate(); d++) {
+        for (const h of this.weekly.filter(
+          (h) => h.dia_semana === new Date(m.ano, m.mes - 1, d).getDay(),
+        )) {
+          const data = `${m.ano}-${String(m.mes).padStart(2, '0')}-${String(d).padStart(2, '0')}T${h.hora}:00-03:00`;
+          if (this.masses.some((x) => x.escala_mes === id && x.data === data)) {
+            mantidas.push(`${d} ${h.hora}`);
+            continue;
+          }
+          // Celebração padrão do dia (calendário importado) define nome e cor; sem ela, vale o horário.
+          const diaLiturgico = new Date(m.ano, m.mes - 1, d);
+          if (diaLiturgico.getDay() === 6 && h.tipo_missa === 'DOMINICAL')
+            diaLiturgico.setDate(d + 1);
+          const chave = `${diaLiturgico.getFullYear()}-${String(diaLiturgico.getMonth() + 1).padStart(2, '0')}-${String(diaLiturgico.getDate()).padStart(2, '0')}`;
+          const cel = this.liturgia.padraoDoDia(chave);
+          this.masses.push({
+            id: this.next++,
+            escala_mes: id,
+            nome: cel?.nome ?? h.nome,
+            data,
+            tipo_missa: cel?.tipo_missa === 'SOLENE' ? 'SOLENE' : h.tipo_missa,
+            cor_liturgica: cel?.cor_liturgica ?? h.cor_liturgica,
+            celebracao_id: cel?.id ?? null,
+            vagas: structuredClone(h.vagas),
+          });
+          criadas++;
+        }
+      }
+      return this.copy({ criadas, mantidas });
+    }
+    if (acao === 'homologar-calendario') {
+      if (!this.masses.some((x) => x.escala_mes === id)) return this.fail(400, 'sem_missas');
+      m.status_calendario = 'HOMOLOGADO';
+    }
+    if (acao === 'abrir-coleta') {
+      if (!this.locked(id)) return this.fail(400, 'calendario_nao_homologado');
+      m.status_escala = 'EM_COLETA';
+      m.inicio_coleta = new Date().toISOString();
+      m.fim_coleta = body!.fim_coleta!;
+    }
+    if (acao === 'gerar-escala-previa') m.status_escala = 'EM_MONTAGEM';
+    if (acao === 'enviar-para-aprovacao') m.status_escala = 'AGUARDANDO_APROVACAO';
+    if (acao === 'publicar') m.status_escala = 'PUBLICADA';
+    if (acao === 'aplicar-algoritmo') {
+      if (!['EM_COLETA', 'EM_MONTAGEM'].includes(m.status_escala))
+        return this.fail(400, 'escala_fora_da_montagem');
+      // Protótipo: escala, por ordem de cadastro, quem marcou disponibilidade (ímpares).
+      for (const x of this.masses.filter((x) => x.escala_mes === id && !x.ultima_hora)) {
+        const permitido = (pastoral: number) =>
+          (!body?.pastoral || body.pastoral === pastoral) &&
+          pode(this.auth.currentUser(), 'escalas.aplicar_algoritmo', pastoral);
+        const vagas = x.vagas
+          .filter((v) => permitido(v.pastoral_id))
+          .reduce((n, v) => n + v.vagas, 0);
+        this.assigned.set(x.id, [
+          ...(this.assigned.get(x.id) ?? []).filter((a) =>
+            this.people.some((p) => p.membro_id === a.membro_id && !permitido(p.pastoral_id)),
+          ),
+          ...this.people
+            .filter((p) => p.membro_id % 2 === 1 && permitido(p.pastoral_id))
+            .slice(0, vagas)
+            .map((p) => ({ membro_id: p.membro_id, nome: p.nome })),
+        ]);
+      }
+      m.status_escala = 'EM_MONTAGEM';
+    }
+    if (acao === 'excluir-escala') {
+      for (const x of this.masses.filter((x) => x.escala_mes === id && !x.ultima_hora))
+        this.assigned.delete(x.id);
+      if (['AGUARDANDO_APROVACAO', 'PUBLICADA'].includes(m.status_escala))
+        m.status_escala = 'EM_MONTAGEM';
+    }
+    if (acao === 'excluir-missas') {
+      for (const x of this.masses.filter((x) => x.escala_mes === id)) {
+        this.assigned.delete(x.id);
+        this.acknowledgements.delete(x.id);
+      }
+      this.masses = this.masses.filter((x) => x.escala_mes !== id);
+      Object.assign(m, {
+        status_calendario: 'EM_ELABORACAO',
+        status_escala: 'RASCUNHO',
+        inicio_coleta: null,
+        fim_coleta: null,
+      });
+    }
+    return this.copy(m);
+  }
+  missas(mes: number, pastoral?: number) {
+    if (!pode(this.auth.currentUser(), 'missas.consultar')) return this.fail(403, 'sem_permissao');
+    const p = this.scope(pastoral);
+    return this.copy(
+      this.masses.filter(
+        (m) =>
+          m.escala_mes === mes && (!p || m.vagas.some((v) => v.pastoral_id === p && v.vagas > 0)),
+      ),
+    );
+  }
+  private namedVagas(vagas: Vaga[]) {
+    return vagas.map((v) => ({
+      ...v,
+      pastoral_nome: this.catalog.find((p) => p.id === v.pastoral_id)?.nome ?? '',
+    }));
+  }
+  salvarMissa(body: MissaPayload, id?: number) {
+    if (!pode(this.auth.currentUser(), id ? 'missas.editar' : 'missas.cadastrar'))
+      return this.fail(403, 'sem_permissao');
+    if (this.locked(body.escala_mes)) return this.fail(409, 'calendario_homologado');
+    const anterior = this.masses.find((m) => m.id === id);
+    let celebracaoId =
+      body.celebracao_id === undefined ? anterior?.celebracao_id : body.celebracao_id;
+    const cel =
+      celebracaoId == null
+        ? undefined
+        : (this.liturgia
+            .doPeriodo(new Date(body.data).getFullYear())
+            .find((c) => c.id === celebracaoId) ??
+          this.liturgia
+            .doPeriodo(new Date(body.data).getFullYear() + 1)
+            .find((c) => c.id === celebracaoId));
+    if (celebracaoId != null && !cel) return this.fail(400, 'celebracao_invalida');
+    const dia = new Date(body.data.slice(0, 10) + 'T12:00:00');
+    if (
+      dia.getDay() === 6 &&
+      (body.tipo_missa === 'DOMINICAL' ||
+        (body.tipo_missa === 'SOLENE' &&
+          cel?.tipo_missa === 'SOLENE' &&
+          cel.data !== body.data.slice(0, 10)))
+    ) {
+      dia.setDate(dia.getDate() + 1);
+    }
+    const esperado = `${dia.getFullYear()}-${String(dia.getMonth() + 1).padStart(2, '0')}-${String(dia.getDate()).padStart(2, '0')}`;
+    if (cel && cel.data !== esperado) {
+      if (body.celebracao_id !== undefined) return this.fail(400, 'celebracao_invalida');
+      celebracaoId = null;
+    }
+    const m = {
+      ...structuredClone(body),
+      celebracao_id: celebracaoId ?? null,
+      ...(cel && celebracaoId != null ? { nome: cel.nome, cor_liturgica: cel.cor_liturgica } : {}),
+      vagas: this.namedVagas(body.vagas),
+      id: id ?? this.next++,
+    };
+    this.masses = this.masses.filter((x) => x.id !== id).concat(m);
+    return this.copy(m);
+  }
+  excluirMissa(id: number) {
+    if (!pode(this.auth.currentUser(), 'missas.excluir')) return this.fail(403, 'sem_permissao');
+    const m = this.masses.find((x) => x.id === id);
+    if (m && this.locked(m.escala_mes)) return this.fail(409, 'calendario_homologado');
+    this.masses = this.masses.filter((x) => x.id !== id);
+    return of(null);
+  }
+  horarios() {
+    if (!pode(this.auth.currentUser(), 'horarios.consultar'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(this.weekly);
+  }
+  salvarHorario(body: Omit<HorarioSemanal, 'id'>, id?: number) {
+    if (!pode(this.auth.currentUser(), id ? 'horarios.editar' : 'horarios.cadastrar'))
+      return this.fail(403, 'sem_permissao');
+    const h = {
+      ...structuredClone(body),
+      vagas: this.namedVagas(body.vagas),
+      id: id ?? this.next++,
+    };
+    this.weekly = this.weekly.filter((x) => x.id !== id).concat(h);
+    return this.copy(h);
+  }
+  excluirHorario(id: number) {
+    if (!pode(this.auth.currentUser(), 'horarios.excluir')) return this.fail(403, 'sem_permissao');
+    this.weekly = this.weekly.filter((x) => x.id !== id);
+    return of(null);
+  }
+  escala(id: number, pastoral?: number) {
+    if (!pode(this.auth.currentUser(), 'escalas.consultar', pastoral))
+      return this.fail(403, 'sem_permissao');
+    const p = this.scope(pastoral);
+    return defer(() =>
+      this.copy({
+        status_escala: this.month(id).status_escala,
+        missas: this.masses
+          .filter(
+            (m) =>
+              m.escala_mes === id &&
+              (!p || m.vagas.some((v) => v.pastoral_id === p && v.vagas > 0)),
+          )
+          .map((m) => ({
+            ...m,
+            vagas: m.vagas.filter(
+              (v) =>
+                (!p || v.pastoral_id === p) &&
+                pode(this.auth.currentUser(), 'escalas.consultar', v.pastoral_id),
+            ),
+            escalados: (this.assigned.get(m.id) ?? [])
+              .filter((person) =>
+                this.people.some(
+                  (x) =>
+                    x.membro_id === person.membro_id &&
+                    (!p || x.pastoral_id === p) &&
+                    pode(this.auth.currentUser(), 'escalas.consultar', x.pastoral_id),
+                ),
+              )
+              .map((person) =>
+                m.ultima_hora
+                  ? {
+                      ...person,
+                      confirmado_em:
+                        this.acknowledgements
+                          .get(m.id)
+                          ?.find((a) => a.membro_id === person.membro_id)?.confirmado_em ?? null,
+                    }
+                  : person,
+              ),
+            disponiveis: this.people
+              .filter(
+                (person) =>
+                  person.membro_id % 2 === 1 &&
+                  (!p || person.pastoral_id === p) &&
+                  pode(this.auth.currentUser(), 'disponibilidades.consultar', person.pastoral_id),
+              )
+              .filter((p) => !this.assigned.get(m.id)?.some((a) => a.membro_id === p.membro_id)),
+            outros: this.people
+              .filter(
+                (person) =>
+                  person.membro_id % 2 === 0 &&
+                  (!p || person.pastoral_id === p) &&
+                  pode(this.auth.currentUser(), 'escalas.adicionar', person.pastoral_id),
+              )
+              .filter((p) => !this.assigned.get(m.id)?.some((a) => a.membro_id === p.membro_id)),
+          })),
+      }),
+    );
+  }
+  escalar(id: number, membro_id: number) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'escalas.adicionar',
+        this.people.find((p) => p.membro_id === membro_id)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
+    const p = this.people.find((p) => p.membro_id === membro_id);
+    if (p && !this.assigned.get(id)?.some((x) => x.membro_id === membro_id))
+      this.assigned.set(id, [...(this.assigned.get(id) ?? []), p]);
+    return of(null);
+  }
+  remover(id: number, membro: number) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'escalas.remover',
+        this.people.find((p) => p.membro_id === membro)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
+    this.assigned.set(
+      id,
+      (this.assigned.get(id) ?? []).filter((p) => p.membro_id !== membro),
+    );
+    return of(null);
+  }
+  funcoes(pastoral?: number) {
+    if (!pode(this.auth.currentUser(), 'funcoes.consultar', pastoral))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(
+      this.roles.filter(
+        (f) =>
+          (!pastoral || f.pastoral_id === pastoral) &&
+          pode(this.auth.currentUser(), 'funcoes.consultar', f.pastoral_id),
+      ),
+    );
+  }
+  salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version'>, id?: number) {
+    if (
+      !pode(this.auth.currentUser(), id ? 'funcoes.editar' : 'funcoes.cadastrar', body.pastoral_id)
+    )
+      return this.fail(403, 'sem_permissao');
+    const nome = this.catalog.find((p) => p.id === body.pastoral_id)?.nome ?? '';
+    if (id) {
+      const f = this.roles.find((x) => x.id === id);
+      if (!f) return this.fail(404, 'nao_encontrado');
+      if (body.version !== undefined && body.version !== (f.version ?? 0))
+        return this.fail(409, 'conflito_versao');
+      Object.assign(f, { nome: body.nome, pastoral_nome: nome, version: (f.version ?? 0) + 1 });
+      return this.copy(f);
+    }
+    const f = { ...body, pastoral_nome: nome, id: this.next++, version: 0 };
+    this.roles.push(f);
+    return this.copy(f);
+  }
+  excluirFuncao(id: number) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'funcoes.excluir',
+        this.roles.find((f) => f.id === id)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
+    // Como no servidor: a função sai da lista, mas as escalas já registradas continuam com ela.
+    this.roles = this.roles.filter((f) => f.id !== id);
+    return of(null);
+  }
+  definirFuncao(missa: number, membro: number, funcao_id: number | null) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'escalas.definir_funcao',
+        this.people.find((p) => p.membro_id === membro)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
+    const p = this.assigned.get(missa)?.find((x) => x.membro_id === membro);
+    if (p)
+      Object.assign(p, {
+        funcao_id,
+        funcao: this.roles.find((f) => f.id === funcao_id)?.nome ?? null,
+      });
+    return of(null);
+  }
+  mensagens() {
+    if (!pode(this.auth.currentUser(), 'mensagens.consultar'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(this.templates);
+  }
+  celebracoes(ano: number, mes?: number) {
+    if (!pode(this.auth.currentUser(), 'liturgia.consultar'))
+      return this.fail(403, 'sem_permissao');
+    if (!pode(this.auth.currentUser(), 'liturgia.consultar'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(this.liturgia.doPeriodo(ano, mes));
+  }
+  anosLiturgicos() {
+    if (!pode(this.auth.currentUser(), 'liturgia.consultar_anos'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(this.liturgia.anos());
+  }
+  private lerArquivo(arquivo: File) {
+    return defer(async () => {
+      const relatorio = { eventos: 0, ignorados: 0 };
+      const itens = lerIcs(await arquivo.text(), relatorio);
+      const anos = new Set(itens.map((i) => i.data.slice(0, 4)));
+      if (!itens.length || anos.size > 1)
+        throw new HttpErrorResponse({
+          status: 400,
+          error: {
+            code: 'arquivo_invalido',
+            detail: !itens.length
+              ? 'Envie o calendário litúrgico em formato .ics.'
+              : 'O arquivo deve ter o calendário de um único ano.',
+          },
+        });
+      return { itens, relatorio };
+    });
+  }
+  previaCalendario(arquivo: File) {
+    if (!pode(this.auth.currentUser(), 'liturgia.importar')) return this.fail(403, 'sem_permissao');
+
+    return this.lerArquivo(arquivo).pipe(
+      map(({ itens, relatorio }) => this.liturgia.previa(itens, relatorio)),
+    );
+  }
+  importarCalendario(arquivo: File) {
+    if (!pode(this.auth.currentUser(), 'liturgia.importar')) return this.fail(403, 'sem_permissao');
+
+    return this.lerArquivo(arquivo).pipe(map(({ itens }) => this.liturgia.gravar(itens)));
+  }
+  funcoesMembro(id: number) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'membros.consultar',
+        this.people.find((p) => p.membro_id === id)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
+    const contagem = new Map<string, FuncaoExercida>();
+    for (const lista of this.assigned.values())
+      for (const p of lista.filter((x) => x.membro_id === id)) {
+        const nome = p.funcao ?? 'Sem função';
+        const item = contagem.get(nome) ?? {
+          funcao: nome,
+          servidas: 0,
+          agendadas: 0,
+          ultima: null,
+        };
+        item.agendadas++;
+        contagem.set(nome, item);
+      }
+    return this.copy([...contagem.values()]);
+  }
+  salvarMensagem(chave: string, texto: string) {
+    if (!pode(this.auth.currentUser(), 'mensagens.editar')) return this.fail(403, 'sem_permissao');
+    const m = this.templates.find((x) => x.chave === chave);
+    if (!m) return this.fail(404, 'nao_encontrado');
+    Object.assign(m, { texto, alterada: texto !== m.padrao });
+    return this.copy(m);
+  }
+  restaurarMensagem(chave: string) {
+    if (!pode(this.auth.currentUser(), 'mensagens.restaurar'))
+      return this.fail(403, 'sem_permissao');
+    const m = this.templates.find((x) => x.chave === chave);
+    if (!m) return this.fail(404, 'nao_encontrado');
+    Object.assign(m, { texto: m.padrao, alterada: false });
+    return this.copy(m);
+  }
+
+  pdf() {
+    if (!pode(this.auth.currentUser(), 'escalas.exportar_pdf'))
+      return this.fail(403, 'sem_permissao');
+    const stream = 'BT /F1 18 Tf 50 780 Td (Paroquia em Rede - Dados simulados) Tj ET';
+    const objects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    objects.forEach((o, i) => {
+      offsets.push(pdf.length);
+      pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    });
+    const xref = pdf.length;
+    pdf += `xref\n0 6\n0000000000 65535 f \n${offsets
+      .slice(1)
+      .map((o) => String(o).padStart(10, '0') + ' 00000 n ')
+      .join('\n')}\ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    return of(new Blob([pdf], { type: 'application/pdf' }));
+  }
+  ultimaHora(body: MissaPayload & { membros: number[] }) {
+    if (!pode(this.auth.currentUser(), 'convocacoes.criar')) return this.fail(403, 'sem_permissao');
+    const { membros, ...fields } = body;
+    const m = {
+      ...fields,
+      vagas: this.namedVagas(fields.vagas),
+      id: this.next++,
+      ultima_hora: true,
+    };
+    this.masses.push(m);
+    const convocados = membros.map((membro_id) => ({
+      membro_id,
+      nome: this.people.find((p) => p.membro_id === membro_id)?.nome ?? `Membro ${membro_id}`,
+    }));
+    this.assigned.set(m.id, convocados);
+    this.acknowledgements.set(
+      m.id,
+      convocados.map((c) => ({ ...c, confirmado_em: null })),
+    );
+    return this.copy(m);
+  }
+  ciencias(id: number) {
+    if (!pode(this.auth.currentUser(), 'convocacoes.consultar_ciencias'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(
+      (this.acknowledgements.get(id) ?? []).filter((a) =>
+        this.people.some(
+          (p) =>
+            p.membro_id === a.membro_id &&
+            pode(this.auth.currentUser(), 'convocacoes.consultar_ciencias', p.pastoral_id),
+        ),
+      ),
+    );
+  }
+  private publicError(token: string) {
+    return token === 'invalido'
+      ? this.fail(404, 'link_invalido')
+      : token === 'encerrado'
+        ? this.fail(410, 'prazo_encerrado')
+        : token === 'indisponivel'
+          ? this.fail(0, 'rede')
+          : null;
+  }
+  disponibilidade(token: string) {
+    return (
+      this.publicError(token) ??
+      this.copy<Disponibilidade>({
+        membro_nome: 'Lucas Oliveira',
+        pastoral_nome: 'Coroinhas',
+        ano: 2026,
+        mes: 10,
+        fim_coleta: '2026-10-31T23:59:00-03:00',
+        missas: [4, 11, 18, 25].map((id) => ({
+          id,
+          nome: 'Missa Dominical',
+          data: `2026-10-${String(id).padStart(2, '0')}T08:00:00-03:00`,
+          tipo_missa: 'DOMINICAL',
+        })),
+        selecionadas: this.selected,
+      })
+    );
+  }
+  responder(token: string, missas: number[]) {
+    if (this.publicError(token)) return this.publicError(token)!;
+    this.selected = [...missas];
+    return this.disponibilidade(token);
+  }
+  ciencia(token: string) {
+    return (
+      this.publicError(token) ??
+      this.copy<Ciencia>({
+        membro_nome: 'Lucas Oliveira',
+        missa: { nome: 'Missa de última hora', data: '2026-10-30T19:00:00-03:00' },
+        confirmado_em: this.confirmed,
+      })
+    );
+  }
+  confirmar(token: string) {
+    if (this.publicError(token)) return this.publicError(token)!;
+    this.confirmed ??= new Date().toISOString();
+    return this.ciencia(token);
+  }
+  dashboard(ano: number, mes: number, pastoral?: number) {
+    if (!pode(this.auth.currentUser(), 'painel.consultar', pastoral))
+      return this.fail(403, 'sem_permissao');
+    const m = this.months.find((m) => m.ano === ano && m.mes === mes);
+    const p = this.scope(pastoral);
+    return this.copy({
+      membros_por_pastoral: this.catalog
+        .filter(
+          (x) => (!p || x.id === p) && pode(this.auth.currentUser(), 'painel.consultar', x.id),
+        )
+        .map((p) => ({ pastoral_id: p.id, pastoral_nome: p.nome, total: 3 })),
+      status_escala: m?.status_escala ?? null,
+      status_calendario: m?.status_calendario ?? null,
+      disponibilidades_respondidas: 0,
+      total_convocados: 3,
+      missas_com_vagas_abertas: this.masses.filter((x) => x.escala_mes === m?.id).length,
+    });
+  }
+  whatsappStatus() {
+    if (!pode(this.auth.currentUser(), 'whatsapp.consultar'))
+      return this.fail(403, 'sem_permissao');
+    const agora = new Date().toISOString();
+    return of<WhatsAppStatus>({
+      estado: 'open',
+      conectado: true,
+      desde: agora,
+      verificado_em: agora,
+    });
+  }
+  whatsappReconectar() {
+    if (!pode(this.auth.currentUser(), 'whatsapp.reconectar'))
+      return this.fail(403, 'sem_permissao');
+    const agora = new Date().toISOString();
+    return of<WhatsAppPareamento>({
+      estado: 'open',
+      conectado: true,
+      desde: agora,
+      verificado_em: agora,
+      qrcode: '',
+      codigo: '',
+    });
+  }
+}

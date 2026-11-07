@@ -42,3 +42,21 @@ a.btn:hover {
 .dash-col > .panel:last-child {
   flex: 1;
 }
+
+.cel-row {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+}
+@media (max-width: 600px) {
+  .cel-row {
+    grid-template-columns: 48px minmax(0, 1fr);
+    row-gap: 6px;
+  }
+  .cel-row .m-date {
+    grid-row: span 2;
+    align-self: start;
+  }
+  .cel-row .cel-badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

@@ -1,0 +1,27 @@
+@startuml
+title Modelo-alvo aprovado — implementação pendente
+left to right direction
+actor "Usuário autorizado\n(raiz: todas as ações)" as Autorizado
+skinparam packageStyle rectangle
+skinparam usecaseBackgroundColor #F2F5FA
+skinparam usecaseBorderColor #102F5D
+skinparam actorStyle awesome
+actor "Membro / Responsável" as Membro
+rectangle "RF 4: Gerenciar Missas" {
+  usecase "UC 4.1\nGerar as Missas do Mês" as UC4_1
+  usecase "UC 4.2\nCadastrar Missa Avulsa" as UC4_2
+  usecase "UC 4.3\nEditar Missa" as UC4_3
+  usecase "UC 4.4\nVisualizar Missa" as UC4_4
+  usecase "UC 4.5\nExcluir Missa" as UC4_5
+  usecase "UC 4.6\nConvocar para Missa de Última Hora" as UC4_6
+}
+Autorizado --> UC4_1 : missas.gerar / horarios.consultar
+Autorizado --> UC4_2 : missas.cadastrar
+Autorizado --> UC4_3 : missas.editar
+Autorizado --> UC4_4 : missas.consultar
+Autorizado --> UC4_5 : missas.excluir
+Autorizado --> UC4_6 : convocacoes.criar
+Membro --> UC4_6
+UC4_6 ..> UC4_2 : <<extend>>\n(calendário homologado)
+note "Cada ação exige sua permissão e alcance do catálogo.\nLinks públicos mantêm finalidade própria e não dão sessão administrativa." as Regras
+@enduml

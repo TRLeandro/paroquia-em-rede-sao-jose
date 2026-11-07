@@ -66,6 +66,105 @@ class SegundoFatorTest(BaseAPITest):
         self.assertStatus(r, 401, 403, 429)
         self.assertNotIn("access", r.data or {})
 
+    def confirmar(self, desafio, lembrar=False):
+        return self.cliente().post(
+            "/api/auth/login/codigo/",
+            {"desafio": desafio, "codigo": self.codigo_do_email(), "lembrar": lembrar},
+            format="json",
+        )
+
+    def login_dispositivo(self, dispositivo, email="padre@paroquia.org", senha=f.SENHA):
+        return self.cliente().post(
+            "/api/auth/login/", {"email": email, "password": senha, "dispositivo": dispositivo}, format="json"
+        )
+
+    @override_settings(MFA_DISPOSITIVO_HORAS=24)
+    def test_dispositivo_lembrado_dispensa_codigo(self):
+        r = self.confirmar(self.login().data["desafio"], lembrar=True)
+        self.assertStatus(r, 200)
+        dispositivo = r.data["dispositivo"]
+        mail.outbox.clear()
+        r = self.login_dispositivo(dispositivo)
+        self.assertStatus(r, 200)
+        self.assertIn("access", r.data)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(MFA_DISPOSITIVO_HORAS=24)
+    def test_sem_lembrar_nao_emite_dispositivo(self):
+        r = self.confirmar(self.login().data["desafio"])
+        self.assertNotIn("dispositivo", r.data)
+
+    @override_settings(MFA_DISPOSITIVO_HORAS=24)
+    def test_dispositivo_nao_dispensa_senha_nem_vale_para_outra_conta(self):
+        dispositivo = self.confirmar(self.login().data["desafio"], lembrar=True).data["dispositivo"]
+        self.assertStatus(self.login_dispositivo(dispositivo, senha="errada"), 401)
+        r = self.login_dispositivo(dispositivo, email="admin@paroquia.org")
+        if r.status_code == 200:
+            self.assertTrue(r.data.get("mfa_required"))
+
+    @override_settings(MFA_DISPOSITIVO_HORAS=24)
+    def test_troca_de_senha_invalida_dispositivo(self):
+        from administrativo.models import Usuario
+
+        dispositivo = self.confirmar(self.login().data["desafio"], lembrar=True).data["dispositivo"]
+        usuario = Usuario.objects.get(email="padre@paroquia.org")
+        usuario.set_password(f.SENHA)
+        usuario.save()
+        r = self.login_dispositivo(dispositivo)
+        self.assertTrue(r.data.get("mfa_required"))
+
+    @override_settings(MFA_DISPOSITIVO_HORAS=1)
+    def test_dispositivo_expira(self):
+        from unittest import mock
+
+        dispositivo = self.confirmar(self.login().data["desafio"], lembrar=True).data["dispositivo"]
+        with mock.patch("django.core.signing.time.time", return_value=__import__("time").time() + 3601):
+            r = self.login_dispositivo(dispositivo)
+        self.assertTrue(r.data.get("mfa_required"))
+
+    @override_settings(MFA_DISPOSITIVO_HORAS=0)
+    def test_dispositivo_desativado_por_configuracao(self):
+        r = self.confirmar(self.login().data["desafio"], lembrar=True)
+        self.assertNotIn("dispositivo", r.data)
+        self.assertEqual(self.login().data["lembrar_horas"], 0)
+
+    def test_reenvio_exige_espera_e_invalida_codigo_anterior(self):
+        from unittest import mock
+
+        desafio = self.login().data["desafio"]
+        anterior = self.codigo_do_email()
+        url = "/api/auth/login/codigo/reenviar/"
+        self.assertStatus(self.cliente().post(url, {"desafio": desafio}, format="json"), 429)
+        with mock.patch("administrativo.mfa._agora", return_value=__import__("time").time() + 61):
+            r = self.cliente().post(url, {"desafio": desafio}, format="json")
+        self.assertStatus(r, 200)
+        self.assertEqual(len(mail.outbox), 2)
+        novo = self.codigo_do_email()
+        if novo != anterior:
+            r = self.cliente().post(
+                "/api/auth/login/codigo/", {"desafio": desafio, "codigo": anterior}, format="json"
+            )
+            self.assertStatus(r, 401, 403)
+        self.assertStatus(self.confirmar(desafio), 200)
+
+    def test_reenvio_tem_limite(self):
+        import time
+        from unittest import mock
+
+        desafio = self.login().data["desafio"]
+        url = "/api/auth/login/codigo/reenviar/"
+        for i in range(1, 4):
+            with mock.patch("administrativo.mfa._agora", return_value=time.time() + 61 * i):
+                self.assertStatus(self.cliente().post(url, {"desafio": desafio}, format="json"), 200)
+        with mock.patch("administrativo.mfa._agora", return_value=time.time() + 61 * 5):
+            r = self.cliente().post(url, {"desafio": desafio}, format="json")
+        self.assertStatus(r, 401, 403)
+        self.assertEqual(r.data["code"], "mfa_reenvio_limite")
+
+    def test_reenvio_de_desafio_invalido(self):
+        r = self.cliente().post("/api/auth/login/codigo/reenviar/", {"desafio": "inexistente"}, format="json")
+        self.assertStatus(r, 401, 403)
+
 
 @issue("api")
 class RotasProtegidasTest(BaseAPITest):
@@ -105,7 +204,7 @@ class IsolamentoEntrePastoraisTest(BaseAPITest):
         c = self.cliente(self.coord)
         self.assertStatus(c.patch(f"/api/membros/{self.m.pk}/desativar/"), 403)
         self.assertStatus(c.post(f"/api/membros/{self.m.pk}/revogar-consentimento/", {"confirmacao": "Lucas Lima"}, format="json"), 403)
-        self.assertStatus(c.get("/api/pessoas/"), 403)
+        self.assertStatus(c.get("/api/pessoas/"), 404)
 
 
 @issue("api")
@@ -147,3 +246,10 @@ class TokensTest(BaseAPITest):
     def test_refresh_dura_12_horas(self):
         from django.conf import settings
         self.assertEqual(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds(), 12 * 3600)
+
+
+@issue("api")
+class HealthcheckInternoTest(BaseAPITest):
+    def test_health_aceita_host_interno_do_container(self):
+        """O healthcheck do Docker chama 127.0.0.1:8000 mesmo com DJANGO_ALLOWED_HOSTS só com o domínio."""
+        self.assertStatus(self.cliente().get("/api/health/", HTTP_HOST="127.0.0.1:8000"), 200)

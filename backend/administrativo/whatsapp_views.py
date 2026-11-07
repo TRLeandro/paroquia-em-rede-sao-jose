@@ -5,14 +5,14 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .permissions import IsAdmin, IsPadreOrAdmin
+from .permissions import PermissaoDaAcao
 from .services import conexao_whatsapp, whatsapp
 
 
 class WhatsAppStatusView(APIView):
     """GET /api/whatsapp/status/ (Pároco e Admin). ?atualizar=1 consulta a Evolution na hora."""
 
-    permission_classes = [IsPadreOrAdmin]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
@@ -25,7 +25,7 @@ class WhatsAppStatusView(APIView):
 class WhatsAppReconectarView(APIView):
     """POST /api/whatsapp/reconectar/ (só Admin): devolve o QR Code para parear o celular do sistema."""
 
-    permission_classes = [IsAdmin]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):

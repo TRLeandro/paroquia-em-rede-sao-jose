@@ -1,4 +1,4 @@
-import { MVP_API } from '../services/mvp-api';
+import { CALENDARIO_API } from '../services/calendario-api';
 import { MEMBRO_BACKEND } from '../services/membro.service';
 import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
@@ -16,9 +16,14 @@ beforeEach(() => {
     providers: [
       { provide: MEMBRO_BACKEND, useValue: { listar: () => of([]) } },
       {
-        provide: MVP_API,
+        provide: CALENDARIO_API,
         useValue: {
           meses: () => of([]),
+          pastorais: () => of([]),
+          funcoes: () => of([]),
+          mensagens: () => of([]),
+          anosLiturgicos: () => of([]),
+          celebracoes: () => of([]),
           dashboard: () =>
             of({
               membros_por_pastoral: [],
@@ -51,8 +56,8 @@ it.each([SidebarComponent, DashboardComponent, ConfiguracoesComponent])(
 );
 // Perfis de acesso saiu do menu: virou pop-up em Membros.
 it.each([ConfiguracoesComponent])('mostra gestão de perfis ao Admin em $name', (component) => {
-  stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
+  stub.currentUser.set({ ...stub.currentUser()!, raiz: true });
   const fixture = TestBed.createComponent(component as any);
   fixture.detectChanges();
-  expect(fixture.nativeElement.querySelector('a[href="/perfis"]')).not.toBeNull();
+  expect(fixture.nativeElement.querySelector('a[href="/usuarios"]')).not.toBeNull();
 });

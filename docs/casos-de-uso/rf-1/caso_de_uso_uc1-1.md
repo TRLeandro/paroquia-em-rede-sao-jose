@@ -1,17 +1,20 @@
 # Casos de Uso Expandido
 
-### [UC1.1] - [Cadastrar Usuários]
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
+
+### [UC1.1] - [Cadastrar Membros]
 
 #### Informações Gerais
 
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC1.1 |
-| **Nome** | Cadastrar Usuários |
-| **Ator Principal** | Admin e Coordenador |
-| **Atores Secundários / Interessados** | Pároco |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema.<br>2. O usuário deve ter perfil com permissão de acesso.<br>3. O usuário deve preencher corretamente o formulário de cadastro |
-| **Pós-condições (Sucesso)** | 1. O sistema deve registrar o pedido de cadastro.<br>2. O sistema deve permitir que o pároco aprove o cadastro (UC 1.2) |
+| **Autorização-alvo** | membros.cadastrar; dependências e alcance conforme catálogo |
+| **Nome** | Cadastrar Membros |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
+| **Atores Secundários / Interessados** | Membro, Responsável legal |
+| **Pré-condições** | 1. O ator está autenticado (login com código por e-mail).<br>2. A pastoral do membro existe. |
+| **Pós-condições (Sucesso)** | 1. O membro é gravado como ativo.<br>2. Cadastro nasce APROVADO se o autor pode homologar naquela pastoral; caso contrário, PENDENTE.<br>3. Membro aprovado recebe pelo WhatsApp o link do termo LGPD (UC 1.7). |
 
 ---
 
@@ -19,10 +22,10 @@
 
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
-| **1** | O Admin ou Coordenador navega até o menu de Gestão de Membros e clica em Adicionar. | O sistema exibe o formulário de cadastro com os campos obrigatórios. |
-| **2** | O Admin ou Coordenador preenche os campos requeridos ([Nome], [Data Nascimento], [Data de Envio para a pastora], [Pastoral que Pertence (coroinhas ou cerimoniários)], [Telefone], obrigatório para maiores de 18 anos; se menor de 18 anos, os dados do responsável: [Nome], [Telefone] e [Data de Nascimento], e o telefone do membro passa a ser opcional) e clica em "Salvar". | O sistema valida os dados inseridos. |
-| **3** | — | O sistema persiste as informações no banco de dados com status de aprovação "Pendente" e sem consentimento LGPD: o próprio titular (ou o responsável, se menor) aceita o termo no primeiro Magic Link, e só então a data do aceite é gravada. |
-| **4** | — | O sistema exibe mensagem de sucesso e redireciona para a tela de listagem. |
+| **1** | Em Membros, clica em "Cadastrar membro". | Abre o formulário (a seleção respeita o alcance de membros.cadastrar). |
+| **2** | Informa nome, data de nascimento, telefone e pastoral; se menor de 18 anos, os dados do responsável (nome, nascimento e telefone). | Mostra os campos do responsável quando a data indica menor de idade. |
+| **3** | Clica em Salvar. | Valida os dados (erros só aparecem depois de salvar) e grava o membro. |
+| **4** | (sistema) | Confere membros.homologar na pastoral: se permitido, grava APROVADO e agenda link LGPD; caso contrário, PENDENTE. |
 
 ---
 
@@ -30,9 +33,8 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **2a** | **Cadastro de Coordenadores** | 1. O Admin ou Coordenador seleciona a opção [Cadastrar Coordenador].<br>2. O sistema exibe campos adicionais específicos ([login], [senha]).<br>3. Continua no passo 2 do Fluxo Principal. |
-| **2b** | **Cadastro de Pároco** | 1. O Admin seleciona a opção [Cadastrar Pároco].<br>2. O sistema exibe campos adicionais específicos ([login], [senha]).<br>3. Continua no passo 2 do Fluxo Principal. |
-| ***a** | **Cancelamento da Operação**<br>*(Pode ocorrer a qualquer momento)* | 1. O Admin ou Coordenaodr clica em "Cancelar".<br>2. O sistema descarta os dados preenchidos.<br>3. O sistema retorna para a tela inicial sem gravar alterações.<br>4. O caso de uso é encerrado. |
+| **3a** | **Cadastro pendente** | Aparece para usuários com membros.homologar no alcance. A aprovação automática depende de membros.homologar na pastoral do novo membro. |
+| **3b** | **Responsável já cadastrado** | O responsável existente continua vinculado e seus dados são preservados. |
 
 ---
 
@@ -40,18 +42,20 @@
 
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
-| **2c** | **Campos obrigatórios em branco ou inválidos**<br>*(passo 2)* | 1. O sistema identifica inconsistências.<br>2. O sistema exibe mensagens de erro destacando os campos com pendência.<br>3. O sistema permanece na mesma tela para correção do formulário. |
-| **3a** | **Falha de comunicação com o banco de dados**<br>*(passo 3)* | 1. O sistema registra o log de erro.<br>2. O sistema exibe: *"Erro interno ao salvar. Tente novamente mais tarde."*<br>3. O caso de uso termina em falha sem persistir dados. |
+| **3c** | **Dados inválidos** | Mostra o erro junto do campo e não grava (ex.: menor sem responsável, adulto sem telefone). |
+| **3d** | **Pastoral fora do alcance concedido** | Recusa com 403: a ação de cadastrar não foi concedida nessa pastoral. |
 
 ---
 
 #### Regras de Negócio e Requisitos Especiais
 
 | Código | Tipo | Descrição |
-| :---: | :---: | :--- |
-| **RN-01** | Regra de Negócio | O telefone do membro e dos responsáveis pode ser registrado mais de uma vez |
-| **RNF-1.3** | Requisito Não Funcional | Os dados salvos dos usuários devem ser criptografados em AES-256-GCM, com uma coluna adicional, para busca, criptografada em HMAC-256, utilizando um salt secreto do sistema |
+| :---: | :--- | :--- |
+| **RN-01** | Regra de Negócio | O telefone do membro e dos responsáveis pode se repetir entre cadastros. |
+| **RN-40** | Regra de Negócio | Adulto exige o próprio telefone; menor exige o telefone do responsável e o do membro é opcional. |
+| **RN-41** | Regra de Negócio | Cadastro aprovado automaticamente só quando o autor tem membros.homologar na pastoral; do contrário, pendente. |
+| **RNF-1.3** | Requisito Não Funcional | Dados pessoais visíveis somente com membros.consultar no alcance da pastoral. |
 
 ---
 
-Os dados sensíveis(nome completo, telefone pessoal e dos responsáveis) devem ser exibidos parcialmente na lista de membros, sendo apenas completamente expostos ao visualizar o perfil individualmente, registrando assim o log de quem acessou, em qual horário e qual cliente
+O cadastro não coleta consentimento LGPD: o próprio membro (ou responsável) aceita depois, pelo link.

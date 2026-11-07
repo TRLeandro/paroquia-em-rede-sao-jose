@@ -1,16 +1,12 @@
 import { authGuard, guestGuard, lgpdGuard, roleGuard } from './core/auth/auth.guards';
-import { ADMINISTRATIVE_ROLES, MANAGER_ROLES, MEMBER_EDITOR_ROLES } from './core/auth/permissions';
-import { Router, Routes, UrlMatcher } from '@angular/router';
-import { inject } from '@angular/core';
+import {
+  ADMIN_ROLES,
+  ADMINISTRATIVE_ROLES,
+  MANAGER_ROLES,
+  MEMBER_EDITOR_ROLES,
+} from './core/auth/permissions';
+import { Routes } from '@angular/router';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
-
-// Um único registro de rota preserva o formulário ao passar de criação para edição.
-export const missaUltimaHoraMatcher: UrlMatcher = (segments) => {
-  if (segments[0]?.path !== 'missa-ultima-hora' || segments.length > 2) return null;
-  return segments[1]
-    ? { consumed: segments, posParams: { id: segments[1] } }
-    : { consumed: segments };
-};
 
 export const routes: Routes = [
   { path: 'disponibilidade/:token', redirectTo: 'd/:token' },
@@ -74,10 +70,18 @@ export const routes: Routes = [
     canActivate: [authGuard],
     canActivateChild: [authGuard],
     children: [
-      // Perfis de acesso virou pop-up na tela de Membros (botão ao lado de Cadastrar membro).
+      { path: 'perfis', redirectTo: 'usuarios' },
       {
-        path: 'perfis',
-        redirectTo: () => inject(Router).parseUrl('/membros?perfis=1'),
+        path: 'usuarios',
+        canActivate: [roleGuard],
+        data: { breadcrumb: 'Usuários e grupos' },
+        loadComponent: () =>
+          import('./features/usuarios/usuarios').then((m) => m.UsuariosComponent),
+      },
+      {
+        path: 'sem-acesso',
+        loadComponent: () =>
+          import('./features/usuarios/sem-acesso').then((m) => m.SemAcessoComponent),
       },
       {
         path: '',
@@ -86,6 +90,7 @@ export const routes: Routes = [
       },
       {
         path: 'dashboard',
+        canActivate: [roleGuard],
         loadComponent: () =>
           import('./features/dashboard/dashboard').then((m) => m.DashboardComponent),
         data: { breadcrumb: 'Painel geral' },
@@ -93,6 +98,7 @@ export const routes: Routes = [
       {
         path: 'membros',
         data: { breadcrumb: 'Membros' },
+        canActivateChild: [roleGuard],
         children: [
           {
             path: '',
@@ -132,6 +138,7 @@ export const routes: Routes = [
       },
       {
         path: 'escalas',
+        canActivate: [roleGuard],
         loadComponent: () => import('./features/escalas/escalas').then((m) => m.EscalasComponent),
         data: { breadcrumb: 'Escalas', mode: 'escalas' },
       },
@@ -140,11 +147,6 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         loadComponent: () => import('./features/missas/missas').then((m) => m.MissasComponent),
         data: { breadcrumb: 'Missas', roles: MANAGER_ROLES, mode: 'missas' },
-      },
-      // Missa de última hora virou pop-up em Missas (Nova missa > Missa de última hora).
-      {
-        matcher: missaUltimaHoraMatcher,
-        redirectTo: () => inject(Router).parseUrl('/missas?ultima=1'),
       },
       {
         path: 'homologacao',
@@ -155,9 +157,10 @@ export const routes: Routes = [
       },
       {
         path: 'configuracoes',
+        canActivate: [roleGuard],
         loadComponent: () =>
           import('./features/configuracoes/configuracoes').then((m) => m.ConfiguracoesComponent),
-        data: { breadcrumb: 'Configurações' },
+        data: { breadcrumb: 'Configurações', roles: ADMIN_ROLES },
       },
     ],
   },

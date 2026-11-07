@@ -1,7 +1,11 @@
 # Sprint 3 — Coleta de Disponibilidade (Magic Link) e Motor de Escalas
 
-**Período:** 12/10/2026 a 18/10/2026  
-**Objetivo da Sprint:** Construir a experiência de coleta de disponibilidade sem senha por *Magic Link* mobile-first para voluntários e pais, o motor de geração de escala prévia baseado em equilíbrio (rodízio e desempate FIFO), a ferramenta de escalação assistida/forçada pelo coordenador e o fluxo formal de homologação em duas etapas.  
+> **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
+
+> **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-DESENVOLVIMENTO.md` e `frontend/NOTAS-DESENVOLVIMENTO.md`.
+
+**Período:** 12/10/2026 a 18/10/2026
+**Objetivo da Sprint:** Construir a experiência de coleta de disponibilidade sem senha por *Magic Link* mobile-first para voluntários e pais, o motor de geração de escala prévia baseado em equilíbrio (rodízio e desempate FIFO), a ferramenta de escalação assistida/forçada pelo coordenador e o fluxo formal de homologação em duas etapas.
 **Requisitos Cobertos:** RF 5 (UC 5.1 a UC 5.6), RF 6 (UC 6.1 a UC 6.4), RNF 1.1, RNF 1.2, RNF 1.4, RNF 3.1, RNF 4.1, RNF 4.2.
 
 ---
@@ -152,7 +156,7 @@
 - **Checklist de Tarefas:**
   - [ ] Criar tela de "Revisão e Ajustes da Escala" com listagem das missas do mês.
   - [ ] Em cada missa, exibir cards dos membros escalados com botão de remoção (`X`).
-  - [ ] Exibir indicador visual de preenchimento (ex: "🔴 2 de 4 vagas" ou "🟢 Equipe Completa").
+  - [ ] Exibir indicador visual de preenchimento (ex: "2 de 4 vagas" ou "Equipe Completa").
   - [ ] Botão "+ Adicionar Membro":
     - Aba 1: Membros que deram disponibilidade para este horário (com indicador de histórico).
     - Aba 2: Outros membros da pastoral (Escalação à força com aviso).

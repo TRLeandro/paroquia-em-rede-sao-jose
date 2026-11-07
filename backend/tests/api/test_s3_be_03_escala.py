@@ -8,6 +8,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from administrativo.models import Escalacao
+from administrativo.services.escala import gerar_previa
 from tests import fabricas as f
 from tests.base import BaseAPITest, ComWhatsAppFalso, issue
 
@@ -37,6 +38,14 @@ class PreviaTest(ComWhatsAppFalso, BaseAPITest):
         self.responder(self.bia, self.m1, 0)
         self.assertStatus(self.previa(), 200)
         self.assertEqual(Escalacao.objects.get().membro_id, self.bia.pk)
+
+    def test_previa_nao_carrega_pastorais_individualmente(self):
+        self.responder(self.ana, self.m1)
+        # Mês com duas missas: leitura das vagas, candidatos, histórico e existentes,
+        # mais uma inserção; sem consultas extras para materializar cada Pastoral.
+        with self.assertNumQueries(10):
+            gerar_previa(self.cal, self.cor.pk)
+        self.assertEqual(Escalacao.objects.get().membro_id, self.ana.pk)
 
     def test_historico_prioritario(self):
         antigo = f.missa(f.calendario(2026, 10), f.quando(2026, 10, 1))
@@ -93,7 +102,7 @@ class PreviaTest(ComWhatsAppFalso, BaseAPITest):
 
     def test_envio_e_publicacao(self):
         self.previa()
-        self.assertStatus(self.c.post(self.base + "enviar-ao-paroco/"), 200)
+        self.assertStatus(self.c.post(self.base + "enviar-para-aprovacao/"), 200)
         self.assertStatus(self.c.post(self.base + "publicar/"), 403)
         self.assertStatus(self.cliente(self.padre).post(self.base + "publicar/"), 200)
         self.cal.refresh_from_db()
@@ -101,18 +110,18 @@ class PreviaTest(ComWhatsAppFalso, BaseAPITest):
 
     def test_admin_publica(self):
         self.previa()
-        self.c.post(self.base + "enviar-ao-paroco/")
+        self.c.post(self.base + "enviar-para-aprovacao/")
         self.assertStatus(self.cliente(self.admin).post(self.base + "publicar/"), 200)
 
     def test_segundo_envio_rejeitado(self):
         self.previa()
-        self.c.post(self.base + "enviar-ao-paroco/")
-        self.assertStatus(self.c.post(self.base + "enviar-ao-paroco/"), 400)
+        self.c.post(self.base + "enviar-para-aprovacao/")
+        self.assertStatus(self.c.post(self.base + "enviar-para-aprovacao/"), 400)
 
     def test_publicacao_nao_duplica_disparo(self):
         self.responder(self.ana, self.m1)
         self.previa()
-        self.c.post(self.base + "enviar-ao-paroco/")
+        self.c.post(self.base + "enviar-para-aprovacao/")
         self.cliente(self.padre).post(self.base + "publicar/")
         self.assertEqual(len(self.whats.enviadas), 1)
         self.assertTrue(self.whats.enviadas[0]["arquivo"].startswith(b"%PDF"))
@@ -120,7 +129,7 @@ class PreviaTest(ComWhatsAppFalso, BaseAPITest):
         self.assertEqual(len(self.whats.enviadas), 1)
 
     def test_previas_fora_fluxo(self):
-        for estado in ("RASCUNHO", "AGUARDANDO_PAROCO", "PUBLICADA"):
+        for estado in ("RASCUNHO", "AGUARDANDO_APROVACAO", "PUBLICADA"):
             self.cal.status_escala = estado
             self.cal.save()
             self.assertStatus(self.previa(), 400)

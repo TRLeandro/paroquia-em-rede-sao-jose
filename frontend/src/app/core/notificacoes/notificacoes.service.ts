@@ -2,9 +2,9 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { hasRole, MANAGER_ROLES } from '../auth/permissions';
-import { Dashboard, EscalaMes } from '../models/mvp.model';
+import { Dashboard, EscalaMes } from '../models/calendario.model';
 import { MembroService } from '../services/membro.service';
-import { MVP_API, WhatsAppStatus } from '../services/mvp-api';
+import { CALENDARIO_API, WhatsAppStatus } from '../services/calendario-api';
 
 export interface Notificacao {
   id: string;
@@ -22,7 +22,7 @@ export interface Notificacao {
  */
 @Injectable({ providedIn: 'root' })
 export class NotificacoesService {
-  private readonly api = inject(MVP_API);
+  private readonly api = inject(CALENDARIO_API);
   private readonly auth = inject(AuthService);
   private readonly membros = inject(MembroService);
   private readonly mes = signal<EscalaMes | null>(null);
@@ -39,8 +39,8 @@ export class NotificacoesService {
     const global = hasRole(user, MANAGER_ROLES);
     const lista: Notificacao[] = [];
     const wa = this.whatsapp();
-    if (global && wa && !wa.conectado) {
-      const admin = hasRole(user, ['ADMINISTRADOR']);
+    if (hasRole(user, ['whatsapp.consultar']) && wa && !wa.conectado) {
+      const admin = hasRole(user, ['whatsapp.reconectar']);
       lista.push({
         id: 'whatsapp',
         icone: 'alert',
@@ -54,7 +54,7 @@ export class NotificacoesService {
     }
     const nomeMes = new Date().toLocaleDateString('pt-BR', { month: 'long' });
     const pend = this.membros.pendentes().length;
-    if (pend)
+    if (pend && hasRole(user, ['membros.homologar']))
       lista.push({
         id: 'homologacao',
         icone: 'clock',
@@ -97,14 +97,14 @@ export class NotificacoesService {
         texto: `${d.missas_com_vagas_abertas} ${d.missas_com_vagas_abertas === 1 ? 'missa' : 'missas'} com vagas em aberto na escala`,
         rota: '/escalas',
       });
-    if (m?.status_escala === 'AGUARDANDO_PAROCO')
+    if (m?.status_escala === 'AGUARDANDO_APROVACAO')
       lista.push({
         id: 'aprovacao',
         icone: 'send',
         tom: 'gold',
         texto: global
           ? 'Escala enviada pela coordenação aguardando sua aprovação'
-          : 'Escala enviada; aguardando a aprovação do pároco',
+          : 'Escala enviada; aguardando aprovação',
         rota: '/escalas',
       });
     return lista;
@@ -119,15 +119,19 @@ export class NotificacoesService {
     try {
       const hoje = new Date();
       const [ano, mes] = [hoje.getFullYear(), hoje.getMonth() + 1];
-      if (!this.membros.membros().length)
+      if (hasRole(this.auth.currentUser(), ['membros.consultar']) && !this.membros.membros().length)
         this.membros.listar().subscribe({ error: () => undefined });
       const [meses, painel] = await Promise.all([
-        firstValueFrom(this.api.meses(ano, mes)),
-        firstValueFrom(this.api.dashboard(ano, mes)),
+        hasRole(this.auth.currentUser(), ['calendario.consultar'])
+          ? firstValueFrom(this.api.meses(ano, mes))
+          : Promise.resolve([]),
+        hasRole(this.auth.currentUser(), ['painel.consultar'])
+          ? firstValueFrom(this.api.dashboard(ano, mes))
+          : Promise.resolve(null),
       ]);
       this.mes.set(meses[0] ?? null);
       this.painel.set(painel);
-      if (hasRole(this.auth.currentUser(), MANAGER_ROLES))
+      if (hasRole(this.auth.currentUser(), ['whatsapp.consultar']))
         this.api
           .whatsappStatus()
           .subscribe({ next: (s) => this.whatsapp.set(s), error: () => undefined });

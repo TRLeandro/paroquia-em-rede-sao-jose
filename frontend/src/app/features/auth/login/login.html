@@ -29,20 +29,49 @@
         />
         @if (erroCodigo()) {
           <p id="codigo-error" class="field-error">{{ erroCodigo() }}</p>
+        } @else if (avisoCodigo()) {
+          <p id="codigo-ajuda" class="field-hint" role="status">{{ avisoCodigo() }}</p>
         } @else {
-          <p id="codigo-ajuda" class="field-hint">
-            Não chegou? Confira o spam ou volte e entre de novo para receber outro.
-          </p>
+          <p id="codigo-ajuda" class="field-hint">Não chegou? Confira a caixa de spam.</p>
         }
       </div>
+      @if (d.lembrar_horas) {
+        <label class="lembrar">
+          <input
+            type="checkbox"
+            name="lembrar"
+            [checked]="lembrar()"
+            (change)="lembrar.set($any($event.target).checked)"
+          />
+          <span
+            >Não pedir código neste navegador por
+            {{ d.lembrar_horas === 1 ? '1 hora' : d.lembrar_horas + ' horas' }}</span
+          >
+        </label>
+      }
       <button class="button-primary" type="submit" [disabled]="loading()">
         {{ loading() ? 'Confirmando…' : 'Confirmar e entrar' }}
+      </button>
+      <button
+        type="button"
+        class="button-link"
+        (click)="reenviarCodigo()"
+        [disabled]="reenviando() || esperaReenvio() > 0"
+        aria-live="polite"
+      >
+        @if (reenviando()) {
+          Reenviando…
+        } @else if (esperaReenvio() > 0) {
+          Reenviar código em {{ esperaReenvio() }}s
+        } @else {
+          Reenviar código
+        }
       </button>
       <button type="button" class="button-link" (click)="voltar()">Voltar</button>
     </form>
   } @else {
     <h1>Acesso administrativo</h1>
-    <p class="subtitle">Para pároco, coordenadores e administradores.</p>
+    <p class="subtitle">Para pessoas com uma conta de acesso autorizada.</p>
     @if (wrongCredentials()) {
       <div class="message" role="alert">
         <span class="icon i-alert" aria-hidden="true"></span>

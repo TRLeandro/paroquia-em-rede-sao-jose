@@ -1,8 +1,17 @@
 <div class="page-container" data-screen-label="Cadastro de Membro">
-  <div class="crumb">
-    <a routerLink="/membros">Membros</a><span class="ic sm i-chevron-right"></span
-    ><span>{{ modoEdicao ? 'Editar cadastro' : 'Novo cadastro' }}</span>
-  </div>
+  <nav class="crumb" aria-label="Caminho de navegação">
+    <a routerLink="/membros">Membros</a
+    ><span class="ic sm i-chevron-right" aria-hidden="true"></span>
+    @if (modoEdicao) {
+      @if (nomeMembro()) {
+        <a [routerLink]="['/membros', membroId]">{{ nomeMembro() }}</a>
+        <span class="ic sm i-chevron-right" aria-hidden="true"></span>
+      }
+      <span aria-current="page">Editar</span>
+    } @else {
+      <span aria-current="page">Novo cadastro</span>
+    }
+  </nav>
   <div class="page-hd">
     <div>
       <h1 class="h1">

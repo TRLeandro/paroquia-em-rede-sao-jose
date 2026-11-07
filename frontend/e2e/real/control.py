@@ -20,7 +20,8 @@ from administrativo.models import Disponibilidade, EscalaMes  # noqa: E402
 assert settings.DATABASES['default']['NAME'] == 'paroquia_e2e'
 if sys.argv[1] == 'encerrar':
     mes = EscalaMes.objects.get(pk=int(sys.argv[2]))
-    mes.fim_coleta = timezone.now() - timedelta(seconds=1)
+    # O navegador fica no instante-base, enquanto o processo Python usa tick=True.
+    mes.fim_coleta = timezone.now() - timedelta(minutes=5)
     mes.save()
 elif sys.argv[1] == 'fifo':
     # Os IDs são passados pelo teste depois de respostas reais por HTTP.

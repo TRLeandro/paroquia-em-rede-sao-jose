@@ -25,7 +25,8 @@ class MissaTest(ComWhatsAppFalso, BaseAPITest):
     def test_crud(self):
         r = self.c.post("/api/missas/", self.dados, format="json")
         self.assertStatus(r, 201)
-        self.assertEqual(set(r.data), {"id", "escala_mes", "nome", "data", "cor_liturgica", "tipo_missa", "vagas"})
+        self.assertEqual(set(r.data), {"id", "escala_mes", "nome", "data", "cor_liturgica", "tipo_missa", "vagas", "ultima_hora",
+                                       "celebracao_id"})
         self.assertEqual(r.data["vagas"], [{"pastoral_id": self.cor.pk, "pastoral_nome": "Coroinhas", "vagas": 2}])
         url = f"/api/missas/{r.data['id']}/"
         self.assertStatus(self.c.patch(url, {"nome": "Alterada", "vagas": [{"pastoral_id": self.aco.pk, "vagas": 3}]},
@@ -63,9 +64,17 @@ class MissaTest(ComWhatsAppFalso, BaseAPITest):
         m = f.missa(self.cal, f.quando(2026, 11, 1))
         self.homologar()
         for r in (self.c.post("/api/missas/", self.dados, format="json"),
-                  self.c.patch(f"/api/missas/{m.pk}/", {"nome": "X"}), self.c.delete(f"/api/missas/{m.pk}/")):
+                  self.c.patch(f"/api/missas/{m.pk}/", {"nome": "X"})):
             self.assertStatus(r, 409)
             self.assertEqual(r.data["code"], "calendario_homologado")
+
+    def test_homologado_permite_excluir_missa_e_leva_a_escala(self):
+        m = f.missa(self.cal, f.quando(2026, 11, 1))
+        f.escalacao(m, f.membro("Ana", self.cor))
+        self.homologar()
+        self.assertStatus(self.c.delete(f"/api/missas/{m.pk}/"), 204)
+        self.assertFalse(Missa.objects.filter(pk=m.pk).exists())
+        self.assertFalse(Escalacao.objects.filter(missa_id=m.pk).exists())
 
     def test_nao_transfere_mes(self):
         m = f.missa(self.cal, f.quando(2026, 11, 1))
@@ -91,6 +100,24 @@ class MissaTest(ComWhatsAppFalso, BaseAPITest):
         ciencias = self.c.get(f"/api/missas/{e.missa_id}/ciencias/")
         self.assertEqual(ciencias.data[0]["membro_id"], membro.pk)
         self.assertIsNotNone(ciencias.data[0]["confirmado_em"])
+
+    def test_ultima_hora_marcada_na_lista_e_na_escala_com_ciencia(self):
+        self.homologar()
+        membro = f.membro("Ana", self.cor)
+        r = self.c.post("/api/missas/ultima-hora/", {**self.dados, "membros": [membro.pk]}, format="json")
+        self.assertStatus(r, 201)
+        self.assertTrue(r.data["ultima_hora"])
+        mes = r.data["escala_mes"]
+        lista = self.c.get(f"/api/missas/?escala_mes={mes}").data
+        self.assertTrue(next(m for m in lista if m["id"] == r.data["id"])["ultima_hora"])
+        escala = self.c.get(f"/api/escalas-mes/{mes}/escala/").data["missas"]
+        missa = next(m for m in escala if m["id"] == r.data["id"])
+        self.assertTrue(missa["ultima_hora"])
+        self.assertIsNone(missa["escalados"][0]["confirmado_em"])
+        self.cliente().post(f"/api/publico/ciencia/{gerar_token_ciencia(Escalacao.objects.get(membro=membro))}/")
+        escala = self.c.get(f"/api/escalas-mes/{mes}/escala/").data["missas"]
+        missa = next(m for m in escala if m["id"] == r.data["id"])
+        self.assertIsNotNone(missa["escalados"][0]["confirmado_em"])
 
     def test_ultima_hora_admin_e_responsavel(self):
         self.homologar()

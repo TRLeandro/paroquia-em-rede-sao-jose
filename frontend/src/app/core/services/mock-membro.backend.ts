@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { defer, of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
-import { hasRole, MANAGER_ROLES } from '../auth/permissions';
+import { hasRole, MANAGER_ROLES, pode } from '../auth/permissions';
 import { mockError } from '../auth/mock-auth.api';
 import { pastorais } from '../auth/mock-data';
 import {
@@ -88,14 +88,45 @@ export function resumoMembro(m: MembroDetalhe): MembroResumo {
 export class MockMembroBackend implements MembroBackend {
   private readonly auth = inject(AuthService);
   private membros = membrosMock();
-  private authorize(manager = false) {
+  dadosPessoaisParaAcesso(id: number) {
+    this.authorize('acessos.gerenciar');
+    const m = this.membros.find((m) => m.id === id);
+    return m ? { data_nascimento: m.data_nascimento, telefone: m.telefone ?? '' } : null;
+  }
+  alterarDadosPessoaisParaAcesso(
+    id: number,
+    d: { nome_completo: string; data_nascimento: string; telefone: string },
+  ) {
+    this.authorize('acessos.gerenciar');
+    const m = this.membros.find((m) => m.id === id);
+    if (!m) return;
+    const novos = {
+      ...m,
+      nome: d.nome_completo,
+      data_nascimento: d.data_nascimento,
+      telefone: d.telefone,
+    };
+    this.validate(novos);
+    Object.assign(m, novos);
+  }
+  pessoasParaAcesso() {
+    return this.membros.map((m) => ({
+      id: m.id,
+      nome: m.nome,
+      pastoral_id: m.pastoral_id,
+      ativo: m.ativo,
+      anonimizado: m.anonimizado,
+      status_aprovacao: m.status_aprovacao,
+    }));
+  }
+  private authorize(codigo = 'membros.consultar') {
     const user = this.auth.currentUser();
-    if (!hasRole(user, manager ? MANAGER_ROLES : undefined)) mockError(403, 'Sem permissão.');
+    if (!pode(user, codigo)) mockError(403, 'Sem permissão.');
     return user!;
   }
   private canRead(m: MembroDetalhe) {
     const user = this.authorize();
-    return hasRole(user, MANAGER_ROLES) || m.pastoral_id === user.pastoral_id;
+    return pode(user, 'membros.consultar', m.pastoral_id);
   }
   private find(id: number) {
     const m = this.membros.find((m) => m.id === id);
@@ -103,12 +134,9 @@ export class MockMembroBackend implements MembroBackend {
     if (!this.canRead(m)) return mockError(403, 'Sem permissão para esta pastoral.');
     return m;
   }
-  private canWrite(pastoral: number) {
+  private canWrite(pastoral: number, codigo = 'membros.editar') {
     const user = this.authorize();
-    if (
-      !hasRole(user, ['PAROCO', 'ADMINISTRADOR']) &&
-      !(hasRole(user, ['COORDENADOR']) && user.pastoral_id === pastoral)
-    )
+    if (!pode(user, codigo, pastoral))
       mockError(403, 'Sem permissão para cadastrar/editar nesta pastoral.');
   }
   private validate(d: MembroEscrita) {
@@ -128,7 +156,7 @@ export class MockMembroBackend implements MembroBackend {
   enviarAviso(id: number, payload: EnviarAvisoPayload) {
     return defer(() => {
       const m = this.find(id);
-      this.canWrite(m.pastoral_id);
+      this.canWrite(m.pastoral_id, 'membros.enviar_aviso');
       if (!payload.mensagem.trim()) mockError(400, 'Mensagem obrigatória.');
       const menor = idade(m.data_nascimento)! < 18;
       const telefone = menor ? m.responsavel?.telefone : m.telefone;
@@ -147,16 +175,14 @@ export class MockMembroBackend implements MembroBackend {
   }
   cadastrar(d: MembroEscrita) {
     return defer(() => {
-      this.canWrite(d.pastoral_id);
+      this.canWrite(d.pastoral_id, 'membros.cadastrar');
       this.validate(d);
       const m: MembroDetalhe = {
         ...structuredClone(d),
         id: Math.max(0, ...this.membros.map((m) => m.id)) + 1,
         pastoral: { ...pastorais.find((p) => p.id === d.pastoral_id)! },
         // Pároco e Admin homologam ao cadastrar; o Coordenador envia para homologação.
-        status_aprovacao: this.auth
-          .currentUser()
-          ?.perfis.some((p) => p === 'PAROCO' || p === 'ADMINISTRADOR')
+        status_aprovacao: pode(this.auth.currentUser(), 'membros.homologar', d.pastoral_id)
           ? 'APROVADO'
           : 'PENDENTE',
         ativo: true,
@@ -180,8 +206,9 @@ export class MockMembroBackend implements MembroBackend {
   }
   decidir(id: number, acao: 'APROVAR' | 'RECUSAR') {
     return defer(() => {
-      this.authorize(true);
+      this.authorize('membros.homologar');
       const m = this.find(id);
+      this.canWrite(m.pastoral_id, 'membros.homologar');
       if (m.status_aprovacao !== 'PENDENTE')
         mockError(400, 'Somente membros pendentes podem ser homologados.');
       m.status_aprovacao = acao === 'APROVAR' ? 'APROVADO' : 'RECUSADO';
@@ -190,8 +217,9 @@ export class MockMembroBackend implements MembroBackend {
   }
   desativar(id: number) {
     return defer(() => {
-      this.authorize(true);
+      this.authorize('membros.desativar');
       const m = this.find(id);
+      this.canWrite(m.pastoral_id, 'membros.desativar');
       if (m.status_aprovacao !== 'APROVADO' || !m.ativo)
         mockError(400, 'Membro deve estar aprovado e ativo.');
       m.ativo = false;
@@ -200,16 +228,18 @@ export class MockMembroBackend implements MembroBackend {
   }
   reativar(id: number) {
     return defer(() => {
-      this.authorize(true);
+      this.authorize('membros.reativar');
       const m = this.find(id);
+      this.canWrite(m.pastoral_id, 'membros.reativar');
       m.ativo = true;
       return of({ id, ativo: true, anonimizar_em: null });
     });
   }
   revogar(id: number, confirmacao: string) {
     return defer(() => {
-      this.authorize(true);
+      this.authorize('lgpd.revogar');
       const m = this.find(id);
+      this.canWrite(m.pastoral_id, 'lgpd.revogar');
       if (confirmacao.trim().toLowerCase() !== m.nome.trim().toLowerCase())
         mockError(400, 'Digite o nome completo do membro para confirmar.');
       m.ativo = false;

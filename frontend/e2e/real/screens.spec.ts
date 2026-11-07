@@ -11,6 +11,7 @@ import {
   today,
   year,
   month,
+  aceitarLgpdMembro,
 } from './helpers';
 let availability = '',
   science = '',
@@ -25,6 +26,7 @@ test.beforeAll(async ({ request }) => {
       m.pastoral === 'Coroinhas' && m.ativo && m.status_aprovacao === 'APROVADO',
   );
   memberId = member.id;
+  await aceitarLgpdMembro(request, access, memberId);
   const next = new Date(year, month, 1);
   const existing = await json(
     request,
@@ -105,7 +107,7 @@ for (const width of [360, 390, 768, 1024, 1440]) {
         path: `e2e/visual/implementacao-${route.replaceAll('/', '-')}-${width}.png`,
         fullPage: true,
       });
-      await expect(page).toHaveScreenshot(`admin-${route.replaceAll('/', '-')}-${width}.png`, {
+      await expect.soft(page).toHaveScreenshot(`admin-${route.replaceAll('/', '-')}-${width}.png`, {
         fullPage: true,
         animations: 'disabled',
       });
@@ -162,12 +164,12 @@ test('links reais: offline sem mock, seleção editável e prazo encerrado', asy
   await page.keyboard.press('Space');
   await page.keyboard.press('Tab');
   await page.getByRole('button', { name: 'Salvar minha disponibilidade' }).click();
-  await expect(page.getByRole('status')).toContainText('salva com sucesso');
+  await expect(page.getByRole('status')).toContainText('Resposta salva.');
   const url = '/api/publico/disponibilidade/' + availability.split('/d/')[1] + '/';
   expect((await (await request.get(url)).json()).selecionadas.length).toBe(1);
   await row.click();
   await page.getByRole('button', { name: 'Salvar minha disponibilidade' }).click();
-  await expect(page.getByRole('status')).toContainText('salva com sucesso');
+  await expect(page.getByRole('status')).toContainText('Resposta salva.');
   expect((await (await request.get(url)).json()).selecionadas).toEqual([]);
   await page.context().setOffline(true);
   await page.getByRole('button', { name: 'Salvar minha disponibilidade' }).click();

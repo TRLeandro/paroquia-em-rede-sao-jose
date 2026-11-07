@@ -1,3 +1,4 @@
+import { usuarios } from '../../core/auth/mock-data';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -10,12 +11,18 @@ import { RecuperarSenhaComponent } from './recuperar-senha/recuperar-senha';
 import { deferred } from '../../../testing/helpers';
 let auth: {
   login: ReturnType<typeof vi.fn>;
+  confirmarCodigo: ReturnType<typeof vi.fn>;
+  reenviarCodigo: ReturnType<typeof vi.fn>;
   recuperarSenha: ReturnType<typeof vi.fn>;
   notice: ReturnType<typeof signal<string>>;
 };
 beforeEach(() => {
   auth = {
     login: vi.fn(() => of({})),
+    confirmarCodigo: vi.fn(() => of(usuarios[0])),
+    reenviarCodigo: vi.fn(() =>
+      of({ detail: 'ok', email: 'p***@x.org', reenvio_em_segundos: 60, reenvios_restantes: 2 }),
+    ),
     recuperarSenha: vi.fn(() => of({ detail: 'ok' })),
     notice: signal(''),
   };
@@ -55,7 +62,7 @@ it('login bloqueia duplo envio, mostra carregamento e navega após sucesso', () 
   fixture.detectChanges();
   expect(auth.login).toHaveBeenCalledOnce();
   expect(fixture.nativeElement.querySelector('button[type=submit]').disabled).toBe(true);
-  pending.next({});
+  pending.next(usuarios[0]);
   pending.complete();
   expect(navigate).toHaveBeenCalledWith('/dashboard');
   expect(fixture.componentInstance.loading()).toBe(false);
@@ -104,4 +111,57 @@ it('recuperação bloqueia duplo envio e permite repetir após falha', () => {
   fixture.detectChanges();
   expect(fixture.nativeElement.querySelector('[role=alert]')).not.toBeNull();
   expect(fixture.componentInstance.loading()).toBe(false);
+});
+const desafio = {
+  mfa_required: true as const,
+  desafio: 'd1',
+  email: 'p***@x.org',
+  reenvio_em_segundos: 60,
+  lembrar_horas: 24,
+};
+function abrirDesafio() {
+  // Confirmar o código navega para o painel; aqui só interessa o que foi enviado.
+  vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  auth.login.mockReturnValue(of(desafio));
+  const fixture = TestBed.createComponent(LoginComponent);
+  fixture.detectChanges();
+  fixture.componentInstance.form.setValue({ email: 'padre@x.org', password: 'senha' });
+  fixture.componentInstance.submit();
+  fixture.detectChanges();
+  return fixture;
+}
+it('código: reenviar só após a espera e reinicia a contagem', () => {
+  vi.useFakeTimers();
+  try {
+    const fixture = abrirDesafio();
+    const c = fixture.componentInstance;
+    expect(c.esperaReenvio()).toBe(60);
+    c.reenviarCodigo();
+    expect(auth.reenviarCodigo).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60_000);
+    expect(c.esperaReenvio()).toBe(0);
+    c.reenviarCodigo();
+    expect(auth.reenviarCodigo).toHaveBeenCalledWith('d1');
+    expect(c.avisoCodigo()).toContain('novo código');
+    expect(c.esperaReenvio()).toBe(60);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it('código: lembrar navegador vem marcado e é enviado na confirmação', () => {
+  const fixture = abrirDesafio();
+  const c = fixture.componentInstance;
+  expect(fixture.nativeElement.querySelector('input[name="lembrar"]').checked).toBe(true);
+  c.digitarCodigo('123456');
+  c.confirmarCodigo();
+  expect(auth.confirmarCodigo).toHaveBeenCalledWith('d1', '123456', true);
+  c.voltar();
+  auth.login.mockReturnValue(of({ ...desafio, lembrar_horas: 0 }));
+  c.form.setValue({ email: 'padre@x.org', password: 'senha' });
+  c.submit();
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('input[name="lembrar"]')).toBeNull();
+  c.digitarCodigo('123456');
+  c.confirmarCodigo();
+  expect(auth.confirmarCodigo).toHaveBeenLastCalledWith('d1', '123456', false);
 });

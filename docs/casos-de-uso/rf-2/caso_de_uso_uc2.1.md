@@ -1,59 +1,34 @@
-# Casos de Uso Expandido
+# UC 2.1 — Criar e editar contas
 
-### [UC2.1] - [Promover Perfil]
+> Especificação aprovada em 05/11/2026; implementado nesta branch. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
 
-#### Informações Gerais
+## Atores e condições
 
-| Item | Detalhes |
-| :--- | :--- |
-| **Identificador** | UC2.1 |
-| **Nome** | Promover Perfil |
-| **Ator Principal** | Pároco ou Administrador |
-| **Atores Secundários / Interessados** | Coordenador e Membro |
-| **Pré-condições** | 1. O usuário deve estar autenticado no sistema com perfil de Pároco ou Administrador.<br>2. A pessoa a ser promovida deve estar cadastrada e ativa (UC 1.1). |
-| **Pós-condições (Sucesso)** | 1. A pessoa passa a ter o perfil "Coordenador", vinculado a uma pastoral específica (Coroinhas ou Acólitos). Se ainda não tinha acesso ao sistema, é criado o login dela com o e-mail informado.<br>2. A pessoa promovida passa a ter acesso às funcionalidades de gestão de sua pastoral (RF1, RF3 e RF4).<br>3. O sistema notifica a pessoa promovida via WhatsApp e, se o login acabou de ser criado, envia por e-mail o link para ela criar a senha. |
+- Ator: conta raiz ou usuário com acessos.gerenciar; essa permissão não concede outras funcionalidades. Quem tem só acessos.consultar vê contas, grupos e permissões, sem gravar.
+- Pré-condições: sessão válida; Pessoa existente ou dados para cadastrar nova Pessoa.
+- Sucesso: conta comum criada/atualizada; Pessoa e participação como membro permanecem entidades distintas.
 
----
+## Fluxo
 
-#### Fluxo Principal (Caminho Feliz)
+| Passo | Ação | Resposta |
+| --- | --- | --- |
+| 1 | Seleciona Usuários e grupos | Lista contas comuns e oculta raiz |
+| 2 | Escolhe criar ou editar | Permite vincular Pessoa existente ou nova, sem exigir Membro |
+| 3 | Informa e-mail e configuração | Valida unicidade de conta por Pessoa, e-mail e permissões/alcances |
+| 4 | Salva | Grava atomicamente, confere versão e envia link de senha para conta nova |
 
-| Passo | Ação do Ator | Resposta do Sistema |
-| :---: | :--- | :--- |
-| **1** | O Pároco (ou o Administrador) localiza a pessoa na tela de Perfis de acesso e clica em "Promover a Coordenador". | O sistema exibe um modal solicitando a pastoral de destino (Coroinhas ou Acólitos) e, se a pessoa ainda não tiver acesso ao sistema, o e-mail dela. |
-| **2** | O Pároco (ou o Administrador) seleciona a pastoral e clica em "Confirmar Promoção". | O sistema valida se a pessoa já coordena alguma pastoral e se ela não é Administrador. |
-| **3** | — | O sistema acrescenta o perfil "Coordenador" e a pastoral no banco de dados. Se a pessoa não tinha login, o sistema o cria sem senha e envia por e-mail o link para ela criar a senha. |
-| **4** | — | O sistema enfileira o disparo assíncrono de mensagem de notificação via WhatsApp ao usuário promovido. |
-| **5** | — | O sistema exibe mensagem de sucesso: *"Membro promovido a Coordenador com sucesso!"* e atualiza a listagem. |
+## Exceções e critérios de aceite
 
----
+- Gestor não escolhe nem visualiza senha.
+- Conta raiz não pode ser consultada ou modificada por ID, Pessoa ou Django Admin.
+- Conta comum aceita termo no primeiro acesso, preservado aceite existente.
+- Criar conta não filia Pessoa a pastoral e não concede acessos implicitamente.
+- Seleção de Pessoa expõe somente dados necessários à gestão, sem liberar consulta de membros.
 
-#### Fluxos Alternativos e Extensões
+Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. Não afirmar execução integral enquanto a implementação não existir.
 
-| Identificador | Condição / Ponto de Extensão | Sequência de Ações |
-| :---: | :--- | :--- |
-| ***a** | **Cancelamento da Operação**<br>*(Pode ocorrer a qualquer momento)* | 1. O Pároco (ou o Administrador) clica em "Cancelar".<br>2. O sistema fecha o modal sem alterar o perfil do membro.<br>3. O caso de uso é encerrado. |
 
----
+Na gestão completa, o cadastro permite não selecionar modelo. Editar dados abre nome, nascimento, telefone e e-mail preenchidos; ao salvar, confere as versões de conta e Pessoa, preserva o vínculo e aplica as validações de Membro se houver participação. A gestão de dados não exige aplicar modelo nem modifica permissões.
 
-#### Fluxos de Exceção
 
-| Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
-| :---: | :--- | :--- |
-| **2a** | **Pessoa já coordena uma pastoral**<br>*(passo 2)* | 1. O sistema identifica que a pessoa já possui o perfil "Coordenador".<br>2. O sistema bloqueia a promoção e exibe: *"Esta pessoa já coordena uma pastoral."*<br>3. O caso de uso é encerrado sem alterações. |
-| **2b** | **Pessoa é Administrador**<br>*(passo 2)* | 1. O sistema identifica que a pessoa possui o perfil "Administrador".<br>2. O sistema bloqueia a promoção e exibe: *"O Administrador não participa das pastorais e não pode ser Coordenador."*<br>3. O caso de uso é encerrado sem alterações. |
-| **3a** | **Falha de comunicação com o banco de dados**<br>*(passo 3)* | 1. O sistema registra o log de erro.<br>2. O sistema exibe: *"Erro interno ao promover o membro. Tente novamente mais tarde."*<br>3. O caso de uso termina em falha sem persistir dados. |
-
----
-
-#### Regras de Negócio e Requisitos Especiais
-
-| Código | Tipo | Descrição |
-| :---: | :---: | :--- |
-| **RN-13** | Regra de Negócio | Apenas o Pároco ou o Administrador possuem permissão para promover um membro a Coordenador. O Administrador não pode ser promovido a Coordenador, pois só opera o sistema e não participa das pastorais. |
-| **RN-14** | Regra de Negócio | Menores de 18 anos podem ser promovidos ao perfil de Coordenador. |
-| **RN-15** | Regra de Negócio | Uma pessoa coordena no máximo uma pastoral. Uma pastoral (Coroinhas ou Acólitos) pode ter mais de um Coordenador (ex.: um casal). |
-| **RNF-2.1** | Requisito Não Funcional | A notificação de promoção deve ser enviada ao membro via integração assíncrona com o WhatsApp. |
-
----
-
-A promoção de um membro a Coordenador é um ato de confiança pastoral. Não é guardado histórico das alterações de perfil: se a pessoa for rebaixada (UC 2.2), o login dela é apagado.
+Ao editar dados pessoais, exigir também `membros.editar` na pastoral da própria Pessoa se Membro e em todas as pastorais dos membros vinculados se responsável legal. Falta de qualquer alcance retorna 403 sem gravação parcial. Colisão concorrente de e-mail retorna 400 por campo e reverte dados pessoais e permissões da requisição. Detalhes no [contrato](../../contracts/frontend-auth.md).
