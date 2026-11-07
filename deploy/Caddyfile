@@ -10,10 +10,13 @@
 	}
 }
 
+import /etc/caddy/health.caddy
+
 {$API_DOMAIN} {
 	tls /certs/origin.pem /certs/origin-key.pem
 
 	encode zstd gzip
+	import proteger_health
 
 	header {
 		Strict-Transport-Security "max-age=31536000"

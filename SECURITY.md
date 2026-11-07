@@ -1,5 +1,26 @@
 # Segurança
 
+## Monitoramento externo
+
+A entrada externa de `/api/health/` exige lista de IPs e Basic Auth no Caddy,
+com segredo exclusivo e hash fora do Git. Compose exige as variáveis de configuração;
+não reutilize credencial administrativa. IPs do UptimeRobot são compartilhados entre
+clientes e não substituem autenticação. Não autentique por User-Agent.
+
+Preserve o NSG restrito à Cloudflare e a porta do Django interna. Caddy só confia
+no IP encaminhado por proxies Cloudflare conhecidos. Não use `private_ranges` como
+lista de clientes ou proxies em produção. Regra Cloudflare adicional deve bloquear
+IPs fora da lista apenas no caminho de saúde, sem liberar o provedor para toda API.
+Manter a lista revisada e ignorar cache para esse caminho são passos operacionais.
+
+A rota retorna apenas saúde geral, sem dados pessoais ou erros internos; limita
+SQL a dois segundos, aceita GET/HEAD e tem limite local de 60/min por origem/processo,
+independente de Redis. Loopback real é isento para preservar Docker. Erros 401/403
+do proxy e 429/503 da aplicação precisam ser tratados como falha pelo monitor.
+Os limites não substituem controles de carga da Cloudflare. A configuração local
+não comprova a regra de firewall nem o estado de produção. Detalhes no
+[contrato](docs/contracts/monitoramento.md). Authenticated Origin Pulls não foi ativado.
+
 ## Reporte de vulnerabilidades
 
 Comunique suspeitas de vulnerabilidade ao mantenedor por um canal privado já

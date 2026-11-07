@@ -475,6 +475,11 @@ seleção vazia não é contado, porque não há registro.
 
 ## 12. Limites atuais
 
+Saúde operacional: `/api/health/` verifica somente API/PostgreSQL. Acesso externo
+exige IP autorizado e credencial exclusiva no proxy; checagem interna Docker
+permanece por loopback. Contrato, códigos operacionais e limites em
+[monitoramento](contracts/monitoramento.md). Não altera permissões de usuários.
+
 Estes comportamentos foram conferidos no código em 05/11/2026. Sua descrição não
 acrescenta controles à aplicação nem determina uma mudança de implementação.
 

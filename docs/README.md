@@ -19,6 +19,7 @@ não crie outro modelo de dados ou outra lista de regras para representar o mesm
 
 ## Contratos por área
 
+- [Monitoramento externo e saúde da API](contracts/monitoramento.md).
 - [Autenticação, sessão, usuários e modelos de grupo](contracts/frontend-auth.md).
 - [Membros e LGPD](contracts/frontend-membros.md).
 - [Calendário do mês, horários, missas e importação litúrgica](contracts/calendario-liturgico.md).

@@ -1,5 +1,44 @@
 # Backend do MVP
 
+## Monitoramento externo — 07/11/2026
+
+Rota de saúde e proteções operacionais documentadas no
+[contrato](../docs/contracts/monitoramento.md), com roteiro local no
+[deploy](../deploy/README.md#monitoramento-externo--desenvolvimento-primeiro).
+Validação: 425 testes backend aprovados em PostgreSQL descartável; quatro testes
+de integração com Caddy real aprovados. Cadeia Caddy/Django/PostgreSQL exercitada
+em rede isolada, incluindo 503 após parada do banco temporário. OpenAPI validado,
+Ruff e diff check aprovados; nenhuma migration detectada. Não houve deploy,
+mensagens reais ou ativação de monitor externo. Frontend/E2E não executados.
+
+## Refatoração de consultas — 07/11/2026
+
+A geração da prévia usa os IDs de pastoral já disponíveis e carrega apenas ID do
+membro e data nas disponibilidades, sem materializar Pessoa/Membro/Pastoral para
+montar os candidatos. A contagem de histórico continua sendo refeita a cada missa,
+preservando o rodízio acumulado, os filtros de aptidão e os alcances existentes.
+
+Coleta, convocação e envio de PDF carregam o responsável junto do membro, evitando
+uma consulta adicional por menor. O destinatário continua sendo determinado por
+`whatsapp.destinatario`, sem alteração de mensagens, tokens ou regras de consentimento.
+
+Comparação com o código original carregado apenas em memória: a prévia de duas
+missas passou de 12 para 10 consultas, incluindo uma inserção; a seleção dos
+destinatários de coleta/PDF de quatro menores passou de seis para duas consultas;
+a convocação individual passou de duas para uma. Nos testes de destinatários, renderização
+das mensagens e geração de PDF são substituídas por dados fictícios para medir
+somente o carregamento; os testes funcionais existentes continuam cobrindo os envios.
+
+Sem alteração de regras, contratos HTTP, entidades ou arquitetura; não há migration
+nova nem atualização necessária desses documentos normativos.
+
+Validação: 40 testes direcionados e suíte completa de 419 testes aprovados em
+PostgreSQL 16 descartável, sem leitura de `.env` ou mensagens reais. Os quatro
+testes de medição passaram novamente após diferenciar os telefones fictícios.
+Ruff do backend e `git diff --check` aprovados; `makemigrations --check --dry-run`
+não detectou alterações. Frontend/E2E não executados nesta rodada; nenhum consumidor
+ou contrato foi alterado.
+
 > **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
 
 Notas do backend em produção. Para visão técnica atual, consulte

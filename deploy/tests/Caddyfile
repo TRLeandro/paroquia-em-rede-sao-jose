@@ -1,0 +1,12 @@
+{
+    admin off
+    auto_https off
+}
+import /etc/caddy/health.caddy
+:8085 {
+    import proteger_health
+    respond 404
+}
+:8086 {
+    respond `{"status":"ok"}` 200
+}

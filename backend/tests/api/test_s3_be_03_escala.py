@@ -8,6 +8,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from administrativo.models import Escalacao
+from administrativo.services.escala import gerar_previa
 from tests import fabricas as f
 from tests.base import BaseAPITest, ComWhatsAppFalso, issue
 
@@ -37,6 +38,14 @@ class PreviaTest(ComWhatsAppFalso, BaseAPITest):
         self.responder(self.bia, self.m1, 0)
         self.assertStatus(self.previa(), 200)
         self.assertEqual(Escalacao.objects.get().membro_id, self.bia.pk)
+
+    def test_previa_nao_carrega_pastorais_individualmente(self):
+        self.responder(self.ana, self.m1)
+        # Mês com duas missas: leitura das vagas, candidatos, histórico e existentes,
+        # mais uma inserção; sem consultas extras para materializar cada Pastoral.
+        with self.assertNumQueries(10):
+            gerar_previa(self.cal, self.cor.pk)
+        self.assertEqual(Escalacao.objects.get().membro_id, self.ana.pk)
 
     def test_historico_prioritario(self):
         antigo = f.missa(f.calendario(2026, 10), f.quando(2026, 10, 1))

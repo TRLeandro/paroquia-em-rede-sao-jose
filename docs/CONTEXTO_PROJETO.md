@@ -1,5 +1,11 @@
 # Contexto do projeto
 
+Monitoramento externo preparado localmente em 07/11/2026: saúde API/PostgreSQL,
+controle de IP e Basic Auth no Caddy, sem cache e com testes locais. Configuração
+de UptimeRobot/Cloudflare e implantação em produção permanecem pendentes.
+Procedimento no [deploy](../deploy/README.md#monitoramento-externo--desenvolvimento-primeiro)
+e contrato em [monitoramento](contracts/monitoramento.md).
+
 Retrato atual do Paróquia em Rede: visão, stack, decisões de arquitetura, o que está
 pronto e o que falta. Regras de domínio ficam em [REGRAS_NEGOCIO.md](REGRAS_NEGOCIO.md),
 e o modelo de dados, no [diagrama de classes](diagramas/administrativo.plantuml).

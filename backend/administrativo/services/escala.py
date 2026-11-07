@@ -26,20 +26,21 @@ def alocar_vagas(candidatos, vagas, algoritmo="RODIZIO"):
 
 def gerar_previa(mes, pastoral_id=None, algoritmo="RODIZIO"):
     # Preserva convocação direta e ajustes manuais. A repetição só preenche vagas restantes.
+    pastorais = [pastoral_id] if isinstance(pastoral_id, int) else pastoral_id
     for missa in mes.missas.order_by("data", "pk"):
         vagas = missa.vagas.all()
         if pastoral_id:
-            vagas = vagas.filter(pastoral_id__in=[pastoral_id] if isinstance(pastoral_id, int) else pastoral_id)
+            vagas = vagas.filter(pastoral_id__in=pastorais)
         for vaga in vagas:
             respostas = Disponibilidade.objects.filter(
-                missa=missa, membro__pastoral=vaga.pastoral,
+                missa=missa, membro__pastoral_id=vaga.pastoral_id,
                 membro__ativo=True, membro__status_aprovacao="APROVADO", membro__data_consentimento_lgpd__isnull=False,
-            ).select_related("membro")
-            historicos = dict(Membro.objects.filter(pastoral=vaga.pastoral).annotate(
+            ).values_list("membro_id", "data_resposta")
+            historicos = dict(Membro.objects.filter(pastoral_id=vaga.pastoral_id).annotate(
                 total=Count("escalacoes")).values_list("pk", "total"))
-            candidatos = [{"membro_id": d.membro_id, "historico": historicos[d.membro_id],
-                           "data_envio": d.data_resposta} for d in respostas]
-            existentes = Escalacao.objects.filter(missa=missa, membro__pastoral=vaga.pastoral)
+            candidatos = [{"membro_id": membro_id, "historico": historicos[membro_id],
+                           "data_envio": data_resposta} for membro_id, data_resposta in respostas]
+            existentes = Escalacao.objects.filter(missa=missa, membro__pastoral_id=vaga.pastoral_id)
             ids = set(existentes.values_list("membro_id", flat=True))
             candidatos = [c for c in candidatos if c["membro_id"] not in ids]
             for c in alocar_vagas(candidatos, max(0, vaga.vagas - len(ids)), algoritmo):
