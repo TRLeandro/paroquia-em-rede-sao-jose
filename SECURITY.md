@@ -122,3 +122,6 @@ A cópia simplificada conserva os alcances exatos do modelo, sem recorte ou ampl
 - Reenvio do código: espera de 60 s, até 3 por desafio, código anterior invalidado e limite de requisições do escopo `login`.
 - Troca de e-mail pela gestão avisa o endereço antigo.
 
+
+
+Revisão de 07/11/2026, autorizada pelo mantenedor: editar dados pessoais de um responsável legal pela conta exige `acessos.gerenciar` e `membros.editar` em todas as pastorais dos membros vinculados, inclusive se a Pessoa também for Membro (nesse caso, exige também edição na própria pastoral). Sem alcance completo, a API retorna 403 e não grava nenhuma parte da edição. Responsável sem membros vinculados segue a regra de Pessoa sem Membro. Trocar somente o e-mail da conta não altera dados pessoais do responsável.

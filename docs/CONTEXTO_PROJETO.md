@@ -209,3 +209,6 @@ A janela Usuários em Membros foi reorganizada em três abas, com Novo usuário 
 
 
 Revisão de 06/11/2026 (substitui o fluxo anterior por pastoral): a janela Usuários em Membros não solicita nem exibe pastoral. Configurar modelos libera uma lista geral; operadores podem aplicar qualquer modelo autorizado, com cópia exata de seus alcances, inclusive fora das pastorais do operador. Configuração exige gestão completa; modelos administrativos continuam bloqueados. Migration 0022 preserva concessões antigas e inicia a lista geral vazia, para liberação explícita pelo administrador. Ver regras 2.8 e contrato frontend-auth para o fluxo atual.
+
+
+Revisão de segurança de 07/11/2026: edição de responsáveis na gestão de contas exige edição em todas as pastorais dos membros vinculados; colisão concorrente de e-mail devolve validação e reverte a edição inteira. Critérios de candidatos simplificados consolidados nas [regras 2.8](REGRAS_NEGOCIO.md#28-gestão-simplificada-de-usuários-em-membros). Sem alteração de entidades ou migrations.

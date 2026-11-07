@@ -21,6 +21,12 @@ Gestor --> UC2_4
 Terminal --> UC2_5
 Gestor --> UC2_6 : configura modelos autorizados
 Operador --> UC2_6 : aplica qualquer modelo liberado
+note bottom of UC2_1
+ Dados pessoais: membros.editar na pastoral do Membro
+ e em todas as pastorais dos membros do responsável.
+ Falta de alcance: 403; colisão de e-mail: 400.
+ Gravação atômica, sem alterações parciais.
+end note
 note bottom of UC2_3
  Prévia + confirmação; substitui permissões e alcances.
  Sem herança. Edição do modelo não altera usuários.

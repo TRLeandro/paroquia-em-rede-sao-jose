@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from administrativo.catalogo_acessos import CATALOGO, DEPENDENCIAS
-from administrativo.models import GrupoModelo, Membro, Pastoral, Permissao, PermissaoUsuario, Pessoa, Usuario
+from administrativo.models import GrupoModelo, Membro, Pastoral, Permissao, PermissaoUsuario, Pessoa, Responsavel, Usuario
 from administrativo.services.acessos import normalizar, substituir
 from tests.base import issue
 
@@ -367,3 +367,53 @@ class AcessosTest(TestCase):
     def test_rota_antiga_de_pessoas_removida(self):
         self.assertEqual(self.api.get("/api/pessoas/").status_code, 404)
 
+
+    def test_colisao_email_no_save_reverte_dados_e_permissoes(self):
+        salvar = Usuario.save
+
+        def ocupar_email(alvo, *args, **kwargs):
+            # Reproduz a colisão no banco depois da consulta preventiva.
+            if alvo.pk == self.alvo.pk:
+                alvo.email = self.gestor.email
+            return salvar(alvo, *args, **kwargs)
+
+        body = {"version": self.alvo.version, "pessoa_version": self.alvo.pessoa.version,
+                "email": "livre@example.test", "dados_pessoais": {
+                    "nome_completo": "Alteração revertida", "data_nascimento": "1980-01-01"},
+                "permissoes": [{"codigo": "acessos.consultar", "permitido": True}]}
+        with patch.object(Usuario, "save", ocupar_email), self.captureOnCommitCallbacks(execute=True), \
+                patch("administrativo.acessos_views.enviar_aviso_troca_email") as aviso:
+            resposta = self.api.patch(f"/api/usuarios/{self.alvo.pk}/", body, format="json")
+        self.assertEqual(resposta.status_code, 400, resposta.data)
+        self.assertIn("email", resposta.data["campos"])
+        aviso.assert_not_called()
+        self.alvo.refresh_from_db()
+        self.assertEqual(self.alvo.email, "alvo@example.test")
+        self.assertEqual(self.alvo.version, 0)
+        self.assertEqual(self.alvo.pessoa.nome_completo, "alvo")
+        self.assertEqual(self.alvo.pessoa.version, 0)
+        self.assertFalse(self.alvo.concessoes.exists())
+
+    def test_responsavel_exige_edicao_em_todas_as_pastorais_vinculadas(self):
+        responsavel = Responsavel.objects.create(nome_completo="Responsável fictício",
+                                                data_nascimento=date(1980, 1, 1), telefone="11900000000")
+        for pastoral in (self.a, self.b):
+            membro = self.membro(pastoral)
+            membro.responsavel = responsavel
+            membro.save()
+        usuario = Usuario.objects.create_user("responsavel@example.test", responsavel)
+        body = {"version": usuario.version, "pessoa_version": responsavel.version,
+                "dados_pessoais": {"nome_completo": "Responsável editado", "data_nascimento": "1980-01-01",
+                                   "telefone": "11900000001"}}
+        url = f"/api/usuarios/{usuario.pk}/"
+        self.assertEqual(self.api.patch(url, body, format="json").status_code, 403)
+        self.conceder(self.gestor, "membros.editar", [self.a.pk])
+        self.assertEqual(self.api.patch(url, body, format="json").status_code, 403)
+        responsavel.refresh_from_db()
+        self.assertEqual(responsavel.telefone, "11900000000")
+        self.assertEqual(responsavel.nome_completo, "Responsável fictício")
+        self.conceder(self.gestor, "membros.editar", [self.a.pk, self.b.pk])
+        resposta = self.api.patch(url, body, format="json")
+        self.assertEqual(resposta.status_code, 200, resposta.data)
+        responsavel.refresh_from_db()
+        self.assertEqual(responsavel.telefone, "11900000001")

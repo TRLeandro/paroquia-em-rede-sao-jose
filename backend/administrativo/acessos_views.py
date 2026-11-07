@@ -190,6 +190,10 @@ class UsuarioViewSet(viewsets.GenericViewSet):
             if "pessoa_version" not in dados:
                 raise ValidationError({"pessoa_version": "Recarregue os dados pessoais antes de salvar."})
             conferir_versao({"version": dados["pessoa_version"]}, pessoa)
+            # Responsável pode afetar membros de várias pastorais, mesmo sem ser Membro.
+            pastorais = Membro.objects.filter(responsavel_id=pessoa.pk).values_list("pastoral_id", flat=True).distinct()
+            for pastoral_id in pastorais:
+                exigir(request.user, "membros.editar", pastoral_id)
             membro = Membro.objects.filter(pk=pessoa.pk).first()
             if membro:
                 # Dados de membro seguem a permissão operacional, não a gestão de contas.
@@ -212,7 +216,13 @@ class UsuarioViewSet(viewsets.GenericViewSet):
             if novo != alvo.email.lower():
                 email_anterior = alvo.email
             alvo.email = novo
-        alvo.save()
+        try:
+            with transaction.atomic():
+                alvo.save()
+        except IntegrityError:
+            if "email" not in dados:
+                raise
+            raise ValidationError({"email": "Este e-mail já está em uso."}) from None
         if email_anterior:
             # O e-mail também recebe o código do segundo fator: avisa o endereço antigo
             # e encerra as sessões abertas e os dispositivos lembrados.

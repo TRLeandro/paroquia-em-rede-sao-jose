@@ -29,3 +29,6 @@ Mudanças de autorização valem na API com sessão aberta. Dados e mensagens do
 
 
 Na gestão completa, o cadastro permite não selecionar modelo. Editar dados abre nome, nascimento, telefone e e-mail preenchidos; ao salvar, confere as versões de conta e Pessoa, preserva o vínculo e aplica as validações de Membro se houver participação. A gestão de dados não exige aplicar modelo nem modifica permissões.
+
+
+Ao editar dados pessoais, exigir também `membros.editar` na pastoral da própria Pessoa se Membro e em todas as pastorais dos membros vinculados se responsável legal. Falta de qualquer alcance retorna 403 sem gravação parcial. Colisão concorrente de e-mail retorna 400 por campo e reverte dados pessoais e permissões da requisição. Detalhes no [contrato](../../contracts/frontend-auth.md).

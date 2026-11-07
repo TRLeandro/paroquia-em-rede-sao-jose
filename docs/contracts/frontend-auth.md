@@ -114,3 +114,8 @@ POST /api/usuarios/ aceita grupo_id opcional na criação, exclusivo de permisso
 
 
 GET /api/usuarios/{id}/ e PATCH bem-sucedido acrescentam data_nascimento, telefone e pessoa_version para o formulário pessoal; a listagem permanece sem esses dados. PATCH aceita dados_pessoais:{nome_completo,data_nascimento,telefone?}, acompanhado de pessoa_version e version da conta. A edição não transfere pessoa_id. Versão pessoal desatualizada retorna 409; ausente retorna 400. Dados de Membro usam as validações existentes de telefone e responsável. Gravar exige acessos.gerenciar ou raiz; se a Pessoa for Membro, alterar dados_pessoais exige também membros.editar na pastoral dele (403 sem isso). A conta raiz permanece indisponível por ID. Trocar o e-mail avisa o endereço antigo e encerra as sessões da conta. Modelo é opcional no cadastro administrativo; sem grupo_id a conta nasce sem concessões.
+
+
+Revisão de 07/11/2026, autorizada pelo mantenedor: editar dados pessoais de um responsável legal pela conta exige `acessos.gerenciar` e `membros.editar` em todas as pastorais dos membros vinculados, inclusive se a Pessoa também for Membro (nesse caso, exige também edição na própria pastoral). Sem alcance completo, a API retorna 403 e não grava nenhuma parte da edição. Responsável sem membros vinculados segue a regra de Pessoa sem Membro. Trocar somente o e-mail da conta não altera dados pessoais do responsável.
+
+PATCH `/api/usuarios/{id}/`: e-mail já utilizado retorna HTTP 400 (`code=invalid`, `campos.email`), inclusive se a colisão ocorrer após a consulta preventiva. A edição inteira é revertida, incluindo dados pessoais e permissões; nenhum aviso de troca é enviado.
