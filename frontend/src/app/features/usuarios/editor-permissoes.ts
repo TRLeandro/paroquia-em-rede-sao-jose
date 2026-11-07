@@ -310,7 +310,7 @@ import { ordenarPermissoes, PermissaoCatalogo } from './acessos.api';
       .permission-toggle {
         grid-column: 1/-1;
       }
-      /* Alcance sempre na linha de baixo, alinhado ao nome, para não variar com o tamanho do nome. */
+      /* Sempre abaixo do nome: ao lado, a posição variava com o tamanho do nome. */
       .scope-summary {
         flex-basis: 100%;
         padding-left: 26px;
@@ -322,8 +322,6 @@ import { ordenarPermissoes, PermissaoCatalogo } from './acessos.api';
         margin-left: 6px;
         padding-left: 12px;
       }
-      /* Celular: ações em massa lado a lado e, separadas por uma linha, Cancelar e Salvar
-         com a mesma largura, ocupando a linha toda. */
       .permission-footer {
         display: grid;
         grid-template-columns: 1fr 1fr;

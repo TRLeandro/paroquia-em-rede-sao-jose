@@ -204,7 +204,6 @@ class IsolamentoEntrePastoraisTest(BaseAPITest):
         c = self.cliente(self.coord)
         self.assertStatus(c.patch(f"/api/membros/{self.m.pk}/desativar/"), 403)
         self.assertStatus(c.post(f"/api/membros/{self.m.pk}/revogar-consentimento/", {"confirmacao": "Lucas Lima"}, format="json"), 403)
-        # A listagem antiga de Perfis foi removida; contas ficam só em /api/usuarios/.
         self.assertStatus(c.get("/api/pessoas/"), 404)
 
 

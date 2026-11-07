@@ -43,7 +43,6 @@ a.btn:hover {
   flex: 1;
 }
 
-/* Próximas celebrações: no celular a etiqueta desce para baixo do nome e libera a largura do texto. */
 .cel-row {
   grid-template-columns: 56px minmax(0, 1fr) auto;
 }

@@ -30,7 +30,6 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
       pode(this.auth.currentUser(), 'acessos.gerenciar'),
   );
   readonly pastorais = signal<PastoralItem[]>([]);
-  /** Atalho para a fila só aparece para quem pode homologar na pastoral do membro. */
   podeHomologar(pastoral: string): boolean {
     const id = this.pastorais().find((p) => p.nome === pastoral)?.id;
     return id !== undefined && pode(this.auth.currentUser(), 'membros.homologar', id);

@@ -84,7 +84,6 @@ export class DialogoComponent {
   error = input('');
   width = input('480px');
   height = input<string | null>(null);
-  /** Linha sob o título, como nos painéis (usado nos pop-ups de informação). */
   divisor = input(false);
   closed = output<void>();
   dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');

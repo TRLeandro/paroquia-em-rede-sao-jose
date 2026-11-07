@@ -90,7 +90,6 @@ export class UsuariosComponent implements OnInit {
   pessoaId = 0;
   grupoId = 0;
   readonly podeGerir = computed(() => pode(this.auth.currentUser(), 'acessos.gerenciar'));
-  /** Consulta sem gestão: vê contas, grupos e permissões, sem gravar nada. */
   readonly podeConsultar = computed(
     () => this.podeGerir() || pode(this.auth.currentUser(), 'acessos.consultar'),
   );

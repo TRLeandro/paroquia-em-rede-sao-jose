@@ -26,7 +26,6 @@ export interface MfaChallenge {
   mfa_required: true;
   desafio: string;
   email: string;
-  /** Segundos até poder pedir outro código. */
   reenvio_em_segundos?: number;
   /** Horas em que o navegador lembrado dispensa o código; 0 quando desativado. */
   lembrar_horas?: number;

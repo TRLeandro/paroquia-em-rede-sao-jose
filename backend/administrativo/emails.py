@@ -42,7 +42,6 @@ def enviar_boas_vindas_usuario(usuario):
 
 
 def enviar_aviso_troca_email(nome, email_anterior):
-    """Avisa o endereço antigo quando a gestão troca o e-mail da conta."""
     send_mail(
         subject="Paróquia em Rede: e-mail de acesso alterado",
         message=(

@@ -336,7 +336,6 @@ fieldset {
   flex-wrap: wrap;
 }
 
-/* Mesmo ritmo dos painéis e formulários administrativos. */
 .page-hd {
   align-items: center;
 }
@@ -364,7 +363,6 @@ fieldset {
   }
 }
 
-/* Mesmo espaçamento dos diálogos administrativos compartilhados. */
 .action-row {
   gap: 12px;
 }
@@ -479,7 +477,6 @@ footer.new-user-confirmation-actions {
   background: transparent;
 }
 
-/* Acessos vindos de Membros: informação somente leitura acima do editor da conta. */
 .nomeacao-info {
   margin: 0 0 24px;
   padding: 16px 20px;
@@ -500,8 +497,6 @@ footer.new-user-confirmation-actions {
   gap: 6px;
 }
 
-/* Celular: abas com o número ao lado e cartão de usuário compacto
-   (nome e situação na mesma linha, grupo em linha discreta abaixo). */
 @media (max-width: 760px) {
   .access-toolbar .tabs {
     display: flex;

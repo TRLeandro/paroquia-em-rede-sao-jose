@@ -30,9 +30,7 @@ export class LoginComponent {
   readonly desafio = signal<MfaChallenge | null>(null);
   readonly codigo = signal('');
   readonly erroCodigo = signal('');
-  /** Lembrar este navegador para não pedir o código de novo durante o período configurado. */
   readonly lembrar = signal(true);
-  /** Segundos até liberar "Reenviar código". */
   readonly esperaReenvio = signal(0);
   readonly reenviando = signal(false);
   readonly avisoCodigo = signal('');

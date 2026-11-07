@@ -512,7 +512,6 @@
   }
 }
 
-/* No celular o botão de importar desce para baixo do título, sem espremer o texto. */
 @media (max-width: 600px) {
   .cfg-lit-hd {
     flex-direction: column;
