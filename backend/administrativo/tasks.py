@@ -31,8 +31,10 @@ def enviar_coleta(mes_id):
     mes = EscalaMes.objects.get(pk=mes_id)
     if mes.status_escala != "EM_COLETA" or timezone.now() >= mes.fim_coleta:
         return
-    membros = Membro.objects.filter(ativo=True, status_aprovacao="APROVADO", data_consentimento_lgpd__isnull=False,
-                                    pastoral__vagas__missa__escala_mes=mes, pastoral__vagas__vagas__gt=0).distinct()
+    membros = Membro.objects.filter(
+        ativo=True, status_aprovacao="APROVADO", data_consentimento_lgpd__isnull=False,
+        pastoral__vagas__missa__escala_mes=mes, pastoral__vagas__vagas__gt=0,
+    ).select_related("responsavel").distinct()
     for membro in membros:
         token = gerar_token(membro, mes)
         enviar(membro, renderizar(
@@ -43,7 +45,7 @@ def enviar_coleta(mes_id):
 
 @shared_task
 def enviar_ciencia(escalacao_id):
-    e = Escalacao.objects.select_related("membro", "missa", "funcao").filter(pk=escalacao_id).first()
+    e = Escalacao.objects.select_related("membro__responsavel", "missa", "funcao").filter(pk=escalacao_id).first()
     if e and e.missa.data > timezone.now():
         token = gerar_token_ciencia(e)
         quando = timezone.localtime(e.missa.data)
@@ -58,7 +60,7 @@ def enviar_pdfs(mes_id):
     if mes.status_escala != "PUBLICADA":
         return
     membros = Membro.objects.filter(escalacoes__missa__escala_mes=mes, ativo=True, status_aprovacao="APROVADO",
-                                    data_consentimento_lgpd__isnull=False).distinct()
+                                    data_consentimento_lgpd__isnull=False).select_related("responsavel").distinct()
     for membro in membros:
         telefone = whatsapp.destinatario(membro)
         if telefone:
