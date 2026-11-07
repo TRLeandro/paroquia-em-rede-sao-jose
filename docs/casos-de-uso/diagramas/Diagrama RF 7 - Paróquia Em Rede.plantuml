@@ -1,4 +1,5 @@
 @startuml
+title Modelo-alvo aprovado — implementação pendente
 left to right direction
 skinparam packageStyle rectangle
 skinparam usecaseBackgroundColor #F2F5FA
@@ -13,4 +14,5 @@ rectangle "RF 7: Gerenciar Notificações" {
 Sistema --> UC7_1
 Membro --> UC7_1
 Membro --> UC7_2
+note "Cada ação exige sua permissão e alcance do catálogo.\nLinks públicos mantêm finalidade própria e não dão sessão administrativa." as Regras
 @enduml

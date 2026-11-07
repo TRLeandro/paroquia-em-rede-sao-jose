@@ -1,3 +1,4 @@
+import { CATALOGO_ACESSOS } from './catalogo-acessos';
 import { AuthUser } from './auth.models';
 import { PessoaPerfil } from '../../features/perfis/perfis.models';
 export const SENHA = 'Senha-Forte-2026';
@@ -10,25 +11,39 @@ export const usuarios: AuthUser[] = [
     id: 1,
     nome_completo: 'Pe. Antônio',
     email: 'padre@paroquia.org',
-    perfis: ['PAROCO'],
-    pastoral_id: null,
-    pastoral_nome: null,
+    raiz: false,
+    conta_ativa: true,
+    permissoes: CATALOGO_ACESSOS.filter((p) => p.codigo !== 'coordenacoes.gerenciar').map((p) => ({
+      codigo: p.codigo,
+      permitido: true,
+      todas_pastorais: p.alcance === 'POR_PASTORAL',
+      pastorais: [],
+    })),
   },
   {
     id: 2,
     nome_completo: 'Suporte UNITINS',
     email: 'admin@paroquia.org',
-    perfis: ['ADMINISTRADOR'],
-    pastoral_id: null,
-    pastoral_nome: null,
+    raiz: true,
+    conta_ativa: true,
+    permissoes: [],
   },
   {
     id: 3,
     nome_completo: 'Mateus Viana',
     email: 'coord@paroquia.org',
-    perfis: ['COORDENADOR'],
-    pastoral_id: 1,
-    pastoral_nome: 'Coroinhas',
+    raiz: false,
+    conta_ativa: true,
+    // Perfil de exemplo de quem coordena uma pastoral: opera Coroinhas, mas não homologa
+    // cadastros (eles ficam pendentes para quem tem essa permissão).
+    permissoes: CATALOGO_ACESSOS.filter(
+      (p) => p.alcance === 'POR_PASTORAL' && p.codigo !== 'membros.homologar',
+    ).map((p) => ({
+      codigo: p.codigo,
+      permitido: true,
+      todas_pastorais: false,
+      pastorais: [1],
+    })),
   },
 ];
 export const pessoas: PessoaPerfil[] = [

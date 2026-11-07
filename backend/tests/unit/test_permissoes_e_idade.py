@@ -1,79 +1,58 @@
-"""Unitários de permissão (#S1-BE-02) e de idade/maioridade (#S1-BE-03, #S1-BE-04).
-
-Sem banco e sem HTTP: usuários e requisições são objetos simples.
-"""
+"""Autorização granular e cálculo de idade, sem conexão ao banco."""
 
 from datetime import date
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 from django.test import SimpleTestCase
 
-from administrativo.permissions import (
-    IsAdminOrCoordenadorOfPastoral,
-)
+from administrativo.permissions import PermissaoDaAcao
+from administrativo.services.acessos import pode
 
 from ..base import issue
-from ..fabricas import ADMIN, COORDENADOR, PADRE
 from ..interfaces import carregar
 
 
-def usuario(perfil=None, pastoral_id=None, autenticado=True):
-    return SimpleNamespace(
-        is_authenticated=autenticado, is_active=True, is_anonymous=not autenticado,
-        perfis=[perfil] if perfil else [], pastoral_id=pastoral_id, pastoral=SimpleNamespace(pk=pastoral_id, id=pastoral_id),
-        is_superuser=False,
-    )
+@issue("acessos", "unit")
+class PermissoesTest(SimpleTestCase):
+    def usuario(self, ids=None, todas=False, raiz=False, autenticado=True):
+        grant = SimpleNamespace(todas_pastorais=todas, pastorais=MagicMock())
+        grant.pastorais.values_list.return_value = ids or []
+        manager = MagicMock()
+        manager.filter.return_value.first.return_value = grant
+        return SimpleNamespace(
+            is_authenticated=autenticado, is_active=True, raiz=raiz,
+            concessoes=manager, coordenacoes=SimpleNamespace(all=lambda: []),
+        )
 
+    def test_mesma_acao_tem_alcance_explicito(self):
+        u = self.usuario([1])
+        self.assertTrue(pode(u, "membros.editar", 1))
+        self.assertFalse(pode(u, "membros.editar", 2))
 
-def req(user):
-    return SimpleNamespace(user=user, method="POST")
+    def test_negado_por_ausencia_de_concessao(self):
+        u = self.usuario()
+        u.concessoes.filter.return_value.first.return_value = None
+        self.assertFalse(pode(u, "membros.consultar"))
 
+    def test_anonimo_e_negado(self):
+        self.assertFalse(pode(self.usuario([1], autenticado=False), "membros.consultar", 1))
 
-@issue("s1-be-02", "unit")
-class IsPadreOrAdminTest(SimpleTestCase):
-    def permite(self, user):
-        return bool(carregar("IsPadreOrAdmin")().has_permission(req(user), view=None))
+    def test_raiz_dispensa_concessao(self):
+        u = self.usuario(raiz=True)
+        self.assertTrue(pode(u, "membros.editar", 99))
+        u.concessoes.filter.assert_not_called()
 
-    def test_padre_e_admin_passam(self):
-        self.assertTrue(self.permite(usuario(PADRE)))
-        self.assertTrue(self.permite(usuario(ADMIN)))
+    def test_todas_e_global(self):
+        self.assertTrue(pode(self.usuario(todas=True), "membros.consultar", 99))
+        self.assertTrue(pode(self.usuario(), "escalas.publicar", 99))
 
-    def test_coordenador_nao_passa(self):
-        self.assertFalse(self.permite(usuario(COORDENADOR, pastoral_id=1)))
+    def test_acao_desconhecida_e_negada(self):
+        self.assertFalse(pode(self.usuario(todas=True), "nao.existe"))
 
-    def test_anonimo_nao_passa(self):
-        self.assertFalse(self.permite(usuario(autenticado=False)))
-
-
-@issue("s1-be-02", "uc1.3-rn-04", "unit")
-class IsCoordenadorOfPastoralTest(SimpleTestCase):
-    def permite(self, user, pastoral_id_do_objeto):
-        obj = SimpleNamespace(pastoral_id=pastoral_id_do_objeto,
-                              pastoral=SimpleNamespace(pk=pastoral_id_do_objeto, id=pastoral_id_do_objeto))
-        return bool(carregar("IsCoordenadorOfPastoral")().has_object_permission(req(user), None, obj))
-
-    def test_coordenador_da_mesma_pastoral(self):
-        self.assertTrue(self.permite(usuario(COORDENADOR, pastoral_id=1), 1))
-
-    def test_coordenador_de_outra_pastoral(self):
-        self.assertFalse(self.permite(usuario(COORDENADOR, pastoral_id=2), 1))
-
-    def test_anonimo(self):
-        self.assertFalse(self.permite(usuario(autenticado=False), 1))
-
-
-@issue("s1-be-03", "unit")
-class PermissoesMembrosTest(SimpleTestCase):
-    def test_admin_ou_coordenador_permite_acesso_a_membros(self):
-        permissao = IsAdminOrCoordenadorOfPastoral()
-        self.assertTrue(permissao.has_permission(req(usuario(ADMIN)), None))
-        self.assertTrue(permissao.has_permission(req(usuario(COORDENADOR, pastoral_id=1)), None))
-
-    def test_coordenador_fica_limitado_a_propria_pastoral(self):
-        permissao = IsAdminOrCoordenadorOfPastoral()
-        coordenador = usuario(COORDENADOR, pastoral_id=1)
-        self.assertTrue(permissao.has_object_permission(req(coordenador), None, SimpleNamespace(pastoral_id=1)))
-        self.assertFalse(permissao.has_object_permission(req(coordenador), None, SimpleNamespace(pastoral_id=2)))
+    def test_view_nao_mapeada_nao_abre_por_autenticacao(self):
+        u = self.usuario(raiz=True)
+        self.assertFalse(PermissaoDaAcao().has_permission(SimpleNamespace(user=u, method="GET"), SimpleNamespace()))
 
 
 @issue("s1-be-03", "s1-be-04", "uc1.4-rn-07", "unit")

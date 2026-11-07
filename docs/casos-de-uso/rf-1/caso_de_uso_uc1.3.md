@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC1.3] - [Editar Membros]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC1.3 |
+| **Autorização-alvo** | membros.editar; dependências e alcance conforme catálogo |
 | **Nome** | Editar Membros |
-| **Ator Principal** | Administrador, Pároco ou Coordenador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membro |
 | **Pré-condições** | 1. O membro existe e não foi anonimizado. |
 | **Pós-condições (Sucesso)** | 1. Os dados do membro ficam atualizados. |
@@ -39,7 +40,7 @@
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
 | **2b** | **Edição simultânea** | Recusa a gravação (bloqueio otimista) e pede para recarregar. |
-| **2c** | **Coordenador de outra pastoral** | Recusa com 403. |
+| **2c** | **Pastoral fora do alcance de edição** | Recusa com 403. |
 
 ---
 
@@ -47,7 +48,7 @@
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-04** | Regra de Negócio | O Coordenador só edita membros da própria pastoral; Pároco e Admin editam de qualquer pastoral. |
+| **RN-04** | Regra de Negócio | Exigir membros.editar nas pastorais de origem e destino, além da consulta necessária. |
 | **RN-43** | Regra de Negócio | Não há histórico de alterações de perfil. |
 
 ---

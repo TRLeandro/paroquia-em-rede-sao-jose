@@ -6,7 +6,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router } from '@angular/router';
 import { MembroEscrita } from '../../../core/models/membro.model';
 import { AuthService } from '../../../core/auth/auth.service';
-import { hasRole } from '../../../core/auth/permissions';
+import { hasRole, pode } from '../../../core/auth/permissions';
 import { PERFIS_API } from '../../perfis/perfis.api';
 import { Pastoral } from '../../perfis/perfis.models';
 import { DestroyRef } from '@angular/core';
@@ -35,6 +35,7 @@ export class CadastroMembroComponent implements OnInit {
 
   membroId: number | null = null;
   modoEdicao = false;
+  readonly nomeMembro = signal('');
 
   formMembro!: FormGroup;
   submetido = signal(false);
@@ -54,7 +55,7 @@ export class CadastroMembroComponent implements OnInit {
   readonly carregando = signal(false);
   readonly carregado = signal(false);
   readonly salvando = signal(false);
-  readonly papelAtual = computed(() => this.authService.currentUser()?.perfis.join(', ') ?? '');
+  readonly papelAtual = computed(() => 'Acesso por permissões');
   readonly mostrarResponsavel = computed(() => this.isMenor() || this.responsavelExistente());
   private readonly responsavelExistente = signal(false);
   readonly pastorais = signal<Pastoral[]>([]);
@@ -75,7 +76,13 @@ export class CadastroMembroComponent implements OnInit {
     this.carga?.unsubscribe();
     this.erro.set('');
     this.carregado.set(false);
-    if (!hasRole(this.authService.currentUser(), ['PAROCO', 'ADMINISTRADOR', 'COORDENADOR'])) {
+    this.nomeMembro.set('');
+    if (
+      !pode(
+        this.authService.currentUser(),
+        this.modoEdicao ? 'membros.editar' : 'membros.cadastrar',
+      )
+    ) {
       this.erro.set('Você não tem permissão para cadastrar ou editar membros.');
       return;
     }
@@ -95,11 +102,13 @@ export class CadastroMembroComponent implements OnInit {
       .subscribe({
         next: ({ pastorais, membro }) => {
           const user = this.authService.currentUser();
-          const restrito = !hasRole(user, ['PAROCO', 'ADMINISTRADOR']);
           this.pastorais.set(
-            restrito ? pastorais.filter((p) => p.id === user?.pastoral_id) : pastorais,
+            pastorais.filter((p) =>
+              pode(user, this.modoEdicao ? 'membros.editar' : 'membros.cadastrar', p.id),
+            ),
           );
           if (membro) {
+            this.nomeMembro.set(membro.nome);
             this.responsavelExistente.set(!!membro.responsavel);
             this.formMembro.patchValue({
               nome: membro.nome,
@@ -267,7 +276,10 @@ export class CadastroMembroComponent implements OnInit {
       !this.carregado() ||
       this.salvando() ||
       this.salvoComSucesso() ||
-      !hasRole(this.authService.currentUser(), ['PAROCO', 'ADMINISTRADOR', 'COORDENADOR'])
+      !pode(
+        this.authService.currentUser(),
+        this.modoEdicao ? 'membros.editar' : 'membros.cadastrar',
+      )
     )
       return;
     this.submetido.set(true);
@@ -309,7 +321,7 @@ export class CadastroMembroComponent implements OnInit {
               ? 'Alterações salvas.'
               : this.homologaDireto()
                 ? 'Membro cadastrado.'
-                : 'Cadastro enviado ao pároco para homologação.',
+                : 'Cadastro enviado para homologação.',
           );
           // Depois de salvar, volta sozinho: edição para o perfil, cadastro para a lista.
           void this.router.navigate(this.membroId ? ['/membros', this.membroId] : ['/membros']);
@@ -320,11 +332,15 @@ export class CadastroMembroComponent implements OnInit {
 
   /** Pároco e Admin homologam ao cadastrar: não há "enviar ao pároco". */
   homologaDireto(): boolean {
-    return hasRole(this.authService.currentUser(), ['PAROCO', 'ADMINISTRADOR']);
+    return pode(
+      this.authService.currentUser(),
+      'membros.homologar',
+      Number(this.formMembro.get('pastoral')?.value),
+    );
   }
   textoSalvar(): string {
     if (this.modoEdicao) return 'Salvar alterações';
-    return this.homologaDireto() ? 'Salvar' : 'Salvar e enviar ao pároco';
+    return this.homologaDireto() ? 'Salvar' : 'Salvar e enviar para homologação';
   }
 
   voltar(): void {

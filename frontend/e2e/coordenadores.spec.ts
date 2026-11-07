@@ -1,0 +1,112 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [390, 1440]) {
+  test(`admin autoriza modelo e nomeia e retira coordenação em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/login');
+    await page.getByLabel('E-mail', { exact: true }).fill('admin@paroquia.org');
+    await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page).toHaveURL(/dashboard$/);
+    await page.goto('/usuarios');
+    await page.getByRole('button', { name: 'Grupos', exact: true }).click();
+    await page.getByRole('button', { name: 'Novo grupo', exact: true }).click();
+    await page.getByLabel('Nome do grupo').fill('Modelo de coordenação fictício');
+    const editar = page.locator('.permission-row').filter({ has: page.getByRole('radio', { name: 'Permitir Editar membros', exact: true }) });
+    await editar.locator('.permission-title').click();
+    await editar.locator('summary').click();
+    await editar.getByLabel('Coroinhas', { exact: true }).check();
+    await editar.getByRole('radio', { name: 'Permitir Editar membros', exact: true }).check();
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+    const menu = page.getByRole('button', { name: 'Abrir menu', exact: true });
+    if (await menu.isVisible()) await menu.click();
+    await page.getByRole('link', { name: 'Membros', exact: true }).first().click();
+    await expect(page.locator('.membros-container .hd-actions').getByRole('button', { name: 'Usuários e grupos', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Usuários', exact: true }).click();
+    const painel = page.getByRole('dialog', { name: 'Usuários', exact: true });
+    await painel.getByRole('tab', { name: 'Configurar grupos', exact: true }).click();
+    const config = painel.getByRole('tabpanel');
+    await config.getByRole('checkbox', { name: 'Modelo de coordenação fictício', exact: true }).check();
+    await expect(config.getByRole('combobox')).toHaveCount(0);
+    await config.screenshot({ path: `test-results/usuarios-configurar-${width}.png` });
+    await config.getByRole('button', { name: 'Salvar grupos', exact: true }).click();
+    await painel.getByRole('tab', { name: /^Permitir acesso/ }).click();
+    await expect(painel.locator('.list-toolbar select')).toHaveCount(0);
+    await painel.screenshot({ path: `test-results/usuarios-permitir-${width}.png` });
+    const candidato = painel.locator('.person').filter({ hasText: 'Voluntário Aprovado' }).filter({ has: page.getByRole('button', { name: 'Permitir acesso', exact: true }) });
+    await candidato.getByRole('button', { name: 'Permitir acesso', exact: true }).click();
+    const nomear = page.getByRole('dialog', { name: 'Permitir acesso a Voluntário Aprovado', exact: true });
+    await expect(nomear.getByLabel(/^Pastoral/)).toHaveCount(0);
+    await nomear.getByLabel(/^Grupo/).selectOption({ label: 'Modelo de coordenação fictício' });
+    await nomear.getByLabel(/^E-mail para a nova conta/).fill('coordenador-ficticio@example.test');
+    await nomear.getByRole('button', { name: 'Continuar', exact: true }).click();
+    const previa = page.getByRole('dialog', { name: 'Confirmar acesso de Voluntário Aprovado', exact: true });
+    await expect(previa).toContainText('Editar membros');
+    await previa.getByRole('button', { name: 'Confirmar acesso', exact: true }).click();
+    await painel.getByRole('tab', { name: /^Com acesso/ }).click();
+    const nomeado = painel.locator('.person').filter({ has: page.getByRole('button', { name: 'Retirar', exact: true }) });
+    await expect(nomeado).toContainText('Voluntário Aprovado');
+    await expect(candidato).toHaveCount(0);
+    await painel.screenshot({ path: `test-results/coordenadores-${width}.png` });
+    const medidas = await painel.evaluate(el => ({ scroll: el.scrollWidth, width: el.clientWidth }));
+    expect(medidas.scroll).toBeLessThanOrEqual(medidas.width + 1);
+    await nomeado.getByRole('button', { name: 'Retirar', exact: true }).click();
+    const retirar = page.getByRole('dialog', { name: 'Retirar os acessos de Voluntário Aprovado?', exact: true });
+    await retirar.getByRole('button', { name: 'Retirar acesso', exact: true }).click();
+    await expect(nomeado).toHaveCount(0);
+    await painel.getByRole('tab', { name: /^Permitir acesso/ }).click();
+    await expect(candidato).toContainText('Com conta de acesso');
+    await painel.getByRole('button', { name: 'Novo usuário', exact: true }).click();
+    const novaPessoa = page.getByRole('dialog', { name: 'Novo usuário', exact: true });
+    await novaPessoa.getByLabel(/^Nome completo/).fill('Funcionária fictícia');
+    await novaPessoa.getByLabel(/^Data de nascimento/).fill('1980-01-01');
+    await novaPessoa.getByLabel(/^Grupo/).selectOption({ label: 'Modelo de coordenação fictício' });
+    await novaPessoa.getByLabel(/^E-mail para a nova conta/).fill('funcionaria-ficticia@example.test');
+    await expect(novaPessoa.getByLabel('Telefone (opcional)', { exact: true })).not.toHaveAttribute('required');
+    await novaPessoa.screenshot({ path: `test-results/novo-usuario-${width}.png` });
+    await novaPessoa.getByRole('button', { name: 'Continuar', exact: true }).click();
+    const previaPessoa = page.getByRole('dialog', { name: 'Confirmar acesso de Funcionária fictícia', exact: true });
+    await previaPessoa.getByRole('button', { name: 'Confirmar acesso', exact: true }).click();
+    await painel.getByRole('tab', { name: /^Com acesso/ }).click();
+    await expect(painel.locator('.person').filter({ hasText: 'Funcionária fictícia' })).toContainText('Modelo de coordenação fictício');
+
+  });
+}
+
+
+for (const width of [390, 1440]) {
+  test(`janela de usuários mantém cabeçalho e rodapé fixos em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto('/login');
+    await page.getByLabel('E-mail', { exact: true }).fill('admin@paroquia.org');
+    await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.goto('/membros');
+    await page.getByRole('button', { name: 'Usuários', exact: true }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Usuários', exact: true });
+    await expect(dialogo.getByText('Nenhum acesso encontrado.')).toBeVisible();
+    const alturaVazia = (await dialogo.boundingBox())!.height;
+    await dialogo.getByRole('tab', { name: /^Permitir acesso/ }).click();
+    await expect(dialogo.locator('.models-notice')).toBeVisible();
+    expect(Math.abs((await dialogo.boundingBox())!.height - alturaVazia)).toBeLessThan(2);
+    const cabecalho = dialogo.locator('.mvp-dlg-hd');
+    const abas = dialogo.locator('.list-toolbar');
+    const rodape = dialogo.locator('.panel-ft');
+    const antes = await Promise.all([cabecalho.boundingBox(), abas.boundingBox(), rodape.boundingBox()]);
+    const lista = dialogo.locator('.rows-scroll');
+    expect(await lista.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    await lista.hover();
+    await page.mouse.wheel(0, 1200);
+    await expect.poll(() => lista.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    const depois = await Promise.all([cabecalho.boundingBox(), abas.boundingBox(), rodape.boundingBox()]);
+    for (let i = 0; i < antes.length; i++) expect(Math.abs(antes[i]!.y - depois[i]!.y)).toBeLessThan(2);
+    expect(await dialogo.evaluate(el => el.scrollTop)).toBe(0);
+    expect(await dialogo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(dialogo.locator('.models-notice')).toBeVisible();
+    await expect(rodape).toBeInViewport();
+    await dialogo.screenshot({ path: `test-results/usuarios-rolagem-interna-${width}.png` });
+    await dialogo.getByRole('tab', { name: 'Configurar grupos', exact: true }).click();
+    expect(Math.abs((await dialogo.boundingBox())!.height - alturaVazia)).toBeLessThan(2);
+    await expect(dialogo.getByRole('button', { name: 'Salvar grupos', exact: true })).toBeInViewport();
+  });
+}

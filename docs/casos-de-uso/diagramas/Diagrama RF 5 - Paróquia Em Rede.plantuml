@@ -1,28 +1,25 @@
 @startuml
+title Modelo-alvo aprovado — implementação pendente
 left to right direction
+actor "Usuário autorizado\n(raiz: todas as ações)" as Autorizado
 skinparam packageStyle rectangle
 skinparam usecaseBackgroundColor #F2F5FA
 skinparam usecaseBorderColor #102F5D
 skinparam actorStyle awesome
-actor "Administrador" as Admin
-actor "Pároco" as Paroco
-actor "Coordenador" as Coord
 rectangle "RF 5: Gerenciar Escalas" {
   usecase "UC 5.1\nAbrir a Coleta de Disponibilidade" as UC5_1
   usecase "UC 5.2\nGerar a Escala Prévia" as UC5_2
-  usecase "UC 5.3\nMontar e Enviar a Escala ao Pároco" as UC5_3
+  usecase "UC 5.3\nMontar e Enviar a Escala para Aprovação" as UC5_3
   usecase "UC 5.4\nPublicar a Escala" as UC5_4
   usecase "UC 5.5\nVisualizar a Escala e Baixar o PDF" as UC5_5
   usecase "UC 5.6\nExcluir a Escala do Mês" as UC5_6
 }
-Paroco --> UC5_1
-Paroco --> UC5_2
-Coord --> UC5_2
-Coord --> UC5_3
-Paroco --> UC5_4
-Paroco --> UC5_5
-Coord --> UC5_5
-Paroco --> UC5_6
-UC5_3 ..> UC5_4 : envio opcional para Pároco/Admin
-Admin -|> Paroco : pode tudo
+Autorizado --> UC5_1 : coleta.abrir
+Autorizado --> UC5_2 : escalas.gerar_previa
+Autorizado --> UC5_3 : escalas.adicionar / escalas.remover / escalas.definir_funcao / escalas.enviar_aprovacao
+Autorizado --> UC5_4 : escalas.publicar
+Autorizado --> UC5_5 : escalas.consultar / escalas.exportar_pdf
+Autorizado --> UC5_6 : escalas.excluir
+UC5_3 ..> UC5_4 : publicação exige permissão própria
+note "Cada ação exige sua permissão e alcance do catálogo.\nLinks públicos mantêm finalidade própria e não dão sessão administrativa." as Regras
 @enduml

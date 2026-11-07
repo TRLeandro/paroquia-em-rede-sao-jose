@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC7.1] - [Enviar Notificações]
 
@@ -9,9 +9,10 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC7.1 |
+| **Autorização-alvo** | Rotina do sistema; ação de origem autorizada; dependências e alcance conforme catálogo |
 | **Nome** | Enviar Notificações |
 | **Ator Principal** | Sistema |
-| **Atores Secundários / Interessados** | Membros, Responsáveis, Administradores |
+| **Atores Secundários / Interessados** | Membros, Responsáveis, contas ativas com whatsapp.reconectar |
 | **Pré-condições** | 1. WhatsApp do sistema conectado (Evolution API). |
 | **Pós-condições (Sucesso)** | 1. As mensagens são enfileiradas e enviadas pelo WhatsApp. |
 
@@ -32,7 +33,7 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **1a** | **Textos personalizados** | Usa o texto salvo pelo Administrador em Configurações (UC 9.2) ou o padrão. |
+| **1a** | **Textos personalizados** | Usa o texto salvo por usuário com mensagens.editar em Configurações (UC 9.2) ou o padrão. |
 
 ---
 
@@ -40,7 +41,7 @@
 
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
-| **1b** | **WhatsApp desconectado** | A rotina de vigilância avisa os Administradores por e-mail (UC 9.4). |
+| **1b** | **WhatsApp desconectado** | A rotina de vigilância avisa os contas ativas com whatsapp.reconectar por e-mail (UC 9.4). |
 
 ---
 

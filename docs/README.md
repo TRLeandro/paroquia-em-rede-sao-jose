@@ -9,7 +9,7 @@ não crie outro modelo de dados ou outra lista de regras para representar o mesm
 | Qual é a visão técnica e o estado atual? | [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md) | Stack, arquitetura, entregas e pendências |
 | Qual problema o produto resolve e qual é seu escopo? | [PRD](PRD-Paroquia-Em-Rede.md) | Objetivos, atores e catálogo de RF/UC |
 | Quais são as regras vigentes? | [REGRAS_NEGOCIO.md](REGRAS_NEGOCIO.md) | Regras transversais e limites; contratos e UCs detalham cada fluxo |
-| Quais entidades e relações existem? | [Diagrama de classes](diagramas/administrativo.plantuml) | Único modelo de dados, alinhado a models.py e migrations |
+| Quais entidades e relações estão previstas? | [Diagrama de classes](diagramas/administrativo.plantuml) | Modelo-alvo aprovado; acesso ainda não migrado no código |
 | O que cada ator faz? | [Casos de uso](casos-de-uso/) e [diagramas por RF](casos-de-uso/diagramas/) | Pré-condições, passos e exceções; RN/RNF devem ser citadas com o UC, pois seus números se repetem entre arquivos |
 | Como consumir a API? | [Contratos](contracts/) | Métodos, rotas, entradas, respostas, erros e permissões |
 | Como são as telas? | [Design](design/README.md), [DESIGN.md](design/DESIGN.md) e [PRODUCT.md](design/PRODUCT.md) | Aparência, navegação e acessibilidade |
@@ -19,7 +19,7 @@ não crie outro modelo de dados ou outra lista de regras para representar o mesm
 
 ## Contratos por área
 
-- [Autenticação, sessão, perfis e pastorais](contracts/frontend-auth.md).
+- [Autenticação, sessão, usuários e modelos de grupo](contracts/frontend-auth.md).
 - [Membros e LGPD](contracts/frontend-membros.md).
 - [Calendário do mês, horários, missas e importação litúrgica](contracts/calendario-liturgico.md).
 - [Disponibilidade, escala, funções e convocação de última hora](contracts/missas-manuais.md).
@@ -28,7 +28,7 @@ não crie outro modelo de dados ou outra lista de regras para representar o mesm
 
 [Levantamento](contexto.md), [histórias de usuário](historias-de-usuario/),
 [sprints](sprints/) e [revisão da issue 10](issues/issue-10-escopo-revisado.md)
-registram requisitos e decisões de suas épocas. Preserve esse histórico; não use
+registram requisitos e decisões; sprints e levantamento preservam suas épocas. Preserve esse histórico; não use
 um checkbox ou requisito antigo como prova de implementação. O modelo de caso de
 uso em [casos_de_uso_expandido.md](casos-de-uso/casos_de_uso_expandido.md) é um template.
 
@@ -48,3 +48,11 @@ A consolidação de 05/11/2026 conferiu estaticamente os contratos e os fluxos d
 RF 1 a RF 9 contra views, serializers, serviços e os consumidores relevantes.
 O diagrama foi comparado com o modelo implementado. Essa conferência não equivale
 a execução integral da aplicação, auditoria de produção ou homologação do piloto.
+
+## Revisão de usuários e permissões — 05/11/2026
+
+Regras, PRD, contratos, design, histórias RF 1/2 e UCs/diagramas RF 1–9 passam a especificar o alvo de autorização por ação e alcance. Nenhum código ou migration foi alterado nesta etapa. O [contexto](CONTEXTO_PROJETO.md) distingue a implementação anterior. Pontos de transição não decididos ficam na seção 12 das regras. O escopo local ignorado não é necessário para os colaboradores entenderem estes documentos.
+
+Versão renderizada do modelo de dados: [diagrama de classes em SVG](diagramas/administrativo.svg). Fontes e versões SVG dos RFs ficam em [diagramas de casos de uso](casos-de-uso/diagramas/).
+
+Gestão delegada em Membros: [UC 2.6](casos-de-uso/rf-2/caso_de_uso_uc2.6.md), [regras 2.8](REGRAS_NEGOCIO.md#28-gestão-simplificada-de-coordenadores) e [rotas](contracts/frontend-auth.md#coordenação-delegada-em-membros).

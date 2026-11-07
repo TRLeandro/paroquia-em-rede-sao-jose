@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC7.2] - [Receber Notificação e Confirmar Ciência]
 
@@ -9,6 +9,7 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC7.2 |
+| **Autorização-alvo** | Link público; acompanhamento: convocacoes.consultar_ciencias; dependências e alcance conforme catálogo |
 | **Nome** | Receber Notificação e Confirmar Ciência |
 | **Ator Principal** | Membro ou Responsável |
 | **Atores Secundários / Interessados** | Nenhum |
@@ -44,7 +45,7 @@ _Nenhum._
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-16** | Regra de Negócio | A ciência aparece para Pároco e Admin no acompanhamento da missa. |
+| **RN-16** | Regra de Negócio | A ciência aparece com convocacoes.consultar_ciencias no alcance da pastoral do convocado. |
 | **RNF-1.4** | Requisito Não Funcional | Os links não dão acesso administrativo. |
 
 ---

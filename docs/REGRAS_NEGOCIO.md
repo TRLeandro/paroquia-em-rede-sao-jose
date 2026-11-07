@@ -4,10 +4,10 @@ O que o sistema deve fazer: entidades, fluxos, validações e regras de domínio
 geral e o progresso estão em [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md), e os atributos
 de cada entidade, no [diagrama de classes](diagramas/administrativo.plantuml).
 
-**Última revisão:** 05/11/2026, sobre o commit `d06b996` da `develop`, incorporado nesta branch.
+**Última revisão:** 05/11/2026. Autorização revisada conforme decisão do mantenedor; código de referência anterior: `e0b0cb2`.
 
-Este é o índice consolidado das regras vigentes, conferidas nas views, serializers,
-serviços e testes. Os contratos detalham HTTP e os casos de uso detalham as ações
+Este é o índice consolidado das regras. A nova autorização é especificação aprovada,
+entregue nesta branch. As demais regras preservam a referência existente, salvo transições explicitadas. Os contratos detalham HTTP e os casos de uso detalham as ações
 na interface; os documentos históricos não substituem essas referências.
 Limites atuais estão na [seção 12](#12-limites-atuais). Uma inconsistência nova exige
 análise e decisão do mantenedor; não autoriza alterar o código automaticamente.
@@ -22,7 +22,12 @@ consumidor, contrato, testes e deste documento.
 | `Pessoa` | Dados pessoais de qualquer pessoa | Base de `Membro` e `Responsavel`; guarda aceite LGPD e situação `ativo` |
 | `Membro` | Voluntário de uma pastoral | Pertence a uma pastoral; tem `status_aprovacao` próprio |
 | `Responsavel` | Responsável legal de membro menor | Recebe as mensagens individuais do menor |
-| `Usuario` | Login de uma pessoa | Existe só enquanto a pessoa tem algum perfil |
+| `Usuario` | Conta opcional de Pessoa | Atividade própria, permissões e alcances; raiz protegida |
+| `Permissao` | Capacidade definida pelo sistema | Código estável, tipo de alcance e dependências |
+| `ConfiguracaoCoordenacao` | Modelos autorizados pelo administrador por pastoral | Configuração versionada; não altera nomeações existentes |
+| `NomeacaoCoordenacao` | Cópia de acessos com origem independente | Uma por conta/pastoral; retirada preserva concessões diretas e outras nomeações |
+| `GrupoModelo` | Modelo de configuração | Copia permissões e alcances, sem herança |
+| `PermissaoUsuario` / `PermissaoGrupo` | Configuração de uma ação | Permitir/negar e alcance individual por ação |
 | `Pastoral` | Grupo de servidores | Nome único; catálogo cadastrável |
 | `FuncaoPastoral` | Função exercida na missa, como Turíbulo | Nome único por pastoral |
 | `EscalaMes` | Ciclo de um mês | Único por ano e mês; compartilhado pelas pastorais |
@@ -39,64 +44,151 @@ Enumerações: `TipoMissa` (`DOMINICAL`, `COMUM`, `SOLENE`), `CorLiturgica` (`VE
 `BRANCO`, `VERMELHO`, `ROXO`, `ROSA`) e `StatusAprovacao` (`PENDENTE`, `APROVADO`,
 `RECUSADO`). Os status do ciclo estão na [seção 5](#5-ciclo-mensal).
 
-## 2. Perfis e permissões
+## 2. Usuários, permissões e modelos de grupo
 
-`Pessoa` e `Usuario` são entidades distintas, e seus IDs não são intercambiáveis. Os
-perfis de login são `PAROCO`, `ADMINISTRADOR` e `COORDENADOR`, combináveis. Não existe
-perfil `MEMBRO`: membros agem só por links assinados.
+**Decisão aprovada em 05/11/2026; implementação local concluída nesta branch.** Esta seção substitui a autorização por perfis fixos. API, interface e mocks usam o novo modelo.
 
-Toda autorização acontece na API, por ação e por objeto. O Coordenador fica restrito à
-própria pastoral nas operações de membros e ciclo mensal; um filtro explícito de
-outra pastoral nesses fluxos retorna 403. A consulta ao catálogo de funções é global.
+### 2.1 Identidade e ciclo de vida
 
-| Ação | Administrador | Pároco | Coordenador |
-| --- | :---: | :---: | :---: |
-| Consultar painel, escala e PDF | Sim | Sim | Própria pastoral |
-| Listar e consultar membros | Sim | Sim | Própria pastoral |
-| Criar pastoral pela API | Sim | Sim | Não |
-| Editar ou excluir pastoral pela API | Sim | Sim | Própria pastoral |
-| Cadastrar e editar membro | Sim | Sim | Própria pastoral |
-| Enviar aviso e reenviar link LGPD | Sim | Sim | Própria pastoral |
-| Homologar cadastro | Sim | Sim | Não |
-| Desativar e reativar membro | Sim | Sim | Não |
-| Revogar consentimento | Sim | Não | Não |
-| Alterar perfis | Sim | Sim | Não |
-| Criar e homologar calendário, gerir missas e horários | Sim | Sim | Não |
-| Abrir coleta | Sim | Sim | Não |
-| Consultar celebrações litúrgicas | Sim | Sim | Não |
-| Importar calendário litúrgico e consultar anos importados | Sim | Não | Não |
-| Gerar prévia, aplicar algoritmo e ajustar escalados | Sim | Sim | Própria pastoral |
-| Enviar ao Pároco | Sim | Sim | Própria pastoral |
-| Publicar | Sim | Sim | Não |
-| Excluir escala ou missas do mês | Sim | Sim | Não |
-| Convocar última hora e ver ciências | Sim | Sim | Não |
-| Consultar catálogo de funções | Sim | Sim | Sim (catálogo global) |
-| Cadastrar, editar ou excluir funções | Sim | Não | Não |
-| Alterar mensagens | Sim | Não | Não |
-| Ver estado do WhatsApp | Sim | Sim | Não |
-| Reconectar WhatsApp | Sim | Não | Não |
+Pessoa possui zero ou uma conta Usuario; os IDs não são intercambiáveis. Criar conta permite selecionar Pessoa existente ou cadastrar uma nova, sem exigir Membro ou participação em pastoral. A filiação de Membro continua sendo uma pastoral: múltiplos alcances administrativos não alteram essa filiação.
 
-A interface só consulta pastorais; a gravação é oferecida pela API. A exclusão de
-pastoral vinculada retorna 409 `pastoral_vinculada`.
+Conta comum possui atividade própria. Desativar impede login e uso de sessões anteriores, mas permite reativação; excluir remove conta e concessões, preservando Pessoa, Membro e histórico. Desativar Membro não desativa a conta. Anonimizar Pessoa remove sua conta, respeitando a proteção da raiz. Falta de permissões não apaga a conta.
 
-### Alteração de perfil
+### 2.2 Raiz e gestão
 
-- Ninguém altera o próprio perfil.
-- Promover acrescenta `COORDENADOR` e exige a pastoral. Se a pessoa não tem login, exige
-  um e-mail ainda não usado, cria o `Usuario` e envia o link para definir a senha.
-- Pessoa inativa não é promovida, nem quem já é Coordenador, Administrador ou Pároco.
-- Rebaixar retira `COORDENADOR` e a pastoral. Sem nenhum perfil restante, o `Usuario`
-  é apagado.
-- `Usuario.pastoral` é preenchido se, e somente se, o perfil inclui `COORDENADOR`.
+Existe exatamente uma conta raiz, criada e mantida pelo terminal do backend. Todas as permissões atuais e futuras são sempre permitidas para ela, em todas as pastorais. Não depende de concessões nem de modelos. Sua identidade continua disponível à própria sessão.
 
-### Autenticação
+A raiz fica fora das listagens de gestão e não pode ser consultada ou alterada por ID na gestão, desativada ou excluída por API, frontend ou Django Admin. Proteger também alterações indiretas na Pessoa vinculada e operações em lote. Só o terminal permite sua manutenção; contas comuns não podem criar outra raiz.
 
-- O login usa e-mail e senha, e só vale enquanto `Pessoa.ativo` for verdadeiro.
-- Com `MFA_EMAIL` ligado, o login devolve um desafio, e os tokens só saem depois do
-  código de 6 dígitos enviado por e-mail, válido por 10 minutos e com até 5 tentativas.
-- O token de acesso vale 30 minutos e o refresh, 12 horas, com rotação e lista de bloqueio.
-- A recuperação de senha responde sempre o mesmo, para não revelar e-mails cadastrados.
-- Limites padrão: login, 10 por minuto; senha, 5 por minuto; links públicos, 60 por minuto.
+`acessos.consultar` permite ver contas, modelos e suas permissões, sem gravar nada. `acessos.gerenciar` (que depende da consulta) permite administrar qualquer conta comum e qualquer modelo, inclusive conceder qualquer permissão a si ou a outros. Não libera automaticamente outras funcionalidades. A gestão oferece somente dados mínimos de Pessoas e pastorais necessários à configuração; isso não concede leitura operacional de membros. Alterar pela conta os dados pessoais de quem é Membro exige também `membros.editar` na pastoral do membro. Trocar o e-mail de uma conta avisa o endereço antigo e encerra as sessões abertas.
+
+O gestor pode retirar de si `acessos.gerenciar`, após confirmação explícita da perda de acesso, inclusive por Negar tudo ou aplicação de modelo. Depois de salvar, só outro gestor ou a raiz restaura seu acesso. Ninguém desativa ou exclui a própria conta pela interface; a API impõe a mesma regra. Não exigir outro gestor comum como condição para salvar: a raiz é a recuperação administrativa.
+
+### 2.3 Permitir, negar e alcance por ação
+
+Cada permissão tem Permitir ou Negar, exclusivos; ausência de concessão significa negar. Não há herança de grupos nem precedência de bloqueios herdados. A API verifica a conta atual, a ação, o objeto, o alcance e as regras do domínio. Tokens antigos não mantêm acessos retirados.
+
+| Tipo de alcance | Efeito | Editor |
+| --- | --- | --- |
+| `SEM_PASTORAL` | Objeto do sistema sem vínculo com pastoral | Não se aplica, fixo |
+| `GLOBAL` | Operação indivisível que afeta todas as pastorais, como publicar mês | Todas as pastorais — ação global, fixo |
+| `POR_PASTORAL` | Operação limitada às pastorais concedidas para aquela ação | Seleção múltipla ou Todas as pastorais |
+
+O tipo pertence ao catálogo e não é escolhido pelo gestor. O seletor lista pastorais e mostra selecionadas como etiquetas com × removível. Todas as pastorais inclui futuras; selecionar nominalmente todas as atuais não inclui futuras. Permitir uma ação por pastoral sem seleção impede salvar. Não há Todas exceto algumas.
+
+O alcance é individual por permissão: consultar membros em Coroinhas e Acólitos não permite editar Acólitos se a edição só foi concedida em Coroinhas. Validar listas, filtros, IDs, agregações e origem/destino de mudanças. Ações globais não são limitadas ficticiamente por uma seleção de pastoral.
+
+### 2.4 Modelos de grupo
+
+Grupos são modelos reutilizáveis de permissões e alcances, não associações permanentes. Não existem grupos iniciais predefinidos. A raiz configura os primeiros modelos. Párocos, Coordenadores ou Administradores podem ser nomes livres de modelos, sem significado especial no servidor.
+
+Aplicar grupo mostra prévia das concessões e alcances concedidos, retirados ou alterados; confirmar substitui integralmente a configuração do usuário, atomicamente. Cancelar não grava. Ajustes posteriores no usuário são independentes. Alterar ou excluir modelo não altera acessos já copiados. Reaplicar exige nova prévia e confirmação.
+
+Mostrar Último modelo aplicado como informação histórica, preservada coerentemente se o modelo for renomeado ou excluído. Não mostrar Membro do grupo nem criar automaticamente grupo personalizado. A contagem de usuários exibida na lista de grupos é apenas informativa (quantas contas tiveram aquele modelo como último aplicado) e não representa vínculo, participação ou sincronização. Não somar vários grupos ao calcular acesso. As nomeações delegadas da seção 2.8 são fontes independentes de concessão copiadas, sem associação permanente com modelos.
+
+A lista de modelos mostra a quantidade de contas comuns (ativas ou desativadas) cujo último modelo aplicado é aquele grupo. Usar referência histórica por ID, sem associação de autorização nem herança. Reaplicar não duplica a conta; aplicar outro modelo transfere a contagem. Renomear mantém a referência e excluir remove a referência por ID, preservando o nome histórico. A migração dos registros anteriores vincula somente nome correspondente e aplicação não anterior à criação do grupo; registros sem correspondência segura permanecem sem ID e não entram nessa contagem.
+
+### 2.5 Editor, dependências e evolução
+
+Permitir tudo e Negar tudo alteram o formulário, sem gravar antes de Salvar. Conforme decisão do mantenedor em 06/11/2026, Permitir tudo cobre as ações existentes e marca Todas as pastorais em cada ação POR_PASTORAL, limpando a seleção nominal. As ações globais e sem pastoral mantêm seus alcances fixos. Negar tudo preserva os alcances. Novas permissões começam negadas em contas comuns e modelos; somente a raiz recebe acesso automático futuro.
+
+Ações de edição precisam da consulta necessária no mesmo alcance. A interface seleciona e explica dependências; a API valida a consistência. Não ampliar a edição porque a consulta tem alcance maior. A implementação deve tratar retirada de dependência sem deixar concessões contraditórias; ver decisões de transição na seção 12.
+
+A tela Usuários e grupos fica entre Missas e Configurações; Configurações permanece a última entrada. Menus, botões e dados dependem de capacidades, não do nome do modelo. A API é a autoridade final.
+
+### 2.6 Autenticação e consentimento
+
+Preservar login por e-mail, MFA, refresh, logout e recuperação. Nova conta recebe por e-mail link para definir senha; gestor não escolhe nem visualiza senha. Contas comuns passam pelo aceite inicial do termo; somente a raiz é isenta. Aceite existente válido é preservado, sem introduzir versionamento/reaceite.
+
+Identidade restaurada e refresh consultam a conta atual antes de autorizar. Desativação, exclusão e revogação de permissão têm efeito com sessão já aberta. Atualizar a interface após salvar o próprio acesso e preservar proteções contra respostas concorrentes ressuscitarem sessão encerrada.
+
+Membros e responsáveis sem conta continuam usando links assinados de disponibilidade, ciência e LGPD. Possuir conta não altera condições de aptidão do Membro.
+
+Parâmetros atuais: MFA de 6 dígitos, 10 minutos, até 5 tentativas; reenvio do código após 60 segundos, no máximo 3 vezes por desafio, invalidando o código anterior; navegador lembrado dispensa o código por `MFA_DISPOSITIVO_HORAS` (padrão 24 horas, 0 desativa), com token assinado ligado à senha, ao e-mail e à atividade da conta. Definir ou redefinir a senha, trocar o e-mail, desativar ou excluir a conta encerra os refresh tokens emitidos; access de 30 minutos e refresh de 12 horas, rotativo e bloqueável; recuperação com resposta genérica. Limites padrão: login 10/min, senha 5/min e links públicos 60/min.
+
+### 2.7 Catálogo de planejamento
+
+Códigos abaixo compõem o catálogo implementado em `administrativo/catalogo_acessos.py`; o mapeamento das ações está em `administrativo/permissions.py`. Leituras auxiliares devem fornecer somente dados necessários à ação, sem autorizar a navegação completa em outra área. Dependências entre alcance global e consultas por pastoral exigem alcance suficiente para a operação global.
+
+| Código de planejamento | Permissão | Alcance | Dependências / limites |
+| --- | --- | --- | --- |
+| `coordenacoes.gerenciar` | Gerenciar usuários em Membros | `SEM_PASTORAL` | Só modelos autorizados e prévia; lista quem já tem conta, pessoas sem vínculo de membro e membros das pastorais em que o operador consulta membros; não concede nem retira acesso de si; não libera gestão completa |
+| `acessos.consultar` | Consultar usuários e grupos | `SEM_PASTORAL` | Leitura de contas, modelos e catálogo; nenhuma gravação |
+| `acessos.gerenciar` | Gerenciar usuários e grupos | `SEM_PASTORAL` | Requer acessos.consultar; contas comuns, modelos, prévia e aplicação; não concede as demais ações |
+| `membros.consultar` | Consultar membros | `POR_PASTORAL` | Lista, detalhe e histórico de funções do membro |
+| `membros.cadastrar` | Cadastrar membros | `POR_PASTORAL` | Consulta necessária no mesmo alcance |
+| `membros.editar` | Editar membros | `POR_PASTORAL` | Consulta; conferir pastoral de origem e de destino |
+| `membros.homologar` | Homologar cadastros | `POR_PASTORAL` | Consulta; aprovar ou recusar pendentes |
+| `membros.desativar` | Desativar ou desligar membros | `POR_PASTORAL` | Consulta; não desativa a conta |
+| `membros.reativar` | Reativar membros | `POR_PASTORAL` | Consulta; não reativa a conta automaticamente |
+| `membros.enviar_aviso` | Enviar aviso individual | `POR_PASTORAL` | Consulta; menor recebe pelo responsável |
+| `lgpd.reenviar` | Reenviar link do termo | `POR_PASTORAL` | Consulta de membros; exige membro apto ao recebimento do termo |
+| `lgpd.revogar` | Revogar consentimento e anonimizar (irreversível) | `POR_PASTORAL` | Consulta de membros; confirmação nominal; proteção da raiz |
+| `lgpd.consultar_anonimizados` | Consultar membros anonimizados | `POR_PASTORAL` | Consulta de membros; sem recuperar dados apagados |
+| `pastorais.consultar` | Consultar pastorais | `POR_PASTORAL` | Catálogo operacional no alcance concedido |
+| `pastorais.cadastrar` | Cadastrar pastorais | `SEM_PASTORAL` | Cria entidade que ainda não possui ID; não concede acesso a seus membros |
+| `pastorais.editar` | Editar pastorais | `POR_PASTORAL` | Consulta da pastoral |
+| `pastorais.excluir` | Excluir pastorais | `POR_PASTORAL` | Consulta; preservar restrições de vínculo |
+| `funcoes.consultar` | Consultar funções | `POR_PASTORAL` | Catálogo e pastoral da função |
+| `funcoes.cadastrar` | Cadastrar funções | `POR_PASTORAL` | Consulta de funções e seleção da pastoral |
+| `funcoes.editar` | Editar funções | `POR_PASTORAL` | Consulta de funções; não transferir pastoral indevidamente |
+| `funcoes.excluir` | Excluir ou arquivar funções | `POR_PASTORAL` | Consulta; preservar histórico conforme contrato existente |
+| `painel.consultar` | Consultar indicadores do painel | `POR_PASTORAL` | Agregar somente dados do alcance |
+| `calendario.consultar` | Consultar calendário mensal | `GLOBAL` | Estrutura compartilhada do mês, sem liberar dados pessoais da escala |
+| `calendario.criar` | Criar mês | `GLOBAL` | Consulta de calendário |
+| `calendario.homologar` | Homologar calendário | `GLOBAL` | Consulta; aprovação do mês inteiro |
+| `missas.consultar` | Consultar missas | `GLOBAL` | Missas compartilhadas; consultar escala e pessoas exige suas permissões |
+| `missas.cadastrar` | Cadastrar missa avulsa | `GLOBAL` | Consulta; calendário em elaboração |
+| `missas.editar` | Editar missa | `GLOBAL` | Consulta; edição afeta a celebração compartilhada |
+| `missas.excluir` | Excluir missa | `GLOBAL` | Consulta; afeta vagas e participações de todas as pastorais |
+| `missas.gerar` | Gerar missas pela grade | `GLOBAL` | Consulta de calendário, missas e horários |
+| `missas.excluir_mes` | Excluir missas do mês | `GLOBAL` | Consulta de calendário; reinicia o mês inteiro |
+| `horarios.consultar` | Consultar horários semanais | `GLOBAL` | Grade compartilhada |
+| `horarios.cadastrar` | Cadastrar horário semanal | `GLOBAL` | Consulta da grade |
+| `horarios.editar` | Editar horário semanal | `GLOBAL` | Consulta da grade |
+| `horarios.excluir` | Excluir horário semanal | `GLOBAL` | Consulta da grade |
+| `coleta.abrir` | Abrir coleta | `GLOBAL` | Consulta de calendário; envia para todas as pastorais participantes |
+| `disponibilidades.consultar` | Consultar disponibilidades | `POR_PASTORAL` | Consulta da escala no alcance necessário |
+| `escalas.consultar` | Consultar escala | `POR_PASTORAL` | Escalados e disponíveis limitados ao alcance |
+| `escalas.gerar_previa` | Gerar escala prévia | `POR_PASTORAL` | Consulta da escala e disponibilidades no mesmo alcance |
+| `escalas.aplicar_algoritmo` | Aplicar algoritmo | `POR_PASTORAL` | Consulta da escala e disponibilidades no mesmo alcance |
+| `escalas.adicionar` | Adicionar membro à escala | `POR_PASTORAL` | Consulta da escala e seleção mínima de membros aptos |
+| `escalas.remover` | Remover membro da escala | `POR_PASTORAL` | Consulta da escala; pastoral do membro |
+| `escalas.definir_funcao` | Definir função do escalado | `POR_PASTORAL` | Consulta da escala e funções no mesmo alcance |
+| `escalas.enviar_aprovacao` | Enviar escala para aprovação | `GLOBAL` | Consulta da escala; transição do mês inteiro |
+| `escalas.publicar` | Publicar escala | `GLOBAL` | Consulta da escala; publicação e envios do mês inteiro |
+| `escalas.excluir` | Excluir escala do mês | `GLOBAL` | Consulta da escala; preserva convocações diretas |
+| `escalas.exportar_pdf` | Baixar PDF da escala | `POR_PASTORAL` | Consulta da escala no mesmo alcance |
+| `convocacoes.criar` | Criar missa de última hora e convocar | `GLOBAL` | Consulta de missas; operação atômica sobre celebração compartilhada |
+| `convocacoes.consultar_ciencias` | Consultar ciências | `POR_PASTORAL` | Somente convocados do alcance |
+| `liturgia.consultar` | Consultar calendário litúrgico | `SEM_PASTORAL` | Celebrações do calendário anual |
+| `liturgia.consultar_anos` | Consultar anos importados | `SEM_PASTORAL` | Resumo de importações |
+| `liturgia.importar` | Importar calendário litúrgico | `SEM_PASTORAL` | Consultar anos e celebrações; prévia e confirmação |
+| `mensagens.consultar` | Consultar modelos de mensagem | `SEM_PASTORAL` | Textos do sistema |
+| `mensagens.editar` | Editar modelos de mensagem | `SEM_PASTORAL` | Consulta; validação das variáveis |
+| `mensagens.restaurar` | Restaurar mensagem padrão | `SEM_PASTORAL` | Consulta; não altera permissões de envio |
+| `whatsapp.consultar` | Consultar conexão do WhatsApp | `SEM_PASTORAL` | Estado operacional do gateway |
+| `whatsapp.reconectar` | Reconectar WhatsApp | `SEM_PASTORAL` | Consulta; QR Code restrito a quem pode reconectar |
+
+<a id="28-gestão-simplificada-de-coordenadores"></a>
+
+### 2.8 Gestão simplificada de usuários em Membros
+
+Decisão revisada em 06/11/2026: gestão de usuários por modelos autorizados em uma lista única, sem seleção de pastoral. Substitui a política anterior por pastoral.
+
+- Membros > Usuários exige `coordenacoes.gerenciar` (sem pastoral desde a migration 0023) ou `acessos.gerenciar`. Por decisão explícita, qualquer modelo liberado pelo administrador pode ser aplicado, inclusive com alcance fora das pastorais do operador. A escolha de pessoas existentes fica limitada a quem já tem conta, a pessoas sem vínculo de membro e aos membros das pastorais em que o operador pode consultar membros; outras pessoas só por cadastro novo. O operador não concede nem retira acessos da própria conta por essa tela. Isso não concede consulta operacional de membros ou outras ações além das permissões diretas do operador.
+- Acessos vindos de Membros somam-se às permissões da conta, mesmo que ali estejam como Negar. O detalhe da conta em Usuários e grupos mostra esses acessos à parte (`acessos_por_nomeacao`), somente para leitura; a retirada é feita em Membros > Usuários.
+- Somente `acessos.gerenciar`/raiz configura a lista geral de modelos. Não há escolha de pastoral na configuração ou concessão. Modelo bloqueado: qualquer permissão permitida de `acessos.gerenciar` ou `coordenacoes.gerenciar`, inclusive após edição posterior do modelo.
+- A aplicação copia exatamente as permissões permitidas e alcances já definidos no modelo, sem recorte, ampliação ou inferência pelo nome. Todas as pastorais mantém semântica de atuais e futuras; IDs nominais continuam nominais. Ações globais conservam o alcance do catálogo. O administrador é responsável por liberar somente os modelos que deseja delegar.
+- Candidatos são Pessoas ativas, não anonimizadas, com ou sem vínculo de Membro. Membros devem estar aprovados, sem restrição pela pastoral do operador. A raiz é excluída e protegida por ID. Conta desativada exige regularização na gestão completa. A listagem auxiliar não expõe nascimento, telefone ou e-mail existente e não autoriza leitura operacional de membros.
+- Novo usuário exige nome, nascimento e e-mail disponível; telefone é opcional para a nova Pessoa sem Membro. A prévia não grava. Confirmação cria Pessoa, conta e concessão atomicamente e envia convite após commit; não escolhe senha nem cria participação como Membro. Aceite inicial permanece obrigatório.
+- Uma nova concessão geral por conta, sem pastoral (`NomeacaoCoordenacao.pastoral=NULL`). Reaplicar substitui somente essa origem. As concessões legadas por pastoral permanecem com seus IDs, cópias e efeitos. Alterar uma origem legada exige identificar a concessão e conserva outras origens. Não fundir nem ampliar cópias antigas automaticamente.
+- Permissões diretas e cópias simplificadas são fontes independentes. A autorização efetiva é a união das ações permitidas e alcances; Todas prevalece sobre listas nominais. Negar diretamente não bloqueia outra origem. Retirar confirma e apaga apenas a concessão selecionada; preserva conta, Pessoa, Membro, histórico e demais acessos. O efeito vale na próxima requisição, inclusive com JWT anterior.
+- Prévia assinada por cinco minutos, vinculada a operador, pessoa/dados novos, conta, modelo, configuração geral, concessão alvo e suas versões. Revalidar tudo na confirmação e bloquear política, modelo, Pessoa e conta. Alteração concorrente exige nova prévia; configuração e retirada também conferem versão.
+- Migration 0022 mantém dados existentes e cria configuração geral vazia. Listas antigas por pastoral ficam preservadas como histórico, sem autorizar automaticamente o novo fluxo mais amplo. O administrador libera novamente os modelos na aba Configurar grupos; isso não revoga concessões existentes.
+- Interface: abas Com acesso, Permitir acesso e, somente para gestores completos, Configurar grupos. Novo usuário/ajuda/fechar no cabeçalho; busca por nome sem lupa. Nenhum campo ou subtítulo de pastoral na janela. A prévia continua identificando os alcances reais de cada permissão.
+
+Fluxo em [UC 2.6](casos-de-uso/rf-2/caso_de_uso_uc2.6.md), rotas em [frontend-auth](contracts/frontend-auth.md).
 
 ## 3. Membros
 
@@ -105,8 +197,8 @@ pastoral vinculada retorna 409 `pastoral_vinculada`.
 - Nome e data de nascimento são obrigatórios, e a data não pode estar no futuro.
 - Menor de 18 anos exige responsável com nome, telefone e data de nascimento.
 - Adulto exige telefone próprio. O telefone do menor é opcional.
-- O Coordenador só cadastra e edita na própria pastoral, inclusive a pastoral de destino.
-- Cadastro feito por Coordenador nasce `PENDENTE`; por Pároco ou Administrador, `APROVADO`.
+- Cadastro e edição exigem suas permissões no alcance da pastoral; edição confere origem e destino.
+- Cadastro nasce `APROVADO` se quem cadastra possui `membros.homologar` na pastoral do novo membro; caso contrário, `PENDENTE`. Possuir apenas `membros.cadastrar` não aprova automaticamente.
 - O cadastro administrativo não registra consentimento: `data_consentimento_lgpd` é
   somente leitura e nasce vazia.
 - Membro anonimizado não pode ser editado.
@@ -147,7 +239,7 @@ antecede o consentimento e tem as condições próprias da seção 4.
 
 - O membro, ou o responsável se ele for menor, aceita pelo link `/l/:token`.
 - O aceite de um menor grava a data no membro e no responsável.
-- Pároco e Coordenador aceitam no primeiro acesso, e o Administrador é isento.
+- Todas as contas comuns aceitam no primeiro acesso; apenas a raiz é isenta.
 - O link vale 30 dias e só funciona para membro ativo e aprovado.
 - O reenvio exige membro ativo, aprovado e ainda sem aceite.
 - O termo vigente é um PDF fixo, `/termos/termo-lgpd-v2.pdf`. Não há versionamento nem reaceite.
@@ -160,11 +252,11 @@ antecede o consentimento e tem as condições próprias da seção 4.
 - O login da pessoa é apagado.
 - O responsável é desvinculado e também anonimizado se não tiver outros membros.
 - Ela é irreversível.
-- Ocorre por revogação, feita pelo Administrador a pedido do titular e confirmada com
+- Ocorre por revogação, feita por quem possui `lgpd.revogar` no alcance da pastoral, a pedido do titular e confirmada com
   o nome completo, ou pelo vencimento do prazo de desligamento.
 - O vencimento é conferido com a linha travada: uma reativação anterior cancela a operação.
 - A rotina roda a cada minuto e também ao listar ou consultar membros.
-- Anonimizados ficam fora da lista; só o Administrador os vê, com `?anonimizados=true`.
+- Anonimizados ficam fora da lista; somente quem possui `lgpd.consultar_anonimizados` no alcance os vê, com `?anonimizados=true`.
 
 ### Destino das mensagens
 
@@ -192,27 +284,27 @@ EM_ELABORACAO ──homologar-calendario──▶ HOMOLOGADO
 ### Escala
 
 ```text
-RASCUNHO ──abrir-coleta──▶ EM_COLETA ──prazo──▶ EM_MONTAGEM ──enviar-ao-paroco──▶ AGUARDANDO_PAROCO
+RASCUNHO ──abrir-coleta──▶ EM_COLETA ──prazo──▶ EM_MONTAGEM ──enviar-para-aprovacao──▶ AGUARDANDO_APROVACAO
                                                      │                                   │
                                                      └───────────publicar────────────────┴──▶ PUBLICADA
 ```
 
 | Transição | Quem | Condição |
 | --- | --- | --- |
-| `RASCUNHO` → `EM_COLETA` | Pároco, Administrador | Calendário homologado e `fim_coleta` futuro |
+| `RASCUNHO` → `EM_COLETA` | `coleta.abrir` (global) | Calendário homologado e `fim_coleta` futuro |
 | `EM_COLETA` → `EM_MONTAGEM` | Rotina do Beat, prévia ou algoritmo | `fim_coleta` já passou |
-| `EM_MONTAGEM` → `AGUARDANDO_PAROCO` | Todos, Coordenador se a pastoral participa | Escala em montagem |
-| `EM_MONTAGEM` ou `AGUARDANDO_PAROCO` → `PUBLICADA` | Pároco, Administrador | O Coordenador nunca publica |
-| `AGUARDANDO_PAROCO` ou `PUBLICADA` → `EM_MONTAGEM` | Pároco, Administrador | Por `excluir-escala` |
-| Qualquer status → `RASCUNHO` | Pároco, Administrador | Por `excluir-missas` |
+| `EM_MONTAGEM` → `AGUARDANDO_APROVACAO` | `escalas.enviar_aprovacao` (global) | Escala em montagem |
+| `EM_MONTAGEM` ou `AGUARDANDO_APROVACAO` → `PUBLICADA` | `escalas.publicar` (global) | Mesma pessoa pode montar e publicar se autorizada |
+| `AGUARDANDO_APROVACAO` ou `PUBLICADA` → `EM_MONTAGEM` | `escalas.excluir` (global) | Por `excluir-escala` |
+| Qualquer status → `RASCUNHO` | `missas.excluir_mes` (global) | Por `excluir-missas` |
 
-O envio de um Coordenador encerra a montagem para todas as pastorais, consequência do
-status único por mês.
+Enviar para aprovação encerra a montagem para todas as pastorais, consequência do
+status único por mês. `AGUARDANDO_APROVACAO` e `enviar-para-aprovacao` são os nomes usados na API e interface; a migration converte o status legado.
 
 ### Exclusões do mês
 
 - `excluir-escala` apaga as escalações comuns e preserva missas, disponibilidades e
-  convocações de última hora. Só troca `AGUARDANDO_PAROCO` ou `PUBLICADA` por
+  convocações de última hora. Só troca `AGUARDANDO_APROVACAO` ou `PUBLICADA` por
   `EM_MONTAGEM`; nos outros status, mantém o status atual. Publicar novamente depois
   dessa exclusão envia novos PDFs.
 - `excluir-missas` apaga missas, escalações e disponibilidades, volta o calendário a
@@ -239,8 +331,8 @@ valem nome e cor do horário. Uma missa no mesmo instante é mantida e informada
 
 ### Calendário litúrgico importado
 
-- Só o Administrador importa o `.ics` anual e consulta o resumo dos anos importados.
-  Pároco e Administrador consultam as celebrações por ano e, opcionalmente, mês.
+- Importação, consulta dos anos e consulta de celebrações exigem respectivamente
+  `liturgia.importar`, `liturgia.consultar_anos` e `liturgia.consultar`, sem pastoral.
 - O arquivo segue o formato do GCatholic, em UTF-8, tem até 2 MB e contém um único ano.
   Arquivo inválido retorna 400 `arquivo_invalido`.
 - Sem `confirmar=true`, a importação apenas apresenta a prévia. A confirmação substitui
@@ -302,12 +394,11 @@ O contrato completo está em [calendario-liturgico.md](contracts/calendario-litu
 
 ### Funções
 
-- Só o Administrador cadastra funções, com nome único por pastoral, sem diferenciar maiúsculas.
+- Cadastrar funções exige `funcoes.cadastrar` no alcance da pastoral, com nome único por pastoral, sem diferenciar maiúsculas.
 - A função escolhida deve ser da pastoral do membro: caso contrário, 400 `funcao_invalida`.
-- Pároco, Administrador e Coordenador da pastoral definem a função, em qualquer status da escala.
+- Quem possui `escalas.definir_funcao` na pastoral do membro define a função, em qualquer status da escala.
 - Mensagens sem função definida mostram "a definir".
-- Excluir uma função apaga o cadastro e limpa `Escalacao.funcao` (`SET_NULL`), mantendo
-  as escalações. Não há arquivamento nem preservação do nome anterior da função.
+- Excluir uma função sem uso apaga o cadastro; se já usada em escala, arquiva (`ativa=false`), preservando o vínculo histórico. Funções arquivadas ficam fora das listas e da edição.
 
 ### Publicação
 
@@ -348,7 +439,7 @@ membro apto, com exceção do link LGPD, que precede o aceite.
 | `enviar_lembretes_24h` | 10 min | Avisa escalações de meses publicados e convocações diretas |
 | `encerrar_coletas_expiradas` | 1 min | Move `EM_COLETA` vencida para `EM_MONTAGEM` |
 | `anonimizar_vencidos` | 1 min | Anonimiza desligados com prazo vencido |
-| `vigiar_whatsapp` | 5 min | Guarda o estado da conexão e avisa os Administradores por e-mail |
+| `vigiar_whatsapp` | 5 min | Guarda o estado da conexão e avisa por e-mail contas ativas com `whatsapp.reconectar` |
 
 - Se o lembrete falhar, a marca é desfeita e a próxima rodada tenta de novo. Os demais
   envios registram a falha no log e seguem para o próximo membro, sem reenvio.
@@ -367,7 +458,7 @@ membro apto, com exceção do link LGPD, que precede o aceite.
   `conflito_versao`. Isso não protege formulários antigos no navegador; veja a
   [seção 12](#12-limites-atuais).
 - Operações de calendário e montagem bloqueiam a linha de `EscalaMes` em transação.
-- Pastoral com membros, coordenadores ou vagas não é excluída: 409 `pastoral_vinculada`.
+- Pastoral com vínculos de domínio protegidos, como membros ou vagas, não é excluída: 409 `pastoral_vinculada`.
 - Erros seguem `{"detail": "...", "code": "..."}`; erros por campo acrescentam `campos`.
 
 ### Painel
@@ -389,16 +480,29 @@ acrescenta controles à aplicação nem determina uma mudança de implementaçã
 
 | Limite | Comportamento atual | Evidência |
 | --- | --- | --- |
-| Formulário desatualizado | A API não recebe `version` gravável do cliente. O bloqueio otimista cobre colisões entre leitura e gravação no servidor; um formulário antigo pode sobrescrever dados | `DefaultEntity._do_update`, serializers |
-| Aceite administrativo | O guard do frontend exige aceite de Pároco e Coordenador. A API informa `precisa_aceitar` e oferece a rota de aceite, mas não bloqueia as demais rotas por esse motivo | `auth.guards.ts`, `lgpd.py` |
+| Formulário desatualizado | Fora da gestão de usuários/modelos, a API não recebe `version` gravável do cliente. O bloqueio otimista cobre colisões entre leitura e gravação no servidor; um formulário antigo pode sobrescrever dados | `DefaultEntity._do_update`, serializers |
+| Aceite administrativo | O guard do frontend exige aceite de contas comuns. A API informa `precisa_aceitar` e oferece a rota de aceite, mas não bloqueia as demais rotas por esse motivo | `auth.guards.ts`, `lgpd.py` |
 | Entrega de mensagens | Enfileirar ou aceitar no gateway não comprova entrega ao destinatário. Não há outbox; só os lembretes tentam novamente automaticamente após falha do gateway | `tasks.py`, `SECURITY.md` |
 
-As antigas divergências D1 a D12 foram revistas nesta consolidação: referências e
-expectativas documentais incorretas foram ajustadas ao sistema vigente, sem mudar
-código. Os limites de concorrência e aceite continuam explicitados acima.
+### Transição implementada
+
+A migration 0018 remove perfis e a coordenação única, converte o status antigo para `AGUARDANDO_APROVACAO`, cadastra o catálogo e desmarca superusuários anteriores. Preserva contas e pessoas, mas não converte acessos antigos em concessões. Criar a raiz pelo terminal após migrar. Nenhuma limpeza ou migração do banco do mantenedor foi executada nesta tarefa.
+
+O editor retira ações dependentes quando a consulta é negada e informa o efeito; a API rejeita configurações inconsistentes. Excluir pastoral referenciada em concessões de usuário/modelo é bloqueado. A gestão recebe e confere `version`; os demais formulários mantêm o limite de concorrência descrito acima. Aceite inicial aplica-se a contas comuns; somente raiz é isenta. A API não usa o aceite como bloqueio geral.
+
+A mudança não entrega relatórios, novos termos ou outbox. Não há modelo inicial nem obrigação de grupo chamado Coordenadores.
 
 ## 13. Como manter este documento
 
 Atualize este arquivo no mesmo trabalho que alterar uma regra, um status, uma permissão,
 uma validação, um código de erro ou um fluxo. Mantenha os contratos e os casos de uso afetados sincronizados. Se a mudança
 resolver um limite da seção 12, atualize a descrição e sua evidência.
+
+
+Na criação administrativa por Novo usuário, selecionar modelo de grupo e confirmar copia suas permissões como concessões diretas, registrando o último modelo aplicado. Pessoa, conta e cópia são atômicas. A API preserva a criação sem modelo para compatibilidade; a interface solicita o modelo e não exibe o editor detalhado.
+
+
+Na gestão administrativa, Novo usuário e edição individual não exigem modelo de grupo. Sem modelo a conta nasce sem acessos e pode receber configuração individual depois. Em Membros, o modelo autorizado continua obrigatório. Editar dados do usuário permite alterar nome, nascimento, telefone e e-mail da mesma Pessoa, preservando vínculo, concessões e atividade. Telefone é opcional para não membros; para membros valem as regras existentes de cadastro, sem contornar responsável legal. A edição confere separadamente as versões de conta e Pessoa e grava atomicamente.
+
+
+A janela simplificada lista conjuntamente as concessões das pastorais autorizadas ao operador, sem filtro de pastoral. Com acesso e Permitir acesso são abas; a aba Configurar grupos exige acessos.gerenciar. A concessão e a configuração não escolhem pastoral; seguem a lista geral de modelos e cópia exata descritas na seção 2.8.

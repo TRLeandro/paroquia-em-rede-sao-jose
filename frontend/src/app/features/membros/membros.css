@@ -13,14 +13,36 @@ a.icon-btn {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.tab {
-  border-top: 0;
-  border-left: 0;
-  border-right: 0;
-  background: transparent;
-  font: inherit;
-  font-weight: 500;
-  padding: 0;
+.membros-filtros {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.membros-filtros .esc-dd {
+  min-width: 0;
+  flex: 0 1 260px;
+}
+.membros-filtros .esc-past-btn,
+.membros-filtros .esc-situacao-btn {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  justify-content: flex-start;
+}
+.membros-busca {
+  margin-left: auto;
+  width: 260px;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .membros-filtros .esc-dd,
+  .membros-busca {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }
 .esc-menu .xs {
   margin-left: 12px;
@@ -66,4 +88,8 @@ a.icon-btn {
 .acima-link {
   position: relative;
   z-index: 1;
+}
+
+.tr.clicavel:hover {
+  background: var(--surface-2);
 }

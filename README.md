@@ -15,23 +15,22 @@ Atualmente, a elaboração da escala mensal consome cerca de 24 horas de esforç
 
 ## Principais Funcionalidades
 
-- **Cadastro de membros com LGPD:** menores com responsável legal; homologação pelo Pároco dos cadastros feitos pelo Coordenador; aceite do termo por link no WhatsApp; desativar, desligar (anonimização após 90 dias) e revogar consentimento.
+- **Cadastro de membros com LGPD:** menores com responsável legal; homologação de cadastros, a adaptar para permissões; aceite do termo por link no WhatsApp; desativar, desligar (anonimização após 90 dias) e revogar consentimento.
 - **Calendário de missas:** horários semanais, "Gerar missas do mês", missa avulsa e homologação do calendário. O **calendário litúrgico** do ano é importado (`.ics`) e define o nome e a cor das missas, com celebração escolhida por missa ou personalizada.
 - **Coleta de disponibilidade por link (Magic Link):** o membro responde pelo celular, sem senha, até o prazo definido.
 - **Escala automática:** prévia por rodízio (quem serviu menos primeiro) ou FIFO, com ajustes manuais e **funções** por servidor (ex.: Turíbulo).
-- **Aprovação:** o Coordenador monta e envia ao Pároco; Pároco e Admin também montam e publicam direto.
+- **Aprovação:** montagem e publicação por permissões; envio para aprovação global, sem obrigar pessoas distintas.
 - **WhatsApp (Evolution API):** link de disponibilidade, PDF individual da escala publicada, lembrete da véspera e convocação de **missa de última hora** com confirmação de ciência. Os textos das mensagens são editáveis.
 - **Painel geral** e **PDF da escala** no formato da escala impressa da paróquia.
 - **Login com segundo fator** por código enviado ao e-mail.
 
-## Perfis de Acesso (RBAC)
+## Usuários e grupos — evolução aprovada
 
-1. **Administrador:** pode tudo no sistema (inclusive importar o calendário litúrgico, cadastrar funções, editar mensagens, revogar consentimento e reconectar o WhatsApp). Não participa das pastorais e não pode ser promovido a Coordenador.
-2. **Pároco:** vê e opera todas as pastorais (filtro por pastoral em cada tela): cadastra e homologa membros, gerencia perfis, monta o calendário de missas e publica as escalas.
-3. **Coordenador:** só a própria pastoral: cadastra membros (vão para homologação), monta a escala e envia ao Pároco. Não edita missas nem publica.
-4. **Membro / Responsável:** não tem login; usa os links do WhatsApp (disponibilidade, ciência e termo LGPD).
+**Implementação pendente nesta branch.** A autorização por Pároco/Coordenador/Administrador foi substituída por contas comuns com permissões detalhadas e alcance por ação, mais uma raiz única protegida e mantida pelo terminal.
 
-O que o perfil não pode usar não aparece para ele (menus e botões somem).
+Grupos serão modelos copiados para a conta, sem herança: aplicar exige prévia e substitui toda a configuração. A nova página fica entre Missas e Configurações. Membro/Responsável pode continuar sem conta, usando links públicos.
+
+Regras, catálogo e limites: [REGRAS_NEGOCIO.md](docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Modelo de dados: [diagrama](docs/diagramas/administrativo.plantuml). Contrato: [autenticação e acessos](docs/contracts/frontend-auth.md). Estado atual: [contexto](docs/CONTEXTO_PROJETO.md).
 
 ## Tecnologias e Arquitetura
 
@@ -110,13 +109,15 @@ Rodar dentro de `backend/` com o ambiente virtual ativo. Em produção, usar o c
 
 ### Primeira configuração
 
+Os comandos abaixo ainda são os existentes, não a criação da nova raiz. O comando de raiz será adaptado e documentado na implementação. Não usar perfis antigos como orientação para novos acessos.
+
 | Comando | O que faz |
 |---|---|
 | `python manage.py migrate` | Cria ou atualiza as tabelas do banco (inclui a lista de bloqueio do JWT). |
 | `python manage.py criar_pastorais` | Cria Coroinhas e Acólitos, sem duplicar. |
 | `python manage.py criar_pastorais "Ministros" "Leitores"` | Cria as pastorais informadas. |
-| `python manage.py criar_administrador` | Cria um Administrador (pergunta nome, nascimento, telefone, e-mail e senha). Substitui o `createsuperuser`. |
-| `python manage.py criar_administrador --perfil PAROCO` | Cria o Pároco. O Coordenador é promovido pelo pop-up Perfis de acesso, em Membros. |
+| `python manage.py criar_administrador` | Cria a raiz única pelo terminal (pergunta nome, nascimento, telefone, e-mail e senha). Substitui o `createsuperuser`. |
+| `python manage.py criar_administrador --redefinir` | Recupera a senha e reativa a raiz existente pelo terminal. |
 | (pela tela) | Em Configurações, o Administrador importa o calendário litúrgico do ano (`.ics`). |
 | `python manage.py seed_dev` | Dados fictícios para desenvolvimento. Só funciona com `DEBUG=true`. Senha das contas: `DevParoquia123!`. |
 

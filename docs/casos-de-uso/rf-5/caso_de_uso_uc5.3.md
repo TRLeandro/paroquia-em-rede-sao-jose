@@ -1,19 +1,20 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
-### [UC5.3] - [Montar e Enviar a Escala ao Pároco]
+### [UC5.3] - [Montar e Enviar a Escala para Aprovação]
 
 #### Informações Gerais
 
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC5.3 |
-| **Nome** | Montar e Enviar a Escala ao Pároco |
-| **Ator Principal** | Coordenador |
-| **Atores Secundários / Interessados** | Pároco |
+| **Autorização-alvo** | escalas.adicionar / escalas.remover / escalas.definir_funcao / escalas.enviar_aprovacao; dependências e alcance conforme catálogo |
+| **Nome** | Montar e Enviar a Escala para Aprovação |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
+| **Atores Secundários / Interessados** | Usuários com a permissão de aprovação/publicação |
 | **Pré-condições** | 1. Escala EM_MONTAGEM. |
-| **Pós-condições (Sucesso)** | 1. A escala passa para AGUARDANDO_PAROCO. |
+| **Pós-condições (Sucesso)** | 1. A escala passa para AGUARDANDO_APROVACAO. |
 
 ---
 
@@ -23,7 +24,7 @@
 | :---: | :--- | :--- |
 | **1** | Revisa cada missa (clicando nela): escalados, disponíveis e outros membros. | Mostra ocupação e listas. |
 | **2** | Escala ou remove membros e define a função de cada um (UC 6.3). | Grava as alterações. |
-| **3** | Clica em Enviar ao pároco e confirma. | Muda o status e avisa o Pároco no sino. |
+| **3** | Clica em Enviar para aprovação e confirma. | Muda o status e mostra a pendência a quem pode publicar. |
 
 ---
 
@@ -45,9 +46,9 @@ _Nenhum._
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-13** | Regra de Negócio | Fluxo: RASCUNHO > EM_COLETA > EM_MONTAGEM > AGUARDANDO_PAROCO > PUBLICADA. |
-| **RN-64** | Regra de Negócio | O Coordenador monta e envia; não publica. |
+| **RN-13** | Regra de Negócio | Fluxo: RASCUNHO > EM_COLETA > EM_MONTAGEM > AGUARDANDO_APROVACAO > PUBLICADA. |
+| **RN-64** | Regra de Negócio | Montagem tem alcance por pastoral; envio exige escalas.enviar_aprovacao global. Publicação exige outra permissão. |
 
 ---
 
-Pároco e Admin podem montar e publicar direto, sem esperar o envio (UC 5.4).
+Quem possui as permissões necessárias pode montar e publicar diretamente (UC 5.4), sem separação obrigatória de pessoas.

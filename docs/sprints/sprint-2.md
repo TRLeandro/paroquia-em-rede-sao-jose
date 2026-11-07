@@ -1,9 +1,11 @@
 # Sprint 2 — Calendário Litúrgico e Gestão de Missas
 
+> **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
+
 > **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-DESENVOLVIMENTO.md` e `frontend/NOTAS-DESENVOLVIMENTO.md`.
 
-**Período:** 05/10/2026 a 11/10/2026  
-**Objetivo da Sprint:** Construir os módulos de Calendário Litúrgico mensal e Gestão de Missas, permitindo que a coordenação proponha o calendário, o pároco homologue e o sistema gere automaticamente a grade mensal de celebrações, além de suportar missas esporádicas e de última hora.  
+**Período:** 05/10/2026 a 11/10/2026
+**Objetivo da Sprint:** Construir os módulos de Calendário Litúrgico mensal e Gestão de Missas, permitindo que a coordenação proponha o calendário, o pároco homologue e o sistema gere automaticamente a grade mensal de celebrações, além de suportar missas esporádicas e de última hora.
 **Requisitos Cobertos:** RF 3 (UC 3.1 a UC 3.4), RF 4 (UC 4.1 a UC 4.6).
 
 ---

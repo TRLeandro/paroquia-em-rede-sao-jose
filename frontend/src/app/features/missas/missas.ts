@@ -1,3 +1,4 @@
+import { InfoDialogoComponent } from '../../shared/components/info-dialogo/info-dialogo';
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ import {
 
 @Component({
   selector: 'app-missas',
-  imports: [CommonModule, FormsModule, UltimaHoraComponent],
+  imports: [CommonModule, FormsModule, UltimaHoraComponent, InfoDialogoComponent],
   templateUrl: './missas.html',
   styleUrl: './missas.css',
 })

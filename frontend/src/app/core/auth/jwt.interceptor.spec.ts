@@ -19,7 +19,7 @@ let http: HttpTestingController;
 let client: HttpClient;
 let auth: AuthService;
 let api: AuthApi;
-const user: AuthUser = { ...usuarios[0], perfis: [...usuarios[0].perfis] };
+const user: AuthUser = structuredClone(usuarios[0]);
 beforeEach(async () => {
   api = {
     login: vi.fn(() => of({ user, access: token(), refresh: token(Date.now() / 1000 + 86400) })),
@@ -29,6 +29,7 @@ beforeEach(async () => {
     definePassword: vi.fn(),
 
     loginCodigo: vi.fn(),
+    reenviarCodigo: vi.fn(),
     logout: vi.fn(() => of({})),
   };
   TestBed.configureTestingModule({

@@ -230,6 +230,8 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Paróquia em Rede <nao-res
 
 # Segundo fator por e-mail no login: ligado em produção (desligue só em teste/CI).
 MFA_EMAIL = env_bool("MFA_EMAIL", not DEBUG)
+# Horas em que um navegador confirmado com "lembrar" dispensa o código. 0 desativa.
+MFA_DISPOSITIVO_HORAS = int(os.getenv("MFA_DISPOSITIVO_HORAS", "24"))
 
 # Endereço do frontend, usado no link de redefinição de senha enviado por e-mail.
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:4200")

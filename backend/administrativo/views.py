@@ -12,32 +12,26 @@ from django.utils.http import urlsafe_base64_decode
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView
 
-from .emails import enviar_boas_vindas_coordenador, enviar_recuperacao_de_senha
+from .emails import enviar_recuperacao_de_senha
 from .excecoes import conferir_versao
-from .mfa import CodigoSerializer, verificar
+from .mfa import CodigoSerializer, ReenvioSerializer, emitir_dispositivo, reenviar, verificar
 from .models import (
     Escalacao,
     Membro,
     Pastoral,
-    Perfil,
-    Pessoa,
     StatusAprovacao,
     Usuario,
 )
 from .permissions import (
-    IsAdminOrCoordenadorOfPastoral,
-    IsPadreOrAdmin,
-    IsPastoralManager,
-    PodeVisualizarMembro,
+    PermissaoDaAcao,
 )
 from .serializers import (
-    AlterarPerfilSerializer,
     DefinirSenhaSerializer,
     EnviarAvisoSerializer,
     HomologarMembroSerializer,
@@ -45,12 +39,12 @@ from .serializers import (
     MembroListagemSerializer,
     MembroSerializer,
     PastoralSerializer,
-    PessoaPerfilSerializer,
     RecuperarSenhaSerializer,
     UsuarioLogadoSerializer,
     validar_senha,
 )
 from .services import whatsapp
+from .services.acessos import encerrar_sessoes, exigir, filtrar
 from .services.anonimizacao import anonimizar_vencidos
 
 MENSAGEM_RECUPERACAO = "Instruções enviadas por e-mail se cadastrado."
@@ -80,7 +74,26 @@ class LoginCodigoView(APIView):
         usuario = verificar(s.validated_data["desafio"], s.validated_data["codigo"])
         from django.contrib.auth.models import update_last_login
         update_last_login(None, usuario)
-        return Response(LoginSerializer.emitir(usuario))
+        resposta = LoginSerializer.emitir(usuario)
+        if s.validated_data["lembrar"]:
+            token = emitir_dispositivo(usuario)
+            if token:
+                resposta["dispositivo"] = token
+        return Response(resposta)
+
+
+class ReenviarCodigoView(APIView):
+    """POST /api/auth/login/codigo/reenviar/ {desafio}: novo código, com espera e limite."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "login"
+
+    @extend_schema(request=ReenvioSerializer, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request):
+        s = ReenvioSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return Response(reenviar(s.validated_data["desafio"]))
 
 
 class LogoutView(TokenBlacklistView):
@@ -90,7 +103,7 @@ class LogoutView(TokenBlacklistView):
 
 
 class UsuarioLogadoView(APIView):
-    """GET /api/auth/me/ -> identidade e perfis atuais do usuário autenticado."""
+    """GET /api/auth/me/ -> identidade e permissões atuais do usuário autenticado."""
 
     permission_classes = [IsAuthenticated]
 
@@ -116,7 +129,7 @@ class RecuperarSenhaView(APIView):
         serializer.is_valid(raise_exception=True)
         usuario = (
             Usuario.objects.select_related("pessoa")
-            .filter(email__iexact=serializer.validated_data["email"], pessoa__ativo=True)
+            .filter(email__iexact=serializer.validated_data["email"], conta_ativa=True, is_superuser=False)
             .first()
         )
         if usuario is not None:
@@ -146,6 +159,8 @@ class DefinirSenhaView(APIView):
         validar_senha(dados["password"], usuario)
         usuario.set_password(dados["password"])
         usuario.save(update_fields=["password", "data_atualizacao"])
+        # Senha nova encerra as sessões abertas; dispositivos lembrados já caem pela troca da senha.
+        encerrar_sessoes(usuario)
         return Response({"detail": "Senha definida com sucesso."})
 
     @staticmethod
@@ -154,108 +169,9 @@ class DefinirSenhaView(APIView):
             pk = int(force_str(urlsafe_base64_decode(uid)))
         except (TypeError, ValueError, OverflowError):
             return None
-        usuario = Usuario.objects.select_related("pessoa").filter(pk=pk, pessoa__ativo=True).first()
+        usuario = Usuario.objects.select_related("pessoa").filter(pk=pk, conta_ativa=True, is_superuser=False).first()
         if usuario is None or not default_token_generator.check_token(usuario, token):
             return None
-        return usuario
-
-
-class PessoaListView(APIView):
-    """GET /api/pessoas/ (Pároco/Admin) -> pessoas da tela de Perfis de acesso.
-
-    Lista os Membros e quem tem login. O Responsável legal sem login não aparece
-    sozinho: ele vem no detalhe do membro (GET /api/membros/{id}/).
-    """
-
-    permission_classes = [IsPadreOrAdmin]
-
-    @extend_schema(responses={200: PessoaPerfilSerializer(many=True)})
-    def get(self, request):
-        pessoas = Pessoa.objects.filter(
-            Q(membro__isnull=False) | Q(usuario__isnull=False),
-        ).select_related("usuario__pastoral")
-        return Response(PessoaPerfilSerializer(pessoas, many=True).data)
-
-
-class AlterarPerfilView(APIView):
-    """PATCH /api/pessoas/{id}/alterar-perfil/ (exclusivo Pároco/Admin).
-
-    - PROMOVER (UC 2.1): acrescenta COORDENADOR e a pastoral. Se a pessoa ainda não tem
-      login, cria o Usuario com o e-mail informado e envia o link para ela criar a senha.
-    - REBAIXAR (UC 2.2): retira COORDENADOR e a pastoral. Se a pessoa ficar sem nenhum
-      perfil, o Usuario é apagado (membro não tem login).
-    """
-
-    permission_classes = [IsPadreOrAdmin]
-
-    @extend_schema(
-        request=AlterarPerfilSerializer,
-        responses={200: inline_serializer("PerfilAlterado", {
-            "id": serializers.IntegerField(),
-            "nome_completo": serializers.CharField(),
-            "perfis": serializers.ListField(child=serializers.CharField()),
-            "pastoral_id": serializers.IntegerField(allow_null=True),
-        })},
-    )
-    def patch(self, request, pk):
-        pessoa = get_object_or_404(Pessoa, pk=pk)
-        usuario = Usuario.objects.filter(pessoa=pessoa).first()
-        if usuario is not None and usuario.pk == request.user.pk:
-            raise PermissionDenied("Você não pode alterar o próprio perfil.")
-
-        serializer = AlterarPerfilSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        dados = serializer.validated_data
-
-        with transaction.atomic():
-            if dados["acao"] == AlterarPerfilSerializer.PROMOVER:
-                usuario = self._promover(pessoa, usuario, dados)
-            else:
-                usuario = self._rebaixar(usuario)
-
-        return Response({
-            "id": pessoa.pk,
-            "nome_completo": pessoa.nome_completo,
-            "perfis": list(usuario.perfis) if usuario else [],
-            "pastoral_id": usuario.pastoral_id if usuario else None,
-        }, status=status.HTTP_200_OK)
-
-    def _promover(self, pessoa, usuario, dados):
-        if not pessoa.ativo:
-            raise ValidationError({"detail": "Pessoa inativa não pode ser promovida."})
-        if usuario is not None and Perfil.ADMINISTRADOR in usuario.perfis:
-            raise ValidationError({"detail": "O Administrador não participa das pastorais e não pode ser Coordenador."})
-        if usuario is not None and Perfil.PAROCO in usuario.perfis:
-            raise ValidationError({"detail": "O Pároco não pode ser promovido a Coordenador."})
-        pastoral = dados["pastoral"]
-
-        if usuario is None:
-            email = dados.get("email")
-            if not email:
-                raise ValidationError({"email": "Informe o e-mail para criar o acesso do novo Coordenador."})
-            if Usuario.objects.filter(email__iexact=email).exists():
-                raise ValidationError({"email": "Este e-mail já está em uso por outro usuário."})
-            usuario = Usuario.objects.create_user(email, pessoa, [Perfil.COORDENADOR], pastoral=pastoral)
-            transaction.on_commit(lambda: enviar_boas_vindas_coordenador(usuario))
-            return usuario
-
-        if Perfil.COORDENADOR in usuario.perfis:
-            raise ValidationError({"detail": "Esta pessoa já coordena uma pastoral."})
-        usuario.perfis = [*usuario.perfis, Perfil.COORDENADOR]
-        usuario.pastoral = pastoral
-        usuario.save(update_fields=["perfis", "pastoral", "data_atualizacao"])
-        return usuario
-
-    def _rebaixar(self, usuario):
-        if usuario is None or Perfil.COORDENADOR not in usuario.perfis:
-            raise ValidationError({"detail": "Esta pessoa não é Coordenador."})
-        restantes = [p for p in usuario.perfis if p != Perfil.COORDENADOR]
-        if not restantes:
-            usuario.delete()
-            return None
-        usuario.perfis = restantes
-        usuario.pastoral = None
-        usuario.save(update_fields=["perfis", "pastoral", "data_atualizacao"])
         return usuario
 
 
@@ -267,26 +183,19 @@ def _pastorais_com_contagem():
     ).order_by("nome")  # consultas agregadas não aplicam o Meta.ordering
 
 
-def _exigir_admin_de_pastorais(usuario):
-    if not usuario.tem_perfil(Perfil.ADMINISTRADOR):
-        raise PermissionDenied("Apenas o Administrador cadastra, edita e exclui pastorais.")
-
-
 class PastoralListCreateView(APIView):
-    """Lista pastorais (perfis administrativos, no seu escopo) e cadastra (só Administrador)."""
+    """Lista e gerencia pastorais conforme a permissão específica e seu alcance."""
 
-    permission_classes = [IsPastoralManager]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(responses={200: PastoralSerializer(many=True)})
     def get(self, request):
         pastorais = _pastorais_com_contagem()
-        if not request.user.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO):
-            pastorais = pastorais.filter(pk=request.user.pastoral_id)
+        pastorais = filtrar(pastorais, request.user, "pastorais.consultar", campo="pk")
         return Response(PastoralSerializer(pastorais, many=True).data)
 
     @extend_schema(request=PastoralSerializer, responses={201: PastoralSerializer})
     def post(self, request):
-        _exigir_admin_de_pastorais(request.user)
         serializer = PastoralSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         pastoral = serializer.save()
@@ -296,15 +205,13 @@ class PastoralListCreateView(APIView):
 class PastoralDetailView(APIView):
     """Consulta (no escopo do perfil); atualiza e exclui só o Administrador."""
 
-    permission_classes = [IsPastoralManager]
+    permission_classes = [PermissaoDaAcao]
 
     def get_object(self, pk):
-        if not self.request.user.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO) and pk != self.request.user.pastoral_id:
-            raise PermissionDenied("Pastoral fora do seu escopo.")
+        exigir(self.request.user, self.request.codigo_acesso, pk)
         return get_object_or_404(_pastorais_com_contagem(), pk=pk)
 
     def _atualizar(self, request, pk, parcial):
-        _exigir_admin_de_pastorais(request.user)
         pastoral = self.get_object(pk)
         conferir_versao(request.data, pastoral)
         serializer = PastoralSerializer(pastoral, data=request.data, partial=parcial)
@@ -326,8 +233,10 @@ class PastoralDetailView(APIView):
 
     @extend_schema(responses={204: None, 409: DetalheSerializer})
     def delete(self, request, pk):
-        _exigir_admin_de_pastorais(request.user)
         pastoral = self.get_object(pk)
+        if pastoral.permissaousuario_set.exists() or pastoral.permissaogrupo_set.exists():
+            return Response({"detail": "Remova a pastoral das configurações de acesso antes de excluí-la.",
+                             "code": "pastoral_vinculada"}, status=409)
         # As funções saem junto com a pastoral (CASCADE); se alguma já foi usada numa escala,
         # apagar a pastoral limparia esse histórico, então a exclusão é recusada.
         if Escalacao.objects.filter(funcao__pastoral=pastoral).exists():
@@ -350,11 +259,11 @@ class PastoralDetailView(APIView):
 class MembroCriacaoView(APIView):
     """Lista e cadastra membros."""
 
-    permission_classes = [IsPastoralManager]
+    permission_classes = [PermissaoDaAcao]
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [IsAdminOrCoordenadorOfPastoral()]
+            return [PermissaoDaAcao()]
         return super().get_permissions()
 
     @extend_schema(operation_id="membros_listar", responses={200: inline_serializer("MembrosListados", {
@@ -366,17 +275,13 @@ class MembroCriacaoView(APIView):
         membros = Membro.objects.select_related(
             "pastoral", "responsavel",
         ).all()
-        perfis = request.user.perfis
-        if Perfil.COORDENADOR in perfis and not {
-            Perfil.ADMINISTRADOR, Perfil.PAROCO,
-        }.intersection(perfis):
-            membros = membros.filter(pastoral_id=request.user.pastoral_id)
-
         pastoral_id = request.query_params.get("pastoral_id")
         if pastoral_id:
-            if not request.user.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO) and str(request.user.pastoral_id) != pastoral_id:
-                raise PermissionDenied("Pastoral fora do seu escopo.")
-            membros = membros.filter(pastoral_id=pastoral_id)
+            try:
+                pastoral_id = int(pastoral_id)
+            except ValueError:
+                raise ValidationError({"pastoral_id": "Pastoral inválida."}) from None
+        membros = filtrar(membros, request.user, "membros.consultar", pastoral_id=pastoral_id)
         status_aprovacao = request.query_params.get("status_aprovacao")
         if status_aprovacao:
             membros = membros.filter(status_aprovacao=status_aprovacao)
@@ -384,8 +289,10 @@ class MembroCriacaoView(APIView):
         if ativo in ("true", "false"):
             membros = membros.filter(ativo=ativo == "true")
         # Anonimizados ficam fora da lista; o Admin pode vê-los com ?anonimizados=true.
-        if not (request.query_params.get("anonimizados") == "true" and request.user.tem_perfil(Perfil.ADMINISTRADOR)):
+        if not (request.query_params.get("anonimizados") == "true" and request.user.pode("lgpd.consultar_anonimizados")):
             membros = membros.filter(anonimizado=False)
+        if request.query_params.get("anonimizados") == "true":
+            membros = filtrar(membros, request.user, "lgpd.consultar_anonimizados")
         busca = request.query_params.get("search")
         if busca:
             membros = membros.filter(nome_completo__icontains=busca)
@@ -397,10 +304,7 @@ class MembroCriacaoView(APIView):
     def post(self, request):
         serializer = MembroSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-        usuario = request.user
-        if Perfil.COORDENADOR in usuario.perfis and not usuario.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO):
-            if serializer.validated_data["pastoral"].pk != usuario.pastoral_id:
-                raise PermissionDenied("Você só pode cadastrar membros na pastoral que coordena.")
+        exigir(request.user, "membros.cadastrar", serializer.validated_data["pastoral"].pk)
         with transaction.atomic():
             membro = serializer.save()
         return Response(MembroSerializer(membro).data, status=status.HTTP_201_CREATED)
@@ -409,11 +313,11 @@ class MembroCriacaoView(APIView):
 class MembroView(APIView):
     """Consulta (Pároco, Admin e Coordenador da pastoral) e edição (Admin e Coordenador da pastoral)."""
 
-    permission_classes = [IsAdminOrCoordenadorOfPastoral]
+    permission_classes = [PermissaoDaAcao]
 
     def get_permissions(self):
         if self.request.method == "GET":
-            return [PodeVisualizarMembro()]
+            return [PermissaoDaAcao()]
         return super().get_permissions()
 
     @extend_schema(responses={200: MembroSerializer})
@@ -427,12 +331,7 @@ class MembroView(APIView):
         membro = self.get_object(request, pk)
         serializer = MembroSerializer(membro, data=request.data)
         serializer.is_valid(raise_exception=True)
-        if (
-            Perfil.COORDENADOR in request.user.perfis
-            and not request.user.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO)
-            and serializer.validated_data["pastoral"].pk != request.user.pastoral_id
-        ):
-            raise PermissionDenied("Você só pode editar membros da pastoral que coordena.")
+        exigir(request.user, "membros.editar", serializer.validated_data["pastoral"].pk)
         with transaction.atomic():
             # Confere de novo com a linha travada: um formulário aberto antes da revogação ou do
             # desligamento vencido não pode regravar nome, telefone e responsável já apagados.
@@ -451,7 +350,7 @@ class MembroView(APIView):
 class HomologarMembroView(APIView):
     """Aprovação ou recusa do cadastro, por Pároco ou Administrador."""
 
-    permission_classes = [IsPadreOrAdmin]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(
         request=HomologarMembroSerializer,
@@ -462,6 +361,7 @@ class HomologarMembroView(APIView):
     )
     def patch(self, request, pk):
         membro = get_object_or_404(Membro, pk=pk)
+        self.check_object_permissions(request, membro)
         if membro.status_aprovacao != StatusAprovacao.PENDENTE:
             raise ValidationError({"detail": "Somente membros pendentes podem ser homologados."})
         serializer = HomologarMembroSerializer(data=request.data)
@@ -485,7 +385,7 @@ class DesativarMembroView(APIView):
       Também vale para quem já estava desativado temporariamente.
     """
 
-    permission_classes = [IsPadreOrAdmin]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(
         request=inline_serializer("DesativarMembro", {
@@ -523,7 +423,7 @@ class EnviarAvisoMembroView(APIView):
     telefone do responsável legal (RN-11). O disparo acontece após o commit.
     """
 
-    permission_classes = [IsAdminOrCoordenadorOfPastoral]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(
         request=EnviarAvisoSerializer,
@@ -566,7 +466,7 @@ class MembroFuncoesView(APIView):
     Escalações sem função entram como "Sem função".
     """
 
-    permission_classes = [PodeVisualizarMembro]
+    permission_classes = [PermissaoDaAcao]
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request, pk):

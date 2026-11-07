@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC5.1] - [Abrir a Coleta de Disponibilidade]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC5.1 |
+| **Autorização-alvo** | coleta.abrir; dependências e alcance conforme catálogo |
 | **Nome** | Abrir a Coleta de Disponibilidade |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membros |
 | **Pré-condições** | 1. Calendário HOMOLOGADO e escala em RASCUNHO. |
 | **Pós-condições (Sucesso)** | 1. A escala passa para EM_COLETA com o prazo (fim_coleta).<br>2. Cada membro apto recebe o link de disponibilidade. |
@@ -46,7 +47,7 @@ _Nenhum._
 | :---: | :--- | :--- |
 | **RN-08** | Regra de Negócio | A coleta só abre com calendário homologado. |
 | **RN-62** | Regra de Negócio | O prazo é livre, definido ao abrir a coleta (não há janela fixa de 5 dias). |
-| **RN-09** | Regra de Negócio | A escala é única por mês, com todas as pastorais; cada Coordenador monta a parte da própria pastoral. |
+| **RN-09** | Regra de Negócio | A escala é única por mês, com todas as pastorais; ações de montagem respeitam seus alcances por pastoral. |
 
 ---
 

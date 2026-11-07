@@ -1,99 +1,100 @@
-"""Permissões DRF por perfil (#S1-BE-02)."""
+"""Permissão por operação: nenhuma autorização deriva de perfis ou nomes de modelos."""
 
 from rest_framework.permissions import BasePermission
 
-from .models import Perfil
+from .services.acessos import carregar_acessos_requisicao, exigir
+
+ACOES = {
+    "PastoralListCreateView": {"GET": "pastorais.consultar", "POST": "pastorais.cadastrar"},
+    "PastoralDetailView": {
+        "GET": "pastorais.consultar",
+        "PATCH": "pastorais.editar",
+        "PUT": "pastorais.editar",
+        "DELETE": "pastorais.excluir",
+    },
+    "MembroCriacaoView": {"GET": "membros.consultar", "POST": "membros.cadastrar"},
+    "MembroView": {"GET": "membros.consultar", "PUT": "membros.editar"},
+    "HomologarMembroView": {"PATCH": "membros.homologar"},
+    "DesativarMembroView": {"PATCH": "membros.desativar"},
+    "EnviarAvisoMembroView": {"POST": "membros.enviar_aviso"},
+    "MembroFuncoesView": {"GET": "membros.consultar"},
+    "ReenviarLinkLgpdView": {"POST": "lgpd.reenviar"},
+    "ReativarMembroView": {"PATCH": "membros.reativar"},
+    "RevogarConsentimentoView": {"POST": "lgpd.revogar"},
+    "DashboardView": {"GET": "painel.consultar"},
+    "WhatsAppStatusView": {"GET": "whatsapp.consultar"},
+    "WhatsAppReconectarView": {"POST": "whatsapp.reconectar"},
+    "CalendarioLiturgicoView": {"GET": "liturgia.consultar"},
+    "CalendarioLiturgicoAnosView": {"GET": "liturgia.consultar_anos"},
+    "ImportarCalendarioView": {"POST": "liturgia.importar"},
+    "MensagensView": {"GET": "mensagens.consultar"},
+    "MensagemView": {"PUT": "mensagens.editar", "DELETE": "mensagens.restaurar"},
+    "EscalaMesViewSet": {
+        "list": "calendario.consultar",
+        "create": "calendario.criar",
+        "gerar_missas": "missas.gerar",
+        "homologar": "calendario.homologar",
+        "abrir_coleta": "coleta.abrir",
+        "previa": "escalas.gerar_previa",
+        "aplicar_algoritmo": "escalas.aplicar_algoritmo",
+        "excluir_escala": "escalas.excluir",
+        "excluir_missas": "missas.excluir_mes",
+        "escala": "escalas.consultar",
+        "enviar_aprovacao": "escalas.enviar_aprovacao",
+        "publicar": "escalas.publicar",
+        "pdf": "escalas.exportar_pdf",
+    },
+    "MissaViewSet": {
+        "list": "missas.consultar",
+        "create": "missas.cadastrar",
+        "partial_update": "missas.editar",
+        "destroy": "missas.excluir",
+        "escalar": "escalas.adicionar",
+        "remover": "escalas.remover",
+        "definir_funcao": "escalas.definir_funcao",
+        "ultima_hora": "convocacoes.criar",
+        "ciencias": "convocacoes.consultar_ciencias",
+    },
+    "HorarioViewSet": {
+        "list": "horarios.consultar",
+        "retrieve": "horarios.consultar",
+        "create": "horarios.cadastrar",
+        "partial_update": "horarios.editar",
+        "destroy": "horarios.excluir",
+    },
+    "FuncaoPastoralViewSet": {
+        "list": "funcoes.consultar",
+        "retrieve": "funcoes.consultar",
+        "create": "funcoes.cadastrar",
+        "partial_update": "funcoes.editar",
+        "destroy": "funcoes.excluir",
+    },
+}
 
 
-def _perfis(user):
-    if not (user and getattr(user, "is_authenticated", False)):
-        return ()
-    return getattr(user, "perfis", None) or ()
-
-
-class IsPadreOrAdmin(BasePermission):
-    """Libera apenas quem tem perfil Pároco ou Administrador."""
-
-    message = "Apenas o Pároco ou o Administrador pode realizar esta ação."
-
+class PermissaoDaAcao(BasePermission):
     def has_permission(self, request, view):
-        perfis = _perfis(request.user)
-        return Perfil.PAROCO in perfis or Perfil.ADMINISTRADOR in perfis
-
-
-class IsPastoralManager(BasePermission):
-    """Libera a gestão de pastorais a Admins, Párocos e Coordenadores."""
-
-    message = "Apenas o Administrador, o Pároco ou um Coordenador pode gerenciar pastorais."
-
-    def has_permission(self, request, view):
-        perfis = _perfis(request.user)
-        return any(
-            perfil in perfis
-            for perfil in (Perfil.ADMINISTRADOR, Perfil.PAROCO, Perfil.COORDENADOR)
-        )
-
-
-class IsCoordenadorOfPastoral(BasePermission):
-    """Libera o Coordenador apenas para objetos da pastoral que ele coordena.
-
-    O objeto precisa ter ``pastoral_id`` (ex.: Membro, EscalaMes).
-    """
-
-    message = "Você só pode gerenciar dados da pastoral que coordena."
-
-    def _pastoral_coordenada(self, user):
-        if Perfil.COORDENADOR not in _perfis(user):
-            return None
-        return getattr(user, "pastoral_id", None)
-
-    def has_permission(self, request, view):
-        return self._pastoral_coordenada(request.user) is not None
+        if not request.user or not request.user.is_authenticated or not request.user.is_active:
+            return False
+        carregar_acessos_requisicao(request.user)
+        metodo = "GET" if request.method == "HEAD" else request.method
+        codigo = ACOES.get(type(view).__name__, {}).get(getattr(view, "action", metodo))
+        if not codigo:
+            return False
+        request.codigo_acesso = codigo
+        exigir(request.user, codigo)
+        return True
 
     def has_object_permission(self, request, view, obj):
-        pastoral_id = self._pastoral_coordenada(request.user)
-        return pastoral_id is not None and getattr(obj, "pastoral_id", None) == pastoral_id
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            from rest_framework.exceptions import PermissionDenied
 
+            from .models import Pessoa, Usuario
 
-class IsAdminOrCoordenadorOfPastoral(BasePermission):
-    """Libera Admins globalmente e Coordenadores apenas na própria pastoral."""
-
-    message = "Você só pode gerenciar dados da pastoral que coordena."
-
-    def has_permission(self, request, view):
-        perfis = _perfis(request.user)
-        return any(p in perfis for p in (Perfil.ADMINISTRADOR, Perfil.PAROCO, Perfil.COORDENADOR))
-
-    def has_object_permission(self, request, view, obj):
-        perfis = _perfis(request.user)
-        if Perfil.ADMINISTRADOR in perfis or Perfil.PAROCO in perfis:
-            return True
-        return (
-            Perfil.COORDENADOR in perfis
-            and getattr(request.user, "pastoral_id", None) == getattr(obj, "pastoral_id", None)
-        )
-
-
-class PodeVisualizarMembro(BasePermission):
-    """Pároco e Admin veem qualquer membro; o Coordenador só os da própria pastoral (UC 1.4, RN-06)."""
-
-    message = "Você só pode visualizar membros da pastoral que coordena."
-
-    def has_permission(self, request, view):
-        perfis = _perfis(request.user)
-        return any(p in perfis for p in (Perfil.ADMINISTRADOR, Perfil.PAROCO, Perfil.COORDENADOR))
-
-    def has_object_permission(self, request, view, obj):
-        perfis = _perfis(request.user)
-        if Perfil.ADMINISTRADOR in perfis or Perfil.PAROCO in perfis:
-            return True
-        return getattr(request.user, "pastoral_id", None) == getattr(obj, "pastoral_id", None)
-
-
-class IsAdmin(BasePermission):
-    """Somente o Administrador."""
-
-    message = "Apenas o Administrador pode realizar esta ação."
-
-    def has_permission(self, request, view):
-        return Perfil.ADMINISTRADOR in _perfis(request.user)
+            if (
+                isinstance(obj, Pessoa)
+                and Usuario.objects.filter(pessoa_id__in=[obj.pk, getattr(obj, "responsavel_id", None)], is_superuser=True).exists()
+            ):
+                raise PermissionDenied("A Pessoa vinculada à raiz só pode ser alterada pelo terminal.")
+        exigir(request.user, request.codigo_acesso, getattr(obj, "pastoral_id", obj.pk if type(obj).__name__ == "Pastoral" else None))
+        return True

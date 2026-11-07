@@ -40,19 +40,19 @@
             }
           </div>
           <p class="sub" style="margin-top: 2px">
-            {{ funcao(membro.pastoral.nome) }} · {{ membro.pastoral.nome }} ·
-            <span class="mono">{{ codigo(membro) }}</span>
+            {{ funcao(membro.pastoral.nome) }} · {{ membro.pastoral.nome }}
           </p>
         </div>
       </div>
       @if (resumo(); as dados) {
         <div class="hd-actions" style="display: flex; gap: 8px">
           @if (
-            authService.canDesativar() &&
+            (pode('membros.desativar', dados.pastoral_id) ||
+              pode('membros.reativar', dados.pastoral_id)) &&
             !dados.anonimizado &&
             dados.status_aprovacao === 'APROVADO'
           ) {
-            @if (!dados.ativo) {
+            @if (!dados.ativo && pode('membros.reativar', dados.pastoral_id)) {
               <button
                 type="button"
                 class="btn btn-secondary"
@@ -62,7 +62,9 @@
                 {{ dados.anonimizar_em ? 'Cancelar desligamento' : 'Reativar' }}
               </button>
             }
-            @if (dados.ativo || !dados.anonimizar_em || authService.isAdmin()) {
+            @if (
+              pode('membros.desativar', dados.pastoral_id) && (dados.ativo || !dados.anonimizar_em)
+            ) {
               <button
                 type="button"
                 class="btn btn-danger-soft"

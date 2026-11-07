@@ -1,25 +1,41 @@
-export type PerfilAdministrativo = 'ADMINISTRADOR' | 'PAROCO' | 'COORDENADOR';
+export interface Concessao {
+  codigo: string;
+  permitido: boolean;
+  todas_pastorais: boolean;
+  pastorais: number[];
+}
 export interface AuthUser {
   id: number;
+  pessoa_id?: number;
   nome_completo: string;
   email: string;
-  perfis: PerfilAdministrativo[];
-  pastoral_id: number | null;
-  // Opcional para aceitar sessões e respostas de versões anteriores.
-  pastoral_nome?: string | null;
-  // Pároco e Coordenador sem aceite do termo LGPD caem na tela de aceite. Admin é isento.
+  raiz: boolean;
+  conta_ativa: boolean;
+  permissoes: Concessao[];
   precisa_aceitar_lgpd?: boolean;
 }
 export interface AuthResponse {
   access: string;
   refresh: string;
   user: AuthUser;
+  /** Token que dispensa o código neste navegador; só vem quando a pessoa pediu para lembrar. */
+  dispositivo?: string;
 }
 /** Login com segundo fator: a senha confere e o código foi enviado por e-mail. */
 export interface MfaChallenge {
   mfa_required: true;
   desafio: string;
   email: string;
+  /** Segundos até poder pedir outro código. */
+  reenvio_em_segundos?: number;
+  /** Horas em que o navegador lembrado dispensa o código; 0 quando desativado. */
+  lembrar_horas?: number;
+}
+export interface ReenvioCodigo {
+  detail: string;
+  email: string;
+  reenvio_em_segundos: number;
+  reenvios_restantes: number;
 }
 export function isMfaChallenge(value: unknown): value is MfaChallenge {
   return !!value && typeof value === 'object' && (value as MfaChallenge).mfa_required === true;
@@ -27,6 +43,7 @@ export function isMfaChallenge(value: unknown): value is MfaChallenge {
 export interface Credentials {
   email: string;
   password: string;
+  dispositivo?: string;
 }
 export interface RefreshResponse {
   access: string;
@@ -42,18 +59,23 @@ export interface PasswordDefinition {
 }
 export function validUser(value: unknown): value is AuthUser {
   if (!value || typeof value !== 'object') return false;
-  const user = value as AuthUser;
+  const u = value as AuthUser;
   return (
-    Number.isInteger(user.id) &&
-    user.id > 0 &&
-    typeof user.nome_completo === 'string' &&
-    typeof user.email === 'string' &&
-    Array.isArray(user.perfis) &&
-    user.perfis.length > 0 &&
-    user.perfis.every((perfil) => ['ADMINISTRADOR', 'PAROCO', 'COORDENADOR'].includes(perfil)) &&
-    (user.pastoral_id === null || Number.isInteger(user.pastoral_id)) &&
-    (user.pastoral_nome == null || typeof user.pastoral_nome === 'string') &&
-    (user.precisa_aceitar_lgpd == null || typeof user.precisa_aceitar_lgpd === 'boolean')
+    Number.isInteger(u.id) &&
+    u.id > 0 &&
+    typeof u.nome_completo === 'string' &&
+    typeof u.email === 'string' &&
+    typeof u.raiz === 'boolean' &&
+    u.conta_ativa === true &&
+    Array.isArray(u.permissoes) &&
+    u.permissoes.every(
+      (p) =>
+        typeof p.codigo === 'string' &&
+        typeof p.permitido === 'boolean' &&
+        typeof p.todas_pastorais === 'boolean' &&
+        Array.isArray(p.pastorais) &&
+        p.pastorais.every((id) => Number.isInteger(id) && id > 0),
+    )
   );
 }
 export function tokenExpiry(token: string): number {

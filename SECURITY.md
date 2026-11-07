@@ -32,9 +32,9 @@ limites esperados, não certifica que todos os controles estejam implementados.
   cliente são entradas não confiáveis. Validação e autorização devem ocorrer na API.
 - A API usa JWT para usuários autenticados, com refresh rotativo e cancelado no logout.
   Com `DJANGO_DEBUG=false`, o login exige por padrão um código enviado por e-mail
-  (`MFA_EMAIL`). Os perfis são combináveis e a permissão depende da ação; o acesso do
-  coordenador é restrito à sua pastoral onde aplicável. Verifique tanto listagens
-  quanto operações por ID e mudanças de vínculo.
+  (`MFA_EMAIL`). A evolução aprovada substitui perfis fixos por permissões e alcances por ação,
+  ainda pendentes de implementação. Verifique listagens, IDs, agregações e mudanças de vínculo
+  contra a concessão atual no servidor, sem confiar em claims antigas.
 - Recuperação/definição de senha são entradas públicas. Preserve validação de token,
   validade e uso previsto, sem revelar se uma conta existe na resposta de recuperação.
 - Magic Links são entradas públicas, sem sessão e com limite de requisições. Cada token
@@ -85,3 +85,40 @@ ainda planejadas, como relatórios de assiduidade, precisam de revisão quando e
 
 Revisões automatizadas complementam testes, proteção de branch e aprovação humana.
 Não há garantia de ausência de vulnerabilidades quando uma revisão não gera comentários.
+
+## Autorização-alvo aprovada — implementado nesta branch
+
+Referência normativa: [regras, seção 2](docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Não considerar os controles abaixo implementados antes da entrega e de seus testes.
+
+- Uma única raiz, com todas as ações atuais/futuras, criada e mantida pelo terminal. Não expor na gestão nem permitir manutenção por API, Django Admin, Pessoa vinculada, lote ou tentativas diretas de ID. Impedir criação de segunda raiz e elevação pela interface.
+- Contas comuns usam concessões explícitas por ação. Gerenciar usuários e grupos é poder de conceder qualquer ação, inclusive a si mesmo; não é liberação automática de outras áreas. Essa capacidade deve ser tratada como altamente privilegiada.
+- Grupos são modelos copiados, sem herança. Prévia/confirmar substitui integralmente com validação de versão; mudança posterior do modelo não revoga nem acrescenta acessos anteriores.
+- Negar por padrão; novas permissões negadas, exceto raiz. Todas as pastorais é alcance explícito por ação e inclui futuras; lista nominal não inclui.
+- Validar dependências e alcance em API, filtros, IDs, destino de edição, PDFs e agregações. Leitura auxiliar de gestão não autoriza consulta operacional de membros.
+- Atividade da conta independente do membro. Revogação, desativação e exclusão valem em sessões abertas. Não permitir respostas concorrentes restaurarem acessos antigos.
+- Gestor pode retirar sua própria gestão após confirmação; proibir autoexclusão/autodesativação. Raiz é recuperação administrativa.
+- Primeiro acesso por link de senha, sem senha do gestor; contas comuns aceitam termo e somente raiz é isenta. Preservar MFA e limites existentes.
+- Exclusão de conta preserva Pessoa/Membro; anonimização de Pessoa remove conta e deve respeitar proteção da raiz. Nenhum reset, envio real ou acesso a produção foi executado nesta etapa documental.
+
+### Delegação de coordenação
+
+A capacidade coordenacoes.gerenciar (sem pastoral) habilita a gestão simplificada. O operador não concede nem retira acesso da própria conta e só escolhe pessoas que já têm conta, pessoas sem vínculo de membro ou membros das pastorais em que consulta membros. Por decisão explícita do mantenedor, o operador pode aplicar qualquer modelo da lista geral autorizada, mesmo fora das próprias pastorais. Não recebe gestão completa nem novas consultas operacionais. Somente acessos.gerenciar configura a lista geral. O servidor ignora concessões enviadas pelo operador: deriva a cópia exclusivamente de um modelo atualmente autorizado e rejeita modelos com gestão de acessos ou de coordenação. Ações globais devem ser autorizadas pelo administrador e exibidas como globais na prévia, incluindo consultas amplas necessárias.
+
+Prévia assinada, vinculada ao operador e às versões dos objetos, validade de cinco minutos e nova autorização na confirmação. Bloquear a política geral, modelo, Pessoa e conta para serializar alterações; aplicar versão na configuração e retirada. Excluir a raiz dos candidatos e negar nomeação por ID, bem como alteração de conta existente por essa rota. Novas contas usam convite após commit, sem senha exposta ao operador. Listagens fornecem apenas nomes e dados de estado necessários, não e-mails existentes.
+
+As cópias ficam em NomeacaoCoordenacao e as concessões diretas em PermissaoUsuario. A autorização usa a união por requisição, sem confiar em permissões antigas do JWT. Retirar uma nomeação não edita a concessão direta nem exclui a conta. O editor administrativo informa as origens adicionais; negar uma concessão direta não bloqueia uma fonte de coordenação ainda vigente.
+
+A gestão simplificada é apresentada como Usuários em Membros e aceita Pessoas sem Membro. A autoridade de listagem desses dados mínimos decorre da capacidade de delegação no alcance escolhido; não expor contatos ou nascimento de Pessoas existentes. Não tratar um membro pendente, inativo ou fora do alcance como pessoa sem Membro para contornar a verificação. Raiz continua excluída e bloqueada por ID. Novos dados pessoais são validados na API e vinculados à prévia por hash, com criação atômica somente na confirmação. Não criar filiação de Membro automaticamente nem permitir editar dados pessoais existentes por essa rota.
+
+
+A edição de dados pessoais na gestão completa exige acessos.gerenciar e, para Membros, membros.editar na pastoral, mantém raiz protegida e não transfere vínculo de Pessoa. Nascimento, telefone e versão pessoal são retornados somente no detalhe autorizado e na resposta de edição, sem ampliar a listagem. A API bloqueia e confere a versão de Pessoa, reutiliza as validações de Membro e reverte integralmente erros junto da conta.
+
+A cópia simplificada conserva os alcances exatos do modelo, sem recorte ou ampliação. A nova política geral inicia vazia, preservando dados antigos sem migrar liberações locais para uma autorização mais ampla. Concessão alvo deve pertencer à Pessoa escolhida; não confiar no ID enviado pelo cliente.
+
+## Sessões e segundo fator (revisão de 06/11/2026)
+
+- Definir ou redefinir senha, trocar o e-mail, desativar ou excluir a conta colocam na lista de bloqueio todos os refresh tokens emitidos. Access tokens já emitidos duram no máximo 30 minutos e são recusados na hora quando a conta fica inativa, porque a conta é conferida a cada requisição.
+- Navegador lembrado no segundo fator: token assinado (`MFA_DISPOSITIVO_HORAS`, padrão 24 h, 0 desativa) que não dispensa a senha, vale só para a conta que o gerou e cai ao trocar senha, e-mail ou atividade. Fica no localStorage; a CSP é a proteção contra leitura por script injetado.
+- Reenvio do código: espera de 60 s, até 3 por desafio, código anterior invalidado e limite de requisições do escopo `login`.
+- Troca de e-mail pela gestão avisa o endereço antigo.
+

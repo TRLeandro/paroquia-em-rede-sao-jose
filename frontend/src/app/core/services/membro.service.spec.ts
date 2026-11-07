@@ -1,3 +1,4 @@
+import { usuarioTeste } from '../../../testing/auth-stub';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -128,12 +129,12 @@ describe('MembroService HTTP', () => {
 describe('MembroService mock explícito', () => {
   const auth = authMembros();
   beforeEach(() => {
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['ADMINISTRADOR'] });
+    auth.currentUser.set(usuarioTeste('ADMINISTRADOR'));
     TestBed.configureTestingModule({ providers: providersMembros(auth) });
   });
   it('cria pendente ativo, recusa sem desativar e separa abas', async () => {
     // Cadastro do Coordenador vai para homologação; o de Admin e Pároco já entra aprovado.
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'], pastoral_id: 1 });
+    auth.currentUser.set(usuarioTeste('COORDENADOR'));
     const s = TestBed.inject(MembroService);
     const m = await firstValueFrom(
       s.cadastrar({
@@ -149,12 +150,12 @@ describe('MembroService mock explícito', () => {
       data_consentimento_lgpd: null,
     });
     await firstValueFrom(s.listar());
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['ADMINISTRADOR'], pastoral_id: null });
+    auth.currentUser.set(usuarioTeste('ADMINISTRADOR'));
     await firstValueFrom(s.recusar(m.id));
     expect(s.inativos().some((x) => x.id === m.id)).toBe(false);
   });
   it('restringe Coordenador à pastoral e nega homologação', async () => {
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
+    auth.currentUser.set(usuarioTeste('COORDENADOR'));
     const s = TestBed.inject(MembroService);
     expect((await firstValueFrom(s.listar())).every((m) => m.pastoral === 'Coroinhas')).toBe(true);
     await expect(firstValueFrom(s.homologar(2))).rejects.toMatchObject({ status: 403 });

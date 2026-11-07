@@ -19,7 +19,18 @@ const month: EscalaMes = {
 };
 async function setup(role: 'COORDENADOR' | 'PAROCO') {
   const auth = authStub(role);
-  auth.currentUser.update((u) => ({ ...u!, pastoral_id: 1 }));
+  auth.currentUser.update((u) => ({
+    ...u!,
+    permissoes: [
+      ...u!.permissoes,
+      {
+        codigo: 'escalas.enviar_aprovacao',
+        permitido: true,
+        todas_pastorais: false,
+        pastorais: [],
+      },
+    ],
+  }));
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -43,24 +54,24 @@ async function setup(role: 'COORDENADOR' | 'PAROCO') {
   return f;
 }
 describe('Permissões na montagem da escala', () => {
-  it('Coordenador monta e envia, sem ações de publicação', async () => {
+  it('Conta com montagem e envio não recebe publicação', async () => {
     const f = await setup('COORDENADOR');
     const el = f.nativeElement as HTMLElement;
     expect(el.textContent).not.toContain('Abrir coleta');
     expect(el.textContent).not.toContain('Aprovar e publicar');
     f.componentInstance.monthState.set({ ...month, status_escala: 'EM_MONTAGEM' });
     f.detectChanges();
-    expect(el.textContent).toContain('Enviar ao pároco');
-    f.componentInstance.monthState.set({ ...month, status_escala: 'AGUARDANDO_PAROCO' });
+    expect(el.textContent).toContain('Enviar para aprovação');
+    f.componentInstance.monthState.set({ ...month, status_escala: 'AGUARDANDO_APROVACAO' });
     f.detectChanges();
-    expect(el.textContent).not.toContain('Enviar ao pároco');
+    expect(el.textContent).not.toContain('Enviar para aprovação');
     expect(f.componentInstance.editableScale()).toBe(false);
   });
   it('Pároco aprova escala enviada sem exibir envio ao próprio pároco', async () => {
     const f = await setup('PAROCO');
-    f.componentInstance.monthState.set({ ...month, status_escala: 'AGUARDANDO_PAROCO' });
+    f.componentInstance.monthState.set({ ...month, status_escala: 'AGUARDANDO_APROVACAO' });
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Aprovar e publicar');
-    expect(f.nativeElement.textContent).not.toContain('Enviar ao pároco');
+    expect(f.nativeElement.textContent).not.toContain('Enviar para aprovação');
   });
 });

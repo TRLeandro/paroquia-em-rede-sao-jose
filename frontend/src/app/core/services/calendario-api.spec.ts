@@ -163,7 +163,7 @@ describe('Contrato HTTP do MVP', () => {
     'homologar-calendario',
     'abrir-coleta',
     'gerar-escala-previa',
-    'enviar-ao-paroco',
+    'enviar-para-aprovacao',
     'publicar',
   ] as const)('ação %s', (action) => {
     const body =

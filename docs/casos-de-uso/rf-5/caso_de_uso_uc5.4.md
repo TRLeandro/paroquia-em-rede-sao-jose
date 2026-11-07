@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC5.4] - [Publicar a Escala]
 
@@ -9,10 +9,11 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC5.4 |
+| **Autorização-alvo** | escalas.publicar; dependências e alcance conforme catálogo |
 | **Nome** | Publicar a Escala |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membros escalados |
-| **Pré-condições** | 1. Escala EM_MONTAGEM ou AGUARDANDO_PAROCO. |
+| **Pré-condições** | 1. Escala EM_MONTAGEM ou AGUARDANDO_APROVACAO. |
 | **Pós-condições (Sucesso)** | 1. A escala fica PUBLICADA.<br>2. Cada escalado recebe pelo WhatsApp o PDF individual com as suas missas.<br>3. Os lembretes da véspera passam a valer. |
 
 ---
@@ -30,7 +31,7 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **1a** | **Pároco também ajusta** | Pode escalar e remover membros enquanto a escala está EM_MONTAGEM. Em AGUARDANDO_PAROCO, essas operações são bloqueadas; excluir a escala (UC 5.6) permite refazê-la. |
+| **1a** | **Publicador também possui permissões de montagem** | Pode escalar e remover membros enquanto a escala está EM_MONTAGEM. Em AGUARDANDO_APROVACAO, essas operações são bloqueadas; excluir a escala (UC 5.6) permite refazê-la. |
 
 ---
 
@@ -46,7 +47,7 @@
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-02** | Regra de Negócio | Só Pároco e Admin publicam. |
+| **RN-02** | Regra de Negócio | Publicar exige escalas.publicar global. Ter permissão de montagem não concede publicação. |
 | **RN-17** | Regra de Negócio | A publicação encerra a montagem e formaliza as convocações. |
 
 ---

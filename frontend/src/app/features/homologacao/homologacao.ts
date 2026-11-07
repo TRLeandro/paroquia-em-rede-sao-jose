@@ -25,8 +25,8 @@ export class HomologacaoComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  readonly papelAtual = computed(() => this.auth.currentUser()?.perfis.join(', ') ?? '');
-  readonly isParoco = computed(() => hasRole(this.auth.currentUser(), MANAGER_ROLES));
+  readonly papelAtual = computed(() => 'Acesso por permissão');
+  readonly isParoco = computed(() => hasRole(this.auth.currentUser(), ['membros.homologar']));
   readonly filaPendentes = this.membroService.pendentes;
   readonly carregando = signal(false);
   readonly salvando = signal(false);

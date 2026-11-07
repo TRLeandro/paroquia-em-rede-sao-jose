@@ -5,7 +5,7 @@ import { firstValueFrom, timer, map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CALENDARIO_API, CalendarioApi } from '../../core/services/calendario-api';
 import { AuthService } from '../../core/auth/auth.service';
-import { hasRole, MANAGER_ROLES } from '../../core/auth/permissions';
+import { hasRole, MANAGER_ROLES, pode } from '../../core/auth/permissions';
 import { MembroService } from '../../core/services/membro.service';
 import { PastoralItem } from '../../core/models/membro.model';
 import {
@@ -29,6 +29,9 @@ export class MonthlyPage implements OnInit {
   readonly auth = inject(AuthService);
   readonly members = inject(MembroService);
   readonly toast = inject(ToastService);
+  can(codigo: string, pastoral?: number) {
+    return pode(this.auth.currentUser(), codigo, pastoral ?? this.scope());
+  }
   readonly manager = computed(() => hasRole(this.auth.currentUser(), MANAGER_ROLES));
   readonly title = computed(() =>
     this.mode() === 'missas'
@@ -71,11 +74,7 @@ export class MonthlyPage implements OnInit {
   readonly sciences = signal<CienciaMembro[]>([]);
   createdId?: number;
   readonly locked = computed(() => this.monthState()?.status_calendario === 'HOMOLOGADO');
-  readonly editableScale = computed(
-    () =>
-      this.monthState()?.status_escala === 'EM_MONTAGEM' ||
-      (this.manager() && this.monthState()?.status_escala === 'AGUARDANDO_PAROCO'),
-  );
+  readonly editableScale = computed(() => this.monthState()?.status_escala === 'EM_MONTAGEM');
   private readonly now = toSignal(timer(0, 1000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
@@ -168,7 +167,11 @@ export class MonthlyPage implements OnInit {
         firstValueFrom(this.api.meses(this.year, this.month)),
         this.mode() === 'ultima' ? firstValueFrom(this.members.listar()) : Promise.resolve(null),
       ]);
-      this.pastorals.set(pastorais);
+      this.pastorals.set(
+        this.mode() === 'escalas'
+          ? pastorais.filter((p) => pode(this.auth.currentUser(), 'escalas.consultar', p.id))
+          : pastorais,
+      );
       if (this.mode() === 'ultima') {
         this.form.vagas = this.pastorals().map((p) => ({
           pastoral_id: p.id,
@@ -200,9 +203,7 @@ export class MonthlyPage implements OnInit {
     }
   }
   scope() {
-    return this.manager()
-      ? this.pastoral || undefined
-      : (this.auth.currentUser()?.pastoral_id ?? undefined);
+    return this.pastoral || undefined;
   }
   async ensureMonth() {
     if (!this.monthState()) {
@@ -425,7 +426,11 @@ export class MonthlyPage implements OnInit {
           this.api.acaoMes(
             m.id,
             acao,
-            acao === 'abrir-coleta' ? { fim_coleta: this.deadline + ':00-03:00' } : undefined,
+            acao === 'abrir-coleta'
+              ? { fim_coleta: this.deadline + ':00-03:00' }
+              : acao === 'gerar-escala-previa'
+                ? { pastoral: this.scope() }
+                : undefined,
           ),
         );
         this.confirmation = null;

@@ -1,51 +1,29 @@
-# Casos de Uso Expandido
+# UC 2.2 — Configurar permissões e alcances
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Especificação aprovada em 05/11/2026; implementado nesta branch. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
 
-### [UC2.2] - [Rebaixar Coordenador]
+## Atores e condições
 
-#### Informações Gerais
+- Ator: conta raiz ou usuário com acessos.gerenciar; essa permissão não concede outras funcionalidades. Quem tem só acessos.consultar vê contas, grupos e permissões, sem gravar.
+- Pré-condições: conta comum existente ou formulário de modelo.
+- Sucesso: configuração efetiva atualizada; a interface reflete a perda de acesso sem depender de novo login.
 
-| Item | Detalhes |
-| :--- | :--- |
-| **Identificador** | UC2.2 |
-| **Nome** | Rebaixar Coordenador |
-| **Ator Principal** | Pároco ou Administrador |
-| **Atores Secundários / Interessados** | Coordenador rebaixado |
-| **Pré-condições** | 1. A pessoa tem o perfil COORDENADOR. |
-| **Pós-condições (Sucesso)** | 1. O perfil COORDENADOR e a pastoral são retirados.<br>2. Se não restar perfil, a conta de acesso é apagada e o cadastro da Pessoa é mantido. |
+## Fluxo
 
----
+| Passo | Ação | Resposta |
+| --- | --- | --- |
+| 1 | Edita uma ação | Mostra Permitir/Negar exclusivos e alcance fixo ou seletor por pastoral |
+| 2 | Seleciona pastorais | Etiquetas com ×; Todas inclui futuras; seleção nominal não inclui |
+| 3 | Permite edição | Inclui e explica consultas dependentes no alcance necessário |
+| 4 | Usa Permitir tudo ou Negar tudo | Altera formulário sem gravar: Permitir tudo marca Todas nas ações por pastoral; Negar tudo preserva alcances |
+| 5 | Salva inclusive o próprio acesso | Valida configuração/versão; se perder a própria gestão, exige confirmação explícita |
 
-#### Fluxo Principal (Caminho Feliz)
+## Exceções e critérios de aceite
 
-| Passo | Ação do Ator | Resposta do Sistema |
-| :---: | :--- | :--- |
-| **1** | No pop-up Perfis de acesso, clica em Retirar coordenação. | Pede confirmação (confirmação extra se for o último coordenador da pastoral). |
-| **2** | Confirma. | Grava a alteração. |
+- Sem concessão e novas permissões significam negar, exceto raiz.
+- Falta de pastoral obrigatória impede salvar.
+- Gerenciar usuários não concede as demais ações automaticamente.
+- Retirar de si a gestão é permitido; depois só outro gestor ou raiz restaura.
+- Cancelar confirmação não altera acesso. Dependências não podem produzir configuração contraditória.
 
----
-
-#### Fluxos Alternativos e Extensões
-
-_Nenhum._
-
----
-
-#### Fluxos de Exceção
-
-| Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
-| :---: | :--- | :--- |
-| **2a** | **Alterar o próprio perfil** | Recusa com 403. |
-
----
-
-#### Regras de Negócio e Requisitos Especiais
-
-| Código | Tipo | Descrição |
-| :---: | :--- | :--- |
-| **RN-16** | Regra de Negócio | O rebaixamento não pede motivo nem envia notificação. |
-
----
-
-Membro não tem login: por isso a conta é apagada quando o último perfil sai.
+Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. Não afirmar execução integral enquanto a implementação não existir.

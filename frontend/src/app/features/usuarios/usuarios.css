@@ -1,0 +1,551 @@
+:host {
+  display: block;
+  color: #0e1a2e;
+}
+.access-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.access-search {
+  margin: 8px 0 8px auto;
+  width: 260px;
+}
+.record,
+.record-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(100px, 0.7fr);
+  align-items: center;
+  gap: 16px;
+}
+.group-records .record,
+.group-records .record-heading {
+  grid-template-columns: minmax(0, 1fr) 120px;
+}
+.record-heading {
+  min-height: 40px;
+  padding: 10px 20px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.actions-heading {
+  text-align: right;
+}
+.identity {
+  min-width: 0;
+}
+.who-n,
+.who-s {
+  overflow-wrap: anywhere;
+}
+.avatar {
+  flex-shrink: 0;
+}
+.record .actions {
+  margin: 0;
+}
+.access-panel .records {
+  border: 0;
+  border-radius: 0;
+}
+.access-panel .editor {
+  border: 0;
+  border-radius: inherit;
+}
+.access-panel > .access-toolbar:first-child {
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+.access-panel > .panel-ft:last-child {
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+@media (max-width: 1000px) {
+  .record {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .record > .actions {
+    grid-column: 1 / -1;
+  }
+  .record-heading {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .access-toolbar {
+    gap: 0;
+    padding: 0 16px;
+  }
+  .access-search {
+    width: 100%;
+    margin: 0 0 12px;
+  }
+  .record,
+  .group-records .record {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .record .actions {
+    justify-content: flex-start;
+  }
+}
+.actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin: 24px 0 0;
+}
+.records,
+.editor {
+  background: #fff;
+  border: 1px solid #e3e6eb;
+  border-radius: 12px;
+}
+.record {
+  min-height: 64px;
+  padding: 10px 20px;
+  border-bottom: 1px solid #e3e6eb;
+}
+.record:last-child {
+  border-bottom: 0;
+}
+.editor {
+  padding: 24px;
+}
+.muted {
+  color: #5b6576;
+  font-size: 13px;
+  margin-top: 5px;
+}
+.danger {
+  color: #b42318;
+}
+.empty {
+  padding: 24px;
+  color: #5b6576;
+}
+.fields {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.fields label {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 200px;
+}
+.fields input:not(.input),
+.fields select:not(.input) {
+  padding: 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  color: #0e1a2e;
+}
+.fields input:not(.input):focus-visible,
+.fields select:not(.input):focus-visible,
+button:focus-visible {
+  outline: 2px solid #16305a;
+  outline-offset: 3px;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.help {
+  background: #eef2f8;
+  padding: 16px;
+  border-radius: 8px;
+}
+.error {
+  background: #fef1ef;
+  padding: 16px;
+  color: #b42318;
+  border-radius: 8px;
+}
+.success {
+  background: #ebf6f0;
+  color: #16794a;
+  padding: 16px;
+  border-radius: 8px;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(14, 26, 46, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 100;
+}
+.confirm {
+  z-index: 110;
+}
+.dialog {
+  background: white;
+  border-radius: 14px;
+  padding: 24px;
+  max-width: 520px;
+  width: 100%;
+  max-height: 90dvh;
+  overflow: auto;
+  box-shadow: 0 20px 60px #0e1a2e33;
+}
+.preview {
+  max-width: 1050px;
+}
+.diff-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid #e3e6eb;
+  font-size: 13px;
+}
+.changed {
+  background: #fbf5e8;
+}
+.headings {
+  background: #f8f9fb;
+}
+@media (max-width: 760px) {
+  .editor {
+    padding: 16px;
+  }
+  .record {
+    align-items: start;
+    flex-direction: column;
+  }
+  .record .actions {
+    margin-bottom: 0;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .fields label {
+    min-width: 0;
+  }
+  .dialog {
+    padding: 16px;
+  }
+  .diff-row {
+    grid-template-columns: 1fr;
+  }
+  .diff-row > strong {
+    font-size: 14px;
+  }
+  .headings {
+    display: none;
+  }
+}
+
+.record-name {
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font-weight: 500;
+}
+.record-name:hover {
+  text-decoration: none;
+}
+.record-user {
+  position: relative;
+}
+.record-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.record-user:has(.record-name:not(:disabled)):hover {
+  background: var(--surface-2);
+}
+.record-user:has(.record-name:focus-visible) {
+  outline: 2px solid var(--navy);
+  outline-offset: -2px;
+}
+.record-name:disabled::after {
+  cursor: default;
+}
+.last-group {
+  overflow-wrap: anywhere;
+}
+.mobile-label {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .record:not(.group-records .record) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 100px;
+  }
+}
+@media (max-width: 760px) {
+  .record:not(.group-records .record) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mobile-label {
+    display: inline;
+    color: var(--muted);
+  }
+}
+
+.breadcrumb-back {
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.record-name,
+.record-name:focus-visible,
+.record-name:active {
+  text-decoration: none;
+}
+.user-heading {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+}
+.user-heading > div:last-child {
+  min-width: 0;
+}
+.user-heading .h1,
+.user-heading .sub {
+  overflow-wrap: anywhere;
+}
+.user-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.user-heading .sub {
+  margin-top: 2px;
+}
+.user-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Mesmo ritmo dos painéis e formulários administrativos. */
+.page-hd {
+  align-items: center;
+}
+.editor > .h3 {
+  margin: 0 0 20px;
+}
+.editor .fields:has(label, button) {
+  margin-bottom: 24px;
+}
+.dialog > .h3 {
+  margin: 0 0 20px;
+}
+.dialog .actions {
+  margin: 24px 0 0;
+}
+@media (max-width: 760px) {
+  .record {
+    padding: 16px;
+  }
+  .editor > .h3 {
+    margin-bottom: 16px;
+  }
+  .editor .fields:has(label, button) {
+    margin-bottom: 20px;
+  }
+}
+
+/* Mesmo espaçamento dos diálogos administrativos compartilhados. */
+.action-row {
+  gap: 12px;
+}
+
+.user-heading-actions {
+  anchor-name: --acoes-usuarios;
+}
+@media (max-width: 760px) {
+  .page-hd > .user-heading-actions {
+    margin-right: 0;
+  }
+}
+
+.fields .permission-search {
+  flex: 0 1 280px;
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .fields .permission-search {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .group-records .record {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .model-count::after {
+    content: ' usuários';
+    color: var(--muted);
+  }
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.section-heading .h3 {
+  margin: 0;
+}
+.section-heading .permission-search {
+  margin-left: auto;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .section-heading {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .section-heading .permission-search {
+    width: 100%;
+  }
+}
+
+/* Centraliza a quantidade sob o texto do cabeçalho sem mover a coluna. */
+@media (min-width: 1001px) {
+  .group-records .model-count {
+    inline-size: 7ch;
+    text-align: center;
+  }
+}
+
+.new-user-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.new-user-form .required {
+  color: var(--danger, #dc2626);
+}
+
+.edit-user-form .fields {
+  align-items: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.edit-user-form .required {
+  color: var(--danger, #dc2626);
+}
+
+.edit-user-form .fields label {
+  display: block;
+  flex: initial;
+  min-width: 0;
+  width: 100%;
+}
+.edit-user-form .fields input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.new-user-confirmation {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+}
+.new-user-confirmation p {
+  margin: 0;
+}
+footer.new-user-confirmation-actions {
+  margin-top: 24px;
+  padding-top: 0;
+  border-top: 0;
+  background: transparent;
+}
+
+/* Acessos vindos de Membros: informação somente leitura acima do editor da conta. */
+.nomeacao-info {
+  margin: 0 0 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 12px;
+  background: var(--surface-2, #f8fafc);
+}
+.nomeacao-info .h3 {
+  margin: 0 0 8px;
+}
+.nomeacao-info p {
+  margin: 0 0 12px;
+}
+.nomeacao-info ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+/* Celular: abas com o número ao lado e cartão de usuário compacto
+   (nome e situação na mesma linha, grupo em linha discreta abaixo). */
+@media (max-width: 760px) {
+  .access-toolbar .tabs {
+    display: flex;
+    margin-left: 0;
+    gap: 24px;
+  }
+  .access-toolbar .tab {
+    flex: none;
+    width: auto;
+    min-height: 48px;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .records:not(.group-records) > .record-user {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'quem situacao'
+      'grupo grupo';
+    align-items: start;
+    gap: 6px 12px;
+    padding: 14px 16px;
+  }
+  .records:not(.group-records) > .record-user > .who {
+    grid-area: quem;
+    min-width: 0;
+  }
+  .records:not(.group-records) > .record-user > .last-group {
+    grid-area: grupo;
+    padding-left: 44px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .records:not(.group-records) > .record-user > div:last-child:not(.last-group):not(.who) {
+    grid-area: situacao;
+  }
+  .records:not(.group-records) > .record-user .who-s {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 760px) {
+  .group-records .record {
+    align-items: center;
+  }
+}

@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC9.3] - [Importar o Calendário Litúrgico]
 
@@ -9,10 +9,11 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC9.3 |
+| **Autorização-alvo** | liturgia.importar / liturgia.consultar_anos / liturgia.consultar; dependências e alcance conforme catálogo |
 | **Nome** | Importar o Calendário Litúrgico |
-| **Ator Principal** | Administrador |
-| **Atores Secundários / Interessados** | Pároco |
-| **Pré-condições** | 1. O ator é Administrador.<br>2. Tem o arquivo .ics do ano (GCatholic, Brasil). |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
+| **Atores Secundários / Interessados** | Usuários com a permissão de aprovação/publicação |
+| **Pré-condições** | 1. O ator possui liturgia.importar e consultas necessárias, sem pastoral.<br>2. Tem o arquivo .ics do ano (GCatholic, Brasil). |
 | **Pós-condições (Sucesso)** | 1. As celebrações do ano ficam gravadas, com a padrão de cada dia marcada.<br>2. A grade de Missas e a geração passam a usar as celebrações. |
 
 ---
@@ -49,7 +50,7 @@
 | :---: | :--- | :--- |
 | **RN-69** | Regra de Negócio | A cor vem do arquivo; Domingo III do Advento e IV da Quaresma ficam rosa. |
 | **RN-70** | Regra de Negócio | Celebração padrão do dia: solenidade > festa > domingo > memória > dia comum > memória facultativa. O padrão é escolhido entre as opções da nova importação. |
-| **RN-71** | Regra de Negócio | Só o Administrador importa; Pároco e Admin escolhem a celebração de cada missa. |
+| **RN-71** | Regra de Negócio | Importar exige liturgia.importar; escolher celebração exige missas.cadastrar ou missas.editar e consulta litúrgica necessária. |
 
 ---
 

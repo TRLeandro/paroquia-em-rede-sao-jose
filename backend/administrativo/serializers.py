@@ -7,33 +7,29 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import Membro, Pastoral, Perfil, Pessoa, Responsavel, StatusAprovacao, Usuario
+from .models import Membro, Pastoral, Responsavel, StatusAprovacao, Usuario
 from .utils import calcular_idade
 
 
 class UsuarioLogadoSerializer(serializers.ModelSerializer):
     nome_completo = serializers.CharField(source="pessoa.nome_completo", read_only=True)
-    pastoral_id = serializers.IntegerField(read_only=True, allow_null=True)
-    pastoral_nome = serializers.CharField(source="pastoral.nome", read_only=True, allow_null=True)
+    pessoa_id = serializers.IntegerField(read_only=True)
+    raiz = serializers.BooleanField(read_only=True)
+    permissoes = serializers.SerializerMethodField()
     precisa_aceitar_lgpd = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ["id", "nome_completo", "email", "perfis", "pastoral_id", "pastoral_nome", "precisa_aceitar_lgpd"]
+        fields = ["id", "pessoa_id", "nome_completo", "email", "raiz", "conta_ativa", "permissoes", "precisa_aceitar_lgpd"]
+
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_permissoes(self, usuario):
+        from .services.acessos import configuracao_efetiva
+        return configuracao_efetiva(usuario)
 
     def get_precisa_aceitar_lgpd(self, usuario) -> bool:
         from .lgpd import precisa_aceitar
         return precisa_aceitar(usuario)
-
-
-class PessoaPerfilSerializer(serializers.ModelSerializer):
-    """Item da tela de Perfis de acesso: a pessoa e o login dela (``null`` se não tiver)."""
-
-    usuario = UsuarioLogadoSerializer(read_only=True, allow_null=True)
-
-    class Meta:
-        model = Pessoa
-        fields = ["id", "nome_completo", "ativo", "usuario"]
 
 
 class LoginSerializer(TokenObtainPairSerializer):
@@ -44,15 +40,20 @@ class LoginSerializer(TokenObtainPairSerializer):
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
-        token["perfis"] = list(user.perfis)
-        token["pastoral_id"] = user.pastoral_id
         return token
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["dispositivo"] = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=500)
+
     def validate(self, attrs):
+        dispositivo = attrs.pop("dispositivo", "")
         dados = super().validate(attrs)
         if settings.MFA_EMAIL:
-            from .mfa import iniciar
-            return iniciar(self.user)
+            from .mfa import dispositivo_valido, iniciar
+
+            if not dispositivo_valido(dispositivo, self.user):
+                return iniciar(self.user)
         dados["user"] = UsuarioLogadoSerializer(self.user).data
         return dados
 
@@ -189,7 +190,7 @@ class MembroSerializer(serializers.ModelSerializer):
         # Cadastro do Coordenador vai para homologação; Pároco e Admin já homologam ao cadastrar.
         request = self.context.get("request")
         autor = getattr(request, "user", None)
-        homologa = bool(autor and autor.is_authenticated and autor.tem_perfil(Perfil.ADMINISTRADOR, Perfil.PAROCO))
+        homologa = bool(autor and autor.is_authenticated and autor.pode("membros.homologar", validated_data["pastoral"].pk))
         validated_data["status_aprovacao"] = StatusAprovacao.APROVADO if homologa else StatusAprovacao.PENDENTE
         validated_data["ativo"] = True
         membro = Membro.objects.create(**validated_data)
@@ -198,6 +199,8 @@ class MembroSerializer(serializers.ModelSerializer):
         return membro
 
     def update(self, instance, validated_data):
+        if Usuario.objects.filter(pessoa_id__in=[instance.pk, instance.responsavel_id], is_superuser=True).exists():
+            raise serializers.ValidationError("A Pessoa vinculada à raiz só pode ser alterada pelo terminal.")
         dados_responsavel = validated_data.pop("responsavel", serializers.empty)
         if dados_responsavel is not serializers.empty:
             validated_data["responsavel"] = self._persistir_responsavel(instance, dados_responsavel)
@@ -249,21 +252,6 @@ class HomologarMembroSerializer(serializers.Serializer):
     APROVAR, RECUSAR = "APROVAR", "RECUSAR"
 
     acao = serializers.ChoiceField(choices=[APROVAR, RECUSAR])
-
-
-class AlterarPerfilSerializer(serializers.Serializer):
-    PROMOVER, REBAIXAR = "PROMOVER", "REBAIXAR"
-
-    acao = serializers.ChoiceField(choices=[PROMOVER, REBAIXAR])
-    pastoral_id = serializers.PrimaryKeyRelatedField(
-        queryset=Pastoral.objects.all(), source="pastoral", required=False, allow_null=True,
-    )
-    email = serializers.EmailField(required=False)
-
-    def validate(self, attrs):
-        if attrs["acao"] == self.PROMOVER and not attrs.get("pastoral"):
-            raise serializers.ValidationError({"pastoral_id": "Informe a pastoral que a pessoa vai coordenar."})
-        return attrs
 
 
 def validar_senha(password, usuario):

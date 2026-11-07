@@ -52,11 +52,11 @@ def gerar_pdf(mes, pastoral_id=None, membro_id=None):
     linhas = [[_texto(t, CABECALHO) for t in ("Dia", "", "Horário", "Grupo", "Missa")]]
     estilos = []
     for missa in mes.missas.all():
-        if pastoral_id and not missa.vagas.filter(pastoral_id=pastoral_id).exists():
+        if pastoral_id and not missa.vagas.filter(pastoral_id__in=[pastoral_id] if isinstance(pastoral_id, int) else pastoral_id).exists():
             continue
         escalados = missa.escalacoes.select_related("membro", "funcao").order_by("membro__nome_completo")
         if pastoral_id:
-            escalados = escalados.filter(membro__pastoral_id=pastoral_id)
+            escalados = escalados.filter(membro__pastoral_id__in=[pastoral_id] if isinstance(pastoral_id, int) else pastoral_id)
         if membro_id:
             escalados = escalados.filter(membro_id=membro_id)
             if not escalados.exists():

@@ -56,8 +56,8 @@ it.each([SidebarComponent, DashboardComponent, ConfiguracoesComponent])(
 );
 // Perfis de acesso saiu do menu: virou pop-up em Membros.
 it.each([ConfiguracoesComponent])('mostra gestão de perfis ao Admin em $name', (component) => {
-  stub.currentUser.update((user) => ({ ...user!, perfis: ['ADMINISTRADOR'] }));
+  stub.currentUser.set({ ...stub.currentUser()!, raiz: true });
   const fixture = TestBed.createComponent(component as any);
   fixture.detectChanges();
-  expect(fixture.nativeElement.querySelector('a[href="/perfis"]')).not.toBeNull();
+  expect(fixture.nativeElement.querySelector('a[href="/usuarios"]')).not.toBeNull();
 });

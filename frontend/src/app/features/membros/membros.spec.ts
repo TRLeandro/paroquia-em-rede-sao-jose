@@ -1,3 +1,4 @@
+import { usuarioTeste } from '../../../testing/auth-stub';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, throwError } from 'rxjs';
@@ -31,7 +32,9 @@ describe('MembrosComponent integrado', () => {
   it('preserva a rota de novo membro e usa pastorais do catálogo', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('a[href="/membros/novo"]')).toBeTruthy();
-    expect(el.querySelectorAll('[role="tab"]')).toHaveLength(4);
+    component.situacaoMenu.set(true);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[role="menuitemradio"]')).toHaveLength(4);
     expect(el.querySelector('.esc-past-btn')).toBeTruthy();
     expect(component.todosMembros()).toHaveLength(5);
   });
@@ -63,14 +66,14 @@ describe('MembrosComponent integrado', () => {
     expect(component.membrosFiltrados()).toHaveLength(5);
   });
   it('lista não oferece desativação (fica no perfil) e permite edição ao Pároco', () => {
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
+    auth.currentUser.set(usuarioTeste('COORDENADOR'));
     fixture.detectChanges();
     component.carregarMembros();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('[aria-label="Desativar membro"]')).toHaveLength(
       0,
     );
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
+    auth.currentUser.set(usuarioTeste('PAROCO'));
     fixture.detectChanges();
     component.carregarMembros();
     fixture.detectChanges();
@@ -127,7 +130,7 @@ describe('MembrosComponent integrado', () => {
     expect(component.todosMembros()[0].ativo).toBe(false);
   });
   it('Coordenador vê só sua pastoral e não pode selecionar outra nem pela URL', () => {
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['COORDENADOR'] });
+    auth.currentUser.set(usuarioTeste('COORDENADOR'));
     component.carregarMembros();
     params.next(convertToParamMap({ pastoral_id: '2' }));
     fixture.detectChanges();
@@ -139,7 +142,7 @@ describe('MembrosComponent integrado', () => {
     expect(component.selectedPastoralId()).toBe(1);
   });
   it('Pároco com perfil Coordenador mantém visão global e envia a todas as pastorais', () => {
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO', 'COORDENADOR'] });
+    auth.currentUser.set(usuarioTeste('PAROCO'));
     component.carregarMembros();
     fixture.detectChanges();
     expect(component.pastoraisVisiveis()).toHaveLength(2);
@@ -149,7 +152,7 @@ describe('MembrosComponent integrado', () => {
     ).toBe(true);
   });
   it('Pároco sem perfil adicional pode enviar aviso', () => {
-    auth.currentUser.set({ ...auth.currentUser()!, perfis: ['PAROCO'] });
+    auth.currentUser.set(usuarioTeste('PAROCO'));
     component.carregarMembros();
     fixture.detectChanges();
     // O aviso é enviado pelo perfil do membro; a linha da lista só abre o perfil.

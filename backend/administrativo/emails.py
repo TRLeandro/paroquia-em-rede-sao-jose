@@ -27,15 +27,30 @@ def enviar_recuperacao_de_senha(usuario):
     )
 
 
-def enviar_boas_vindas_coordenador(usuario):
+def enviar_boas_vindas_usuario(usuario):
     send_mail(
-        subject="Paróquia em Rede: você agora é Coordenador",
+        subject="Paróquia em Rede: você agora é usuário",
         message=(
             f"Olá, {usuario.pessoa.nome_completo}.\n\n"
-            f"Você foi promovido a Coordenador da pastoral {usuario.pastoral}. "
+            "Sua conta de acesso foi criada. "
             "Para acessar o sistema, crie a sua senha em:\n"
             f"{link_definir_senha(usuario)}\n"
         ),
         from_email=None,
         recipient_list=[usuario.email],
+    )
+
+
+def enviar_aviso_troca_email(nome, email_anterior):
+    """Avisa o endereço antigo quando a gestão troca o e-mail da conta."""
+    send_mail(
+        subject="Paróquia em Rede: e-mail de acesso alterado",
+        message=(
+            f"Olá, {nome}.\n\n"
+            "O e-mail de acesso da sua conta no Paróquia em Rede foi alterado pela gestão de usuários. "
+            "Este endereço não recebe mais os códigos de acesso, e as sessões abertas foram encerradas.\n\n"
+            "Se você não reconhece essa alteração, procure a secretaria do Santuário."
+        ),
+        from_email=None,
+        recipient_list=[email_anterior],
     )

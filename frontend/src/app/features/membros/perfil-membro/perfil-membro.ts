@@ -6,7 +6,7 @@ import { BehaviorSubject, catchError, combineLatest, defer, finalize, of, switch
 import { MembroDetalhe, MembroItem } from '../../../core/models/membro.model';
 import { MembroAcoes } from '../membro-acoes';
 import { MembroDialogosComponent } from '../membro-dialogos';
-import { codigoMembro, telefoneFormatado } from '../../../core/services/membro-data';
+import { telefoneFormatado } from '../../../core/services/membro-data';
 import { FuncaoExercida } from '../../../core/models/calendario.model';
 import { CALENDARIO_API } from '../../../core/services/calendario-api';
 @Component({
@@ -106,9 +106,6 @@ export class PerfilMembroComponent extends MembroAcoes implements OnInit {
       Acólitos: 'Acólito',
     };
     return mapa[pastoral] ?? 'Membro';
-  }
-  codigo(m: MembroDetalhe): string {
-    return codigoMembro(m.pastoral.nome, m.id);
   }
   situacao(m: MembroDetalhe): string {
     if (m.status_aprovacao === 'PENDENTE') return 'Aguardando homologação';

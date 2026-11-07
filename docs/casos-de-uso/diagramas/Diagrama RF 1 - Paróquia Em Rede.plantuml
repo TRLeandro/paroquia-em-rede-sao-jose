@@ -1,12 +1,11 @@
 @startuml
+title Modelo-alvo aprovado — implementação pendente
 left to right direction
+actor "Usuário autorizado\n(raiz: todas as ações)" as Autorizado
 skinparam packageStyle rectangle
 skinparam usecaseBackgroundColor #F2F5FA
 skinparam usecaseBorderColor #102F5D
 skinparam actorStyle awesome
-actor "Administrador" as Admin
-actor "Pároco" as Paroco
-actor "Coordenador" as Coord
 actor "Membro / Responsável" as Membro
 rectangle "RF 1: Gerenciar Membros" {
   usecase "UC 1.1\nCadastrar Membros" as UC1_1
@@ -18,25 +17,15 @@ rectangle "RF 1: Gerenciar Membros" {
   usecase "UC 1.7\nAceitar o Termo LGPD" as UC1_7
   usecase "UC 1.8\nRevogar Consentimento" as UC1_8
 }
-Paroco --> UC1_1
-Coord --> UC1_1
-Paroco --> UC1_2
-Paroco --> UC1_3
-Coord --> UC1_3
-Paroco --> UC1_4
-Coord --> UC1_4
-Paroco --> UC1_5
-Paroco --> UC1_6
-Coord --> UC1_6
+Autorizado --> UC1_1 : membros.cadastrar
+Autorizado --> UC1_2 : membros.homologar
+Autorizado --> UC1_3 : membros.editar
+Autorizado --> UC1_4 : membros.consultar
+Autorizado --> UC1_5 : membros.desativar / membros.reativar
+Autorizado --> UC1_6 : membros.enviar_aviso
 Membro --> UC1_7
-Paroco --> UC1_7
-Coord --> UC1_7
-Admin --> UC1_8
+Autorizado --> UC1_7 : Aceite público ou da própria conta; reenvio: lgpd.reenviar
+Autorizado --> UC1_8 : lgpd.revogar
 UC1_2 ..> UC1_7 : envia link; aceite posterior
-Admin --> UC1_1
-Admin --> UC1_2
-Admin --> UC1_3
-Admin --> UC1_4
-Admin --> UC1_5
-Admin --> UC1_6
+note "Cada ação exige sua permissão e alcance do catálogo.\nLinks públicos mantêm finalidade própria e não dão sessão administrativa." as Regras
 @enduml

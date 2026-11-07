@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC9.2] - [Editar Mensagens do WhatsApp]
 
@@ -9,10 +9,11 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC9.2 |
+| **Autorização-alvo** | mensagens.consultar / mensagens.editar / mensagens.restaurar; dependências e alcance conforme catálogo |
 | **Nome** | Editar Mensagens do WhatsApp |
-| **Ator Principal** | Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Nenhum |
-| **Pré-condições** | 1. O ator é Administrador. |
+| **Pré-condições** | 1. O ator possui mensagens.editar ou mensagens.restaurar e a consulta necessária. |
 | **Pós-condições (Sucesso)** | 1. O texto escolhido passa a ser usado nos próximos envios. |
 
 ---

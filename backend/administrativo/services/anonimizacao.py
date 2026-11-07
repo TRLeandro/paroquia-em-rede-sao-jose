@@ -7,6 +7,7 @@ from datetime import date
 
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 
 from ..models import Membro, Pessoa, Usuario
 
@@ -31,6 +32,8 @@ def anonimizar(membro, vencido_em=None):
         return membro
     if vencido_em is not None and (membro.anonimizar_em is None or membro.anonimizar_em > vencido_em):
         return membro
+    if Usuario.objects.filter(pessoa_id__in=[membro.pk, membro.responsavel_id], is_superuser=True).exists():
+        raise PermissionDenied("A Pessoa vinculada à raiz só pode ser alterada pelo terminal.")
     responsavel_id = membro.responsavel_id
     Membro.objects.filter(pk=membro.pk).update(responsavel=None)
     _limpar(membro.pk, f"Membro removido #{membro.pk}")

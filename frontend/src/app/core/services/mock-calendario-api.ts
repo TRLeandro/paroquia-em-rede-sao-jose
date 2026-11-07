@@ -1,3 +1,4 @@
+import { pode, pastoraisPermitidas } from '../auth/permissions';
 import { inject, Injectable } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defer, map, of, throwError } from 'rxjs';
@@ -97,14 +98,17 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.month(id)?.status_calendario === 'HOMOLOGADO';
   }
   private scope(pastoral?: number) {
-    const u = this.auth.currentUser();
-    return u?.perfis.some((p) => p === 'PAROCO' || p === 'ADMINISTRADOR')
-      ? pastoral
-      : (u?.pastoral_id ?? -1);
+    return pastoral;
+  }
+  catalogoPastorais() {
+    return this.catalog.map((p) => ({ id: p.id, nome: p.nome }));
   }
   pastorais() {
+    if (!pode(this.auth.currentUser(), 'pastorais.consultar'))
+      return this.fail(403, 'sem_permissao');
     return this.copy(
       [...this.catalog]
+        .filter((p) => pode(this.auth.currentUser(), 'pastorais.consultar', p.id))
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
         .map((p) => ({
           ...p,
@@ -113,11 +117,10 @@ export class MockCalendarioApi implements CalendarioApi {
         })),
     );
   }
-  private isAdmin() {
-    return !!this.auth.currentUser()?.perfis.includes('ADMINISTRADOR');
-  }
   salvarPastoral(body: { nome: string; version?: number }, id?: number) {
-    if (!this.isAdmin()) return this.fail(403, 'permission_denied');
+    if (!pode(this.auth.currentUser(), id ? 'pastorais.editar' : 'pastorais.cadastrar', id))
+      return this.fail(403, 'sem_permissao');
+
     const nome = body.nome.trim();
     const chave = nome.toLocaleLowerCase('pt-BR');
     if (this.catalog.some((p) => p.id !== id && p.nome.toLocaleLowerCase('pt-BR') === chave))
@@ -142,17 +145,21 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.copy({ ...p, total_membros: 0, total_funcoes: 0 });
   }
   excluirPastoral(id: number) {
-    if (!this.isAdmin()) return this.fail(403, 'permission_denied');
+    if (!pode(this.auth.currentUser(), 'pastorais.excluir', id))
+      return this.fail(403, 'sem_permissao');
+
     if (this.people.some((x) => x.pastoral_id === id)) return this.fail(409, 'pastoral_vinculada');
     this.catalog = this.catalog.filter((p) => p.id !== id);
     this.roles = this.roles.filter((f) => f.pastoral_id !== id);
     return of(null);
   }
   meses(ano: number, mes: number) {
+    if (!pode(this.auth.currentUser(), 'calendario.consultar'))
+      return this.fail(403, 'sem_permissao');
     const u = this.auth.currentUser();
     if (
       u &&
-      !u.perfis.some((p) => p === 'PAROCO' || p === 'ADMINISTRADOR') &&
+      !pode(u, 'calendario.criar') &&
       !this.months.some((m) => m.ano === ano && m.mes === mes)
     ) {
       const m: EscalaMes = {
@@ -172,6 +179,7 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.copy(this.months.filter((m) => m.ano === ano && m.mes === mes));
   }
   criarMes(ano: number, mes: number) {
+    if (!pode(this.auth.currentUser(), 'calendario.criar')) return this.fail(403, 'sem_permissao');
     if (this.months.some((m) => m.ano === ano && m.mes === mes))
       return this.fail(409, 'mes_existente');
     const m: EscalaMes = {
@@ -189,8 +197,21 @@ export class MockCalendarioApi implements CalendarioApi {
   acaoMes(
     id: number,
     acao: Parameters<CalendarioApi['acaoMes']>[1],
-    body?: { fim_coleta?: string; algoritmo?: string },
+    body?: { fim_coleta?: string; algoritmo?: string; pastoral?: number },
   ): ReturnType<CalendarioApi['acaoMes']> {
+    const capacidade = {
+      'gerar-missas': 'missas.gerar',
+      'homologar-calendario': 'calendario.homologar',
+      'abrir-coleta': 'coleta.abrir',
+      'gerar-escala-previa': 'escalas.gerar_previa',
+      'enviar-para-aprovacao': 'escalas.enviar_aprovacao',
+      publicar: 'escalas.publicar',
+      'excluir-escala': 'escalas.excluir',
+      'excluir-missas': 'missas.excluir_mes',
+      'aplicar-algoritmo': 'escalas.aplicar_algoritmo',
+    }[acao];
+    if (!pode(this.auth.currentUser(), capacidade)) return this.fail(403, 'sem_permissao');
+
     const m = this.month(id);
     if (!m) return this.fail(404, 'mes_invalido');
     if (acao === 'gerar-missas') {
@@ -238,28 +259,35 @@ export class MockCalendarioApi implements CalendarioApi {
       m.fim_coleta = body!.fim_coleta!;
     }
     if (acao === 'gerar-escala-previa') m.status_escala = 'EM_MONTAGEM';
-    if (acao === 'enviar-ao-paroco') m.status_escala = 'AGUARDANDO_PAROCO';
+    if (acao === 'enviar-para-aprovacao') m.status_escala = 'AGUARDANDO_APROVACAO';
     if (acao === 'publicar') m.status_escala = 'PUBLICADA';
     if (acao === 'aplicar-algoritmo') {
       if (!['EM_COLETA', 'EM_MONTAGEM'].includes(m.status_escala))
         return this.fail(400, 'escala_fora_da_montagem');
       // Protótipo: escala, por ordem de cadastro, quem marcou disponibilidade (ímpares).
       for (const x of this.masses.filter((x) => x.escala_mes === id && !x.ultima_hora)) {
-        const vagas = x.vagas.reduce((n, v) => n + v.vagas, 0);
-        this.assigned.set(
-          x.id,
-          this.people
-            .filter((p) => p.membro_id % 2 === 1)
+        const permitido = (pastoral: number) =>
+          (!body?.pastoral || body.pastoral === pastoral) &&
+          pode(this.auth.currentUser(), 'escalas.aplicar_algoritmo', pastoral);
+        const vagas = x.vagas
+          .filter((v) => permitido(v.pastoral_id))
+          .reduce((n, v) => n + v.vagas, 0);
+        this.assigned.set(x.id, [
+          ...(this.assigned.get(x.id) ?? []).filter((a) =>
+            this.people.some((p) => p.membro_id === a.membro_id && !permitido(p.pastoral_id)),
+          ),
+          ...this.people
+            .filter((p) => p.membro_id % 2 === 1 && permitido(p.pastoral_id))
             .slice(0, vagas)
             .map((p) => ({ membro_id: p.membro_id, nome: p.nome })),
-        );
+        ]);
       }
       m.status_escala = 'EM_MONTAGEM';
     }
     if (acao === 'excluir-escala') {
       for (const x of this.masses.filter((x) => x.escala_mes === id && !x.ultima_hora))
         this.assigned.delete(x.id);
-      if (['AGUARDANDO_PAROCO', 'PUBLICADA'].includes(m.status_escala))
+      if (['AGUARDANDO_APROVACAO', 'PUBLICADA'].includes(m.status_escala))
         m.status_escala = 'EM_MONTAGEM';
     }
     if (acao === 'excluir-missas') {
@@ -278,6 +306,7 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.copy(m);
   }
   missas(mes: number, pastoral?: number) {
+    if (!pode(this.auth.currentUser(), 'missas.consultar')) return this.fail(403, 'sem_permissao');
     const p = this.scope(pastoral);
     return this.copy(
       this.masses.filter(
@@ -293,6 +322,8 @@ export class MockCalendarioApi implements CalendarioApi {
     }));
   }
   salvarMissa(body: MissaPayload, id?: number) {
+    if (!pode(this.auth.currentUser(), id ? 'missas.editar' : 'missas.cadastrar'))
+      return this.fail(403, 'sem_permissao');
     if (this.locked(body.escala_mes)) return this.fail(409, 'calendario_homologado');
     const anterior = this.masses.find((m) => m.id === id);
     let celebracaoId =
@@ -333,15 +364,20 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.copy(m);
   }
   excluirMissa(id: number) {
+    if (!pode(this.auth.currentUser(), 'missas.excluir')) return this.fail(403, 'sem_permissao');
     const m = this.masses.find((x) => x.id === id);
     if (m && this.locked(m.escala_mes)) return this.fail(409, 'calendario_homologado');
     this.masses = this.masses.filter((x) => x.id !== id);
     return of(null);
   }
   horarios() {
+    if (!pode(this.auth.currentUser(), 'horarios.consultar'))
+      return this.fail(403, 'sem_permissao');
     return this.copy(this.weekly);
   }
   salvarHorario(body: Omit<HorarioSemanal, 'id'>, id?: number) {
+    if (!pode(this.auth.currentUser(), id ? 'horarios.editar' : 'horarios.cadastrar'))
+      return this.fail(403, 'sem_permissao');
     const h = {
       ...structuredClone(body),
       vagas: this.namedVagas(body.vagas),
@@ -351,10 +387,13 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.copy(h);
   }
   excluirHorario(id: number) {
+    if (!pode(this.auth.currentUser(), 'horarios.excluir')) return this.fail(403, 'sem_permissao');
     this.weekly = this.weekly.filter((x) => x.id !== id);
     return of(null);
   }
   escala(id: number, pastoral?: number) {
+    if (!pode(this.auth.currentUser(), 'escalas.consultar', pastoral))
+      return this.fail(403, 'sem_permissao');
     const p = this.scope(pastoral);
     return defer(() =>
       this.copy({
@@ -367,12 +406,19 @@ export class MockCalendarioApi implements CalendarioApi {
           )
           .map((m) => ({
             ...m,
-            vagas: m.vagas.filter((v) => !p || v.pastoral_id === p),
+            vagas: m.vagas.filter(
+              (v) =>
+                (!p || v.pastoral_id === p) &&
+                pode(this.auth.currentUser(), 'escalas.consultar', v.pastoral_id),
+            ),
             escalados: (this.assigned.get(m.id) ?? [])
-              .filter(
-                (person) =>
-                  !p ||
-                  this.people.find((x) => x.membro_id === person.membro_id)?.pastoral_id === p,
+              .filter((person) =>
+                this.people.some(
+                  (x) =>
+                    x.membro_id === person.membro_id &&
+                    (!p || x.pastoral_id === p) &&
+                    pode(this.auth.currentUser(), 'escalas.consultar', x.pastoral_id),
+                ),
               )
               .map((person) =>
                 m.ultima_hora
@@ -386,22 +432,48 @@ export class MockCalendarioApi implements CalendarioApi {
                   : person,
               ),
             disponiveis: this.people
-              .filter((person) => person.membro_id % 2 === 1 && (!p || person.pastoral_id === p))
+              .filter(
+                (person) =>
+                  person.membro_id % 2 === 1 &&
+                  (!p || person.pastoral_id === p) &&
+                  pode(this.auth.currentUser(), 'disponibilidades.consultar', person.pastoral_id),
+              )
               .filter((p) => !this.assigned.get(m.id)?.some((a) => a.membro_id === p.membro_id)),
             outros: this.people
-              .filter((person) => person.membro_id % 2 === 0 && (!p || person.pastoral_id === p))
+              .filter(
+                (person) =>
+                  person.membro_id % 2 === 0 &&
+                  (!p || person.pastoral_id === p) &&
+                  pode(this.auth.currentUser(), 'escalas.adicionar', person.pastoral_id),
+              )
               .filter((p) => !this.assigned.get(m.id)?.some((a) => a.membro_id === p.membro_id)),
           })),
       }),
     );
   }
   escalar(id: number, membro_id: number) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'escalas.adicionar',
+        this.people.find((p) => p.membro_id === membro_id)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
     const p = this.people.find((p) => p.membro_id === membro_id);
     if (p && !this.assigned.get(id)?.some((x) => x.membro_id === membro_id))
       this.assigned.set(id, [...(this.assigned.get(id) ?? []), p]);
     return of(null);
   }
   remover(id: number, membro: number) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'escalas.remover',
+        this.people.find((p) => p.membro_id === membro)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
     this.assigned.set(
       id,
       (this.assigned.get(id) ?? []).filter((p) => p.membro_id !== membro),
@@ -409,9 +481,21 @@ export class MockCalendarioApi implements CalendarioApi {
     return of(null);
   }
   funcoes(pastoral?: number) {
-    return this.copy(this.roles.filter((f) => !pastoral || f.pastoral_id === pastoral));
+    if (!pode(this.auth.currentUser(), 'funcoes.consultar', pastoral))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(
+      this.roles.filter(
+        (f) =>
+          (!pastoral || f.pastoral_id === pastoral) &&
+          pode(this.auth.currentUser(), 'funcoes.consultar', f.pastoral_id),
+      ),
+    );
   }
   salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version'>, id?: number) {
+    if (
+      !pode(this.auth.currentUser(), id ? 'funcoes.editar' : 'funcoes.cadastrar', body.pastoral_id)
+    )
+      return this.fail(403, 'sem_permissao');
     const nome = this.catalog.find((p) => p.id === body.pastoral_id)?.nome ?? '';
     if (id) {
       const f = this.roles.find((x) => x.id === id);
@@ -426,11 +510,27 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.copy(f);
   }
   excluirFuncao(id: number) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'funcoes.excluir',
+        this.roles.find((f) => f.id === id)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
     // Como no servidor: a função sai da lista, mas as escalas já registradas continuam com ela.
     this.roles = this.roles.filter((f) => f.id !== id);
     return of(null);
   }
   definirFuncao(missa: number, membro: number, funcao_id: number | null) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'escalas.definir_funcao',
+        this.people.find((p) => p.membro_id === membro)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
     const p = this.assigned.get(missa)?.find((x) => x.membro_id === membro);
     if (p)
       Object.assign(p, {
@@ -440,18 +540,21 @@ export class MockCalendarioApi implements CalendarioApi {
     return of(null);
   }
   mensagens() {
+    if (!pode(this.auth.currentUser(), 'mensagens.consultar'))
+      return this.fail(403, 'sem_permissao');
     return this.copy(this.templates);
   }
   celebracoes(ano: number, mes?: number) {
-    if (!this.auth.currentUser()?.perfis.some((p) => p === 'PAROCO' || p === 'ADMINISTRADOR'))
+    if (!pode(this.auth.currentUser(), 'liturgia.consultar'))
+      return this.fail(403, 'sem_permissao');
+    if (!pode(this.auth.currentUser(), 'liturgia.consultar'))
       return this.fail(403, 'sem_permissao');
     return this.copy(this.liturgia.doPeriodo(ano, mes));
   }
-  private soAdmin() {
-    return !!this.auth.currentUser()?.perfis.includes('ADMINISTRADOR');
-  }
   anosLiturgicos() {
-    return this.soAdmin() ? this.copy(this.liturgia.anos()) : this.fail(403, 'sem_permissao');
+    if (!pode(this.auth.currentUser(), 'liturgia.consultar_anos'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(this.liturgia.anos());
   }
   private lerArquivo(arquivo: File) {
     return defer(async () => {
@@ -472,16 +575,26 @@ export class MockCalendarioApi implements CalendarioApi {
     });
   }
   previaCalendario(arquivo: File) {
-    if (!this.soAdmin()) return this.fail(403, 'sem_permissao');
+    if (!pode(this.auth.currentUser(), 'liturgia.importar')) return this.fail(403, 'sem_permissao');
+
     return this.lerArquivo(arquivo).pipe(
       map(({ itens, relatorio }) => this.liturgia.previa(itens, relatorio)),
     );
   }
   importarCalendario(arquivo: File) {
-    if (!this.soAdmin()) return this.fail(403, 'sem_permissao');
+    if (!pode(this.auth.currentUser(), 'liturgia.importar')) return this.fail(403, 'sem_permissao');
+
     return this.lerArquivo(arquivo).pipe(map(({ itens }) => this.liturgia.gravar(itens)));
   }
   funcoesMembro(id: number) {
+    if (
+      !pode(
+        this.auth.currentUser(),
+        'membros.consultar',
+        this.people.find((p) => p.membro_id === id)?.pastoral_id ?? -1,
+      )
+    )
+      return this.fail(403, 'sem_permissao');
     const contagem = new Map<string, FuncaoExercida>();
     for (const lista of this.assigned.values())
       for (const p of lista.filter((x) => x.membro_id === id)) {
@@ -498,12 +611,15 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.copy([...contagem.values()]);
   }
   salvarMensagem(chave: string, texto: string) {
+    if (!pode(this.auth.currentUser(), 'mensagens.editar')) return this.fail(403, 'sem_permissao');
     const m = this.templates.find((x) => x.chave === chave);
     if (!m) return this.fail(404, 'nao_encontrado');
     Object.assign(m, { texto, alterada: texto !== m.padrao });
     return this.copy(m);
   }
   restaurarMensagem(chave: string) {
+    if (!pode(this.auth.currentUser(), 'mensagens.restaurar'))
+      return this.fail(403, 'sem_permissao');
     const m = this.templates.find((x) => x.chave === chave);
     if (!m) return this.fail(404, 'nao_encontrado');
     Object.assign(m, { texto: m.padrao, alterada: false });
@@ -511,6 +627,8 @@ export class MockCalendarioApi implements CalendarioApi {
   }
 
   pdf() {
+    if (!pode(this.auth.currentUser(), 'escalas.exportar_pdf'))
+      return this.fail(403, 'sem_permissao');
     const stream = 'BT /F1 18 Tf 50 780 Td (Paroquia em Rede - Dados simulados) Tj ET';
     const objects = [
       '<< /Type /Catalog /Pages 2 0 R >>',
@@ -533,6 +651,7 @@ export class MockCalendarioApi implements CalendarioApi {
     return of(new Blob([pdf], { type: 'application/pdf' }));
   }
   ultimaHora(body: MissaPayload & { membros: number[] }) {
+    if (!pode(this.auth.currentUser(), 'convocacoes.criar')) return this.fail(403, 'sem_permissao');
     const { membros, ...fields } = body;
     const m = {
       ...fields,
@@ -553,7 +672,17 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.copy(m);
   }
   ciencias(id: number) {
-    return this.copy(this.acknowledgements.get(id) ?? []);
+    if (!pode(this.auth.currentUser(), 'convocacoes.consultar_ciencias'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(
+      (this.acknowledgements.get(id) ?? []).filter((a) =>
+        this.people.some(
+          (p) =>
+            p.membro_id === a.membro_id &&
+            pode(this.auth.currentUser(), 'convocacoes.consultar_ciencias', p.pastoral_id),
+        ),
+      ),
+    );
   }
   private publicError(token: string) {
     return token === 'invalido'
@@ -604,11 +733,15 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.ciencia(token);
   }
   dashboard(ano: number, mes: number, pastoral?: number) {
+    if (!pode(this.auth.currentUser(), 'painel.consultar', pastoral))
+      return this.fail(403, 'sem_permissao');
     const m = this.months.find((m) => m.ano === ano && m.mes === mes);
     const p = this.scope(pastoral);
     return this.copy({
       membros_por_pastoral: this.catalog
-        .filter((x) => !p || x.id === p)
+        .filter(
+          (x) => (!p || x.id === p) && pode(this.auth.currentUser(), 'painel.consultar', x.id),
+        )
         .map((p) => ({ pastoral_id: p.id, pastoral_nome: p.nome, total: 3 })),
       status_escala: m?.status_escala ?? null,
       status_calendario: m?.status_calendario ?? null,
@@ -618,6 +751,8 @@ export class MockCalendarioApi implements CalendarioApi {
     });
   }
   whatsappStatus() {
+    if (!pode(this.auth.currentUser(), 'whatsapp.consultar'))
+      return this.fail(403, 'sem_permissao');
     const agora = new Date().toISOString();
     return of<WhatsAppStatus>({
       estado: 'open',
@@ -627,6 +762,8 @@ export class MockCalendarioApi implements CalendarioApi {
     });
   }
   whatsappReconectar() {
+    if (!pode(this.auth.currentUser(), 'whatsapp.reconectar'))
+      return this.fail(403, 'sem_permissao');
     const agora = new Date().toISOString();
     return of<WhatsAppPareamento>({
       estado: 'open',

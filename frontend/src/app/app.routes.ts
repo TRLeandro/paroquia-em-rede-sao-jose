@@ -5,8 +5,7 @@ import {
   MANAGER_ROLES,
   MEMBER_EDITOR_ROLES,
 } from './core/auth/permissions';
-import { Router, Routes } from '@angular/router';
-import { inject } from '@angular/core';
+import { Routes } from '@angular/router';
 import { AdminLayoutComponent } from './core/layout/admin-layout/admin-layout';
 
 export const routes: Routes = [
@@ -71,10 +70,18 @@ export const routes: Routes = [
     canActivate: [authGuard],
     canActivateChild: [authGuard],
     children: [
-      // Perfis de acesso virou pop-up na tela de Membros (botão ao lado de Cadastrar membro).
+      { path: 'perfis', redirectTo: 'usuarios' },
       {
-        path: 'perfis',
-        redirectTo: () => inject(Router).parseUrl('/membros?perfis=1'),
+        path: 'usuarios',
+        canActivate: [roleGuard],
+        data: { breadcrumb: 'Usuários e grupos' },
+        loadComponent: () =>
+          import('./features/usuarios/usuarios').then((m) => m.UsuariosComponent),
+      },
+      {
+        path: 'sem-acesso',
+        loadComponent: () =>
+          import('./features/usuarios/sem-acesso').then((m) => m.SemAcessoComponent),
       },
       {
         path: '',
@@ -83,6 +90,7 @@ export const routes: Routes = [
       },
       {
         path: 'dashboard',
+        canActivate: [roleGuard],
         loadComponent: () =>
           import('./features/dashboard/dashboard').then((m) => m.DashboardComponent),
         data: { breadcrumb: 'Painel geral' },
@@ -90,6 +98,7 @@ export const routes: Routes = [
       {
         path: 'membros',
         data: { breadcrumb: 'Membros' },
+        canActivateChild: [roleGuard],
         children: [
           {
             path: '',
@@ -129,6 +138,7 @@ export const routes: Routes = [
       },
       {
         path: 'escalas',
+        canActivate: [roleGuard],
         loadComponent: () => import('./features/escalas/escalas').then((m) => m.EscalasComponent),
         data: { breadcrumb: 'Escalas', mode: 'escalas' },
       },

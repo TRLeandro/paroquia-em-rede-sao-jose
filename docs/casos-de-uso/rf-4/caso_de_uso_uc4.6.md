@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC4.6] - [Convocar para Missa de Última Hora]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC4.6 |
+| **Autorização-alvo** | convocacoes.criar; dependências e alcance conforme catálogo |
 | **Nome** | Convocar para Missa de Última Hora |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membros convocados |
 | **Pré-condições** | 1. Calendário do mês HOMOLOGADO. |
 | **Pós-condições (Sucesso)** | 1. A missa é criada fora do calendário e os escolhidos ficam escalados (convocação direta).<br>2. Cada convocado recebe pelo WhatsApp o link de ciência. |
@@ -49,7 +50,7 @@
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-34** | Regra de Negócio | Só Pároco e Admin convocam para missa de última hora. |
+| **RN-34** | Regra de Negócio | Exige convocacoes.criar global, sem dispensar as validações de aptidão. |
 | **RN-60** | Regra de Negócio | A ciência é registrada como disponibilidade da missa; existe só na última hora. |
 | **RN-61** | Regra de Negócio | O link de ciência expira no início da missa. |
 | **RNF-2.1** | Requisito Não Funcional | O envio é assíncrono, sem travar a tela. |

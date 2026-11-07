@@ -3,6 +3,7 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { pode } from '../../core/auth/permissions';
 import { AuthService } from '../../core/auth/auth.service';
 import { PastoralItem } from '../../core/models/membro.model';
 import { CALENDARIO_API } from '../../core/services/calendario-api';
@@ -21,9 +22,7 @@ export class DashboardComponent implements OnInit {
   private readonly api = inject(CALENDARIO_API);
   readonly pastorals = signal<PastoralItem[]>([]);
   readonly pastoral = signal(0);
-  readonly global = computed(() =>
-    this.auth.currentUser()?.perfis.some((p) => p === 'PAROCO' || p === 'ADMINISTRADOR'),
-  );
+  readonly global = computed(() => pode(this.auth.currentUser(), 'painel.consultar'));
   async filterPastoral(id: number) {
     if (this.loading()) return;
     this.pastoral.set(id);
@@ -41,7 +40,7 @@ export class DashboardComponent implements OnInit {
   readonly pendentes = computed(() => this.membros.pendentes().length);
   readonly step = computed(() => {
     const s = this.data()?.status_escala;
-    return s === 'PUBLICADA' ? 4 : s === 'AGUARDANDO_PAROCO' ? 3 : s === 'EM_MONTAGEM' ? 1 : 0;
+    return s === 'PUBLICADA' ? 4 : s === 'AGUARDANDO_APROVACAO' ? 3 : s === 'EM_MONTAGEM' ? 1 : 0;
   });
   readonly prazo = computed(() => {
     const fim = this.mes()?.fim_coleta;
@@ -61,9 +60,9 @@ export class DashboardComponent implements OnInit {
           : 'Concluída';
     const itens = [
       { t: 'Coleta de disponibilidade', s: coleta },
-      { t: 'Montagem da escala', s: 'Coordenadores' },
+      { t: 'Montagem da escala', s: 'Montagem autorizada' },
       { t: 'Validação', s: 'Coordenação de cada pastoral' },
-      { t: 'Aprovação do pároco', s: 'Pároco' },
+      { t: 'Aprovação da escala', s: 'Publicação autorizada' },
       { t: 'Publicação', s: 'Convocações no WhatsApp' },
     ];
     return itens.map((c, i) => ({
@@ -94,7 +93,7 @@ export class DashboardComponent implements OnInit {
       const inat = daPastoral.filter((m) => !m.ativo).length;
       const nAtivos = daPastoral.length ? ativos : (p.total ?? p.quantidade ?? 0);
       const partes = [`${nAtivos} ${nAtivos === 1 ? 'ativo' : 'ativos'}`];
-      if (pend) partes.push(`${pend} aguardando o pároco`);
+      if (pend) partes.push(`${pend} aguardando aprovação`);
       if (inat) partes.push(`${inat} ${inat === 1 ? 'inativo' : 'inativos'}`);
       return {
         nome,
@@ -160,12 +159,9 @@ export class DashboardComponent implements OnInit {
         const months = await mesesReq;
         if (!months) throw new Error('meses');
         this.mes.set(months[0] ?? null);
-        if (months[0]) {
+        if (months[0] && pode(this.auth.currentUser(), 'escalas.consultar')) {
           const scale = await firstValueFrom(
-            this.api.escala(
-              months[0].id,
-              this.pastoral() || this.auth.currentUser()?.pastoral_id || undefined,
-            ),
+            this.api.escala(months[0].id, this.pastoral() || undefined),
           );
           this.upcoming.set(
             scale.missas

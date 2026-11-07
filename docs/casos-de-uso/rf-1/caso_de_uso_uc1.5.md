@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC1.5] - [Desativar, Desligar e Reativar Membros]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC1.5 |
+| **Autorização-alvo** | membros.desativar / membros.reativar; dependências e alcance conforme catálogo |
 | **Nome** | Desativar, Desligar e Reativar Membros |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membro |
 | **Pré-condições** | 1. O membro está aprovado. |
 | **Pós-condições (Sucesso)** | 1. Temporário: o membro fica inativo e mantém os dados e registros de escalação.<br>2. Desligar: fica inativo e a anonimização fica agendada para 90 dias depois.<br>3. Reativar: volta a ativo ou cancela o desligamento agendado. |
@@ -31,7 +32,7 @@
 
 | Identificador | Condição / Ponto de Extensão | Sequência de Ações |
 | :---: | :--- | :--- |
-| **1a** | **Reativar** | Pároco ou Admin clica em Reativar no perfil; o membro volta a ativo e o agendamento é cancelado. |
+| **1a** | **Reativar** | Usuário com membros.reativar no alcance clica em Reativar no perfil; o membro volta a ativo e o agendamento é cancelado. |
 
 ---
 
@@ -49,7 +50,7 @@
 | :---: | :--- | :--- |
 | **RN-08** | Regra de Negócio | A desativação é lógica; a participação passada em missas não é apagada. |
 | **RN-09** | Regra de Negócio | Membro inativo não recebe os envios automáticos nem novas escalações. Desativar não apaga as escalações existentes. |
-| **RN-10** | Regra de Negócio | Só Pároco e Admin desativam, desligam e reativam. O Coordenador não desativa. |
+| **RN-10** | Regra de Negócio | Desativar/desligar exige membros.desativar; reativar exige membros.reativar na pastoral. A conta de login é independente. |
 | **RN-45** | Regra de Negócio | Desligar agenda a anonimização para até 90 dias após o fim do vínculo (termo LGPD). |
 
 ---

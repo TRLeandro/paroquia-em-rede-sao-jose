@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC3.3] - [Visualizar o Calendário do Mês]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC3.3 |
+| **Autorização-alvo** | calendario.consultar; dependências e alcance conforme catálogo |
 | **Nome** | Visualizar o Calendário do Mês |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Nenhum |
 | **Pré-condições** | 1. O ator está autenticado. |
 | **Pós-condições (Sucesso)** | 1. O ator vê a grade do mês com as missas e as celebrações litúrgicas de cada dia. |
@@ -49,4 +50,4 @@ _Nenhum._
 
 ---
 
-O Coordenador acompanha as missas pela tela de Escalas.
+Acesso a Missas exige sua consulta global; a consulta de escala é separada e respeita alcance por pastoral.

@@ -7,7 +7,7 @@ export function statusLabel(value: string | null | undefined): string {
         RASCUNHO: 'Rascunho',
         EM_COLETA: 'Em coleta',
         EM_MONTAGEM: 'Em montagem',
-        AGUARDANDO_PAROCO: 'Aguardando pároco',
+        AGUARDANDO_APROVACAO: 'Aguardando aprovação',
         PUBLICADA: 'Publicada',
       } as Record<string, string>
     )[value ?? ''] ?? 'Ainda não iniciado'

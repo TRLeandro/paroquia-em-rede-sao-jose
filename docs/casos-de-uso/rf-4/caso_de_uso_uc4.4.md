@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC4.4] - [Visualizar Missa]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC4.4 |
+| **Autorização-alvo** | missas.consultar; dependências e alcance conforme catálogo |
 | **Nome** | Visualizar Missa |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Nenhum |
 | **Pré-condições** | 1. A missa existe. |
 | **Pós-condições (Sucesso)** | 1. O ator vê os detalhes da missa. |
@@ -43,7 +44,7 @@ _Nenhum._
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-30** | Regra de Negócio | A área de Missas é exclusiva de Pároco e Admin; membros não acessam missas no sistema. |
+| **RN-30** | Regra de Negócio | A área de Missas depende de missas.consultar; links públicos não concedem sessão administrativa. |
 
 ---
 

@@ -1,8 +1,8 @@
 @startuml administrativo
-' Modelo de dados implementado, conferido em backend/administrativo/models.py
-' e nas migrations até 0016_integridade_calendario_liturgico.
-' Diagrama único do domínio e do modelo implementado; nomes de campos seguem o código.
-' Regras de domínio: docs/REGRAS_NEGOCIO.md.
+' Modelo-alvo aprovado em 05/11/2026; acesso ainda não implementado.
+' Demais entidades preservam o domínio existente. Tipos novos são conceituais.
+' Regras e catálogo: docs/REGRAS_NEGOCIO.md, seção 2.
+title Paróquia em Rede — modelo-alvo de acesso (implementação pendente)
 
 hide empty methods
 skinparam classAttributeIconSize 0
@@ -50,20 +50,84 @@ class Responsavel {
 
 class Usuario {
     email: Email <<unique>>
-    perfis: Array<Perfil>
-    password: Char <<AbstractBaseUser>>
-    last_login: DateTime [0..1] <<AbstractBaseUser>>
-    is_superuser: Boolean <<PermissionsMixin>>
+    conta_ativa: Boolean = true
+    is_superuser: Boolean = false <<única>>
+    raiz: Boolean <<property>>
+    password: Hash
+    last_login: DateTime [0..1]
+    ultimo_modelo_id: BigInteger [0..1] <<FK historica>>
+    ultimo_modelo_nome: String [0..1]
+    ultimo_modelo_aplicado_em: DateTime [0..1]
+}
+
+class Permissao {
+    codigo: String <<unique>>
+    nome: String
+    alcance: TipoAlcance
+}
+
+class GrupoModelo {
+    nome: String
+}
+
+class ConfiguracaoCoordenacao {
+    pastoral_id: BigInteger <<FK unique nullable legado>>
+    geral: Boolean = false
+    unique geral where geral = true
+}
+
+class NomeacaoCoordenacao {
+    modelo_nome: String
+    permissoes: JSON <<copia independente>>
+    --
+    unique (usuario, pastoral) para legadas
+    unique usuario where pastoral IS NULL
+}
+
+class PermissaoUsuario {
+    permitido: Boolean = false
+    todas_pastorais: Boolean = false
+    --
+    unique (usuario, permissao)
+}
+
+class PermissaoGrupo {
+    permitido: Boolean = false
+    todas_pastorais: Boolean = false
+    --
+    unique (grupo, permissao)
+}
+
+enum TipoAlcance {
+    SEM_PASTORAL
+    GLOBAL
+    POR_PASTORAL
 }
 
 note right of Usuario
-  Tabela de login (AUTH_USER_MODEL).
-  Constraints:
-  - usuario_perfis_validos
-  - usuario_tem_ao_menos_um_perfil
-  - usuario_pastoral_somente_coordenador:
-    pastoral preenchida se, e somente se,
-    perfis contém COORDENADOR
+  Pessoa tem zero ou uma conta.
+  Atividade da conta independente da participação como membro.
+  Excluir conta preserva Pessoa e histórico.
+  Raiz única: acesso total atual/futuro;
+  manutenção apenas pelo terminal, protegida
+  também por caminhos indiretos e Django Admin.
+  Último modelo é informação histórica.
+end note
+
+note right of GrupoModelo
+  Aplicação copia e SUBSTITUI configuração,
+  após prévia e confirmação, sem herança.
+  Editar/excluir modelo não altera usuários.
+  Nenhum modelo inicial predefinido.
+end note
+
+note bottom of PermissaoUsuario
+  Ausência = negar. Novas ações negadas, exceto raiz.
+  Alcance por ação; selecionar pastorais ou Todas.
+  Todas inclui futuras; lista nominal não inclui.
+  Dependências respeitam alcance e são validadas na API.
+  SEM_PASTORAL/GLOBAL não têm seleção editável.
+  Persistência definida pela migration 0018.
 end note
 
 ' ---------- Pastorais ----------
@@ -74,6 +138,7 @@ class Pastoral {
 
 class FuncaoPastoral {
     nome: Char(60)
+    ativa: Boolean = true
     --
     unique (pastoral, nome)
 }
@@ -157,12 +222,6 @@ class ModeloMensagem {
 
 ' ---------- Enumerações ----------
 
-enum Perfil {
-    ADMINISTRADOR
-    PAROCO
-    COORDENADOR
-}
-
 enum StatusAprovacao {
     PENDENTE
     APROVADO
@@ -178,7 +237,7 @@ enum StatusEscala {
     RASCUNHO
     EM_COLETA
     EM_MONTAGEM
-    AGUARDANDO_PAROCO
+    AGUARDANDO_APROVACAO
     PUBLICADA
 }
 
@@ -208,6 +267,9 @@ enum CorLiturgica {
 
 DefaultEntity <|-- Pessoa
 DefaultEntity <|-- Usuario
+DefaultEntity <|-- GrupoModelo
+DefaultEntity <|-- PermissaoUsuario
+DefaultEntity <|-- PermissaoGrupo
 DefaultEntity <|-- Pastoral
 DefaultEntity <|-- FuncaoPastoral
 DefaultEntity <|-- ConfiguracaoTipoMissa
@@ -229,7 +291,14 @@ Pessoa <|-- Responsavel
 ' ---------- Relacionamentos (rótulo: campo, on_delete) ----------
 
 Pessoa "1" -- "0..1" Usuario : pessoa, CASCADE
-Pastoral "0..1" -- "*" Usuario : pastoral, PROTECT
+Usuario "1" *-- "*" PermissaoUsuario
+Permissao "1" -- "*" PermissaoUsuario
+GrupoModelo "1" *-- "*" PermissaoGrupo
+Permissao "1" -- "*" PermissaoGrupo
+PermissaoUsuario "*" -- "*" Pastoral : pastorais selecionadas
+PermissaoGrupo "*" -- "*" Pastoral : pastorais selecionadas
+Permissao "*" --> "*" Permissao : depende de
+Usuario "*" ..> "0..1" GrupoModelo : último aplicado (histórico; sem herança)
 Pastoral "1" -- "*" Membro : pastoral, PROTECT
 Responsavel "0..1" -- "*" Membro : responsavel, PROTECT
 
@@ -248,5 +317,22 @@ Missa "1" -- "*" Disponibilidade : missa, CASCADE
 Membro "1" -- "*" Escalacao : membro, CASCADE
 Missa "1" -- "*" Escalacao : missa, CASCADE
 FuncaoPastoral "0..1" -- "*" Escalacao : funcao, SET_NULL
+
+GrupoModelo "0..1" -- "*" Usuario : ultimo_modelo, SET_NULL (historico)
+
+DefaultEntity <|-- ConfiguracaoCoordenacao
+DefaultEntity <|-- NomeacaoCoordenacao
+Pastoral "0..1" -- "0..1" ConfiguracaoCoordenacao : configuracao, CASCADE
+ConfiguracaoCoordenacao "*" -- "*" GrupoModelo : modelos autorizados
+Usuario "1" -- "*" NomeacaoCoordenacao : usuario, CASCADE
+Pastoral "0..1" -- "*" NomeacaoCoordenacao : pastoral legada, PROTECT
+GrupoModelo "0..1" -- "*" NomeacaoCoordenacao : modelo, SET_NULL
+note bottom of NomeacaoCoordenacao
+  Concessões simplificadas a qualquer Pessoa com conta.
+  Não exige Membro. Nome técnico preservado.
+  Permissões e alcances copiados exatamente, sem herança.
+  Política geral sem pastoral; concessões legadas preservadas.
+  Retirar preserva concessões diretas e conta.
+end note
 
 @enduml

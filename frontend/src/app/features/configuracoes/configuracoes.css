@@ -426,9 +426,8 @@
   padding: 20px 24px 14px;
 }
 
-/* Mantém o tamanho dos painéis independente da quantidade de itens. */
-.cfg-grid,
-.msg-grid {
+/* Mantém o tamanho do painel de funções independente da quantidade de itens. */
+.cfg-grid {
   height: 480px;
   grid-template-rows: minmax(0, 1fr);
 }
@@ -445,7 +444,7 @@
 .cfg-pastorais-scroll,
 .cfg-funcoes-scroll,
 .msg-lista,
-.msg-bd {
+.msg-conteudo {
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -468,12 +467,30 @@
   flex: 1;
   min-height: 64px;
 }
+/* Altura estável ao alternar mensagens; conteúdo excedente rola dentro do painel. */
+.msg-grid {
+  height: 432px;
+  grid-template-rows: minmax(0, 1fr);
+}
 .msg-item {
   flex-shrink: 0;
 }
 .msg-bd {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   overflow-wrap: anywhere;
+}
+.msg-conteudo {
+  flex: 1;
+}
+.msg-ft {
+  flex-shrink: 0;
+}
+.msg-ft > .btn-primary {
+  margin-left: auto;
 }
 .msg-txt {
   height: 104px;
@@ -492,5 +509,17 @@
   .msg-grid {
     height: 552px;
     grid-template-rows: 72px minmax(0, 1fr);
+  }
+}
+
+/* No celular o botão de importar desce para baixo do título, sem espremer o texto. */
+@media (max-width: 600px) {
+  .cfg-lit-hd {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .cfg-lit-hd .btn {
+    justify-content: center;
   }
 }

@@ -21,8 +21,8 @@ export class MockAuthApi implements AuthApi {
         !access.endsWith('.mock') ||
         claims.token_type !== kind ||
         tokenExpiry(access) <= Date.now() ||
-        !pessoa?.ativo ||
-        !pessoa.usuario?.perfis.length
+        !pessoa ||
+        !pessoa.usuario?.conta_ativa
       )
         return mockError(401, 'Sessão inválida.');
       return pessoa.usuario;
@@ -37,14 +37,17 @@ export class MockAuthApi implements AuthApi {
   loginCodigo() {
     return mockError(401, 'Código inválido.');
   }
+  reenviarCodigo() {
+    return mockError(401, 'Código expirado.');
+  }
   login(credentials: Credentials) {
     return defer(() => {
       const pessoa = this.pessoas.find(
         (candidate) => candidate.usuario?.email === credentials.email.trim().toLowerCase(),
       );
       if (
-        !pessoa?.ativo ||
-        !pessoa.usuario?.perfis.length ||
+        !pessoa ||
+        !pessoa.usuario?.conta_ativa ||
         !this.initialUserIds.has(pessoa.usuario.id) ||
         credentials.password !== SENHA
       )

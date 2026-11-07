@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 05/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC5.6] - [Excluir a Escala do Mês]
 
@@ -9,11 +9,12 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC5.6 |
+| **Autorização-alvo** | escalas.excluir; dependências e alcance conforme catálogo |
 | **Nome** | Excluir a Escala do Mês |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membros escalados |
 | **Pré-condições** | 1. O mês tem escalações. |
-| **Pós-condições (Sucesso)** | 1. As escalações comuns são removidas; missas, disponibilidades e convocações diretas ficam.<br>2. De PUBLICADA ou AGUARDANDO_PAROCO, a escala volta a EM_MONTAGEM; nos demais estados, mantém o status atual. |
+| **Pós-condições (Sucesso)** | 1. As escalações comuns são removidas; missas, disponibilidades e convocações diretas ficam.<br>2. De PUBLICADA ou AGUARDANDO_APROVACAO, a escala volta a EM_MONTAGEM; nos demais estados, mantém o status atual. |
 
 ---
 
@@ -42,7 +43,7 @@ _Nenhum._
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-20** | Regra de Negócio | Só Pároco e Admin excluem a escala. |
+| **RN-20** | Regra de Negócio | Excluir exige escalas.excluir global e afeta o mês inteiro. |
 
 ---
 

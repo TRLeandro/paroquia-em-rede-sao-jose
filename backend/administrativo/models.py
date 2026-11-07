@@ -4,7 +4,6 @@ Fonte de verdade: docs/diagramas/administrativo.plantuml.
 """
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
-from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -149,19 +148,13 @@ class Pastoral(DefaultEntity):
         return self.nome
 
 
-class Perfil(models.TextChoices):
-    ADMINISTRADOR = "ADMINISTRADOR", "Administrador"
-    PAROCO = "PAROCO", "Pároco"
-    COORDENADOR = "COORDENADOR", "Coordenador"
-
-
 class UsuarioManager(BaseUserManager):
     use_in_migrations = True
 
-    def create_user(self, email, pessoa, perfis, password=None, **campos):
+    def create_user(self, email, pessoa, password=None, **campos):
         if not email:
             raise ValueError("O e-mail é obrigatório.")
-        usuario = self.model(email=self.normalize_email(email).lower(), pessoa=pessoa, perfis=list(perfis), **campos)
+        usuario = self.model(email=self.normalize_email(email).lower(), pessoa=pessoa, **campos)
         if password:
             usuario.set_password(password)
         else:
@@ -171,67 +164,117 @@ class UsuarioManager(BaseUserManager):
 
     def create_superuser(self, email, pessoa, password=None, **campos):
         campos["is_superuser"] = True
-        return self.create_user(email, pessoa, [Perfil.ADMINISTRADOR], password, **campos)
+        return self.create_user(email, pessoa, password, **campos)
 
 
 class Usuario(DefaultEntity, AbstractBaseUser, PermissionsMixin):
-    """Login de uma Pessoa (Pessoa 1 -- 0..1 Usuario).
+    """Conta opcional de Pessoa; raiz única mantida exclusivamente pelo terminal."""
 
-    Só existe enquanto a pessoa tem algum perfil: ao ficar sem perfil o registro é apagado.
-    """
-
-    pessoa = models.OneToOneField(Pessoa, verbose_name="pessoa", on_delete=models.CASCADE, related_name="usuario")
+    pessoa = models.OneToOneField(Pessoa, on_delete=models.CASCADE, related_name="usuario")
     email = models.EmailField("e-mail", unique=True)
-    perfis = ArrayField(models.CharField(max_length=20, choices=Perfil.choices), verbose_name="perfis")
-    pastoral = models.ForeignKey(
-        Pastoral, verbose_name="pastoral que coordena", on_delete=models.PROTECT, null=True, blank=True,
-        related_name="coordenadores",
+    conta_ativa = models.BooleanField(default=True)
+    ultimo_modelo = models.ForeignKey(
+        "GrupoModelo", null=True, blank=True, on_delete=models.SET_NULL, related_name="ultimas_aplicacoes"
     )
+    ultimo_modelo_nome = models.CharField(max_length=100, blank=True)
+    ultimo_modelo_aplicado_em = models.DateTimeField(null=True, blank=True)
 
     objects = UsuarioManager()
-
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"
     REQUIRED_FIELDS = ["pessoa"]
 
     class Meta:
-        verbose_name = "usuário"
-        verbose_name_plural = "usuários"
         ordering = ["email"]
         constraints = [
-            models.CheckConstraint(
-                name="usuario_perfis_validos",
-                condition=Q(perfis__contained_by=[p.value for p in Perfil]),
-            ),
-            models.CheckConstraint(name="usuario_tem_ao_menos_um_perfil", condition=Q(perfis__len__gt=0)),
-            models.CheckConstraint(
-                name="usuario_pastoral_somente_coordenador",
-                condition=(
-                    Q(perfis__contains=[Perfil.COORDENADOR.value], pastoral__isnull=False)
-                    | (~Q(perfis__contains=[Perfil.COORDENADOR.value]) & Q(pastoral__isnull=True))
-                ),
-            ),
+            models.UniqueConstraint(fields=["is_superuser"], condition=Q(is_superuser=True), name="usuario_raiz_unica"),
         ]
 
-    def __str__(self):
-        return self.email
+    @property
+    def raiz(self):
+        return self.is_superuser
 
-    # O login fica ativo enquanto a pessoa estiver ativa (Pessoa.ativo).
     @property
     def is_active(self):
-        return self.pessoa.ativo
+        return self.conta_ativa and not self.pessoa.anonimizado
 
-    # Acesso ao Django Admin: só o perfil Administrador.
     @property
     def is_staff(self):
-        return Perfil.ADMINISTRADOR in self.perfis
+        return self.raiz
 
     @property
     def nome_completo(self):
         return self.pessoa.nome_completo
 
-    def tem_perfil(self, *perfis):
-        return any(p in self.perfis for p in perfis)
+    def pode(self, codigo, pastoral_id=None):
+        from .services.acessos import pode
+        return pode(self, codigo, pastoral_id)
+
+    def __str__(self):
+        return self.email
+
+
+class Permissao(DefaultEntity):
+    codigo = models.CharField(max_length=70, unique=True)
+    nome = models.CharField(max_length=150)
+    alcance = models.CharField(max_length=20)
+
+    class Meta:
+        ordering = ["codigo"]
+
+
+class GrupoModelo(DefaultEntity):
+    nome = models.CharField(max_length=100, unique=True)
+
+    class Meta:
+        ordering = ["nome"]
+
+
+class ConfiguracaoCoordenacao(DefaultEntity):
+    pastoral = models.OneToOneField(Pastoral, null=True, blank=True, on_delete=models.CASCADE, related_name="configuracao_coordenacao")
+    geral = models.BooleanField(default=False)
+    modelos = models.ManyToManyField(GrupoModelo, blank=True)
+
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["geral"], condition=models.Q(geral=True), name="configuracao_usuarios_geral_unica")]
+
+
+class NomeacaoCoordenacao(DefaultEntity):
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="coordenacoes")
+    pastoral = models.ForeignKey(Pastoral, null=True, blank=True, on_delete=models.PROTECT)
+    modelo = models.ForeignKey(GrupoModelo, null=True, on_delete=models.SET_NULL)
+    modelo_nome = models.CharField(max_length=100)
+    permissoes = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["usuario", "pastoral"], name="coordenacao_usuario_pastoral_unica"),
+                       models.UniqueConstraint(fields=["usuario"], condition=models.Q(pastoral__isnull=True),
+                                               name="concessao_usuario_geral_unica")]
+
+
+class ConfiguracaoAcesso(DefaultEntity):
+    permissao = models.ForeignKey(Permissao, on_delete=models.PROTECT)
+    permitido = models.BooleanField(default=False)
+    todas_pastorais = models.BooleanField(default=False)
+    pastorais = models.ManyToManyField(Pastoral, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class PermissaoUsuario(ConfiguracaoAcesso):
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="concessoes")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["usuario", "permissao"], name="usuario_permissao_unica")]
+
+
+class PermissaoGrupo(ConfiguracaoAcesso):
+    grupo = models.ForeignKey(GrupoModelo, on_delete=models.CASCADE, related_name="concessoes")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["grupo", "permissao"], name="grupo_permissao_unica")]
 
 
 class StatusCalendario(models.TextChoices):
@@ -243,7 +286,7 @@ class StatusEscala(models.TextChoices):
     RASCUNHO = "RASCUNHO", "Rascunho"
     EM_COLETA = "EM_COLETA", "Em coleta"
     EM_MONTAGEM = "EM_MONTAGEM", "Em montagem"
-    AGUARDANDO_PAROCO = "AGUARDANDO_PAROCO", "Aguardando pároco"
+    AGUARDANDO_APROVACAO = "AGUARDANDO_APROVACAO", "Aguardando aprovação"
     PUBLICADA = "PUBLICADA", "Publicada"
 
 

@@ -33,3 +33,8 @@ mvp-backend
 
 # Calendário litúrgico importado (.ics)
 calendario-liturgico
+
+# Usuários, permissões e modelos copiados
+acessos
+
+coordenacoes

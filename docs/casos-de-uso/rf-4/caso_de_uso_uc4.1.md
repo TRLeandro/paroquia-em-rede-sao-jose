@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC4.1] - [Gerar as Missas do Mês]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC4.1 |
+| **Autorização-alvo** | missas.gerar / horarios.consultar; dependências e alcance conforme catálogo |
 | **Nome** | Gerar as Missas do Mês |
-| **Ator Principal** | Pároco ou Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Sistema |
 | **Pré-condições** | 1. Calendário do mês em EM_ELABORACAO.<br>2. Existem horários semanais cadastrados. |
 | **Pós-condições (Sucesso)** | 1. É criada uma missa para cada ocorrência dos horários semanais no mês.<br>2. Cada missa recebe as vagas por pastoral do horário e, se houver calendário litúrgico importado, o nome e a cor da celebração padrão do dia. |

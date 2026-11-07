@@ -1,5 +1,7 @@
 # Testes do backend
 
+> **Nova gestão de acesso: especificação aprovada, implementação pendente.** Exemplos de perfis e contas deste guia ainda pertencem ao código anterior. Para o alvo sem perfis fixos, consulte [regras](../../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../../docs/contracts/frontend-auth.md). Não tratar resultados históricos como validação da mudança.
+
 São 364 testes (unitários e de API), todos passando em PostgreSQL 16 (situação em 04/11/2026).
 A suíte nasceu das issues das sprints (TDD) e foi reescrita para o contrato atual do MVP;
 os contratos vigentes estão em [`docs/contracts/`](../../docs/contracts/).
@@ -50,3 +52,5 @@ Ao entregar uma funcionalidade nova, acrescente a etiqueta dela nesse arquivo e 
 `@conflito(...)` e `@lacuna(...)` marcam regras sem decisão; hoje resta um teste marcado.
 Quando a equipe decidir, basta remover a marca e ajustar o teste. Não remova etiquetas nem
 enfraqueça testes para esconder uma regressão.
+
+Gestão delegada de coordenação: `python manage.py test tests.api.test_coordenacoes`, etiqueta `coordenacoes`. Cobre fronteiras de pastoral/modelo, raiz, criação e convite, cópias sem herança, retirada preservando concessões diretas e revogação com token anterior.

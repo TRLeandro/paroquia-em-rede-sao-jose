@@ -1,5 +1,7 @@
 # Frontend integrado do MVP
 
+> **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
+
 ## Execução local com Podman
 
 Na raiz, prepare o backend (veja `../backend/NOTAS-DESENVOLVIMENTO.md`):
@@ -158,3 +160,18 @@ Regressão concluída: `test:e2e:mock` passou em 60/60 cenários e `test:e2e:htt
 passou em 27/27. Todas as suítes de navegador usaram Chromium local e um worker.
 A rodada real final comparou as referências sem `--update-snapshots` e passou
 em 14/14 cenários; há 75 imagens de referência em `e2e/visual/baselines/chromium/`.
+
+## Gestão de acessos — validação de 06/11/2026
+
+217 testes unitários aprovados (26 arquivos), build de produção aprovado. E2E específico de gestão: dois cenários mock desktop/celular e um cenário com API real aprovados. Suítes E2E legadas completas e baselines históricos não revalidados. Novo fluxo em `/usuarios`, entre Missas e Configurações; `/perfis` redireciona para gestão.
+
+## 06/11/2026: Coordenadores em Membros
+
+Nova janela orientada por coordenacoes.gerenciar (por pastoral), independente da gestão completa de acessos. Gestores configuram vários modelos por pastoral. Nomeação com prévia e convite para conta nova; retirada preserva conta e acessos de outras origens. Api e mock estão em features/membros/coordenacoes.api.ts e mock-coordenacoes.api.ts, com UI em coordenadores.ts. O editor de usuários continua alterando acessos diretos e informa nomeações adicionais. As permissões da identidade são efetivas, unindo as origens.
+
+A implementação usa a migration backend 0020. O mock não envia convites reais; testes usam dados fictícios. Configurações não têm modelos iniciais. Modelos com gestão de acessos ou de coordenação são inelegíveis; ações globais autorizadas são explicitadas na prévia.
+
+Generalização posterior: a janela é Usuários em Membros e aceita Pessoas sem Membro, inclusive nova Pessoa criada junto da conta na confirmação. Capacidade coordenacoes.gerenciar e rotas legadas permanecem estáveis; migration 0021 altera o rótulo para Gerenciar usuários em Membros. O cabeçalho não redireciona mais a Usuários e grupos.
+
+
+Revisão de 06/11/2026 (substitui o fluxo anterior por pastoral): a janela Usuários em Membros não solicita nem exibe pastoral. Configurar modelos libera uma lista geral; operadores podem aplicar qualquer modelo autorizado, com cópia exata de seus alcances, inclusive fora das pastorais do operador. Configuração exige gestão completa; modelos administrativos continuam bloqueados. Migration 0022 preserva concessões antigas e inicia a lista geral vazia, para liberação explícita pelo administrador. Ver regras 2.8 e contrato frontend-auth para o fluxo atual.

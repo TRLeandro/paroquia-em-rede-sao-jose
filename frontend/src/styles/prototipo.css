@@ -1118,6 +1118,10 @@ select.input {
   .esc-tools > :only-child {
     grid-column: 1 / -1;
   }
+  /* Mês em linha própria; os dois filtros dividem a linha de baixo. */
+  .esc-tools > .month-nav {
+    grid-column: 1 / -1;
+  }
   .esc-tools .esc-past-btn,
   .esc-tools .esc-filt-btn {
     width: 100%;

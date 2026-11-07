@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC6.2] - [Consultar Disponibilidades]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC6.2 |
+| **Autorização-alvo** | disponibilidades.consultar; dependências e alcance conforme catálogo |
 | **Nome** | Consultar Disponibilidades |
-| **Ator Principal** | Pároco, Administrador ou Coordenador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Nenhum |
 | **Pré-condições** | 1. Coleta aberta ou encerrada. |
 | **Pós-condições (Sucesso)** | 1. O ator vê, por missa, quem marcou disponibilidade. |
@@ -41,7 +42,7 @@ _Nenhum._
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-07** | Regra de Negócio | O Coordenador vê só a própria pastoral; Pároco e Admin veem todas. |
+| **RN-07** | Regra de Negócio | Consultar disponibilidades exige disponibilidades.consultar no alcance de cada pastoral. |
 | **RN-24** | Regra de Negócio | Os disponíveis aparecem em ordem de resposta (FIFO). |
 
 ---

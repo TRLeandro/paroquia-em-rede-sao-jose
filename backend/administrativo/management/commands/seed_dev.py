@@ -11,12 +11,10 @@ from administrativo.models import (
     HorarioSemanal,
     Membro,
     Pastoral,
-    Perfil,
     Pessoa,
     Responsavel,
     StatusAprovacao,
     TipoMissa,
-    Usuario,
     VagasPastoral,
 )
 
@@ -33,18 +31,8 @@ class Command(BaseCommand):
 
         pastorais = [Pastoral.objects.get_or_create(nome=nome)[0]
                      for nome in ("Coroinhas", "Acólitos")]
-        contas = [
-            ("admin@paroquia.local", "Administrador de demonstração", Perfil.ADMINISTRADOR, None),
-            ("paroco@paroquia.local", "Pároco de demonstração", Perfil.PAROCO, None),
-            *[(f"{slug}@paroquia.local", f"Coordenação de {p.nome}", Perfil.COORDENADOR, p)
-              for slug, p in zip(("coroinhas", "acolitos"), pastorais, strict=True)],
-        ]
-        for email, nome, perfil, pastoral in contas:
-            # A senha e os vínculos de uma conta existente são preservados.
-            if Usuario.objects.filter(email__iexact=email).exists():
-                continue
-            pessoa = Pessoa.objects.create(nome_completo=nome, data_nascimento=date(1985, 1, 15), telefone="11900000000")
-            Usuario.objects.create_user(email, pessoa, [perfil], SENHA_DEV, pastoral=pastoral)
+        # A raiz e os modelos são configurados explicitamente pelo mantenedor.
+        # Este comando não cria contas com acesso implícito nem altera contas existentes.
 
         for i in range(15):
             nome = f"Membro fictício {i + 1:02d}"

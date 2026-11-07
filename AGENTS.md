@@ -1,5 +1,7 @@
 # Orientações para agentes
 
+> **Transição aprovada (05/11/2026):** implementar usuários/permissões/modelos conforme [regras](docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](docs/contracts/frontend-auth.md). O código ainda tem perfis antigos; a autorização explícita do mantenedor permite substituí-los. Não exigir nova confirmação das decisões já registradas. Não confundir especificação-alvo com entrega.
+
 Vale para todo o repositório. `backend/AGENTS.md` e `frontend/AGENTS.md` acrescentam
 o que é específico de cada área e não repetem o que está aqui.
 
@@ -67,7 +69,7 @@ Para alterações apenas de documentação, confira links, caminhos, comandos e
 | --- | --- |
 | Visão, arquitetura, estado atual e pendências | `docs/CONTEXTO_PROJETO.md` |
 | Regras de domínio consolidadas | `docs/REGRAS_NEGOCIO.md` |
-| Modelo de dados implementado | `docs/diagramas/administrativo.plantuml` |
+| Modelo de dados (alvo aprovado de acesso; demais entidades existentes) | `docs/diagramas/administrativo.plantuml` |
 | Requisitos levantados | `docs/contexto.md`, `docs/PRD-Paroquia-Em-Rede.md` |
 | Fluxos atuais por ator | `docs/casos-de-uso/` |
 | Planejamento histórico (não comprova entrega) | `docs/historias-de-usuario/`, `docs/sprints/` |

@@ -58,3 +58,6 @@ frontend/e2e/visual/*.png
 # QR Code gerado pelo scripts/evolution_parear.py
 evolution-qrcode.png
 CHECKLIST-PRODUCAO.md
+
+# Escopo local de trabalho, sem publicação
+/ESCOPO-USUARIOS-E-PERMISSOES.local.md

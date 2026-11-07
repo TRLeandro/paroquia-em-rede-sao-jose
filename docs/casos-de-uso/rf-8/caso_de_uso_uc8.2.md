@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC8.2] - [Acompanhar Notificações]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC8.2 |
+| **Autorização-alvo** | Permissão de cada pendência apresentada; dependências e alcance conforme catálogo |
 | **Nome** | Acompanhar Notificações |
-| **Ator Principal** | Pároco, Administrador ou Coordenador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Nenhum |
 | **Pré-condições** | 1. O ator está autenticado. |
 | **Pós-condições (Sucesso)** | 1. O ator vê e abre as pendências que pedem ação. |
@@ -21,7 +22,7 @@
 
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
-| **1** | Clica no sino da barra lateral. | Lista as pendências do perfil (ex.: cadastros a homologar, escala aguardando o pároco, WhatsApp desconectado). |
+| **1** | Clica no sino da barra lateral. | Lista as pendências das ações autorizadas (ex.: cadastros a homologar, escala aguardando aprovação, WhatsApp desconectado). |
 | **2** | Clica numa pendência. | Abre a tela que resolve a pendência. |
 
 ---

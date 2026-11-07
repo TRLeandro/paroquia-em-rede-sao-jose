@@ -79,7 +79,10 @@ class EnvioDoLinkTest(ComWhatsAppFalso, BaseAPITest):
 
 @issue("s4-be-04", "api")
 class PrimeiroAcessoTest(BaseAPITest):
-    def test_admin_isento_demais_precisam(self):
+    def test_apenas_raiz_isenta_demais_precisam(self):
+        self.assertTrue(self.cliente(self.admin).get("/api/auth/me/").data["precisa_aceitar_lgpd"])
+        self.admin.is_superuser = True
+        self.admin.save()
         self.assertFalse(self.cliente(self.admin).get("/api/auth/me/").data["precisa_aceitar_lgpd"])
         self.assertTrue(self.cliente(self.padre).get("/api/auth/me/").data["precisa_aceitar_lgpd"])
 

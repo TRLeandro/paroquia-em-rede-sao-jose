@@ -1,57 +1,31 @@
-# Casos de Uso Expandido
+# UC 2.1 — Criar e editar contas
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> Especificação aprovada em 05/11/2026; implementado nesta branch. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
 
-### [UC2.1] - [Promover a Coordenador]
+## Atores e condições
 
-#### Informações Gerais
+- Ator: conta raiz ou usuário com acessos.gerenciar; essa permissão não concede outras funcionalidades. Quem tem só acessos.consultar vê contas, grupos e permissões, sem gravar.
+- Pré-condições: sessão válida; Pessoa existente ou dados para cadastrar nova Pessoa.
+- Sucesso: conta comum criada/atualizada; Pessoa e participação como membro permanecem entidades distintas.
 
-| Item | Detalhes |
-| :--- | :--- |
-| **Identificador** | UC2.1 |
-| **Nome** | Promover a Coordenador |
-| **Ator Principal** | Pároco ou Administrador |
-| **Atores Secundários / Interessados** | Pessoa promovida |
-| **Pré-condições** | 1. A pessoa está ativa e não é Pároco nem Administrador. |
-| **Pós-condições (Sucesso)** | 1. A pessoa ganha o perfil COORDENADOR e a pastoral.<br>2. Sem login, a conta é criada e ela recebe por e-mail o link para definir a senha. |
+## Fluxo
 
----
+| Passo | Ação | Resposta |
+| --- | --- | --- |
+| 1 | Seleciona Usuários e grupos | Lista contas comuns e oculta raiz |
+| 2 | Escolhe criar ou editar | Permite vincular Pessoa existente ou nova, sem exigir Membro |
+| 3 | Informa e-mail e configuração | Valida unicidade de conta por Pessoa, e-mail e permissões/alcances |
+| 4 | Salva | Grava atomicamente, confere versão e envia link de senha para conta nova |
 
-#### Fluxo Principal (Caminho Feliz)
+## Exceções e critérios de aceite
 
-| Passo | Ação do Ator | Resposta do Sistema |
-| :---: | :--- | :--- |
-| **1** | Em Membros, abre o pop-up Perfis de acesso. | Lista as pessoas e quem já coordena. |
-| **2** | Clica em Promover. | Abre a escolha da pastoral. |
-| **3** | Escolhe a pastoral (e informa o e-mail, se a pessoa não tiver conta) e confirma. | Grava e envia o link de definição de senha quando a conta é nova. |
+- Gestor não escolhe nem visualiza senha.
+- Conta raiz não pode ser consultada ou modificada por ID, Pessoa ou Django Admin.
+- Conta comum aceita termo no primeiro acesso, preservado aceite existente.
+- Criar conta não filia Pessoa a pastoral e não concede acessos implicitamente.
+- Seleção de Pessoa expõe somente dados necessários à gestão, sem liberar consulta de membros.
 
----
+Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. Não afirmar execução integral enquanto a implementação não existir.
 
-#### Fluxos Alternativos e Extensões
 
-| Identificador | Condição / Ponto de Extensão | Sequência de Ações |
-| :---: | :--- | :--- |
-| **3a** | **Pessoa já tem conta** | Acrescenta COORDENADOR e preserva os outros perfis. |
-
----
-
-#### Fluxos de Exceção
-
-| Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
-| :---: | :--- | :--- |
-| **3b** | **Pároco, Administrador ou pessoa inativa** | Recusa com 400. |
-| **3c** | **Alterar o próprio perfil** | Recusa com 403. |
-
----
-
-#### Regras de Negócio e Requisitos Especiais
-
-| Código | Tipo | Descrição |
-| :---: | :--- | :--- |
-| **RN-13** | Regra de Negócio | Só Pároco ou Admin promovem. O Administrador e o Pároco não podem ser promovidos a Coordenador. |
-| **RN-14** | Regra de Negócio | Menores de 18 anos podem ser promovidos. |
-| **RN-15** | Regra de Negócio | Uma pessoa coordena no máximo uma pastoral; uma pastoral pode ter vários coordenadores. |
-
----
-
-Pároco e Administrador são criados pelo comando criar_administrador, não pela promoção.
+Na gestão completa, o cadastro permite não selecionar modelo. Editar dados abre nome, nascimento, telefone e e-mail preenchidos; ao salvar, confere as versões de conta e Pessoa, preserva o vínculo e aplica as validações de Membro se houver participação. A gestão de dados não exige aplicar modelo nem modifica permissões.

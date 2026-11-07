@@ -30,6 +30,13 @@ export class LoginComponent {
   readonly desafio = signal<MfaChallenge | null>(null);
   readonly codigo = signal('');
   readonly erroCodigo = signal('');
+  /** Lembrar este navegador para não pedir o código de novo durante o período configurado. */
+  readonly lembrar = signal(true);
+  /** Segundos até liberar "Reenviar código". */
+  readonly esperaReenvio = signal(0);
+  readonly reenviando = signal(false);
+  readonly avisoCodigo = signal('');
+  private timer?: ReturnType<typeof setInterval>;
   readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
@@ -38,6 +45,20 @@ export class LoginComponent {
     this.form.controls.password.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.wrongCredentials.set(false));
+    this.destroyRef.onDestroy(() => this.pararContagem());
+  }
+  private iniciarContagem(segundos: number) {
+    this.pararContagem();
+    this.esperaReenvio.set(Math.max(0, Math.ceil(segundos)));
+    if (this.esperaReenvio() === 0) return;
+    this.timer = setInterval(() => {
+      this.esperaReenvio.update((s) => Math.max(0, s - 1));
+      if (this.esperaReenvio() === 0) this.pararContagem();
+    }, 1000);
+  }
+  private pararContagem() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
   }
   invalid(field: 'email' | 'password') {
     const control = this.form.controls[field];
@@ -65,7 +86,9 @@ export class LoginComponent {
           if (isMfaChallenge(resultado)) {
             this.codigo.set('');
             this.erroCodigo.set('');
+            this.avisoCodigo.set('');
             this.desafio.set(resultado);
+            this.iniciarContagem(resultado.reenvio_em_segundos ?? 60);
             return;
           }
           this.entrar(resultado);
@@ -98,7 +121,7 @@ export class LoginComponent {
     }
     this.loading.set(true);
     this.auth
-      .confirmarCodigo(d.desafio, this.codigo())
+      .confirmarCodigo(d.desafio, this.codigo(), this.lembrar() && !!d.lembrar_horas)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false)),
@@ -117,7 +140,53 @@ export class LoginComponent {
         },
       });
   }
+  reenviarCodigo() {
+    const d = this.desafio();
+    if (!d || this.reenviando() || this.esperaReenvio() > 0) return;
+    this.reenviando.set(true);
+    this.erroCodigo.set('');
+    this.avisoCodigo.set('');
+    this.auth
+      .reenviarCodigo(d.desafio)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.reenviando.set(false)),
+      )
+      .subscribe({
+        next: (r) => {
+          this.codigo.set('');
+          this.avisoCodigo.set(
+            `Enviamos um novo código para ${r.email}. O anterior não vale mais.`,
+          );
+          this.iniciarContagem(r.reenvio_em_segundos);
+        },
+        error: (e: unknown) => {
+          const resposta = e instanceof HttpErrorResponse ? e : null;
+          const detalhe = resposta?.error?.detail;
+          const codigo = resposta?.error?.code;
+          if (resposta?.status === 429) {
+            const espera = Number(resposta.headers.get('Retry-After'));
+            this.iniciarContagem(Number.isFinite(espera) && espera > 0 ? espera : 60);
+            this.erroCodigo.set(detalhe || 'Aguarde um pouco para pedir outro código.');
+            return;
+          }
+          if (
+            codigo === 'mfa_expirado' ||
+            codigo === 'mfa_reenvio_limite' ||
+            codigo === 'mfa_inativo'
+          ) {
+            this.voltar();
+            this.error.set(detalhe);
+            return;
+          }
+          this.erroCodigo.set(detalhe || 'Não foi possível reenviar o código. Tente de novo.');
+        },
+      });
+  }
   voltar() {
+    this.pararContagem();
+    this.esperaReenvio.set(0);
+    this.avisoCodigo.set('');
     this.desafio.set(null);
     this.codigo.set('');
     this.erroCodigo.set('');

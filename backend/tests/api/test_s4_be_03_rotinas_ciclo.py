@@ -75,7 +75,7 @@ class RotinasTest(ComWhatsAppFalso, BaseAPITest):
         self.assertEqual(self.whats.telefones(), [menor.responsavel.telefone])
 
     def test_sem_publicacao_nao_envia(self):
-        self.cal.status_escala = "AGUARDANDO_PAROCO"
+        self.cal.status_escala = "AGUARDANDO_APROVACAO"
         self.cal.save()
         f.escalacao(f.missa(self.cal, timezone.now() + timedelta(hours=24)), self.m)
         enviar_lembretes_24h()

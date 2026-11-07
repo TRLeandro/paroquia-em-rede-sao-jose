@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> Atualizado em 04/11/2026 para refletir o sistema implementado. Referências: [diagrama de classes](../../diagramas/administrativo.plantuml) e [contratos](../../contracts/).
+> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC1.8] - [Revogar Consentimento]
 
@@ -9,8 +9,9 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC1.8 |
+| **Autorização-alvo** | lgpd.revogar; dependências e alcance conforme catálogo |
 | **Nome** | Revogar Consentimento |
-| **Ator Principal** | Administrador |
+| **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membro ou Responsável |
 | **Pré-condições** | 1. O titular pediu a revogação à secretaria. |
 | **Pós-condições (Sucesso)** | 1. Os dados pessoais do membro são anonimizados na hora e ele é desativado. |
@@ -44,7 +45,7 @@ _Nenhum._
 
 | Código | Tipo | Descrição |
 | :---: | :--- | :--- |
-| **RN-49** | Regra de Negócio | Só o Administrador revoga; a operação não pode ser desfeita. |
+| **RN-49** | Regra de Negócio | Exigir lgpd.revogar na pastoral e confirmação nominal; irreversível. Proteger raiz e Pessoa vinculada. |
 
 ---
 
