@@ -187,11 +187,13 @@ REST_FRAMEWORK = {
         "login": os.getenv("THROTTLE_LOGIN", "10/min"),
         "senha": os.getenv("THROTTLE_SENHA", "5/min"),
         "publico": os.getenv("THROTTLE_PUBLICO", "60/min"),
+        "health": "60/min",
     },
 }
 # Cache do throttle: Redis em produção (vale entre os processos do gunicorn).
 _REDIS_CACHE = os.getenv("CACHE_REDIS_URL", "")
 CACHES = {
+    "health": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "health"},
     "default": (
         {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": _REDIS_CACHE}
         if _REDIS_CACHE

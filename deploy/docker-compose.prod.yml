@@ -36,8 +36,12 @@ services:
       DJANGO_ADMIN_URL: ${DJANGO_ADMIN_URL:?Defina DJANGO_ADMIN_URL no deploy/.env}
       ADMIN_BASIC_USER: ${ADMIN_BASIC_USER:?Defina ADMIN_BASIC_USER no deploy/.env}
       ADMIN_BASIC_HASH: ${ADMIN_BASIC_HASH:?Defina ADMIN_BASIC_HASH no deploy/.env}
+      HEALTH_BASIC_USER: ${HEALTH_BASIC_USER:?Defina HEALTH_BASIC_USER no deploy/.env}
+      HEALTH_BASIC_HASH: ${HEALTH_BASIC_HASH:?Defina HEALTH_BASIC_HASH no deploy/.env}
+      HEALTH_ALLOWED_IPS: ${HEALTH_ALLOWED_IPS:?Defina HEALTH_ALLOWED_IPS no deploy/.env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./health.caddy:/etc/caddy/health.caddy:ro
       # Origin Certificate do Cloudflare (origin.pem e origin-key.pem), criado só na VM.
       - ./certs:/certs:ro
       - caddy_data:/data

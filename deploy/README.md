@@ -1,5 +1,69 @@
 # Deploy em produção
 
+## Monitoramento externo — desenvolvimento primeiro
+
+Contrato em [monitoramento](../docs/contracts/monitoramento.md). Esta entrega não
+altera a VM nem cria monitores externos. Testar primeiro localmente com dados fictícios.
+
+### Testes automatizados locais
+
+Com Podman ativo e dependências Python instaladas, na raiz do repositório:
+
+```powershell
+./deploy/test-monitoramento.ps1
+```
+
+O script inicia dois Caddy efêmeros nas portas de loopback 18085/18087, compartilha
+o mesmo controle de acesso da produção e simula somente a resposta da API. Usa
+senha fictícia fixa exclusivamente nos testes e remove seus containers ao terminar.
+Confere 200, 401, 403, 405, ausência de cache e cabeçalhos de IP falsificados.
+Não confere Cloudflare/NSG ou o banco real. Para testar Django/PostgreSQL, execute
+`python manage.py test tests.api.test_health` em banco local de teste, seguindo
+as instruções do backend, sem usar produção.
+
+### Teste manual com o Django de desenvolvimento
+
+Gere uma senha exclusiva; não a envie no chat nem a salve no Git. Gere o hash
+interativamente: `podman run --rm -it caddy:2-alpine caddy hash-password`.
+O ambiente abaixo sobe Django, Caddy e banco descartável na mesma rede, sem usar
+o banco do projeto ou `.env`. Execute na raiz, em PowerShell:
+
+```powershell
+$env:HEALTH_BASIC_HASH = Read-Host 'Cole o hash gerado pelo Caddy'
+podman compose -p paroquia-monitoramento-dev -f deploy/docker-compose.monitoramento-dev.yml up --build
+```
+
+Em outro terminal: `curl.exe --user monitoramento http://127.0.0.1:8085/api/health/`
+(curl pede a senha). Sem credencial deve retornar 401. Ao terminar, use
+`podman compose -p paroquia-monitoramento-dev -f deploy/docker-compose.monitoramento-dev.yml down`.
+Docker Compose também pode ser usado substituindo `podman` por `docker`.
+O banco é temporário e não contém cadastros: este ambiente valida somente saúde.
+HTTP e `private_ranges` são exclusivos desse teste publicado no loopback.
+UptimeRobot externo não alcança localhost: validar o monitor real exige ambiente
+de homologação acessível por HTTPS ou a futura implantação autorizada.
+
+### Aplicação futura em produção
+
+1. Preencha `HEALTH_BASIC_USER`, `HEALTH_BASIC_HASH` e `HEALTH_ALLOWED_IPS` no
+   `deploy/.env` protegido. Use a lista atual de IPv4 **e** IPv6 de
+   [origens oficiais](https://uptimerobot.com/help/locations/), separadas por espaço.
+   Nunca use `private_ranges`, `0.0.0.0/0` ou `::/0`. Revise periodicamente; IPs
+   mudam e lista antiga pode gerar alerta falso. Não atualize a lista durante requests.
+2. Compose exige essas variáveis; prepare-as **antes** do próximo deploy. O novo
+   snippet precisa acompanhar o Caddyfile. Valide a configuração no ambiente de destino.
+   A checagem interna Docker/deploy continua sem senha em `127.0.0.1:8000`.
+3. Na Cloudflare, mantenha DNS proxied, SSL Full (strict), NSG somente Cloudflare
+   e porta 8000 interna. Adicione regra de bloqueio para IPs não autorizados no
+   host da API e caminhos `/api/health`, `/api/health/` e descendentes. Não crie
+   liberação ampla nem desative WAF do site inteiro. Impedir cache nesse caminho.
+4. No UptimeRobot, monitor HTTP(S), GET, URL HTTPS `/api/health/`, Basic Auth
+   exclusivo e sucesso 200. Selecione alertas de queda e recuperação por e-mail/push.
+   A senha original vai no monitor, o hash vai no Caddy; nenhum acesso ao Azure ou
+   token de usuário é necessário. Não coloque senha na URL nem aceite 401/403 como UP.
+5. Confira bloqueio por origem não autorizada, rejeição de senha errada, sucesso
+   autorizado e saúde interna. Teste alertas com monitor temporário apontando para
+   um caminho inexistente e depois correto, sem parar produção. Registre os resultados.
+
 > **Nova gestão de acesso: especificação aprovada, implementação pendente.** Exemplos de perfis e contas deste guia ainda pertencem ao código anterior. Para o alvo sem perfis fixos, consulte [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../docs/contracts/frontend-auth.md). Não tratar resultados históricos como validação da mudança.
 
 | Parte | Onde | Como atualiza |

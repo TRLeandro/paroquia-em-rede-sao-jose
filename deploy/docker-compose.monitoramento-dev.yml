@@ -1,0 +1,46 @@
+# Ambiente descartável e exclusivo de saúde. Não usa .env, volumes ou banco do projeto.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: monitoramento
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "monitoramento"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  api:
+    build: ../backend
+    image: localhost/paroquia-monitoramento-dev
+    environment:
+      PYTHON_DOTENV_DISABLED: "1"
+      DJANGO_DEBUG: "true"
+      DJANGO_SECRET_KEY: chave-ficticia-exclusiva-monitoramento-local
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DB_NAME: monitoramento
+      DB_USER: postgres
+      DB_PASSWORD: ""
+      DB_HOST: db
+      DB_PORT: "5432"
+      WHATSAPP_BACKEND: console
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+    depends_on:
+      db:
+        condition: service_healthy
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:8085:8085"
+    environment:
+      HEALTH_BASIC_USER: monitoramento
+      HEALTH_BASIC_HASH: ${HEALTH_BASIC_HASH:?Gere um hash exclusivo para o teste local}
+      HEALTH_ALLOWED_IPS: private_ranges
+      HEALTH_UPSTREAM: api:8000
+    volumes:
+      - ./health.caddy:/etc/caddy/health.caddy:ro
+      - ./Caddyfile.monitoramento-dev:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - api

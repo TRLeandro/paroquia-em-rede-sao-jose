@@ -1,0 +1,19 @@
+# Compartilhado entre produção e o teste local. Sem IP configurado, nega todos.
+(proteger_health) {
+    @health path /api/health /api/health/*
+    handle @health {
+        route {
+            header Cache-Control "no-store, private"
+            @ip_negado not client_ip {$HEALTH_ALLOWED_IPS:192.0.2.1}
+            respond @ip_negado 403
+            @metodo_negado not method GET HEAD
+            respond @metodo_negado 405
+            basic_auth {
+                {$HEALTH_BASIC_USER} {$HEALTH_BASIC_HASH}
+            }
+            reverse_proxy {$HEALTH_UPSTREAM:api:8000} {
+                header_up X-Forwarded-For {client_ip}
+            }
+        }
+    }
+}

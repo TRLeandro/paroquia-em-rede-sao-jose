@@ -6,15 +6,19 @@ Sem aceite, o membro não entra em coleta, escala nem convocação.
 """
 
 from django.conf import settings
-from django.db import transaction
+from django.core.cache import caches
+from django.db import DatabaseError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.cache import patch_cache_control
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import Membro, Pessoa, StatusAprovacao
@@ -182,16 +186,41 @@ class RevogarConsentimentoView(APIView):
         return Response({"id": membro.pk, "ativo": False, "anonimizado": True, "nome": membro.nome_completo})
 
 
+class HealthThrottle(ScopedRateThrottle):
+    # Independente do Redis: a rota precisa responder mesmo se o cache cair.
+    cache = caches["health"]
+
+    def get_cache_key(self, request, view):
+        if request.META.get("REMOTE_ADDR") in ("127.0.0.1", "::1"):
+            return None
+        return super().get_cache_key(request, view)
+
+
 class HealthView(APIView):
-    """GET /api/health/: usado pelo Docker e pelo Caddy para saber se a API está de pé."""
+    """Saúde API/PostgreSQL; acesso externo protegido pelo Caddy, interno pelo Docker."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    renderer_classes = [JSONRenderer]
+    http_method_names = ["get", "head"]
+    throttle_classes = [HealthThrottle]
+    throttle_scope = "health"
 
-    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        patch_cache_control(response, no_store=True, private=True)
+        return response
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT, 503: OpenApiTypes.OBJECT})
     def get(self, request):
         from django.db import connection
 
-        with connection.cursor() as c:
-            c.execute("SELECT 1")
+        try:
+            with transaction.atomic(), connection.cursor() as c:
+                c.execute("SET LOCAL statement_timeout = '2s'")
+                c.execute("SELECT 1")
+        except DatabaseError:
+            return Response(
+                {"detail": "Serviço temporariamente indisponível.", "code": "servico_indisponivel"}, status=503,
+            )
         return Response({"status": "ok"})

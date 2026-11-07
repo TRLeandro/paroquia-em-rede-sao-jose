@@ -1,5 +1,16 @@
 # Backend do MVP
 
+## Monitoramento externo — 07/11/2026
+
+Rota de saúde e proteções operacionais documentadas no
+[contrato](../docs/contracts/monitoramento.md), com roteiro local no
+[deploy](../deploy/README.md#monitoramento-externo--desenvolvimento-primeiro).
+Validação: 425 testes backend aprovados em PostgreSQL descartável; quatro testes
+de integração com Caddy real aprovados. Cadeia Caddy/Django/PostgreSQL exercitada
+em rede isolada, incluindo 503 após parada do banco temporário. OpenAPI validado,
+Ruff e diff check aprovados; nenhuma migration detectada. Não houve deploy,
+mensagens reais ou ativação de monitor externo. Frontend/E2E não executados.
+
 ## Refatoração de consultas — 07/11/2026
 
 A geração da prévia usa os IDs de pastoral já disponíveis e carrega apenas ID do
