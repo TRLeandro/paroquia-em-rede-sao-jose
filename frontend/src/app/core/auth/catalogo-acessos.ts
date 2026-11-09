@@ -1,5 +1,11 @@
 export const CATALOGO_ACESSOS = [
   {
+    codigo: 'membros.ocultar',
+    nome: 'Ocultar no sistema',
+    alcance: 'SEM_PASTORAL',
+    dependencias: ['acessos.gerenciar'],
+  },
+  {
     codigo: 'acessos.consultar',
     nome: 'Consultar usuários e grupos',
     alcance: 'SEM_PASTORAL',

@@ -17,6 +17,7 @@ const AJUDA_POR_ROTA: Record<string, ChaveInformativo> = {
   calendario: 'missas',
   escalas: 'escalas',
   usuarios: 'usuarios',
+  seguranca: 'seguranca',
   configuracoes: 'configuracoes',
 };
 @Component({
@@ -52,7 +53,7 @@ export class AdminLayoutComponent {
     // Avisos pontuais (ex.: sem permissão) viram pop-up; os pendentes ficam no sino.
     effect(() => {
       const msg = this.auth.notice();
-      if (msg) {
+      if (msg && this.auth.currentUser()) {
         toast.error(msg);
         this.auth.notice.set('');
       }

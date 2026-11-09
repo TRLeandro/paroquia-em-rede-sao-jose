@@ -54,6 +54,14 @@ export class MembroService {
     const version = this.auth.sessionVersion;
     return this.backend.obter(id).pipe(tap(() => this.check(version)));
   }
+  pessoasDisponiveis() {
+    const version = this.auth.sessionVersion;
+    return this.backend.pessoasDisponiveis().pipe(tap(() => this.check(version)));
+  }
+  pessoaDisponivel(id: number) {
+    const version = this.auth.sessionVersion;
+    return this.backend.pessoaDisponivel(id).pipe(tap(() => this.check(version)));
+  }
   cadastrar(dados: MembroEscrita) {
     const version = this.auth.sessionVersion;
     return this.backend.cadastrar(dados).pipe(tap(() => this.check(version)));

@@ -2,8 +2,8 @@ import { Injectable } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defer, of } from 'rxjs';
 import { AuthApi } from './auth.api';
-import { AuthUser, Credentials, PasswordDefinition, tokenExpiry } from './auth.models';
-import { SENHA, token, pessoas } from './mock-data';
+import { Credentials, PasswordDefinition } from './auth.models';
+import { SENHA, pessoas } from './mock-data';
 export function mockError(status: number, detail: string): never {
   throw new HttpErrorResponse({ status, error: { detail } });
 }
@@ -13,26 +13,21 @@ export class MockAuthApi implements AuthApi {
   private readonly initialUserIds = new Set(
     this.pessoas.flatMap((pessoa) => (pessoa.usuario ? [pessoa.usuario.id] : [])),
   );
-  private user(access: string, kind: string): AuthUser {
+  private activeId: number | null = (() => {
     try {
-      const claims = JSON.parse(atob(access.split('.')[1]));
-      const pessoa = this.pessoas.find((candidate) => candidate.usuario?.id === claims.user_id);
-      if (
-        !access.endsWith('.mock') ||
-        claims.token_type !== kind ||
-        tokenExpiry(access) <= Date.now() ||
-        !pessoa ||
-        !pessoa.usuario?.conta_ativa
-      )
-        return mockError(401, 'Sessão inválida.');
-      return pessoa.usuario;
+      return Number(localStorage.getItem('paroquia.mock-user.v2')) || null;
     } catch {
-      return mockError(401, 'Sessão inválida.');
+      return null;
     }
-  }
+  })();
   logout() {
+    this.activeId = null;
+    try {
+      localStorage.removeItem('paroquia.mock-user.v2');
+    } catch {}
     return of({});
   }
+
   // O mock não usa segundo fator; existe só para cumprir a interface.
   loginCodigo() {
     return mockError(401, 'Código inválido.');
@@ -53,18 +48,33 @@ export class MockAuthApi implements AuthApi {
       )
         return mockError(401, 'E-mail ou senha incorretos.');
       const user = pessoa.usuario;
+      this.activeId = user.id;
+      try {
+        localStorage.setItem('paroquia.mock-user.v2', String(user.id));
+      } catch {}
       return of({
-        access: token(undefined, user.id),
-        refresh: token(Math.floor(Date.now() / 1000) + 86400, user.id, 'refresh'),
         user: structuredClone(user),
       });
     });
   }
-  refresh(refresh: string) {
-    return defer(() => of({ access: token(undefined, this.user(refresh, 'refresh').id) }));
+  refresh() {
+    return defer(() => {
+      if (!this.activeId) return mockError(401, 'Sessão inválida.');
+      return of({ detail: 'Sessão renovada.' });
+    });
   }
-  me(access: string) {
-    return defer(() => of(structuredClone(this.user(access, 'access'))));
+  me() {
+    return defer(() => {
+      try {
+        this.activeId = Number(localStorage.getItem('paroquia.mock-user.v2')) || null;
+      } catch {}
+      const pessoa = this.pessoas.find((p) => p.usuario?.id === this.activeId);
+      if (!pessoa?.usuario?.conta_ativa) return mockError(401, 'Sessão inválida.');
+      return of(structuredClone(pessoa.usuario));
+    });
+  }
+  revogarNavegador() {
+    return of({ detail: 'Este navegador voltará a pedir o código.' });
   }
   recover(_email: string) {
     return of({ detail: 'Instruções enviadas por e-mail se cadastrado.' });

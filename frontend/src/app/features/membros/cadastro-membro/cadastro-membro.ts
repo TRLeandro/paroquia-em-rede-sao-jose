@@ -4,7 +4,11 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MembroEscrita } from '../../../core/models/membro.model';
+import {
+  MembroEscrita,
+  PessoaParaMembro,
+  PessoaParaMembroDetalhe,
+} from '../../../core/models/membro.model';
 import { AuthService } from '../../../core/auth/auth.service';
 import { hasRole, pode } from '../../../core/auth/permissions';
 import { PERFIS_API } from '../../perfis/perfis.api';
@@ -17,6 +21,7 @@ import { MembroService } from '../../../core/services/membro.service';
 import { DateMaskDirective } from '../../../shared/directives/date-mask.directive';
 import { PhoneMaskDirective } from '../../../shared/directives/phone-mask.directive';
 import { dataNascimentoValidator } from '../../../shared/validators/date.validator';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-cadastro-membro',
@@ -59,6 +64,61 @@ export class CadastroMembroComponent implements OnInit {
   readonly mostrarResponsavel = computed(() => this.isMenor() || this.responsavelExistente());
   private readonly responsavelExistente = signal(false);
   readonly pastorais = signal<Pastoral[]>([]);
+  readonly podeReutilizarPessoa = computed(() =>
+    pode(this.authService.currentUser(), 'acessos.gerenciar'),
+  );
+  readonly pessoas = signal<PessoaParaMembro[]>([]);
+  readonly pessoaSelecionada = signal<PessoaParaMembroDetalhe | null>(null);
+  readonly carregandoPessoa = signal(false);
+  pessoaId = 0;
+  private cargaPessoa?: Subscription;
+
+  selecionarPessoa(id: number) {
+    this.cargaPessoa?.unsubscribe();
+    this.pessoaId = id;
+    this.pessoaSelecionada.set(null);
+    this.erro.set('');
+    this.formMembro.patchValue({
+      nome: '',
+      dataNascimento: '',
+      telefone: '',
+      nomeResponsavel: '',
+      dataNascimentoResponsavel: '',
+      telefoneResponsavel: '',
+    });
+    this.formMembro
+      .get('nome')!
+      .setValidators(
+        id
+          ? [Validators.required]
+          : [Validators.required, Validators.minLength(3), Validators.pattern(/\S/)],
+      );
+    this.formMembro.get('nome')!.updateValueAndValidity();
+    if (!id) return;
+    this.carregandoPessoa.set(true);
+    this.cargaPessoa = this.membroService
+      .pessoaDisponivel(id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.carregandoPessoa.set(false)),
+      )
+      .subscribe({
+        next: (pessoa) => {
+          this.pessoaSelecionada.set(pessoa);
+          const digitos = pessoa.telefone.replace(/\D/g, '');
+          const telefoneExibido =
+            digitos.startsWith('55') && [12, 13].includes(digitos.length)
+              ? digitos.slice(2)
+              : pessoa.telefone;
+          this.formMembro.patchValue({
+            nome: pessoa.nome_completo,
+            dataNascimento: pessoa.data_nascimento.split('-').reverse().join('/'),
+            telefone: telefoneFormatado(telefoneExibido),
+          });
+        },
+        error: () => this.erro.set('Não foi possível carregar a Pessoa. Tente novamente.'),
+      });
+  }
 
   ngOnInit(): void {
     this.inicializarFormulario();
@@ -74,6 +134,9 @@ export class CadastroMembroComponent implements OnInit {
 
   carregar(): void {
     this.carga?.unsubscribe();
+    this.cargaPessoa?.unsubscribe();
+    this.pessoaId = 0;
+    this.pessoaSelecionada.set(null);
     this.erro.set('');
     this.carregado.set(false);
     this.nomeMembro.set('');
@@ -94,13 +157,18 @@ export class CadastroMembroComponent implements OnInit {
     this.carga = forkJoin({
       pastorais: this.perfisApi.pastorais(),
       membro: this.membroId ? this.membroService.obterPorId(this.membroId) : of(null),
+      pessoas:
+        !this.modoEdicao && this.podeReutilizarPessoa()
+          ? this.membroService.pessoasDisponiveis()
+          : of([]),
     })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.carregando.set(false)),
       )
       .subscribe({
-        next: ({ pastorais, membro }) => {
+        next: ({ pastorais, membro, pessoas }) => {
+          this.pessoas.set(pessoas);
           const user = this.authService.currentUser();
           this.pastorais.set(
             pastorais.filter((p) =>
@@ -274,6 +342,8 @@ export class CadastroMembroComponent implements OnInit {
   onSubmit(): void {
     if (
       !this.carregado() ||
+      this.carregandoPessoa() ||
+      (this.pessoaId > 0 && !this.pessoaSelecionada()) ||
       this.salvando() ||
       this.salvoComSucesso() ||
       !pode(
@@ -289,10 +359,16 @@ export class CadastroMembroComponent implements OnInit {
     }
     const v = this.formMembro.value;
     const dados: MembroEscrita = {
+      ...(this.pessoaSelecionada()
+        ? {
+            pessoa_id: this.pessoaSelecionada()!.id,
+            pessoa_version: this.pessoaSelecionada()!.version,
+          }
+        : {}),
       nome: v.nome.trim(),
       data_nascimento: nascimentoISO(v.dataNascimento)!,
       pastoral_id: Number(v.pastoral),
-      telefone: v.telefone,
+      telefone: this.pessoaSelecionada()?.telefone || v.telefone,
       ...(v.nomeResponsavel?.trim()
         ? {
             responsavel: {
@@ -326,7 +402,12 @@ export class CadastroMembroComponent implements OnInit {
           // Depois de salvar, volta sozinho: edição para o perfil, cadastro para a lista.
           void this.router.navigate(this.membroId ? ['/membros', this.membroId] : ['/membros']);
         },
-        error: () => this.erro.set('Não foi possível salvar. Confira os dados e tente novamente.'),
+        error: (e: unknown) =>
+          this.erro.set(
+            e instanceof HttpErrorResponse && e.status === 409 && this.pessoaId
+              ? 'A Pessoa foi alterada. Recarregue os dados antes de salvar.'
+              : 'Não foi possível salvar. Confira os dados e tente novamente.',
+          ),
       });
   }
 

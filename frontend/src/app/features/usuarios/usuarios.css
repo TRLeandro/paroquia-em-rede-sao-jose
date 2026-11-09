@@ -464,7 +464,7 @@ fieldset {
 
 .new-user-confirmation {
   display: grid;
-  gap: 12px;
+  gap: 4px;
   padding-top: 8px;
 }
 .new-user-confirmation p {
@@ -475,26 +475,6 @@ footer.new-user-confirmation-actions {
   padding-top: 0;
   border-top: 0;
   background: transparent;
-}
-
-.nomeacao-info {
-  margin: 0 0 24px;
-  padding: 16px 20px;
-  border: 1px solid var(--line, #e4e7ec);
-  border-radius: 12px;
-  background: var(--surface-2, #f8fafc);
-}
-.nomeacao-info .h3 {
-  margin: 0 0 8px;
-}
-.nomeacao-info p {
-  margin: 0 0 12px;
-}
-.nomeacao-info ul {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
 }
 
 @media (max-width: 760px) {

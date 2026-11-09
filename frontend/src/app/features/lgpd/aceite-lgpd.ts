@@ -6,7 +6,6 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
 
-/** Termo LGPD: link público do membro (/l/:token) ou primeiro acesso do Pároco e do Coordenador. */
 interface TermoPublico {
   membro_nome: string;
   menor: boolean;

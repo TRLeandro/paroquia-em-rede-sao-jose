@@ -201,6 +201,11 @@ export class MockAcessosApi implements AcessosApi {
           p.nome_completo = d.nome_completo.trim();
           p.usuario!.nome_completo = p.nome_completo;
           this.pessoais.set(id, { ...d, pessoa_version: atual.pessoa_version + 1 });
+          Object.assign(p, {
+            data_nascimento: d.data_nascimento,
+            telefone: d.telefone,
+            version: atual.pessoa_version + 1,
+          });
         }
         p.usuario!.email = email;
         if (this.coordenacoes.bases.has(id))
@@ -227,9 +232,14 @@ export class MockAcessosApi implements AcessosApi {
       const dadosPessoa = body['pessoa'] as
         { data_nascimento?: string; telefone?: string } | undefined;
       this.pessoais.set(novo, {
-        data_nascimento: dadosPessoa?.data_nascimento ?? '1980-01-01',
-        telefone: dadosPessoa?.telefone ?? '',
-        pessoa_version: 0,
+        data_nascimento: dadosPessoa?.data_nascimento ?? p.data_nascimento ?? '1980-01-01',
+        telefone: dadosPessoa?.telefone ?? p.telefone ?? '',
+        pessoa_version: p.version ?? 0,
+      });
+      Object.assign(p, {
+        data_nascimento: this.pessoais.get(novo)!.data_nascimento,
+        telefone: this.pessoais.get(novo)!.telefone,
+        version: this.pessoais.get(novo)!.pessoa_version,
       });
       p.usuario = {
         id: novo,

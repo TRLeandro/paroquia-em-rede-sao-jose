@@ -37,17 +37,18 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
   readonly pastoraisVisiveis = computed(() =>
     this.pastorais().filter((p) => pode(this.auth.currentUser(), 'membros.consultar', p.id)),
   );
-  readonly todosMembros = computed<MembroItem[]>(() =>
-    this.membroService
-      .membros()
-      .map((m) => ({ ...m, pastoral_id: this.pastorais().find((p) => p.nome === m.pastoral)?.id })),
-  );
+  readonly todosMembros = computed<MembroItem[]>(() => {
+    const ids = new Map<string, number>();
+    for (const p of this.pastorais()) {
+      if (!ids.has(p.nome)) ids.set(p.nome, p.id);
+    }
+    return this.membroService.membros().map((m) => ({ ...m, pastoral_id: ids.get(m.pastoral) }));
+  });
   readonly isLoading = signal(false);
   readonly selectedPastoralId = signal<number | null>(null);
   readonly searchQuery = signal('');
   readonly statusAprovacaoFilter = signal<StatusAprovacao | ''>('');
   readonly ativoFilter = signal<boolean | null>(null);
-  // Contadores e computados
   readonly pendentesHomologacaoCount = computed(() => {
     return this.todosMembros().filter((m) => m.status_aprovacao === 'PENDENTE').length;
   });
@@ -118,35 +119,19 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
     return this.membrosFiltrados().length;
   });
 
-  // Lista reativa filtrada
   readonly membrosFiltrados = computed(() => {
-    let list = this.todosMembros();
+    let list = this.daPastoral();
 
-    // Filtro por pastoral
-    const pastoralId = this.authService.visaoGlobal()
-      ? this.selectedPastoralId()
-      : this.authService.pastoralId();
-    if (pastoralId !== null) {
-      list = list.filter(
-        (m) => m.pastoral === this.pastorais().find((p) => p.id === pastoralId)?.nome,
-      );
-    }
-
-    if (!this.authService.visaoGlobal() && pastoralId === null) list = [];
-
-    // Filtro por status de aprovação
     const status = this.statusAprovacaoFilter();
     if (status) {
       list = list.filter((m) => m.status_aprovacao === status);
     }
 
-    // Filtro por situação ativa
     const ativo = this.ativoFilter();
     if (ativo !== null) {
       list = list.filter((m) => m.ativo === ativo);
     }
 
-    // Filtro por busca rápida
     const q = this.searchQuery().trim().toLowerCase();
     if (q) {
       list = list.filter((m) => m.nome.toLowerCase().includes(q));
@@ -156,7 +141,6 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
   });
 
   ngOnInit(): void {
-    // 2. Lê parâmetros da URL caso presentes (?status_aprovacao=...&ativo=...&search=...)
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const statusParam = params.get('status_aprovacao') as StatusAprovacao | null;
       if (statusParam && ['PENDENTE', 'APROVADO', 'RECUSADO'].includes(statusParam)) {
@@ -188,7 +172,6 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
       if (this.selectedPastoralId() !== id) this.atualizarQueryParams();
     });
 
-    // 3. Carrega os dados de membros
     this.carregarMembros();
   }
 
@@ -211,7 +194,6 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
     return this.todosMembros().filter((m) => m.pastoral === nome).length;
   }
 
-  // Alternância limpa entre pastorais
   private ajustarPastoral(id: number | null): number | null {
     const ids = pastoraisPermitidas(this.auth.currentUser(), 'membros.consultar');
     if (ids?.length === 1) return ids[0];
@@ -223,19 +205,16 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
     this.atualizarQueryParams();
   }
 
-  // Filtro de Aprovação (?status_aprovacao=)
   filtrarStatusAprovacao(status: StatusAprovacao | ''): void {
     this.statusAprovacaoFilter.set(status);
     this.atualizarQueryParams();
   }
 
-  // Filtro de Situação (?ativo=)
   filtrarAtivo(ativo: boolean | null): void {
     this.ativoFilter.set(ativo);
     this.atualizarQueryParams();
   }
 
-  // Busca rápida reativa
   onSearchInput(term: string): void {
     this.pagina.set(0);
     this.searchQuery.set(term);
