@@ -139,9 +139,10 @@ jobs:
             exit 0
           fi
           echo "Rodando: $TAGS"
-          python manage.py test tests $TAGS --parallel --verbosity 2
+          # Sem --parallel: os processos dividiriam o mesmo Redis e o cache.clear() dos testes apagaria o estado uns dos outros.
+          python manage.py test tests $TAGS --verbosity 2
 
       - name: Situação da suíte inteira (informativo, não bloqueia)
         if: steps.existe.outputs.sim == 'true'
         continue-on-error: true
-        run: python manage.py test tests --parallel 2>&1 | tail -n 5
+        run: python manage.py test tests 2>&1 | tail -n 5
