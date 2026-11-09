@@ -276,9 +276,9 @@ components:
 
 A ferramenta some e a tarefa fica. É o cânone de SaaS administrativo (acabamento de Linear/Notion/Vercel) vestido com as duas cores do Santuário: o azul-marinho estrutura, o dourado marca o que é pastoral e pendente. Fundo neutro frio, superfícies brancas com borda de 1px e sombra quase imperceptível, uma única família sans (Inter) com números tabulares, ícones de traço único. Nada decorativo: a hierarquia vem de peso tipográfico, cor semântica e alinhamento.
 
-Dois contextos com o mesmo peso. No desktop admin, sidebar marinho de altura total (com pastoral e conta no rodapé), sem barra superior, título de página com a ação primária à direita e conteúdo em painel ou linhas de tabela densas (64px). No celular público, vindo do WhatsApp sem login, cabeçalho marinho compacto, faixa dourada de prazo, linhas de toque de 60px agrupadas por semana e uma ação fixa no rodapé.
+Dois contextos com o mesmo peso. No desktop admin, sidebar marinho de altura total (com identidade da conta e notificações no rodapé), sem barra superior, título de página com a ação primária à direita e conteúdo em painel ou linhas de tabela densas (64px). No celular público, vindo do WhatsApp sem login, cabeçalho marinho compacto, faixa dourada de prazo, linhas de toque de 60px agrupadas por semana e uma ação fixa no rodapé.
 
-O sistema recusa explicitamente o visual antigo: papel creme, serifa Lora e rótulos dourados espaçados em caixa alta espalhados pela tela. As telas já entregues (Dashboard, Escalas, Missas) migram para este sistema. Relatórios saiu do escopo do MVP.
+O sistema recusa explicitamente o visual antigo: papel creme, serifa Lora e rótulos dourados espaçados em caixa alta espalhados pela tela. As telas administrativas usam este sistema. Relatórios saiu do escopo do MVP.
 
 **Key Characteristics:**
 - Neutro frio + branco + marinho estrutural; dourado raro e com significado.
@@ -289,7 +289,7 @@ O sistema recusa explicitamente o visual antigo: papel creme, serifa Lora e rót
 - Estados semânticos fixos: sucesso verde, erro vermelho, pendente dourado, informação marinho.
 - Sem logotipo: identidade é o wordmark "Paróquia em Rede" + "Santuário N. Sra. de Fátima".
 
-**Mapeamento para Angular + Tailwind.** Os tokens do frontmatter mapeiam 1:1 para `theme.extend`: `colors` (mesmas chaves: `navy`, `navy-50`, `gold-ink`, `line-2`...), `borderRadius` (`rounded`), `spacing` (passos em px), `fontSize` (papéis de `typography` como `[size, { lineHeight, letterSpacing, fontWeight }]`), `boxShadow` (`sh-1`, `sh-2`, `sh-3` no sidecar `.impeccable/design.json`) e `fontFamily.sans = Inter + system stack`, `fontFamily.mono`. Recomenda-se expor as cores também como CSS custom properties em `:root` (como o protótipo faz) e apontar o Tailwind para `var(--navy)` etc.
+**Mapeamento para Angular + Tailwind 4.** Os tokens são definidos no bloco `@theme` de `frontend/src/styles.css`: cores em `--color-*`, raios em `--radius-*`, espaçamento base em `--spacing`, tipografia em `--text-*`, sombras em `--shadow-sh-*` e fontes em `--font-sans`/`--font-mono`. Não há configuração `theme.extend` como fonte desses tokens. Os estilos de componentes e do protótipo usam as variáveis correspondentes; o tema Material fica em `frontend/src/material-theme.scss`.
 
 ## Colors
 
@@ -350,15 +350,15 @@ Inter vem do CDN do Google Fonts. Em ambientes offline ou com o CDN bloqueado, o
 
 **The Mono Is For Identifiers Rule.** Monoespaçada só para IDs e nomes de arquivo. Nunca para números, rótulos ou decoração.
 
-**The Sentence Case Rule.** Rótulos, grupos de navegação ("Já entregues") e cabeçalhos de tabela em caixa de frase, 12–13px peso 500. Sem caixa alta espaçada.
+**The Sentence Case Rule.** Rótulos, grupos de navegação ("Já entregues") e cabeçalhos de tabela em caixa de frase, 12-13px peso 500. Sem caixa alta espaçada.
 
 ## Layout
 
-**Admin desktop.** Sidebar fixa de 240px (sticky, altura 100vh) + coluna principal, sem barra superior: pastoral (texto), conta e notificações ficam no rodapé da sidebar. Conteúdo com padding 28px 32px 48px e largura máxima de 1240px. Cabeçalho de página: breadcrumb opcional (13px) → título 24px + subtítulo, ação primária alinhada à direita na base, 24px abaixo. Formulários longos usam seções em duas colunas (aside de 220px + campos) que colapsam para uma coluna abaixo de 1100px; campos em grade de 2 colunas (gap 16px 20px).
+**Admin desktop.** Sidebar fixa de 240px (sticky, altura 100vh) + coluna principal, sem barra superior: identidade da conta e notificações ficam no rodapé da sidebar, sem pastoral única de coordenação. Conteúdo com padding 28px 32px 48px e largura máxima de 1240px. Cabeçalho de página: breadcrumb opcional (13px) → título 24px + subtítulo, ação primária alinhada à direita na base, 24px abaixo. Formulários longos usam seções em duas colunas (aside de 220px + campos) que colapsam para uma coluna abaixo de 1100px; campos em grade de 2 colunas (gap 16px 20px).
 
 **Tabelas.** Listas de dados são linhas em CSS grid (`.tr` com `grid-template-columns` por tabela), linha mínima de 64px, cabeçalho de 40px em surface-2, ações de ícone alinhadas à direita. No protótipo x-dc, `<table>` HTML não pode ser usada dentro dos templates (daí as linhas em grid); no Angular, use `<table>` real com semântica completa, preservando as mesmas medidas.
 
-**Mobile público.** Largura de referência 360–390px. Cabeçalho marinho compacto (wordmark, título 22px, lead), faixa de prazo dourada logo abaixo, calendário de 7 colunas (dias de 38px), depois a lista de missas: **um painel por semana** (título da semana 13px/600 + intervalo à direita), linhas de toque de **60px** mínimo. Ação principal em **rodapé sticky** (fundo branco 96% com blur de 8px, borda superior), botão de largura total com 52px de altura.
+**Mobile público.** Largura de referência 360-390px. Cabeçalho marinho compacto (wordmark, título 22px, lead), faixa de prazo dourada logo abaixo, calendário de 7 colunas (dias de 38px), depois a lista de missas: **um painel por semana** (título da semana 13px/600 + intervalo à direita), linhas de toque de **60px** mínimo. Ação principal em **rodapé sticky** (fundo branco 96% com blur de 8px, borda superior), botão de largura total com 52px de altura.
 
 **Página pública responsiva (Disponibilidade, `#disponibilidade`).** A mesma página atende celular, tablet e computador, sem moldura de aparelho e sem barra de status simulada (sem horário nem "link seguro · WhatsApp"). Fundo `bg`, cabeçalho marinho em largura total com wordmark, título e saudação; conteúdo com largura máxima de 1120px e margem lateral de 16/24/32px.
 
@@ -374,7 +374,7 @@ Quando a área das missas tem 540px ou mais (container query), as linhas viram c
 
 A Confirmação de ciência segue o mesmo padrão: sem moldura de celular nem barra simulada, cabeçalho marinho em largura total, cartão da convocação e, ao lado (a partir de 720px) ou abaixo (celular, no rodapé fixo), o cartão "Sua confirmação" com o botão Confirmar ciência.
 
-**Ritmo.** Passos de 4/6/8/12/16/20/24/28/32/48px. Gaps internos de 8–12px, padding de painel 20px, entre blocos 20–24px.
+**Ritmo.** Passos de 4/6/8/12/16/20/24/28/32/48px. Gaps internos de 8-12px, padding de painel 20px, entre blocos 20-24px.
 
 **Breakpoints observados.** 640px (índice/launcher empilha), 760px (barra lateral do admin vira faixa superior com navegação rolável) e 1100px (seções de formulário colapsam; em Missas, o formulário desce para baixo da grade). Na página pública de disponibilidade, 720px (passa a ter coluna lateral) e 1024px (ação vira barra flutuante), além da container query de 540px na lista de missas. Mobile-first no Tailwind: `sm` 640px, e pontos customizados de 720px, 760px, 1024px e 1100px.
 
@@ -445,7 +445,7 @@ Pastoral e Situação usam menus de seleção com o mesmo estilo, dentro do pain
 
 ### Member rows (tabela)
 Colunas: Membro, Idade, **Pastoral** e Situação. Clicar na linha abre o detalhe e as ações autorizadas. Listagem, contadores, filtros e pendências respeitam membros.consultar; editar, homologar, aviso e desativar têm permissões e alcances próprios. Não presumir acesso pelo nome da conta ou modelo.
-Linha em grid de 64px: avatar 32px (iniciais, navy-50; gold quando pendente) + nome 500 ink + ID em mono; colunas em ink-2 tabular; badge de situação; ações de ícone à direita. Hover `#FAFBFC`. Linha inativa em texto `#667085`.
+Linha em grid de 64px: avatar 32px (iniciais, navy-50; gold quando pendente) + nome 500 ink; colunas em ink-2 tabular e badge de situação. Em Membros e Usuários, a linha abre o detalhe; ações ficam no perfil e códigos derivados do ID não são exibidos. Hover `#FAFBFC`. Linha inativa em texto `#667085`.
 
 ### Mobile mass list (assinatura)
 Um painel por semana (borda line, raio 12px). Cada linha: 60px mínimo, data em coluna de 40px (dia 18px/600 tabular + dia da semana 12px), horário 15px/600 + tipo de missa 13px muted, checkbox de 24px à direita; a linha inteira é o alvo (`role=checkbox`). Selecionada: fundo navy-50, dia em marinho, checkbox marinho preenchido. Acima, a **faixa de prazo** dourada (contagem, data-limite tabular e barra de 6px em gold) e o calendário mensal onde dias marcados são marinho com ponto dourado.
@@ -514,7 +514,7 @@ Resultado de ações (salvo, criado, gerado, homologado, erro) aparece num aviso
 - **Don't** usar `<table>` dentro dos templates x-dc do protótipo (use linhas em grid); no Angular, tabelas reais são o correto.
 - **Don't** introduzir uma segunda família tipográfica ou pesos fora de 400/500/600/700.
 
-## Usuários e grupos: especificação-alvo
+## Usuários e grupos: implementação
 
 O cabeçalho segue o padrão de Missas: título `h1`, ação Novo usuário/Novo grupo conforme a aba ativa, com ícone de adição à direita, e ajuda (i) no canto superior direito. As abas ficam logo abaixo, seguidas pelo painel de registros, sem uma linha separada para a ação de criação. No celular, a ação ocupa a linha seguinte e a ajuda permanece no topo; durante a edição, a ação de criação fica oculta.
 
@@ -542,7 +542,7 @@ Seguir o perfil de Membros: caminho Usuários e grupos > nome, avatar grande, no
 
 ### Dados da conta em pop-up
 
-No cabeçalho do usuário, Editar abre um diálogo curto para alterar o e-mail, com Cancelar e Salvar alterações, validação, foco contido e retorno ao botão ao fechar. Salvar envia somente e-mail e versão, preservando permissões salvas e alterações ainda pendentes no editor. Grupos e permissões permanecem na página. Nome, nascimento e telefone da Pessoa não são editáveis por esse contrato. A criação de conta mantém os campos atuais.
+No cabeçalho do usuário, Editar abre um diálogo com nome, nascimento, telefone e e-mail, com Cancelar e Salvar alterações, validação, foco contido e retorno ao botão ao fechar. Salvar envia dados_pessoais, pessoa_version, e-mail e versão da conta, sem transferir a Pessoa e sem substituir permissões. As validações de Membro e responsável permanecem na API. Grupos e permissões são editados separadamente na página.
 
 ### Acabamentos e navegação de edição
 
@@ -558,7 +558,7 @@ Resultados e falhas de operações de usuários e grupos usam o ToastService pad
 
 ### Ritmo de espaçamento em Usuários e grupos
 
-Preservar itens, ações e ordem. Usar o ritmo das listas administrativas: linhas com mínimo de 64px, padding 10px 20px no desktop, cabeçalho de colunas com mínimo de 40px e intervalo de 16px entre colunas. No editor, separar título e conteúdo por 20px, configuração de grupo e busca por 24px e busca e tabela por 16px. Busca de permissão com rótulo acima e gap de 8px. Linhas de permissão com padding 12px 20px e etiquetas compactas; rodapé separado por 24px, sem margem inferior acumulada. No celular, padding de 16px nas linhas e espaçamentos de seção de 16–20px. Diálogos usam 20px após o título e 24px antes das ações.
+Preservar itens, ações e ordem. Usar o ritmo das listas administrativas: linhas com mínimo de 64px, padding 10px 20px no desktop, cabeçalho de colunas com mínimo de 40px e intervalo de 16px entre colunas. No editor, separar título e conteúdo por 20px, configuração de grupo e busca por 24px e busca e tabela por 16px. Busca de permissão com rótulo acima e gap de 8px. Linhas de permissão com padding 12px 20px e etiquetas compactas; rodapé separado por 24px, sem margem inferior acumulada. No celular, padding de 16px nas linhas e espaçamentos de seção de 16-20px. Diálogos usam 20px após o título e 24px antes das ações.
 
 ### Diálogos de usuários e grupos
 
@@ -586,29 +586,29 @@ Modelo de grupo usa o select.input padrão de Categoria em Missas, com os mesmos
 
 Na edição de modelos de grupo, o título Grupos e permissões e a busca compartilham a mesma linha no desktop, com título à esquerda e busca à direita; no celular, empilham. Os demais campos e ações permanecem iguais.
 
-A coluna Usuários na lista de grupos começa junto ao meio do painel no desktop, alinhando título e contagem. A prévia de aplicação compartilha a ordem do editor (por assunto) e usa Todas as pastorais nos resumos; a explicação sobre futuras pastorais fica apenas na ajuda.
+A coluna Usuários na lista de grupos fica à direita do painel, com 120px no desktop e contagens centralizadas sob o título. A prévia de aplicação compartilha a ordem do editor (por assunto) e usa Todas as pastorais nos resumos; a explicação sobre futuras pastorais fica apenas na ajuda.
 
 Na coluna Usuários dos grupos, manter a posição do título e centralizar as quantidades abaixo do texto do cabeçalho, sem deslocar a coluna inteira.
 
 Ajuste da lista de grupos: posicionar a coluna Usuários à direita do painel (120px no desktop), mantendo as quantidades centralizadas abaixo do título.
 
-### Coordenadores em Membros
+### Gestão simplificada em Membros
 
-Quem possui coordenacoes.gerenciar ou gestão de acessos vê Coordenadores no cabeçalho de Membros. Abrir app-dialogo com seletor de pastoral e duas listas: nomeações atuais com modelo e ações Alterar modelo/Retirar; membros aprovados aptos ainda não nomeados, busca pelo nome e Nomear. Gestor de acessos vê Configurar modelos, com seleção múltipla por pastoral; modelos que concedem administração não são elegíveis. No celular, empilhar as listas. Manter as cores, campos, botões e rodapés do sistema.
+Quem possui coordenacoes.gerenciar ou acessos.gerenciar vê Usuários no cabeçalho de Membros. Abrir app-dialogo com abas Com acesso, Permitir acesso e Configurar grupos (somente gestão completa), sem seletor de pastoral. Usar a lista geral de modelos autorizados; modelos com gestão de acessos ou de usuários em Membros não são elegíveis. Candidatos e alcances seguem as regras 2.8 e 2.9. No celular, reorganizar linhas e permitir rolagem das abas dentro da janela.
 
 Nomear abre formulário curto com modelo autorizado e e-mail somente para conta nova; Continuar abre prévia com permissões e alcances explícitos, inclusive globais. Confirmar nomeação salva; Cancelar não grava. Retirar mostra título com nome e explica preservação de conta e outros acessos, com botão vermelho vazado. Resultados em toast. Ajuda explica cópia sem herança, origens independentes e limitações globais. O editor de usuários sinaliza nomeações adicionais e indica onde retirá-las.
 
 ### Usuários no contexto de Membros
 
-O cabeçalho de Membros oferece apenas Usuários para a gestão simplificada; remover dali o botão que redirecionava a Usuários e grupos. A janela usa Usuários, Usuários com acesso, Permitir acesso, Alterar modelo e Retirar acesso, sem títulos organizacionais fixos. Busca por pessoa e Nova pessoa abrangem funcionários e outros não membros, preservando os modelos autorizados por pastoral. Nova pessoa pede nome, nascimento, telefone opcional, e-mail e modelo; a prévia confirma a criação antes de gravar. Não alterar a entrada administrativa Usuários e grupos do menu principal.
+O cabeçalho de Membros oferece apenas Usuários para a gestão simplificada; remover dali o botão que redirecionava a Usuários e grupos. A janela usa Usuários, Usuários com acesso, Permitir acesso, Alterar modelo e Retirar acesso, sem títulos organizacionais fixos. Busca por pessoa e Nova pessoa abrangem funcionários e outros não membros, preservando a lista geral de modelos autorizados. Nova pessoa pede nome, nascimento, telefone opcional, e-mail e modelo; a prévia confirma a criação antes de gravar. Não alterar a entrada administrativa Usuários e grupos do menu principal.
 
 
 Em Usuários de Membros, as ações Alterar modelo e Retirar ficam agrupadas com 8px entre si. O cadastro usa o rótulo Novo usuário, campos com 20px de intervalo e indicação visual dos obrigatórios; telefone é identificado como opcional. A criação continua vinculada à confirmação da conta.
 
-O botão Novo usuário da gestão administrativa abre um diálogo de identificação e e-mail, com o mesmo espaçamento do cadastro simplificado. Mantém a opção de vincular Pessoa existente sem conta. A criação não exibe o editor de permissões: solicita um modelo de grupo e copia seus acessos após confirmar; o perfil individual concentra ajustes detalhados.
+O botão Novo usuário da gestão administrativa abre um diálogo de identificação e e-mail, com o mesmo espaçamento do cadastro simplificado. Mantém a opção de vincular Pessoa existente sem conta. A criação não exibe o editor de permissões: permite escolher um modelo de grupo opcional e copia seus acessos após confirmar quando selecionado; o perfil individual concentra ajustes detalhados.
 
 
-Os diálogos Novo usuário em Membros e em Usuários e grupos apresentam nome, nascimento, telefone opcional, modelo obrigatório e E-mail para a nova conta, na mesma ordem e com botão Continuar. A gestão administrativa permite todos os modelos; a simplificada somente os autorizados na pastoral. A confirmação administrativa cria a conta já com a cópia do modelo; permissões detalhadas permanecem no perfil.
+Os diálogos Novo usuário em Membros e em Usuários e grupos apresentam nome, nascimento, telefone opcional, modelo e E-mail para a nova conta, na mesma ordem e com botão Continuar. Na gestão administrativa o modelo é opcional e a lista inclui todos os modelos. Na simplificada o modelo é obrigatório e limitado à lista geral autorizada. A confirmação administrativa cria a conta já com a cópia do modelo; permissões detalhadas permanecem no perfil.
 
 A explicação sobre acessos diretos e concessões da gestão simplificada aparece na ajuda do ícone de informação em Usuários e grupos, sem aviso permanente acima do editor de permissões.
 
@@ -630,7 +630,7 @@ A janela Usuários em Membros mantém altura estável de até 720px, limitada à
 
 ### Confirmação de novo usuário e grupos em Membros
 
-A confirmação de novo usuário usa parágrafos sem margens acumuladas, com 12px entre eles e 24px antes das ações. Somente essa confirmação tem rodapé sem divisória e com a mesma superfície do conteúdo. Preservar os demais diálogos.
+A confirmação de novo usuário usa parágrafos sem margens acumuladas, com 4px entre eles e 24px antes das ações. Somente essa confirmação tem rodapé sem divisória e com a mesma superfície do conteúdo. Preservar os demais diálogos.
 
 Em Membros > Usuários, usar Grupo aplicado, Alterar grupo, Configurar grupos, Salvar grupos e Grupo no seletor. A configuração apresenta apenas o título Grupos disponíveis para conceder acesso antes das opções. Grupos inelegíveis continuam desabilitados conforme a seção 2.8 das regras de negócio, com motivo visível e associado ao checkbox: permite gerenciar acessos ou usuários. A ajuda mantém a explicação da cópia independente das permissões e dos alcances.
 
@@ -641,3 +641,30 @@ Componente único `app-info-dialogo` (textos em `shared/components/info-dialogo/
 ### Ajustes de celular (até 760px)
 
 Usuários e grupos: abas com o número ao lado do nome; cartão de usuário com nome, e-mail e situação na mesma linha e "Último grupo" em linha discreta abaixo. Editor de permissões: alcance sempre abaixo do nome; rodapé com Permitir tudo e Negar tudo lado a lado e, após uma linha, Cancelar e Salvar com a mesma largura. Membros > Usuários: abas dividem a largura, sem rolagem lateral. Escalas: mês em linha própria e filtros lado a lado. Painel: etiqueta de escalados abaixo do nome da celebração. Configurações: botão de importar abaixo do título. Perfil do membro e Usuários: ajuda (i) no canto superior, com as ações ocupando a largura toda.
+
+
+No segundo fator, usar Não pedir código neste navegador por 7 dias (acompanha MFA_DISPOSITIVO_HORAS se reconfigurado). Não exibir ajuda separada abaixo. Checkbox de 18px, min-height de 18px e texto alinhados ao centro, com gap de 8px; permitir quebra do texto em telas estreitas. O menu da conta oferece Sair e Sair e remover acesso; a segunda ação revoga o reconhecimento antes de encerrar a sessão e mostra erro com nova tentativa se a revogação falhar. A página Nenhum acesso disponível permanece centralizada na área útil, com largura máxima de 480px e margem interna de 24px.
+
+
+Preferências de login: Lembrar meu e-mail aparece abaixo da senha e antes de Entrar. Começa desmarcada, salvo escolha prévia válida. Na etapa do código, a dispensa de sete dias também começa desmarcada e é independente do e-mail salvo. Ambos usam o mesmo alinhamento central, checkbox de 18px e gap de 8px. Não adicionar login Google nesta etapa.
+
+
+Login compacto e estável: mensagens curtas de validação ficam na mesma linha do rótulo, sem área vazia abaixo dos campos. Linha de rótulo com mínimo de 20px e 6px antes do input; no login por senha, 12px entre a descrição e o primeiro campo e 10px entre os blocos de e-mail e senha. Na senha, mostrar Informe sua senha à direita do rótulo, como no e-mail. Abaixo da senha, Lembrar meu e-mail fica à esquerda e Esqueci a senha à direita, na mesma linha e alinhados verticalmente ao centro; usar intervalo horizontal de 12px. Em largura insuficiente ou zoom alto, permitir quebra sem rolagem horizontal. O aviso geral fica 12px abaixo de Entrar, fora do fluxo que determina a altura do formulário, sem reservar 100px vazios. Centralizar o bloco visível entre o título e o botão na área disponível; o aviso não deve sobrepor o botão ou ser cortado em telas baixas. No código, usar 12px entre a descrição e o campo; a área de ajuda/erro/reenvio tem mínimo de 40px (até duas linhas de 17px e margem superior de 6px, iguais em todos os estados), sem margem adicional antes da opção de lembrar o navegador. Preservar role=alert/status e aria-describedby. Regras locais do login, sem alterar as demais telas de autenticação.
+
+Na etapa do código em desktop (largura mínima de 768px e altura mínima de 650px), centralizar o bloco do título até Confirmar e entrar. Posicionar as ações secundárias abaixo desse bloco, fora do cálculo de centralização: 12px acima, alvos mínimos de 36px e 4px entre ações. Em celular e telas baixas, manter as ações no fluxo para permitir rolagem. Entre ajuda e checkbox, usar 8px; entre checkbox e botão, 16px.
+
+Sair e remover acesso usa o ícone de porta com seta de saída, alinhado ao ícone de Sair. Após revogação confirmada, ocultá-lo e iniciar a saída; em falha, preservar a opção para nova tentativa. A validação do cookie HttpOnly permanece no servidor.
+
+O menu da conta passa a oferecer Sair (preserva a confiança) e Sair e remover acesso (ícone de porta com seta de saída). A segunda ação revoga primeiro o reconhecimento e só então encerra a sessão; falha de revogação mantém a sessão e permite tentar novamente. Substitui o item anterior Esquecer este navegador; aplica-se a mesma indicação visual após revogação confirmada.
+
+Os dois itens de saída permanecem em uma linha, com ícones de 18px. Sair e remover acesso é o rótulo visual da remoção da confiança neste navegador; não altera permissões da conta.
+
+Segurança da conta: rota /seguranca, acessível pelo menu do usuário com ícone de escudo. Usar largura integral e cabeçalho padrão de Usuários e grupos. Exibir somente sessões próprias, com datas e ação individual por linha; a etiqueta Esta sessão identifica o acesso atual, sem travessão. O ícone de informação explica os prazos e ações. Em celular, empilhar dados e botões sem rolagem horizontal.
+
+Confirmação de identidade: diálogo acessível app-dialogo com senha, seguido de código quando habilitado; Cancelar não grava. Campos de senha/código não são persistidos. Inatividade: diálogo aos 28 minutos, contagem restante, Sair e Continuar conectado; fechar não renova o prazo. O botão aguarda o servidor e falha mantém aviso. A lista e os avisos não dependem de permissão de gestão; a API mantém autorização por conta.
+
+Revisão da tela Segurança da conta: seguir a largura e cabeçalho page-hd de Usuários e grupos, sem max-width centralizado. Usar lista de sessões em cartão de largura integral, com etiqueta Esta sessão sem travessão, datas e ação individual. Atualizar fica no cabeçalho, com o ícone de informação padrão no canto direito. Em celular, empilhar os dados e ações de cada sessão. Não exibir cartão de navegadores confiáveis nem ação de encerramento em lote. Links do menu da conta não devem ficar sublinhados, inclusive no hover, preservando foco acessível.
+
+Configurações: o cabeçalho exibe o título e a ajuda padrão, sem atalho para Usuários e grupos. A gestão de usuários permanece acessível pelo menu lateral conforme as permissões.
+
+Cadastro de membro: para gestores autorizados, incluir seletor Pessoa no início do formulário, como na criação de usuário, com Cadastrar nova Pessoa por padrão. Ao selecionar registro existente, preencher nome e nascimento somente para leitura. Preservar telefone existente, permitindo completar quando vazio. Manter pastoral e responsável no formulário normal. Durante busca de detalhe, bloquear envio; falha mostra erro e Recarregar Pessoa. Não mudar automaticamente para cadastro novo quando o registro selecionado falhar ou ficar indisponível.

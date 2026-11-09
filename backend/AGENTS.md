@@ -1,6 +1,6 @@
 # Backend
 
-> **Transição aprovada (05/11/2026):** implementar usuários/permissões/modelos conforme [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../docs/contracts/frontend-auth.md). O código ainda tem perfis antigos; a autorização explícita do mantenedor permite substituí-los. Não exigir nova confirmação das decisões já registradas. Não confundir especificação-alvo com entrega.
+> **Gestão de acessos implementada localmente.** Contas comuns usam permissões e alcances por ação; a raiz única é mantida pelo terminal. Consulte as [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e o [contrato](../docs/contracts/frontend-auth.md). Resultados históricos não comprovam validação do estado atual.
 
 Complementa o `AGENTS.md` da raiz, que aponta as regras de domínio e define os limites e o
 fluxo geral. Os comandos abaixo partem de `backend/`, com o ambiente virtual ativo.
@@ -22,8 +22,10 @@ PostgreSQL 16, Celery, Redis e ReportLab. Há um único app de domínio.
 | `administrativo/views.py`, `serializers.py` | Autenticação, pessoas, pastorais e membros |
 | `administrativo/calendario_views.py`, `calendario_serializers.py` | Ciclo mensal, calendário litúrgico, missas, escala, funções, mensagens, rotas públicas e painel |
 | `administrativo/lgpd.py`, `mfa.py` | Aceite LGPD e segundo fator por e-mail |
+| `administrativo/autenticacao.py`, `sessoes.py`, `seguranca_conta.py`, `protecao_login.py` | Cookies, CSRF, sessões revogáveis, inatividade, confirmação recente e limites de falhas |
+| `administrativo/acessos_views.py`, `coordenacoes_views.py`, `pessoas_membros.py` | Gestão completa, delegação por modelos e seleção de Pessoa para Membro |
 | `administrativo/whatsapp_views.py` | Estado e reconexão do WhatsApp |
-| `administrativo/permissions.py` | Permissões DRF, a adaptar por ação e alcance e objeto |
+| `administrativo/permissions.py` | Permissões DRF por ação, alcance e objeto |
 | `administrativo/excecoes.py` | Formato de erro e conversão de `ConflitoDeVersao` em HTTP 409 |
 | `administrativo/services/` | Calendário litúrgico, escala, grade, Magic Link, mensagens, WhatsApp, PDF e anonimização |
 | `administrativo/tasks.py` | Tarefas Celery e rotinas do Beat |

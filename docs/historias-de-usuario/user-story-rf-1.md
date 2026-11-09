@@ -1,4 +1,4 @@
-# Histórias de usuário — RF 1: membros e responsáveis
+# Histórias de usuário: RF 1: membros e responsáveis
 
 > Modelo-alvo aprovado em 05/11/2026; autorização implementada nesta branch. Regras detalhadas: [REGRAS_NEGOCIO.md](../REGRAS_NEGOCIO.md); fluxos: [RF 1](../casos-de-uso/rf-1/); formatos: [contrato](../contracts/frontend-membros.md).
 

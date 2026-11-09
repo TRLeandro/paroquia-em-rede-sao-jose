@@ -26,28 +26,24 @@ npm ci
 npm start -- --host 127.0.0.1
 ```
 
-O proxy encaminha `/api` para `localhost:8000`. Desenvolvimento e produção usam
+O proxy encaminha `/api` para `127.0.0.1:8000`. Desenvolvimento e produção usam
 HTTP. `npm run start:mock` é a opção explícita de demonstração; não há fallback
 para mocks em caso de erro. Toasts duram seis segundos. Erros de carregamento
 mantêm nova tentativa e erros de validação permanecem no formulário.
 
 ## Contas de desenvolvimento
 
-Veja a tabela do seed em `../backend/NOTAS-DESENVOLVIMENTO.md`: Admin, Pároco e um Coordenador
-por pastoral, todos com `DevParoquia123!` quando novos. O seed nunca troca senhas
-ou vínculos existentes. O login da conta manual `admin@admin` foi testado por HTTP
-com sucesso em 28/10/2026; sua conta e senha não foram alteradas.
+O seed atual cria dados de domínio fictícios, sem contas ou modelos. Crie a raiz pelo terminal com `python manage.py criar_administrador` e configure contas comuns pela gestão. Contas de exemplo do modo mock estão em `core/auth/mock-data.ts`; contas da suíte real são fixtures exclusivas de `paroquia_e2e`. O registro de login de 28/10/2026 é histórico e não comprova o estado atual de uma conta local.
 
 ## Decisões da integração
 
 - As rotas administrativas têm componentes próprios. Missas e Escalas compartilham o
   controlador mensal. A missa de última hora é um pop-up em Missas (terceira opção de
-  "Nova missa"); Perfis de acesso é um pop-up em Membros. Configurações (só Admin) reúne
-  calendário litúrgico, funções nas missas e mensagens do WhatsApp.
+  "Nova missa"); Usuários em Membros é a gestão simplificada por modelos autorizados. Usuários e grupos tem página própria. Configurações reúne
+  pastorais, calendário litúrgico, funções e mensagens conforme as permissões.
   Disponibilidade e Ciência também têm componentes/templates separados.
 - Sidebar de 240px, sem barra superior desktop; até 760px há menu na faixa
-  superior. Conta, menu para cima e sino ficam no rodapé. O Coordenador vê o
-  nome da própria pastoral e só os destinos autorizados.
+  superior. Conta, menu para cima e sino ficam no rodapé. A identidade não tem pastoral única de coordenação; destinos e ações dependem das permissões.
 - O catálogo real de pastorais gera chips e uma linha de vagas para cada
   pastoral (hoje Coroinhas e Acólitos). Zero significa não participação.
 - Categoria: Missa Semanal = COMUM; Missa Dominical/Vigília = DOMINICAL;
@@ -55,11 +51,7 @@ com sucesso em 28/10/2026; sua conta e senha não foram alteradas.
   e Missa Dominical; o rótulo de DOMINICAL aos sábados é Vigília Dominical.
 - Homologação trava as operações comuns do calendário. Missas posteriores
   entram pela convocação de última hora. A geração preserva instantes existentes.
-- Abrir coleta é exclusivo de Pároco/Admin, conforme autorização no servidor.
-  Coordenador pode gerar prévia e montar sua pastoral depois do prazo, e enviar
-  ao pároco. Pároco e Admin publicam direto da montagem ou depois do envio do
-  Coordenador; o Coordenador não publica. A interface atualiza a disponibilidade dessa ação
-  quando o prazo termina.
+- Abrir coleta exige coleta.abrir global. Prévia e montagem respeitam permissões e alcances por pastoral após o prazo. Enviar para aprovação e publicar exigem ações globais próprias; a mesma conta pode montar e publicar quando autorizada. A interface atualiza a disponibilidade da montagem quando o prazo termina.
 - Links enviados pelo backend usam `/d/:token` e `/c/:token`. Os endereços longos
   antigos redirecionam para as rotas canônicas. Ciência existe somente na última
   hora; não é exigida na coleta nem nos lembretes regulares.
@@ -87,7 +79,7 @@ com sucesso em 28/10/2026; sua conta e senha não foram alteradas.
 - O endpoint de escala não fornece cor litúrgica; a grade usa ocupação e marca
   solenidades pelo tipo.
 - Ajuda fica no canto do cabeçalho; não há dicas fixas sobre permissões/sprints.
-  O atalho de homologação fica visível no menu para os perfis autorizados.
+  O atalho de homologação fica visível no menu para as contas autorizadas.
 
 ## Testes reais isolados
 
@@ -161,7 +153,7 @@ passou em 27/27. Todas as suítes de navegador usaram Chromium local e um worker
 A rodada real final comparou as referências sem `--update-snapshots` e passou
 em 14/14 cenários; há 75 imagens de referência em `e2e/visual/baselines/chromium/`.
 
-## Gestão de acessos — validação de 06/11/2026
+## Gestão de acessos: validação de 06/11/2026
 
 217 testes unitários aprovados (26 arquivos), build de produção aprovado. E2E específico de gestão: dois cenários mock desktop/celular e um cenário com API real aprovados. Suítes E2E legadas completas e baselines históricos não revalidados. Novo fluxo em `/usuarios`, entre Missas e Configurações; `/perfis` redireciona para gestão.
 
@@ -175,3 +167,13 @@ Generalização posterior: a janela é Usuários em Membros e aceita Pessoas sem
 
 
 Revisão de 06/11/2026 (substitui o fluxo anterior por pastoral): a janela Usuários em Membros não solicita nem exibe pastoral. Configurar modelos libera uma lista geral; operadores podem aplicar qualquer modelo autorizado, com cópia exata de seus alcances, inclusive fora das pastorais do operador. Configuração exige gestão completa; modelos administrativos continuam bloqueados. Migration 0022 preserva concessões antigas e inicia a lista geral vazia, para liberação explícita pelo administrador. Ver regras 2.8 e contrato frontend-auth para o fluxo atual.
+
+
+## Autenticação por cookies: 08/11/2026
+
+Substitui as descrições anteriores de tokens em JSON/localStorage e logout limitado ao refresh. Contrato atual em [autenticação](../docs/contracts/frontend-auth.md#autenticação-por-cookies-e-sessão-revogável). Aplicar migration 0024 e refazer login; nenhuma conta ou permissão é removida. Não armazenar credenciais no JavaScript. Mudanças de senha/e-mail/atividade revogam sessões e reconhecimentos permanentemente. Domínios, CSRF e cookies precisam ser implantados juntos com frontend e API.
+
+
+Preferências de entrada revisadas em 08/11/2026: e-mail lembrado somente por opt-in e separado por modo, sem senha; dispensa do código por sete dias também desmarcada por padrão. Logout preserva preferências e encerra a sessão. Ver [contrato](../docs/contracts/frontend-auth.md#preferências-de-entrada). Google e expiração por inatividade não fazem parte desta etapa.
+
+Segurança da conta em /seguranca pelo menu do usuário: lista sessões próprias e permite encerrar as outras/remover todos os reconhecimentos. Inatividade usa cliques reais em controles e links, agrupados em dez segundos; GET/polling/refresh não contam. Aos 28 minutos abre aviso, aos 30 confirma o prazo no servidor antes de sair. Ações sensíveis com 403 confirmacao_necessaria abrem diálogo de senha/código e só repetem a requisição após confirmação válida da mesma sessão. Mock usa dados fictícios e simulação explícita; não prova controles do backend. Google permanece fora do escopo.

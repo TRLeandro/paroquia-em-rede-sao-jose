@@ -1,5 +1,5 @@
 @startuml
-title Modelo-alvo aprovado — implementação pendente
+title Fluxos implementados no código local
 left to right direction
 actor "Usuário autorizado\n(raiz: todas as ações)" as Autorizado
 skinparam packageStyle rectangle
@@ -26,6 +26,11 @@ Autorizado --> UC1_6 : membros.enviar_aviso
 Membro --> UC1_7
 Autorizado --> UC1_7 : Aceite público ou da própria conta; reenvio: lgpd.reenviar
 Autorizado --> UC1_8 : lgpd.revogar
+note bottom of UC1_1
+ Pessoa existente: membros.cadastrar e acessos.gerenciar.
+ Preserva ID, conta e consentimento; confere versão.
+ Pessoa oculta ou já Membro não é elegível.
+end note
 UC1_2 ..> UC1_7 : envia link; aceite posterior
 note "Cada ação exige sua permissão e alcance do catálogo.\nLinks públicos mantêm finalidade própria e não dão sessão administrativa." as Regras
 @enduml

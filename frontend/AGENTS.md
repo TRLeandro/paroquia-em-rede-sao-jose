@@ -1,6 +1,6 @@
 # Frontend
 
-> **Transição aprovada (05/11/2026):** implementar usuários/permissões/modelos conforme [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../docs/contracts/frontend-auth.md). O código ainda tem perfis antigos; a autorização explícita do mantenedor permite substituí-los. Não exigir nova confirmação das decisões já registradas. Não confundir especificação-alvo com entrega.
+> **Gestão de acessos implementada localmente.** Contas comuns usam permissões e alcances por ação; a raiz única é mantida pelo terminal. Consulte as [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e o [contrato](../docs/contracts/frontend-auth.md). Resultados históricos não comprovam validação do estado atual.
 
 Complementa o `AGENTS.md` da raiz, que aponta as regras de domínio e define os limites e o
 fluxo geral. Os comandos abaixo partem de `frontend/`.
@@ -80,7 +80,7 @@ exigir integração real, e use `E2E_API_PORT=8002` se a porta 8000 estiver ocup
 As imagens de `e2e/visual/baselines/` só mudam após revisão humana; não use
 `--update-snapshots` para fazer um teste passar.
 
-Alterações visuais devem ser conferidas em celular (360–480px) e desktop. A suíte
+Alterações visuais devem ser conferidas em celular (360-480px) e desktop. A suíte
 real cobre 360, 390, 768, 1024 e 1440px, com auditoria de acessibilidade por axe.
 
 ## 6. Fontes de verdade
@@ -97,7 +97,7 @@ real cobre 360, 390, 768, 1024 e 1440px, com auditoria de acessibilidade por axe
 
 - O bundle é público: nunca inclua credenciais, chaves ou dados reais.
 - O protótipo publicado é público; `mock-data.ts` e afins contêm só dados fictícios.
-- Tokens ficam no `localStorage`. Não amplie o que é persistido nem registre tokens,
+- Credenciais HTTP ficam somente em cookies HttpOnly definidos pela API; não as persista no armazenamento JavaScript. Não registre tokens,
   senhas ou dados pessoais em logs, URLs de terceiros ou artefatos de teste.
 - O token do link de definição de senha e a senha não são persistidos no navegador.
 - Preserve o `security.autoCsp` do build de produção.
@@ -132,7 +132,7 @@ real cobre 360, 390, 768, 1024 e 1440px, com auditoria de acessibilidade por axe
 
 ### Sessão e permissões
 
-- Envie o Bearer apenas à origem e ao caminho da API configurada, preservando as
+- Envie cookies e CSRF apenas à origem e ao caminho da API configurada, preservando as
   exceções dos endpoints públicos de autenticação. Após logout ou troca de conta,
   respostas e refreshes pendentes não podem restaurar a sessão anterior. Caminho
   seguro: manter a verificação de versão da sessão e testar respostas concorrentes.

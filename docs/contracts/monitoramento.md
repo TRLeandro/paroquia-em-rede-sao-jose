@@ -36,6 +36,6 @@ Limite adicional no Django: 60 requisições/minuto por origem, por processo,
 armazenado em memória e independente do Redis. Loopback real do container é isento;
 cabeçalhos não concedem essa isenção. Não é proteção distribuída contra DDoS.
 
-Consulte [deploy](../../deploy/README.md#monitoramento-externo--desenvolvimento-primeiro).
+Consulte [deploy](../../deploy/README.md#monitoramento-externo-desenvolvimento-primeiro).
 Use monitor HTTP(S), método GET, sucesso 200 e alertas de queda/recuperação.
 Não habilite 401/403 como sucesso e não use credenciais na URL.

@@ -1,8 +1,8 @@
 # Calendário do mês, missas e calendário litúrgico
 
-> **Transição aprovada, implementada nesta branch (05/11/2026).** Formatos de domínio existentes são referência para adaptação; autorização-alvo por ação e alcance está no [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento). Não inferir entrega pelo texto desta especificação.
+> **Contrato da implementação local.** Autorização por ação e alcance conforme o [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento). Este documento não comprova implantação em produção.
 
-Formatos existentes da API em transição (base `/api/`). Fonte: `backend/administrativo/calendario_views.py`,
+Formatos implementados da API (base `/api/`). Fonte: `backend/administrativo/calendario_views.py`,
 `calendario_serializers.py` e `services/calendario_liturgico.py`. Erros seguem
 `{"detail": "...", "code": "..."}`. Datas de resposta usam `America/Sao_Paulo` com offset.
 
@@ -47,7 +47,7 @@ Missa: `{id, escala_mes, nome, data, cor_liturgica, tipo_missa, vagas[{pastoral_
 
 ## Calendário litúrgico (celebrações do dia)
 
-O Administrador importa o `.ics` do ano (formato do GCatholic, Brasil). Cada evento vira
+Quem possui `liturgia.importar` importa o `.ics` do ano (formato do GCatholic, Brasil). Cada evento vira
 uma `CelebracaoLiturgica` `{id, data, nome, cor_liturgica, grau, tipo_missa, padrao}`.
 
 - **Cor:** vem do símbolo no início do `SUMMARY` (verde, branco, vermelho, roxo).
@@ -59,8 +59,8 @@ uma `CelebracaoLiturgica` `{id, data, nome, cor_liturgica, grau, tipo_missa, pad
 
 | Método e rota | Quem | Regra |
 | --- | --- | --- |
-| `POST calendario-liturgico/importar/` (multipart `arquivo`, `confirmar`) | Admin | Sem `confirmar`: só a prévia `{ano, dias, celebracoes, dias_com_opcoes, cores, ja_existe, mantidas, eventos, ignorados}`. Com `confirmar=true`: grava. Arquivo até 2 MB, UTF-8, de um único ano; senão `400 arquivo_invalido` |
-| `GET calendario-liturgico/anos/` | Admin | `[{ano, dias, celebracoes, dias_com_opcoes, importado_em}]` |
+| `POST calendario-liturgico/importar/` (multipart `arquivo`, `confirmar`) | `liturgia.importar` | Sem `confirmar`: só a prévia `{ano, dias, celebracoes, dias_com_opcoes, cores, ja_existe, mantidas, eventos, ignorados}`. Com `confirmar=true`: grava. Arquivo até 2 MB, UTF-8, de um único ano; senão `400 arquivo_invalido` |
+| `GET calendario-liturgico/anos/` | `liturgia.consultar_anos` | `[{ano, dias, celebracoes, dias_com_opcoes, importado_em}]` |
 | `GET calendario-liturgico/?ano=&mes=` | Permissão específica global da operação | Celebrações do período (`ano` obrigatório) |
 
 **Reimportar um ano** substitui as celebrações dele, exceto as que já estão em alguma
@@ -74,7 +74,7 @@ Registros históricos ausentes do arquivo permanecem vinculados às missas, mas 
   `SOLENE` em solenidade. Horários `DOMINICAL` aos sábados são vigílias e usam a celebração
   padrão do domingo seguinte, inclusive na virada do mês ou ano. Os demais horários de sábado
   usam a celebração do próprio sábado. Dia litúrgico sem celebração importada usa os dados do horário semanal.
-- Quem possui a permissão específica trocam a celebração missa a missa (`celebracao_id`). A celebração precisa
+- Quem possui a permissão específica troca a celebração missa a missa (`celebracao_id`). A celebração precisa
   ser do mesmo dia litúrgico da missa (`400` se não for): para a vigília dominical de sábado,
   é o domingo seguinte. Uma solenidade desse domingo pode manter o tipo `SOLENE` na vigília.
   Com celebração escolhida, o servidor grava o nome e a cor dela, ignorando os valores enviados,
@@ -106,6 +106,6 @@ data inválida ou duplicidade de data/nome. Símbolos conhecidos com seletor de 
 Importações simultâneas do mesmo ano são serializadas; data/nome é único no banco.
 O nome da missa aceita até 200 caracteres, assim como o nome da celebração.
 
-## Autorização-alvo
+## Autorização implementada
 
-Usar as ações distintas `calendario.*`, `missas.*` e `horarios.*` do catálogo, com alcance global. Importação e consultas litúrgicas usam `liturgia.importar`, `liturgia.consultar_anos` e `liturgia.consultar`, sem pastoral. Agrupamentos GET/POST/PATCH/DELETE das tabelas não significam uma única permissão. `AGUARDANDO_APROVACAO` é nome-alvo, ainda não migrado no código.
+Usar as ações distintas `calendario.*`, `missas.*` e `horarios.*` do catálogo, com alcance global. Importação e consultas litúrgicas usam `liturgia.importar`, `liturgia.consultar_anos` e `liturgia.consultar`, sem pastoral. Agrupamentos GET/POST/PATCH/DELETE das tabelas não significam uma única permissão. `AGUARDANDO_APROVACAO` é o status implementado, convertido pela migration 0018.

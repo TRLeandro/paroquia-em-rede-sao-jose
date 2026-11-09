@@ -1,12 +1,12 @@
-# Planejamento Geral de Sprints — Paróquia em Rede
+# Planejamento Geral de Sprints: Paróquia em Rede
 
 > **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
 
 > **Documento histórico.** Registra o planejamento original e não acompanha todas as decisões atuais (ex.: coleta com prazo livre em vez de 5 dias, sem relatórios de assiduidade, missa de última hora e perfis de acesso em pop-up, funções na escala, calendário litúrgico importado, hospedagem no Azure e Cloudflare). O comportamento vigente está no código, no [diagrama de classes](../diagramas/administrativo.plantuml), nos [contratos](../contracts/) e nas notas `backend/NOTAS-DESENVOLVIMENTO.md` e `frontend/NOTAS-DESENVOLVIMENTO.md`.
 
-**Projeto:** Paróquia em Rede — Sistema de Gestão de Pastorais
-**Instituição:** UNITINS — Universidade Estadual do Tocantins
-**Fase:** Fase 3 — Desenvolvimento do Protótipo Funcional MVP (28/09/2026 a 25/10/2026)
+**Projeto:** Paróquia em Rede: Sistema de Gestão de Pastorais
+**Instituição:** UNITINS: Universidade Estadual do Tocantins
+**Fase:** Fase 3: Desenvolvimento do Protótipo Funcional MVP (28/09/2026 a 25/10/2026)
 **Metodologia:** Scrum Adaptado / Kanban com Sprints Semanais (Timeboxing de 1 semana)
 **Equipe:** 5 Integrantes divididos em dois squads operacionais:
 - 🛠️ **Equipe Backend:** Davi R. Suassuna ([@DaviRSuassuna](https://github.com/DaviRSuassuna)) e Rhuan Honorato ([@rhuan1234](https://github.com/rhuan1234))
@@ -21,10 +21,10 @@ O desenvolvimento foi estruturado em **4 Sprints de 1 semana**, cobrindo de form
 
 | Sprint | Período | Foco Temático / Domínio | Requisitos Cobertos | Marco de Entrega (Milestone) |
 | :---: | :---: | :--- | :--- | :--- |
-| **Sprint 1** | 28/09 a 04/10/2026 | **Fundação, Autenticação, Usuários & Membros (LGPD) e Perfis RBAC** | RF 1 (UC 1.1–1.6), RF 2 (UC 2.1–2.2), RNF 1.3 | Autenticação funcional, controle de acesso Pároco/Coordenador/Admin e gestão completa de membros com consentimento LGPD. |
-| **Sprint 2** | 05/10 a 11/10/2026 | **Calendário Litúrgico e Gestão de Missas** | RF 3 (UC 3.1–3.4), RF 4 (UC 4.1–4.6) | Calendário litúrgico mensal homologado pelo Pároco, geração automática da grade de missas e suporte a missas de última hora. |
-| **Sprint 3** | 12/10 a 18/10/2026 | **Disponibilidades (Magic Link) e Motor de Escalas** | RF 5 (UC 5.1–5.6), RF 6 (UC 6.1–6.4), RNF 1.1, 1.2, 3.1 | Coleta pública por Magic Link no WhatsApp (5 dias de vigência), motor de alocação por rodízio/FIFO, escalação à força e ciclo de homologação. |
-| **Sprint 4** | 19/10 a 25/10/2026 | **Notificações WhatsApp, Relatórios/Dashboard e Homologação Piloto** | RF 7 (UC 7.1–7.2), RF 8 (UC 8.1–8.2), RNF 2.1 | Disparos automáticos via gateway WhatsApp, confirmação de ciência, dashboard de assiduidade/déficits, exportação em PDF e validação piloto. |
+| **Sprint 1** | 28/09 a 04/10/2026 | **Fundação, Autenticação, Usuários & Membros (LGPD) e Perfis RBAC** | RF 1 (UC 1.1-1.6), RF 2 (UC 2.1-2.2), RNF 1.3 | Autenticação funcional, controle de acesso Pároco/Coordenador/Admin e gestão completa de membros com consentimento LGPD. |
+| **Sprint 2** | 05/10 a 11/10/2026 | **Calendário Litúrgico e Gestão de Missas** | RF 3 (UC 3.1-3.4), RF 4 (UC 4.1-4.6) | Calendário litúrgico mensal homologado pelo Pároco, geração automática da grade de missas e suporte a missas de última hora. |
+| **Sprint 3** | 12/10 a 18/10/2026 | **Disponibilidades (Magic Link) e Motor de Escalas** | RF 5 (UC 5.1-5.6), RF 6 (UC 6.1-6.4), RNF 1.1, 1.2, 3.1 | Coleta pública por Magic Link no WhatsApp (5 dias de vigência), motor de alocação por rodízio/FIFO, escalação à força e ciclo de homologação. |
+| **Sprint 4** | 19/10 a 25/10/2026 | **Notificações WhatsApp, Relatórios/Dashboard e Homologação Piloto** | RF 7 (UC 7.1-7.2), RF 8 (UC 8.1-8.2), RNF 2.1 | Disparos automáticos via gateway WhatsApp, confirmação de ciência, dashboard de assiduidade/déficits, exportação em PDF e validação piloto. |
 
 ---
 
@@ -135,7 +135,7 @@ As branches `develop` (padrão) e `master` contam com proteção obrigatória co
 
 ---
 
-## 5. Critérios de Aceitação Gerais (Definition of Done — DoD)
+## 5. Critérios de Aceitação Gerais (Definition of Done: DoD)
 
 Uma issue só é dada como concluída quando satisfaz:
 

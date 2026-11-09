@@ -3,13 +3,13 @@
 
 **Versão:** 2.1 (escopo aprovado de usuários e permissões)
 **Data:** Novembro de 2026
-**Status:** MVP em testes; nova gestão de acessos aprovada, implementado nesta branch
+**Status:** MVP implementado no código local; implantação e validação piloto não reconferidas nesta revisão
 **Autores:** Davi R. Suassuna, Guilherme B. de S. Maia, José Guilherme S. Lira, Leandro T. Rosendo, Rhuan Honorato
 **Instituição:** UNITINS, Universidade Estadual do Tocantins
 **Curso:** Sistemas de Informação
 **Disciplina:** Projeto Integrador
 
-> Esta revisão especifica o modelo de dados de acesso aprovado em 05/11/2026. Não comprova implementação, deploy ou validação piloto. Estado real em [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md); regras e catálogo em [REGRAS_NEGOCIO.md](REGRAS_NEGOCIO.md).
+> Esta revisão descreve o modelo de acesso implementado e aprovado em 05/11/2026. A documentação não comprova deploy ou validação piloto. Estado real em [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md); regras e catálogo em [REGRAS_NEGOCIO.md](REGRAS_NEGOCIO.md).
 
 ---
 
@@ -98,11 +98,11 @@ sequenceDiagram
 
 ### 3.1 Funcionalidades de referência e evolução
 
-As funcionalidades do ciclo já têm código anterior. A nova autorização descrita abaixo ainda será implementada; resultados históricos não comprovam o modelo novo.
+As funcionalidades abaixo estão implementadas no repositório. Resultados históricos de testes têm data e escopo próprios e não comprovam a implantação das últimas alterações.
 * **Plataforma web responsiva:** Angular 22 (standalone, zoneless) com Tailwind e Angular Material; backend Django REST com PostgreSQL 16, Celery e Redis. Funciona de 360px ao desktop, sem rolagem horizontal.
-* **Login seguro:** e-mail e senha com segundo fator por código enviado ao e-mail; sessão com renovação e cancelamento no servidor ao sair.
+* **Login seguro:** e-mail e senha com segundo fator por código enviado ao e-mail; sessão revogável por cookies HttpOnly/CSRF, inatividade de 30 minutos, confirmação recente de identidade e lista das próprias sessões.
 * **Membros e LGPD:** cadastro com responsável legal para menores; homologação por permissão específica; aceite do termo por link (membro ou responsável) ou no primeiro acesso de contas comuns; desativar, desligar com anonimização em 90 dias, reativar e revogar consentimento.
-* **Usuários e grupos (a implementar):** contas, raiz protegida, editor por ação/alcance e modelos copiados; substitui promoção/rebaixamento.
+* **Usuários e grupos:** contas, raiz protegida, editor por ação/alcance e modelos copiados; substitui promoção/rebaixamento.
 * **Calendário de missas:** horários semanais, "Gerar missas do mês", missa avulsa, homologação do calendário e exclusão das missas do mês.
 * **Calendário litúrgico:** importação do `.ics` do ano por usuário com a permissão específica; celebração padrão de cada dia na grade; escolha da celebração por missa (título e cor travados) ou missa personalizada.
 * **Disponibilidade por Magic Link:** formulário mobile-first, editável até o prazo definido ao abrir a coleta.
@@ -149,6 +149,7 @@ Cada caso de uso está detalhado em [`casos-de-uso/`](casos-de-uso/).
 | **U.C 2.3** | Criar e aplicar modelos | Prévia e substituição integral; sem herança; último modelo histórico |
 | **U.C 2.4** | Desativar, reativar e excluir contas | Preserva Pessoa; proíbe autoexclusão/autodesativação |
 | **U.C 2.5** | Criar e manter raiz | Terminal exclusivo, raiz única, acesso total atual/futuro |
+| **U.C 2.6** | Gerenciar usuários em Membros | Lista geral de modelos autorizados, cópias com origem independente e retirada sem apagar a conta |
 
 ### RF 3 - Gerenciar o Calendário do Mês
 | Identificador | Nome do Caso de Uso | Descrição |
@@ -217,7 +218,7 @@ Cada caso de uso está detalhado em [`casos-de-uso/`](casos-de-uso/).
 | **RNF 1.2** | **Validade dos links** | O link de disponibilidade vale até o prazo da coleta (ou enquanto a escala estiver em coleta); o de ciência expira no início da missa. |
 | **RNF 1.3** | **Acesso restrito a dados pessoais (LGPD)** | Dados pessoais visíveis somente com a permissão e o alcance necessários; anonimização após o desligamento e na revogação. |
 | **RNF 1.4** | **Isolamento da sessão pública** | Os links não dão acesso a nenhuma rota administrativa. |
-| **RNF 1.5** | **Autenticação administrativa** | Senha com segundo fator por e-mail (código de 6 dígitos, 10 minutos, até 5 tentativas), access de 30 minutos e refresh de 12 horas com rotação e cancelamento no logout. |
+| **RNF 1.5** | **Autenticação administrativa** | Senha com segundo fator por e-mail (código de 6 dígitos, 10 minutos, até 5 tentativas), access de 30 minutos e refresh rotativo, sessão limitada a 12 horas e 30 minutos de inatividade, logout com revogação imediata e confirmação recente para gestão sensível. |
 | **RNF 1.6** | **Proteção da infraestrutura** | WAF e limite de requisições no Cloudflare, portas internas fechadas na VM e site fora dos buscadores. |
 
 ### 5.2 Integrações
@@ -236,8 +237,8 @@ Cada caso de uso está detalhado em [`casos-de-uso/`](casos-de-uso/).
 ### 5.4 Desempenho e Confiabilidade
 | Identificador | Nome do Requisito | Descrição |
 | :--- | :--- | :--- |
-| **RNF 4.1** | **Carregamento rápido** | Telas públicas leves; consultas da escala com número fixo de acessos ao banco. |
-| **RNF 4.2** | **Integridade** | Operações do mês travam o registro do mês na transação; um membro nunca é escalado duas vezes na mesma missa; edição simultânea protegida por versão. |
+| **RNF 4.1** | **Carregamento rápido** | Telas públicas leves; consultas da escala com carregamento agrupado; medições de consultas ficam nas notas do backend e não constituem garantia universal de custo fixo. |
+| **RNF 4.2** | **Integridade** | Operações do mês travam o registro do mês na transação; um membro nunca é escalado duas vezes na mesma missa; colisões no servidor protegidas por versão. A gestão exige versões do cliente; os limites dos demais formulários estão na seção 12 das regras. |
 
 ---
 
@@ -272,7 +273,7 @@ graph LR
 
     Postgres[(Azure Database for PostgreSQL 16)]
 
-    Angular -->|HTTPS /api + JWT| WAF --> Caddy --> Django
+    Angular -->|HTTPS /api + cookies HttpOnly e CSRF| WAF --> Caddy --> Django
     Django --> Postgres
     Django -->|tarefas| Redis
     Celery -->|consome filas| Redis
@@ -286,6 +287,7 @@ graph LR
 | Anonimizar desligados | 1 min | Anonimiza quem passou do prazo de 90 dias. |
 | Lembrete da véspera | 10 min | Avisa escalados aptos das missas futuras nas próximas 24 horas, de meses publicados ou com convocação direta. |
 | Vigiar WhatsApp | 5 min | Confere a conexão e avisa por e-mail contas ativas com whatsapp.reconectar. |
+| Expirar contadores de login | 1 hora | Remove contadores cuja janela começou há mais de um dia. |
 
 ### 7.2 Entrega contínua
 * A `master` atualiza a produção: o frontend vai para o Cloudflare Pages e a API para a VM pelo GitHub Actions.
@@ -298,10 +300,10 @@ graph LR
 1. **Homologação pastoral:** somente membro ativo, aprovado e com aceite participa; cadastro aprovado se o autor pode homologar naquela pastoral; caso contrário, pendente.
 2. **Aceite LGPD:** ninguém entra em escalas sem ter aceitado o termo.
 3. **Ciclo de aprovação:** montagem, envio e publicação exigem suas ações; a mesma pessoa pode executar se autorizada.
-4. **Calendário homologado:** depois de homologado, só a missa de última hora altera o calendário.
+4. **Calendário homologado:** depois de homologado, novas missas só entram por última hora; exclusões continuam permitidas e excluir as missas do mês reinicia o ciclo.
 5. **Links públicos:** o de disponibilidade deixa de aceitar respostas no fim do prazo; nenhum link dá acesso administrativo.
 6. **Integridade da escala:** um membro nunca aparece duas vezes na mesma missa.
-7. **Testes:** a suíte do backend e os testes do frontend passam no CI antes do merge.
+7. **Testes:** o CI do backend seleciona as etiquetas das issues entregues; a suíte completa é informativa. O frontend executa unitários, build e E2E mock/HTTP nas mudanças da área.
 
 ---
 
@@ -316,11 +318,13 @@ graph LR
 
 ---
 
-## 10. Cronograma e Marcos de Entrega (segundo semestre de 2026)
+## 10. Cronograma planejado (segundo semestre de 2026)
+
+As datas abaixo são marcos de planejamento e não comprovam homologação ou implantação.
 
 * **Fase 1: Iniciação e requisitos (03/08 a 06/09):** levantamento com a paróquia, PRD inicial e casos de uso.
 * **Fase 2: Modelagem e arquitetura (07/09 a 27/09):** diagrama de classes, protótipo das telas e definição da stack.
 * **Fase 3: Desenvolvimento do MVP (28/09 a 25/10):** sprints 1 a 4 ([planejamento histórico](sprints/visao-geral-sprints.md)), backend, frontend e integração com WhatsApp.
 * **Fase 4: Produção, ajustes e entrega (26/10 a 09/11):** deploy no Azure e Cloudflare, LGPD completa, funções, mensagens editáveis, calendário litúrgico importado, homologação no Santuário e entrega final.
 
-Decisão complementar RF 2 (06/11/2026): gestão simplificada de coordenadores em Membros por capacidade e pastoral, com vários modelos autorizados pelo administrador, ações globais explicitadas e retirada que preserva conta e demais acessos. Especificação em [regras 2.8](REGRAS_NEGOCIO.md#28-gestão-simplificada-de-coordenadores) e [UC 2.6](casos-de-uso/rf-2/caso_de_uso_uc2.6.md).
+Decisão complementar RF 2 (06/11/2026): gestão simplificada de usuários em Membros por capacidade, com lista geral de modelos autorizados pelo administrador e sem seleção de pastoral, ações globais explicitadas e retirada que preserva conta e demais acessos. Especificação em [regras 2.8](REGRAS_NEGOCIO.md#28-gestão-simplificada-de-coordenadores) e [UC 2.6](casos-de-uso/rf-2/caso_de_uso_uc2.6.md).

@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
+> **Fluxo da implementação local.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC9.1] - [Gerenciar Funções nas Missas]
 
@@ -9,7 +9,7 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC9.1 |
-| **Autorização-alvo** | funcoes.consultar / funcoes.cadastrar / funcoes.editar / funcoes.excluir; dependências e alcance conforme catálogo |
+| **Autorização** | funcoes.consultar / funcoes.cadastrar / funcoes.editar / funcoes.excluir; dependências e alcance conforme catálogo |
 | **Nome** | Gerenciar Funções nas Missas |
 | **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Usuários de consulta e operação com alcance autorizado |

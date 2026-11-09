@@ -53,8 +53,8 @@ limites esperados, não certifica que todos os controles estejam implementados.
   cliente são entradas não confiáveis. Validação e autorização devem ocorrer na API.
 - A API usa JWT para usuários autenticados, com refresh rotativo e cancelado no logout.
   Com `DJANGO_DEBUG=false`, o login exige por padrão um código enviado por e-mail
-  (`MFA_EMAIL`). A evolução aprovada substitui perfis fixos por permissões e alcances por ação,
-  ainda pendentes de implementação. Verifique listagens, IDs, agregações e mudanças de vínculo
+  (`MFA_EMAIL`). A autorização implementada usa permissões e alcances por ação,
+  consultados no servidor a cada requisição. Verifique listagens, IDs, agregações e mudanças de vínculo
   contra a concessão atual no servidor, sem confiar em claims antigas.
 - Recuperação/definição de senha são entradas públicas. Preserve validação de token,
   validade e uso previsto, sem revelar se uma conta existe na resposta de recuperação.
@@ -74,7 +74,7 @@ limites esperados, não certifica que todos os controles estejam implementados.
 
 - Não aceitar perfis, aprovação ou consentimento atribuídos pelo cliente em operações
   que não autorizem expressamente sua alteração. O cadastro administrativo não coleta
-  consentimento: `data_consentimento_lgpd` começa vazia; o aceite é feito pelo membro
+  consentimento: `data_consentimento_lgpd` começa vazia para Pessoa nova; reutilizar Pessoa preserva o aceite existente. Um novo aceite é feito pelo membro
   ou responsável no Magic Link de LGPD.
 - Evitar vazamento de dados, senhas ou tokens em respostas, logs, URLs de terceiros,
   traces de navegador e artefatos de CI. Protótipos e fixtures devem usar dados fictícios.
@@ -98,7 +98,7 @@ Limites conhecidos dos controles atuais:
 - Magic Links não são de uso único: quem obtiver o link pode usá-lo até ele expirar.
   Eles trafegam na URL e passam pelo WhatsApp.
 - Trocar `SECRET_KEY` invalida os links já enviados.
-- Tokens da sessão ficam no `localStorage`, acessível por JavaScript em caso de XSS.
+- Sessão e reconhecimento do navegador usam cookies HttpOnly; CSRF é exigido nas mutações da API. XSS ainda pode executar ações no navegador, embora não consiga ler diretamente esses cookies.
 - Não há outbox nem garantia de entrega: falha do Redis ou do gateway exige reenvio.
 
 Este arquivo descreve o estado conferido no código, não uma auditoria. Funcionalidades
@@ -107,9 +107,9 @@ ainda planejadas, como relatórios de assiduidade, precisam de revisão quando e
 Revisões automatizadas complementam testes, proteção de branch e aprovação humana.
 Não há garantia de ausência de vulnerabilidades quando uma revisão não gera comentários.
 
-## Autorização-alvo aprovada — implementado nesta branch
+## Autorização implementada
 
-Referência normativa: [regras, seção 2](docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Não considerar os controles abaixo implementados antes da entrega e de seus testes.
+Referência normativa: [regras, seção 2](docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Os controles abaixo estão presentes no código local; essa leitura não equivale a uma auditoria ou implantação.
 
 - Uma única raiz, com todas as ações atuais/futuras, criada e mantida pelo terminal. Não expor na gestão nem permitir manutenção por API, Django Admin, Pessoa vinculada, lote ou tentativas diretas de ID. Impedir criação de segunda raiz e elevação pela interface.
 - Contas comuns usam concessões explícitas por ação. Gerenciar usuários e grupos é poder de conceder qualquer ação, inclusive a si mesmo; não é liberação automática de outras áreas. Essa capacidade deve ser tratada como altamente privilegiada.
@@ -138,11 +138,43 @@ A cópia simplificada conserva os alcances exatos do modelo, sem recorte ou ampl
 
 ## Sessões e segundo fator (revisão de 06/11/2026)
 
-- Definir ou redefinir senha, trocar o e-mail, desativar ou excluir a conta colocam na lista de bloqueio todos os refresh tokens emitidos. Access tokens já emitidos duram no máximo 30 minutos e são recusados na hora quando a conta fica inativa, porque a conta é conferida a cada requisição.
-- Navegador lembrado no segundo fator: token assinado (`MFA_DISPOSITIVO_HORAS`, padrão 24 h, 0 desativa) que não dispensa a senha, vale só para a conta que o gerou e cai ao trocar senha, e-mail ou atividade. Fica no localStorage; a CSP é a proteção contra leitura por script injetado.
+- Trocar senha/e-mail, desativar ou excluir conta revoga sessões e navegadores no banco. Access e refresh anteriores passam a ser rejeitados, inclusive após reativação. Tokens JWT precisam de sid de sessão vigente.
+- Reconhecimento do navegador usa cookie HttpOnly e segredo aleatório cujo hash é guardado no banco. Continua exigindo senha e dura por padrão sete dias; logout preserva reconhecimento, mas Sair e remover acesso o revoga.
 - Reenvio do código: espera de 60 s, até 3 por desafio, código anterior invalidado e limite de requisições do escopo `login`.
 - Troca de e-mail pela gestão avisa o endereço antigo.
 
 
 
 Revisão de 07/11/2026, autorizada pelo mantenedor: editar dados pessoais de um responsável legal pela conta exige `acessos.gerenciar` e `membros.editar` em todas as pastorais dos membros vinculados, inclusive se a Pessoa também for Membro (nesse caso, exige também edição na própria pastoral). Sem alcance completo, a API retorna 403 e não grava nenhuma parte da edição. Responsável sem membros vinculados segue a regra de Pessoa sem Membro. Trocar somente o e-mail da conta não altera dados pessoais do responsável.
+
+
+## Cookies, revogação e CSRF: 08/11/2026
+
+Sessões e navegadores reconhecidos foram migrados para cookies host-only HttpOnly, SameSite=Lax e Secure em produção. A migration 0024 preserva dados existentes, mas não aceita JWTs ou confiança anteriores. Remover credenciais legadas no frontend; não retorná-las em JSON nem armazená-las no localStorage. O marcador de comunicação entre abas não contém credenciais e não autoriza ninguém. Detalhes e formatos no [contrato](docs/contracts/frontend-auth.md#autenticação-por-cookies-e-sessão-revogável).
+
+Cada requisição confere sessão não revogada, prazo absoluto, atividade e vínculo com a credencial atual. Logout revoga no banco antes de apagar cookies, rejeitando cópias do access. Trocar senha/e-mail ou atividade serializa a alteração da conta e revoga sessões/reconhecimentos. Reativação não restaura nenhum deles. O segredo do navegador tem 256 bits aleatórios e somente seu hash SHA-256 é persistido. Reconhecimento não é vínculo físico com equipamento: cópia do cookie mais senha ainda é risco. Não usar confiança em computador compartilhado.
+
+CSRF protege todas as mutações da API administrativa e de autenticação, inclusive login/logout, independentemente de cookies ou Bearer. Validar token e Origin/Referer; somente links públicos assinados são exceção. Cookies não têm Domain amplo. A API não pode ficar exposta fora do proxy esperado; produzir Secure=false ou liberar origens indiscriminadamente enfraquece o controle. O frontend público e a API devem usar os domínios de produção do mesmo site. Previews pages.dev são cross-site e não são suportados pelo SameSite=Lax; usar proxy de desenvolvimento ou domínio de teste próprio, sem enfraquecer cookies de produção.
+
+Web Locks serializa operações de autenticação entre abas nos navegadores que suportam a API; fallback serial por aba. O servidor aceita o refresh anterior por cinco segundos para concorrência, emitindo apenas access nessa repetição para não sobrescrever o refresh atual. Esse intervalo é uma tolerância explícita de replay, não detecção de roubo. Cookies HttpOnly não impedem XSS de executar ações autenticadas; preservar CSP, escape e validação de entrada. Falha de rede no logout impede prometer revogação: a interface informa o erro e permite tentar sair novamente.
+
+Avisos de login continuam assíncronos após commit, sem geolocalização ou credenciais no conteúdo. IP segue NUM_PROXIES e o Caddy; navegador é nome resumido não confiável. Metadados transitam por broker e SMTP: restringir acesso e retenção. Não há outbox/reenvio automático ou garantia de entrega. EMAIL_TIMEOUT limita operações SMTP (padrão dez segundos). Testes usam dados fictícios, locmem e broker em memória; produção não foi alterada.
+
+
+### Preferências de entrada: sete dias
+
+A configuração padrão de reconhecimento passa para 168 horas, com seleção explícita. É dispensa somente do código, sem sessão de sete dias: cada sessão continua limitada a 12 horas e cada novo login exige senha. O prazo do reconhecimento não desliza com logins ou refreshes. Logout preserva reconhecimento; Sair e remover acesso, troca de senha/e-mail ou desativação continuam revogando-o. Ao atualizar, rever MFA_DISPOSITIVO_HORAS no ambiente; a mudança do padrão no código não sobrescreve uma configuração existente de 24 horas nem prolonga reconhecimentos já emitidos.
+
+Lembrar meu e-mail guarda exclusivamente endereço válido por escolha do titular no localStorage separado por modo. É dado pessoal acessível ao JavaScript e a quem usar esse perfil do navegador, não uma credencial; recomendar não marcar em dispositivo compartilhado. Desmarcar remove o valor; logout preserva a preferência. Não guardar senha, código, tokens ou identidade completa junto do endereço. Google permanece adiado; a decisão posterior de inatividade está descrita na seção Reforço de sessão.
+
+## Reforço de sessão: 08/11/2026
+
+Inatividade de 30 minutos é validada no servidor por atividade explícita; polling/GET/refresh não prolongam o prazo, nem o máximo absoluto de 12 horas. O aviso aos 28 minutos é auxiliar; não confiar no relógio local para autorizar. Outras abas consultam o prazo do servidor antes de revogar a sessão. Não há comprovação de presença física nem proteção de inatividade contra XSS que execute na própria origem.
+
+Gestão de contas/modelos/coordenações e revogação de acessos próprios exigem confirmação recente (cinco minutos), por senha e código quando MFA ligado. O reconhecimento de sete dias não dispensa essa confirmação. Desafios possuem finalidade e sessão; não servem para login. Recuperação por link conserva sua prova própria. A tela /seguranca só retorna sessões e contagem de navegadores do titular, sem segredos, IP bruto ou acesso a dados de outra conta.
+
+Advisory locks PostgreSQL serializam MFA e contadores de falhas. Redis compartilhado é obrigatório em produção; ausência impede inicialização. Reenvio e consumo do código são exclusivos; erro não renova validade. Contadores de falhas por conta/IP guardam somente chaves HMAC e expiram pela rotina horária após um dia; não armazenar credenciais nem imprimir identificadores nos logs. Reutilização de refresh fora da tolerância revoga a sessão e gera aviso sem credenciais. Sessões concorrentes legítimas continuam usando a janela de cinco segundos e Web Locks. Detalhes e limites no contrato de autenticação.
+
+Encerramento individual: API limita o alvo ao titular autenticado e exige confirmação recente, com mesma resposta 404 para sessão inexistente ou alheia. Somente o alvo é revogado; access/refresh são apagados se o alvo é a sessão chamadora. A confiança do navegador continua independente.
+
+Reutilização de Pessoa no cadastro de membro exige membros.cadastrar e acessos.gerenciar. Lista mínima de ID/nome, detalhe restrito à seleção elegível, raiz excluída e responsáveis de membros fora do alcance não expostos. A API não confia em campos somente de leitura do frontend: valida ID/versão, bloqueia a Pessoa e revalida antes de criar a filiação. Telefone ausente de responsável só pode mudar com membros.editar em todas as pastorais relacionadas. Não transfere vínculo nem concede consentimento pelo cliente.

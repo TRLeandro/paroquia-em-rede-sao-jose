@@ -1,4 +1,4 @@
-# Rascunho de atualização da issue #10 — S2-FE-01
+# Rascunho de atualização da issue #10: S2-FE-01
 
 > **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
 
@@ -57,7 +57,7 @@ homologação é oculto para coordenadores, conforme o critério de permissão d
 - O formulário exige título, data válida no mês selecionado, horário válido, quantidade inteira positiva de servidores e pelo menos uma pastoral.
 - Celebrações de calendários fora de `RASCUNHO` ficam somente para consulta.
 - No mock, submeter muda `RASCUNHO` para `PENDENTE_APROVACAO`; homologar muda o calendário para `PUBLICADO`.
-- A tela segue a referência com as adaptações aprovadas, funciona no desktop e em celulares de 360–480 px e não causa rolagem horizontal da página.
+- A tela segue a referência com as adaptações aprovadas, funciona no desktop e em celulares de 360-480 px e não causa rolagem horizontal da página.
 - Listagem, abertura do mês e homologação usam os contratos HTTP existentes. Submissão e gestão de celebrações são validadas com mock enquanto seus contratos de backend estiverem pendentes.
 - No modo HTTP, operações sem contrato ficam indisponíveis com aviso, sem fallback ou simulação de sucesso. Essa dependência não impede o aceite deste recorte frontend com mock; a integração será validada quando os contratos estiverem disponíveis.
 

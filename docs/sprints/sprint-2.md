@@ -1,4 +1,4 @@
-# Sprint 2 — Calendário Litúrgico e Gestão de Missas
+# Sprint 2: Calendário Litúrgico e Gestão de Missas
 
 > **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
 
@@ -60,7 +60,7 @@
 
 - **Responsável:** Equipe Frontend
 - **Casos de Uso:** U.C 3.1, U.C 3.2, U.C 3.3, U.C 3.4
-- **Escopo revisado — decisão do mantenedor em 25/10/2026:** A tela segue a grade mensal e o painel de celebrações do [protótipo publicado](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#calendario). Essa decisão substitui a descrição anterior de cards anuais e formulário separado com seletores de ano/mês. O formulário fica abaixo da grade no celular; a homologação é oculta para coordenadores, conforme a issue.
+- **Escopo revisado: decisão do mantenedor em 25/10/2026:** A tela segue a grade mensal e o painel de celebrações do [protótipo publicado](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/#calendario). Essa decisão substitui a descrição anterior de cards anuais e formulário separado com seletores de ano/mês. O formulário fica abaixo da grade no celular; a homologação é oculta para coordenadores, conforme a issue.
 - **Contexto:** Navegar entre meses, abrir um calendário inexistente, consultar e ajustar suas celebrações no frontend com mock, submeter a proposta pelo coordenador e homologar pelo Pároco/Administrador com confirmação.
 - **Contratos e dados:** Ver [contrato do calendário](../contracts/calendario-liturgico.md) e [modelos do frontend](../../frontend/src/app/core/models/calendario.model.ts). Listagem, abertura de mês e homologação usam os endpoints existentes. Submissão e gestão de celebrações funcionam no mock; a integração HTTP dessas operações depende da definição dos contratos do backend.
 
@@ -84,7 +84,7 @@
 - Calendários fora de `RASCUNHO` permitem somente consulta das celebrações.
 - No mock, a submissão muda `RASCUNHO` para `PENDENTE_APROVACAO`; a homologação muda o calendário para `PUBLICADO`.
 - No modo HTTP, operações sem contrato ficam indisponíveis com aviso, sem requisições inventadas ou simulação de sucesso. Essa dependência não impede o aceite do frontend com mock; a integração será validada quando os contratos estiverem disponíveis.
-- A tela funciona no desktop e em celulares de 360–480 px, sem rolagem horizontal da página.
+- A tela funciona no desktop e em celulares de 360-480 px, sem rolagem horizontal da página.
 - Os testes cobrem os fluxos com mock e os contratos HTTP disponíveis; HTTP interceptado não comprova integração com banco real.
 
 **Limites e divisão com outras issues:** A grade e o formulário desta entrega atendem à interface aprovada do protótipo. S2-FE-02 continua responsável por alternância lista/calendário, filtros e contadores de vagas por pastoral. S2-FE-03 continua responsável pelos fluxos específicos de missa manual/esporádica e convocação de última hora, incluindo seleção de membros e mensagem de urgência. A interface aqui não representa a conclusão dessas issues. Geração automática, persistência e autorização no servidor permanecem nas issues de backend. Solicitação/devolução para ajustes não integra este recorte aprovado.
@@ -213,7 +213,7 @@
 ### Issue #S2-FE-03: [Frontend] Formulário de Missa Manual/Esporádica e Modal de Convocação Rápida de Última Hora
 
 - **Casos de Uso:** UC4.2, UC4.3, UC4.5 e UC4.6.
-- **Escopo revisado — decisão do mantenedor em 25/10/2026:** página própria de cadastro, edição e convocação, seguindo a composição do protótipo; exclusão com confirmação. Solenidade e vagas por pastoral substituem categoria e total editável de servidores. A decisão substitui o modal do checklist original.
+- **Escopo revisado: decisão do mantenedor em 25/10/2026:** página própria de cadastro, edição e convocação, seguindo a composição do protótipo; exclusão com confirmação. Solenidade e vagas por pastoral substituem categoria e total editável de servidores. A decisão substitui o modal do checklist original.
 - **Permissões:** Pároco ou Administrador, inclusive perfis combinados; Coordenador mantém apenas a consulta de missas.
 - **Fluxo:** cadastro isolado ou seguido de convocação direta; mensagem opcional de urgência; seleção por vagas de Coroinhas/Acólitos, sem exigir disponibilidade prévia. Após falha no envio, preservar cadastro e seleção. Envios são explicitamente simulados no mock.
 - **Proteções:** datas futuras, título obrigatório, vagas inteiras não negativas com total positivo; calendário do mês existente. Bloquear exclusão com escalados ou após realização, horário de escala publicada e mudanças de vagas que exijam notificar escalados; impedir vagas abaixo da ocupação.

@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
+> **Fluxo da implementação local.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC1.1] - [Cadastrar Membros]
 
@@ -9,12 +9,12 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC1.1 |
-| **Autorização-alvo** | membros.cadastrar; dependências e alcance conforme catálogo |
+| **Autorização** | membros.cadastrar; dependências e alcance conforme catálogo |
 | **Nome** | Cadastrar Membros |
 | **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membro, Responsável legal |
 | **Pré-condições** | 1. O ator está autenticado (login com código por e-mail).<br>2. A pastoral do membro existe. |
-| **Pós-condições (Sucesso)** | 1. O membro é gravado como ativo.<br>2. Cadastro nasce APROVADO se o autor pode homologar naquela pastoral; caso contrário, PENDENTE.<br>3. Membro aprovado recebe pelo WhatsApp o link do termo LGPD (UC 1.7). |
+| **Pós-condições (Sucesso)** | 1. O membro é gravado como ativo.<br>2. Cadastro nasce APROVADO se o autor pode homologar naquela pastoral; caso contrário, PENDENTE.<br>3. Membro aprovado e ainda sem aceite recebe pelo WhatsApp o link do termo LGPD (UC 1.7). |
 
 ---
 
@@ -25,7 +25,7 @@
 | **1** | Em Membros, clica em "Cadastrar membro". | Abre o formulário (a seleção respeita o alcance de membros.cadastrar). |
 | **2** | Informa nome, data de nascimento, telefone e pastoral; se menor de 18 anos, os dados do responsável (nome, nascimento e telefone). | Mostra os campos do responsável quando a data indica menor de idade. |
 | **3** | Clica em Salvar. | Valida os dados (erros só aparecem depois de salvar) e grava o membro. |
-| **4** | (sistema) | Confere membros.homologar na pastoral: se permitido, grava APROVADO e agenda link LGPD; caso contrário, PENDENTE. |
+| **4** | (sistema) | Confere membros.homologar na pastoral: se permitido, grava APROVADO e agenda link LGPD se ainda não houver aceite; caso contrário, PENDENTE. |
 
 ---
 
@@ -58,4 +58,24 @@
 
 ---
 
-O cadastro não coleta consentimento LGPD: o próprio membro (ou responsável) aceita depois, pelo link.
+O cadastro não coleta consentimento LGPD: Pessoa nova aceita depois pelo link; reutilizar Pessoa preserva o aceite já registrado.
+
+## Alternativa: Pessoa existente (08/11/2026)
+
+Ator com membros.cadastrar na pastoral e acessos.gerenciar escolhe Pessoa existente no cadastro. O sistema lista apenas candidatos elegíveis e, após seleção, preenche os dados pessoais para leitura. O ator informa pastoral, responsável quando necessário e telefone se ausente. Na confirmação, a API bloqueia a Pessoa, confere versão e elegibilidade e cria somente a filiação Membro no mesmo ID, preservando conta e consentimento. Cadastro concorrente ou alteração exige recarga, sem nova Pessoa automática. Demais regras de aprovação/idade permanecem. Ver [contrato](../../contracts/frontend-membros.md#cadastro-a-partir-de-pessoa-existente).
+
+```mermaid
+sequenceDiagram
+    actor Gestor
+    participant Interface
+    participant API
+    participant Banco
+    Gestor->>Interface: Seleciona Pessoa existente
+    Interface->>API: Consulta candidato autorizado
+    API-->>Interface: Dados pessoais e versão
+    Gestor->>Interface: Completa filiação
+    Interface->>API: Cadastra com pessoa_id e pessoa_version
+    API->>Banco: Bloqueia Pessoa e revalida elegibilidade
+    API->>Banco: Insere Membro no mesmo ID
+    API-->>Interface: Membro criado, Pessoa preservada
+```

@@ -1,17 +1,17 @@
 # Backend do MVP
 
-## Monitoramento externo — 07/11/2026
+## Monitoramento externo: 07/11/2026
 
 Rota de saúde e proteções operacionais documentadas no
 [contrato](../docs/contracts/monitoramento.md), com roteiro local no
-[deploy](../deploy/README.md#monitoramento-externo--desenvolvimento-primeiro).
+[deploy](../deploy/README.md#monitoramento-externo-desenvolvimento-primeiro).
 Validação: 425 testes backend aprovados em PostgreSQL descartável; quatro testes
 de integração com Caddy real aprovados. Cadeia Caddy/Django/PostgreSQL exercitada
 em rede isolada, incluindo 503 após parada do banco temporário. OpenAPI validado,
 Ruff e diff check aprovados; nenhuma migration detectada. Não houve deploy,
 mensagens reais ou ativação de monitor externo. Frontend/E2E não executados.
 
-## Refatoração de consultas — 07/11/2026
+## Refatoração de consultas: 07/11/2026
 
 A geração da prévia usa os IDs de pastoral já disponíveis e carrega apenas ID do
 membro e data nas disponibilidades, sem materializar Pessoa/Membro/Pastoral para
@@ -41,7 +41,7 @@ ou contrato foi alterado.
 
 > **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
 
-Notas do backend em produção. Para visão técnica atual, consulte
+Notas da implementação do backend e registros históricos de validação. O estado de produção não foi consultado nesta revisão. Para visão técnica atual, consulte
 [`CONTEXTO_PROJETO.md`](../docs/CONTEXTO_PROJETO.md); regras consolidadas ficam em
 [`REGRAS_NEGOCIO.md`](../docs/REGRAS_NEGOCIO.md). Os resultados de testes abaixo são
 registros de execuções anteriores, não uma certificação do estado atual. O contrato atual substitui os contratos históricos
@@ -61,7 +61,7 @@ Base `/api/`. Todas as rotas abaixo usam os nomes fornecidos no pedido:
 - `GET/PUT publico/disponibilidade/{token}/`.
 - `POST escalas-mes/{id}/gerar-escala-previa/`, `GET escalas-mes/{id}/escala/`.
 - `POST missas/{id}/escalacoes/`, `DELETE missas/{id}/escalacoes/{membro_id}/`.
-- `POST escalas-mes/{id}/enviar-ao-paroco/` e `publicar/`.
+- `POST escalas-mes/{id}/enviar-para-aprovacao/` e `publicar/`.
 - `GET escalas-mes/{id}/pdf/`, filtro opcional `pastoral`.
 - `POST missas/ultima-hora/`, `GET missas/{id}/ciencias/`.
 - `GET/POST publico/ciencia/{token}/`.
@@ -263,31 +263,18 @@ PDF publicado com o frontend (`/termos/termo-lgpd-v2.pdf`) e o aceite fica em
 
 ## Implementado depois do MVP inicial
 
-- **LGPD:** aceite por link (membro/responsável) e no primeiro acesso (Pároco/Coordenador;
-  Admin isento); desativar temporariamente, desligar com anonimização em 90 dias, reativar
-  e revogar consentimento (só Admin, anonimiza na hora).
-- **Segundo fator** por código no e-mail (`MFA_EMAIL`), com reenvio (60 s, até 3 por desafio) e navegador lembrado por `MFA_DISPOSITIVO_HORAS` (padrão 24, 0 desativa); logout com revogação do refresh. Troca de senha ou e-mail, desativação e exclusão encerram os refresh tokens da conta.
+- **LGPD:** aceite por link (membro/responsável) e no primeiro acesso de contas comuns, com raiz isenta; desativar temporariamente, desligar com anonimização em 90 dias, reativar e revogar consentimento, cada ação com permissão própria no alcance.
+- **Segundo fator** por código no e-mail (`MFA_EMAIL`), com reenvio (60 s, até 3 por desafio) e navegador lembrado por `MFA_DISPOSITIVO_HORAS` (padrão 168 horas, 0 desativa); logout revoga a sessão, incluindo access e refresh. Troca de senha ou e-mail, desativação e exclusão revogam sessões e reconhecimentos da conta.
 - **Funções por pastoral** (`FuncaoPastoral`) e função na escalação.
 - **Mensagens editáveis** (`ModeloMensagem`), com texto padrão em `services/mensagens.py`.
 - **Calendário litúrgico importado** (`CelebracaoLiturgica`), ver
   [`docs/contracts/calendario-liturgico.md`](../docs/contracts/calendario-liturgico.md).
 
-## Seed local e integração com o protótipo (28/10/2026)
+## Seed local
 
-`python manage.py seed_dev` exige `DJANGO_DEBUG=true`, roda numa transação e
-preserva usuários existentes, inclusive senha, perfis e pastoral. Não toca na
-conta manual `admin@admin`. Repetir o comando não duplica membros ou horários.
-Os dados novos são fictícios e o consentimento LGPD permanece vazio.
+`python manage.py seed_dev` exige `DJANGO_DEBUG=true`, roda numa transação e preserva registros existentes. Não cria contas, raiz, modelos de grupo ou concessões. Para entrar no HTTP local, crie a raiz pelo terminal com `python manage.py criar_administrador` e configure as demais contas na gestão. Contas de testes reais são criadas exclusivamente pelas fixtures de `paroquia_e2e`, não pelo seed.
 
-Todas as contas abaixo usam a senha local `DevParoquia123!` **somente quando
-criadas pelo seed**. Se a conta já existia, sua senha anterior é preservada.
-
-| Conta | Perfil / pastoral |
-| --- | --- |
-| admin@paroquia.local | Administrador |
-| paroco@paroquia.local | Pároco |
-| coroinhas@paroquia.local | Coordenador / Coroinhas |
-| acolitos@paroquia.local | Coordenador / Acólitos |
+Os dados novos são fictícios e o consentimento LGPD permanece vazio. Repetir o comando não duplica membros ou horários.
 
 O seed cria membros fictícios (alguns menores com responsável), as pastorais
 Coroinhas e Acólitos, as configurações de tipo e oito horários: seg a sex 19:30, sáb 18:00, dom 08:00/19:00.
@@ -315,7 +302,7 @@ de rastreabilidade e aponta para `config.settings`; não remove etiquetas nem
 filtra funcionalidades para esconder falhas. O banco de testes segue o isolamento
 do Django/pytest-django, distinto do banco de desenvolvimento e de `paroquia_e2e`.
 
-## Gestão de acessos — validação de 06/11/2026
+## Gestão de acessos: validação de 06/11/2026
 
 371 testes aprovados com PostgreSQL temporário isolado; Ruff aprovado; OpenAPI validado sem avisos; nenhuma migration adicional detectada. Migration 0018 exercitada nos bancos descartáveis de teste. Não aplicada no banco do mantenedor. Após migrate, criar a raiz com `python manage.py criar_administrador`; recuperação por `--redefinir`.
 
@@ -331,3 +318,13 @@ Generalização posterior: a janela é Usuários em Membros e aceita Pessoas sem
 
 
 Revisão de 06/11/2026 (substitui o fluxo anterior por pastoral): a janela Usuários em Membros não solicita nem exibe pastoral. Configurar modelos libera uma lista geral; operadores podem aplicar qualquer modelo autorizado, com cópia exata de seus alcances, inclusive fora das pastorais do operador. Configuração exige gestão completa; modelos administrativos continuam bloqueados. Migration 0022 preserva concessões antigas e inicia a lista geral vazia, para liberação explícita pelo administrador. Ver regras 2.8 e contrato frontend-auth para o fluxo atual.
+
+
+## Autenticação por cookies: 08/11/2026
+
+Substitui as descrições anteriores de tokens em JSON/localStorage e logout limitado ao refresh. Contrato atual em [autenticação](../docs/contracts/frontend-auth.md#autenticação-por-cookies-e-sessão-revogável). Aplicar migration 0024 e refazer login; nenhuma conta ou permissão é removida. Não armazenar credenciais no JavaScript. Mudanças de senha/e-mail/atividade revogam sessões e reconhecimentos permanentemente. Domínios, CSRF e cookies precisam ser implantados juntos com frontend e API.
+
+
+Preferências de entrada revisadas em 08/11/2026: MFA_DISPOSITIVO_HORAS passa a 168 (sete dias), com escolha explícita na interface, sem alterar o limite absoluto de 12 horas da sessão. Detalhes atuais no [contrato](../docs/contracts/frontend-auth.md#preferências-de-entrada); descrições anteriores de 24 horas são históricas.
+
+Reforço de 08/11/2026: aplicar migration 0025 após 0024. O backend encerra sessões após 1800s sem POST explícito de atividade e exige confirmação de até 300s para gestão sensível. Novas rotas e dados em docs/contracts/frontend-auth.md. PostgreSQL fornece advisory locks transacionais para MFA/contadores, Redis compartilhado é obrigatório em produção. As rotas de refresh/atividade e saída têm escopos separados do login. Rotina Celery expirar_contadores_login remove apenas contadores com janela iniciada há mais de um dia; não executar limpeza manual do banco. Testes devem usar banco/cache descartáveis, e-mail locmem e dados fictícios.

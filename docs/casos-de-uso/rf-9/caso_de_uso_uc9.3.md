@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
+> **Fluxo da implementação local.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC9.3] - [Importar o Calendário Litúrgico]
 
@@ -9,7 +9,7 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC9.3 |
-| **Autorização-alvo** | liturgia.importar / liturgia.consultar_anos / liturgia.consultar; dependências e alcance conforme catálogo |
+| **Autorização** | liturgia.importar / liturgia.consultar_anos / liturgia.consultar; dependências e alcance conforme catálogo |
 | **Nome** | Importar o Calendário Litúrgico |
 | **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Usuários com a permissão de aprovação/publicação |
