@@ -26,7 +26,11 @@ class LoginTest(BaseAPITest):
     def test_login_devolve_tokens_e_usuario(self):
         r = self.login("coord@paroquia.org", f.SENHA)
         self.assertStatus(r, 200)
-        self.assertCampos(r.data, "access", "refresh", "user")
+        self.assertCampos(r.data, "user")
+        self.assertNotIn("access", r.data)
+        self.assertNotIn("refresh", r.data)
+        self.assertTrue(r.cookies["paroquia_access"]["httponly"])
+        self.assertTrue(r.cookies["paroquia_refresh"]["httponly"])
         self.assertCampos(r.data["user"], "id", "pessoa_id", "nome_completo", "email", "raiz", "conta_ativa", "permissoes")
         self.assertFalse(r.data["user"]["raiz"])
 
@@ -51,7 +55,7 @@ class LoginTest(BaseAPITest):
         self.assertStatus(self.cliente().post("/api/auth/login/", {}, format="json"), 400)
 
     def test_access_token_autentica(self):
-        token = self.login("padre@paroquia.org", f.SENHA).data["access"]
+        token = self.login("padre@paroquia.org", f.SENHA).cookies["paroquia_access"].value
         c = self.cliente()
         c.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         r = c.get("/api/auth/me/")
@@ -68,11 +72,12 @@ class LoginTest(BaseAPITest):
 @issue("s1-be-02", "api")
 class RefreshTest(BaseAPITest):
     def test_refresh_gera_novo_access(self):
-        tokens = self.cliente().post("/api/auth/login/", {"email": "coord@paroquia.org", "password": f.SENHA},
-                                     format="json").data
-        r = self.cliente().post("/api/auth/refresh/", {"refresh": tokens["refresh"]}, format="json")
+        c = self.cliente()
+        c.post("/api/auth/login/", {"email": "coord@paroquia.org", "password": f.SENHA}, format="json")
+        r = c.post("/api/auth/refresh/", {}, format="json")
         self.assertStatus(r, 200)
-        self.assertIn("access", r.data)
+        self.assertIn("paroquia_access", r.cookies)
+        self.assertNotIn("access", r.data)
 
     def test_refresh_invalido(self):
         self.assertStatus(self.cliente().post("/api/auth/refresh/", {"refresh": "lixo"}, format="json"), 401)

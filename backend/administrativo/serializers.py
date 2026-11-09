@@ -1,13 +1,11 @@
 from datetime import date
 
-from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import Membro, Pastoral, Responsavel, StatusAprovacao, Usuario
+from .models import Membro, Pastoral, Pessoa, Responsavel, StatusAprovacao, Usuario
 from .utils import calcular_idade
 
 
@@ -30,39 +28,6 @@ class UsuarioLogadoSerializer(serializers.ModelSerializer):
     def get_precisa_aceitar_lgpd(self, usuario) -> bool:
         from .lgpd import precisa_aceitar
         return precisa_aceitar(usuario)
-
-
-class LoginSerializer(TokenObtainPairSerializer):
-    """Login por e-mail. Além de access/refresh, devolve os dados do usuário."""
-
-    default_error_messages = {"no_active_account": "E-mail ou senha inválidos."}
-
-    @classmethod
-    def get_token(cls, user):
-        token = super().get_token(user)
-        return token
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["dispositivo"] = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=500)
-
-    def validate(self, attrs):
-        dispositivo = attrs.pop("dispositivo", "")
-        dados = super().validate(attrs)
-        if settings.MFA_EMAIL:
-            from .mfa import dispositivo_valido, iniciar
-
-            if not dispositivo_valido(dispositivo, self.user):
-                return iniciar(self.user)
-        dados["user"] = UsuarioLogadoSerializer(self.user).data
-        return dados
-
-    @classmethod
-    def emitir(cls, usuario):
-        """Tokens + usuário, depois do segundo fator."""
-        refresh = cls.get_token(usuario)
-        return {"refresh": str(refresh), "access": str(refresh.access_token),
-                "user": UsuarioLogadoSerializer(usuario).data}
 
 
 class RecuperarSenhaSerializer(serializers.Serializer):
@@ -136,22 +101,69 @@ class MembroSerializer(serializers.ModelSerializer):
     responsável, e o do membro é opcional.
     """
 
-    nome = serializers.CharField(source="nome_completo", max_length=150)
+    nome = serializers.CharField(source="nome_completo", max_length=150, required=False)
     pastoral = PastoralMembroSerializer(read_only=True)
     pastoral_id = serializers.PrimaryKeyRelatedField(
         queryset=Pastoral.objects.all(), source="pastoral", write_only=True,
     )
     responsavel = ResponsavelSerializer(required=False, allow_null=True)
+    pessoa_id = serializers.IntegerField(required=False, min_value=1, write_only=True)
+    pessoa_version = serializers.IntegerField(required=False, min_value=0, write_only=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        dados = getattr(self, "initial_data", {})
+        existente = hasattr(dados, "get") and dados.get("pessoa_id") is not None
+        if not existente and not self.partial:
+            # Manter também a coleção de erros por campo do cadastro original.
+            self.fields["nome"].required = True
+            self.fields["data_nascimento"].required = True
 
     class Meta:
         model = Membro
+        extra_kwargs = {"data_nascimento": {"required": False}}
         fields = [
             "id", "nome", "data_nascimento", "telefone", "pastoral", "pastoral_id", "responsavel",
             "data_consentimento_lgpd", "status_aprovacao", "ativo", "anonimizar_em", "anonimizado",
+            "pessoa_id", "pessoa_version", "version",
         ]
-        read_only_fields = ["data_consentimento_lgpd", "status_aprovacao", "ativo", "anonimizar_em", "anonimizado"]
+        read_only_fields = ["data_consentimento_lgpd", "status_aprovacao", "ativo", "anonimizar_em", "anonimizado", "version"]
 
     def validate(self, attrs):
+        if "pessoa_id" in attrs:
+            if self.instance is not None:
+                raise serializers.ValidationError("O vínculo de Pessoa não pode ser transferido.")
+            from django.shortcuts import get_object_or_404
+
+            from .excecoes import conferir_versao
+            from .pessoas_membros import disponiveis
+            pessoa = get_object_or_404(disponiveis(self.context["request"].user), pk=attrs["pessoa_id"])
+            if "pessoa_version" not in attrs:
+                raise serializers.ValidationError({"pessoa_version": "Selecione novamente a Pessoa."})
+            conferir_versao({"version": attrs["pessoa_version"]}, pessoa)
+            if (("nome_completo" in attrs and attrs["nome_completo"] != pessoa.nome_completo) or
+                ("data_nascimento" in attrs and attrs["data_nascimento"] != pessoa.data_nascimento)):
+                raise serializers.ValidationError("Os dados pessoais devem corresponder à Pessoa selecionada.")
+            attrs["nome_completo"] = pessoa.nome_completo
+            attrs["data_nascimento"] = pessoa.data_nascimento
+            if pessoa.telefone:
+                def digitos(valor):
+                    return "".join(c for c in valor if c.isdigit())
+                if "telefone" in attrs and digitos(attrs["telefone"]) != digitos(pessoa.telefone):
+                    raise serializers.ValidationError("O telefone existente deve ser preservado.")
+                attrs["telefone"] = pessoa.telefone
+            elif attrs.get("telefone"):
+                from .services.acessos import exigir
+                for pastoral in Membro.objects.filter(responsavel_id=pessoa.pk).values_list("pastoral_id", flat=True).distinct():
+                    exigir(self.context["request"].user, "membros.editar", pastoral)
+        elif "pessoa_version" in attrs:
+            raise serializers.ValidationError("Selecione uma Pessoa para informar sua versão.")
+        if "pessoa_id" not in attrs and not self.partial:
+            faltantes = {campo: "Este campo é obrigatório." for campo in ("nome_completo", "data_nascimento") if campo not in attrs}
+            if faltantes:
+                if "nome_completo" in faltantes:
+                    faltantes["nome"] = faltantes.pop("nome_completo")
+                raise serializers.ValidationError(faltantes)
         nascimento = attrs.get("data_nascimento", getattr(self.instance, "data_nascimento", None))
         if nascimento is not None and nascimento > date.today():
             raise serializers.ValidationError({"data_nascimento": "A data de nascimento não pode estar no futuro."})
@@ -184,6 +196,17 @@ class MembroSerializer(serializers.ModelSerializer):
         return responsavel
 
     def create(self, validated_data):
+        pessoa_id = validated_data.pop("pessoa_id", None)
+        pessoa_version = validated_data.pop("pessoa_version", None)
+        pessoa = None
+        if pessoa_id is not None:
+            from django.shortcuts import get_object_or_404
+
+            from .excecoes import conferir_versao
+            from .pessoas_membros import disponiveis
+            pessoa = get_object_or_404(Pessoa.objects.select_for_update(), pk=pessoa_id)
+            conferir_versao({"version": pessoa_version}, pessoa)
+            get_object_or_404(disponiveis(self.context["request"].user), pk=pessoa_id)
         dados_responsavel = validated_data.pop("responsavel", serializers.empty)
         if dados_responsavel is not serializers.empty:
             validated_data["responsavel"] = self._persistir_responsavel(None, dados_responsavel)
@@ -193,7 +216,15 @@ class MembroSerializer(serializers.ModelSerializer):
         homologa = bool(autor and autor.is_authenticated and autor.pode("membros.homologar", validated_data["pastoral"].pk))
         validated_data["status_aprovacao"] = StatusAprovacao.APROVADO if homologa else StatusAprovacao.PENDENTE
         validated_data["ativo"] = True
-        membro = Membro.objects.create(**validated_data)
+        if pessoa is None:
+            membro = Membro.objects.create(**validated_data)
+        else:
+            # A herança multi-tabela salva o pai: copiar todos os campos evita
+            # sobrescrever consentimento, datas e demais valores com defaults.
+            campos = {f.attname: getattr(pessoa, f.attname) for f in Pessoa._meta.concrete_fields}
+            campos.update(validated_data)
+            membro = Membro(pessoa_ptr_id=pessoa.pk, **campos)
+            membro.save()
         from .lgpd import agendar_link
         agendar_link(membro)
         return membro

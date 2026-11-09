@@ -62,7 +62,6 @@ def gerar_pdf(mes, pastoral_id=None, membro_id=None):
             if not escalados.exists():
                 continue
         quando = timezone.localtime(missa.data)
-        # Nome: Função (a função só aparece se estiver definida).
         nomes = "<br/>".join(
             escape(e.membro.nome_completo.upper()) + (f": {escape(e.funcao.nome)}" if e.funcao_id else "")
             for e in escalados) or "-"

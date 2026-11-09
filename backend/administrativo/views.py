@@ -16,11 +16,10 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView
 
 from .emails import enviar_recuperacao_de_senha
 from .excecoes import conferir_versao
-from .mfa import CodigoSerializer, ReenvioSerializer, emitir_dispositivo, reenviar, verificar
+from .mfa import ReenvioSerializer, reenviar
 from .models import (
     Escalacao,
     Membro,
@@ -35,7 +34,6 @@ from .serializers import (
     DefinirSenhaSerializer,
     EnviarAvisoSerializer,
     HomologarMembroSerializer,
-    LoginSerializer,
     MembroListagemSerializer,
     MembroSerializer,
     PastoralSerializer,
@@ -52,39 +50,7 @@ MENSAGEM_RECUPERACAO = "Instruções enviadas por e-mail se cadastrado."
 DetalheSerializer = inline_serializer("Detalhe", {"detail": serializers.CharField()})
 
 
-class LoginView(TokenObtainPairView):
-    """POST /api/auth/login/ -> {access, refresh, user}."""
-
-    throttle_scope = "login"
-
-    serializer_class = LoginSerializer
-
-
-class LoginCodigoView(APIView):
-    """POST /api/auth/login/codigo/ {desafio, codigo} -> {access, refresh, user} (segundo fator)."""
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-    throttle_scope = "login"
-
-    @extend_schema(request=CodigoSerializer, responses={200: OpenApiTypes.OBJECT})
-    def post(self, request):
-        s = CodigoSerializer(data=request.data)
-        s.is_valid(raise_exception=True)
-        usuario = verificar(s.validated_data["desafio"], s.validated_data["codigo"])
-        from django.contrib.auth.models import update_last_login
-        update_last_login(None, usuario)
-        resposta = LoginSerializer.emitir(usuario)
-        if s.validated_data["lembrar"]:
-            token = emitir_dispositivo(usuario)
-            if token:
-                resposta["dispositivo"] = token
-        return Response(resposta)
-
-
 class ReenviarCodigoView(APIView):
-    """POST /api/auth/login/codigo/reenviar/ {desafio}: novo código, com espera e limite."""
-
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_scope = "login"
@@ -94,12 +60,6 @@ class ReenviarCodigoView(APIView):
         s = ReenvioSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         return Response(reenviar(s.validated_data["desafio"]))
-
-
-class LogoutView(TokenBlacklistView):
-    """POST /api/auth/logout/ {refresh}: cancela o refresh no servidor ao sair."""
-
-    throttle_scope = "login"
 
 
 class UsuarioLogadoView(APIView):

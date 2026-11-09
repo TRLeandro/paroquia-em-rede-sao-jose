@@ -1,6 +1,7 @@
 """Catálogo de capacidades: negar por padrão, alcance definido por ação."""
 
 CATALOGO = {
+    "membros.ocultar": {"nome": "Ocultar no sistema", "alcance": "SEM_PASTORAL"},
     "acessos.consultar": {"nome": "Consultar usuários e grupos", "alcance": "SEM_PASTORAL"},
     "acessos.gerenciar": {"nome": "Gerenciar usuários e grupos", "alcance": "SEM_PASTORAL"},
     "membros.consultar": {"nome": "Consultar membros", "alcance": "POR_PASTORAL"},
@@ -61,6 +62,7 @@ CATALOGO = {
 }
 
 DEPENDENCIAS = {
+    "membros.ocultar": ["acessos.gerenciar"],
     "acessos.gerenciar": ["acessos.consultar"],
     "membros.cadastrar": ["membros.consultar"],
     "membros.editar": ["membros.consultar"],
