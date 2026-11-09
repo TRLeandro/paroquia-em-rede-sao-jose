@@ -6,7 +6,6 @@
       [cdkTrapFocusAutoCapture]="true"
       (keydown.escape)="acoes().fecharModalAviso()"
     >
-      <!-- Cabeçalho do Modal -->
       <div class="modal-header">
         <div>
           <h2 id="aviso-modal-title" class="modal-title">
@@ -34,7 +33,6 @@
         </button>
       </div>
 
-      <!-- Corpo do Modal -->
       <div class="modal-body">
         @if (!acoes().telefoneDestinoValido()) {
           <div class="note-banner note-red mb-4" role="alert">
@@ -52,7 +50,6 @@
         @if (acoes().avisoErro()) {
           <div class="note-banner note-red mb-4" role="alert">{{ acoes().avisoErro() }}</div>
         }
-        <!-- Aviso de Tutela de Menores se aplicável (RN-11) -->
         @if (acoes().isMenor(acoes().avisoMembro()!.idade)) {
           <div class="note-banner note-blue mb-4">
             <span class="icon i-info" aria-hidden="true"></span>
@@ -65,7 +62,6 @@
           </div>
         }
 
-        <!-- Modelos / Templates Pré-definidos -->
         <div class="mb-4">
           <label class="section-label">Modelos rápidos de mensagem:</label>
           <div class="templates-chips-list">
@@ -82,7 +78,6 @@
           </div>
         </div>
 
-        <!-- Área de Texto com Contagem de Caracteres -->
         <div class="mb-2">
           <div class="flex justify-between items-center mb-1">
             <label for="aviso-textarea" class="section-label">Mensagem:</label>
@@ -116,7 +111,6 @@
         </div>
       </div>
 
-      <!-- Rodapé do Modal -->
       <div class="modal-footer">
         <button
           type="button"
@@ -149,9 +143,6 @@
   </div>
 }
 
-<!-- ============================================================== -->
-<!-- MODAL DE DESATIVAÇÃO / DESLIGAMENTO / REVOGAÇÃO (UC 1.5)       -->
-<!-- ============================================================== -->
 @if (acoes().isConfirmarDesativarOpen() && acoes().membroParaDesativar(); as alvo) {
   <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="desativar-title">
     <div

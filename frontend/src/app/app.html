@@ -1,1 +1,27 @@
+<app-confirmacao-identidade />
+@if (inatividade.aviso()) {
+  <app-dialogo
+    title="Sua sessão está prestes a encerrar"
+    [error]="inatividade.erro()"
+    data-aviso-inatividade
+    (closed)="inatividade.fecharAviso()"
+  >
+    <p>
+      Você está sem interagir com o sistema. Sua sessão será encerrada em
+      {{ inatividade.segundos() }} segundos.
+    </p>
+    <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px">
+      <button type="button" class="btn btn-secondary" (click)="inatividade.sair()">Sair</button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="inatividade.aguardando()"
+        (click)="inatividade.continuar()"
+      >
+        Continuar conectado
+      </button>
+    </div>
+  </app-dialogo>
+}
+
 <router-outlet />

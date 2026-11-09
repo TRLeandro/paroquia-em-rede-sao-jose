@@ -22,6 +22,26 @@ export class SidebarComponent {
   readonly reconectando = signal(false);
   readonly account = signal(false);
   readonly profiles = signal(false);
+  readonly esquecendo = signal(false);
+  sairRemovendoConfianca() {
+    if (this.esquecendo()) return;
+    this.esquecendo.set(true);
+    this.auth.revogarNavegador().subscribe({
+      next: () => {
+        this.esquecendo.set(false);
+        this.account.set(false);
+        this.auth.logout(
+          'A confiança neste navegador foi removida. No próximo acesso, informe sua senha e o código.',
+        );
+      },
+      error: () => {
+        this.esquecendo.set(false);
+        this.toast.error(
+          'Não foi possível remover a confiança. Você continua conectado; tente novamente.',
+        );
+      },
+    });
+  }
   readonly roleLabel = computed(() =>
     this.auth.currentUser()?.raiz ? 'Conta raiz' : 'Conta de acesso',
   );

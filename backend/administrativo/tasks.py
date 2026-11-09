@@ -8,13 +8,20 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import Escalacao, EscalaMes, Membro
+from .emails import enviar_email_aviso_login
+from .models import Escalacao, EscalaMes, LimiteAutenticacao, Membro
 from .services import whatsapp
 from .services.magic_link import gerar_token, gerar_token_ciencia, gerar_token_lgpd
 from .services.mensagens import funcao_de, nome_mes, renderizar
 from .services.pdf import gerar_pdf
 
 logger = logging.getLogger(__name__)
+
+
+@shared_task(ignore_result=True)
+def expirar_contadores_login():
+    """Retém contadores de falhas por no máximo um dia após a janela usada."""
+    LimiteAutenticacao.objects.filter(inicio_em__lt=timezone.now() - timedelta(days=1)).delete()
 
 
 def enviar(membro, texto):
@@ -146,3 +153,12 @@ def anonimizar_vencidos():
 def vigiar_whatsapp():
     from .services.conexao_whatsapp import verificar
     return verificar()["estado"]
+
+
+@shared_task(ignore_result=True)
+def enviar_aviso_login(email, ip, navegador, horario):
+    """Aviso de segurança sem tokens; falha de e-mail não invalida login concluído."""
+    try:
+        enviar_email_aviso_login(email, ip, navegador, horario)
+    except Exception:
+        logger.warning("Não foi possível enviar o aviso de login.")

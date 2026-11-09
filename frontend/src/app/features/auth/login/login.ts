@@ -5,7 +5,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { safeReturnUrl } from '../../../core/auth/permissions';
-import { AuthService } from '../../../core/auth/auth.service';
+import { AuthService, SESSION_STORAGE } from '../../../core/auth/auth.service';
+import { AUTH_MODE } from '../../../core/auth/auth.api';
 import { AuthUser, isMfaChallenge, MfaChallenge } from '../../../core/auth/auth.models';
 import { AuthLayoutComponent } from '../auth-layout/auth-layout';
 @Component({
@@ -21,7 +22,6 @@ export class LoginComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   readonly loading = signal(false);
-  /** Olhinho: mostra ou esconde a senha digitada. */
   readonly verSenha = signal(false);
   readonly error = signal('');
   readonly submitted = signal(false);
@@ -30,7 +30,10 @@ export class LoginComponent {
   readonly desafio = signal<MfaChallenge | null>(null);
   readonly codigo = signal('');
   readonly erroCodigo = signal('');
-  readonly lembrar = signal(true);
+  readonly lembrar = signal(false);
+  readonly lembrarEmail = signal(false);
+  private readonly storage = inject(SESSION_STORAGE);
+  private readonly emailKey = `paroquia.email-lembrado.v1.${inject(AUTH_MODE)}`;
   readonly esperaReenvio = signal(0);
   readonly reenviando = signal(false);
   readonly avisoCodigo = signal('');
@@ -40,10 +43,44 @@ export class LoginComponent {
     password: ['', Validators.required],
   });
   constructor() {
+    try {
+      const salvo = this.storage?.getItem(this.emailKey);
+      if (salvo) {
+        this.form.controls.email.setValue(salvo);
+        if (salvo.length <= 254 && this.form.controls.email.valid) this.lembrarEmail.set(true);
+        else {
+          this.form.controls.email.setValue('');
+          this.storage?.removeItem(this.emailKey);
+        }
+      }
+    } catch {
+      /* Sem armazenamento, o login funciona sem preencher o e-mail. */
+    }
+    this.form.controls.email.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.lembrarEmail()) this.salvarEmailLembrado();
+    });
     this.form.controls.password.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.wrongCredentials.set(false));
     this.destroyRef.onDestroy(() => this.pararContagem());
+  }
+  alterarLembrarEmail(marcado: boolean) {
+    this.lembrarEmail.set(marcado);
+    this.salvarEmailLembrado();
+  }
+  private salvarEmailLembrado() {
+    const campo = this.form.controls.email;
+    try {
+      if (this.lembrarEmail() && campo.valid && campo.value.trim().length <= 254)
+        this.storage?.setItem(this.emailKey, campo.value.trim().toLowerCase());
+      else this.storage?.removeItem(this.emailKey);
+    } catch {
+      /* A preferência não pode impedir a autenticação. */
+    }
+  }
+  prazoNavegador(horas: number) {
+    if (horas % 24 === 0) return horas === 24 ? '1 dia' : `${horas / 24} dias`;
+    return horas === 1 ? '1 hora' : `${horas} horas`;
   }
   private iniciarContagem(segundos: number) {
     this.pararContagem();

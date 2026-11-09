@@ -21,12 +21,16 @@ export class PublicLinkPage implements OnInit {
     return d ? new Date(d.ano, d.mes - 1).toLocaleDateString('pt-BR', { month: 'long' }) : '';
   }
   get weeks() {
+    const data = this.data();
+    if (!data) return [];
+    const offset = new Date(data.ano, data.mes - 1, 1).getDay();
     const groups = new Map<number, Disponibilidade['missas']>();
-    for (const m of [...(this.data()?.missas ?? [])].sort((a, b) => a.data.localeCompare(b.data))) {
+    for (const m of [...data.missas].sort((a, b) => a.data.localeCompare(b.data))) {
       const day = Number(m.data.slice(8, 10));
-      const offset = new Date(this.data()!.ano, this.data()!.mes - 1, 1).getDay();
       const week = Math.floor((day + offset - 1) / 7);
-      groups.set(week, [...(groups.get(week) ?? []), m]);
+      const group = groups.get(week);
+      if (group) group.push(m);
+      else groups.set(week, [m]);
     }
     return [...groups.entries()].map(([id, missas]) => ({ id, missas }));
   }

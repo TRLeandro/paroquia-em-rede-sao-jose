@@ -10,23 +10,69 @@ Cada configuração identifica uma permissão do catálogo, permitir/negar e, so
 
 Identidade: `{id,pessoa_id,nome_completo,email,raiz,conta_ativa,permissoes,precisa_aceitar_lgpd}`. Cada concessão contém `{codigo,permitido,todas_pastorais,pastorais:[id]}`. A resposta de gestão usa `nome_completo`, acrescenta `version`, `ultimo_modelo_id` (ID histórico anulável, somente leitura), `ultimo_modelo_nome` e `ultimo_modelo_aplicado_em`.
 
-## Autenticação preservada
+## Autenticação por cookies e sessão revogável
 
-| Método e rota existente | Comportamento a preservar/adaptar |
+Decisão aprovada em 08/11/2026. A migration 0024 é aditiva; não importa sessões ou navegadores antigos. Clientes devem fazer novo login. A API não retorna access, refresh ou segredo de navegador em JSON. Tokens JWT anteriores, sem sid de sessão, são rejeitados. A identidade pública preserva seu formato.
+
+| Método e rota | Entrada e resposta |
 | --- | --- |
-| POST `/api/auth/login/` | E-mail/senha; tokens e identidade atual ou desafio MFA |
-| POST `/api/auth/login/codigo/` | Desafio, código e `lembrar` opcional; emissão somente após validação; com `lembrar`, a resposta traz `dispositivo` |
-| POST `/api/auth/login/codigo/reenviar/` | Desafio; novo código após 60 s (429 com `Retry-After` antes disso), até 3 reenvios (`mfa_reenvio_limite`) |
-| GET `/api/auth/me/` | Identidade e acessos atuais do banco; não confiar em perfis do JWT |
-| POST `/api/auth/refresh/` | Refresh rotativo; restauração consulta identidade atual |
-| POST `/api/auth/logout/` | Bloqueia refresh e limpa sessão local, inclusive entre abas |
-| POST `/api/auth/recuperar-senha/` | Resposta genérica para e-mail conhecido ou desconhecido |
-| POST `/api/auth/definir-senha/` | `{uid,token,password}`; valida token e senha, sem Bearer |
-| POST `/api/auth/aceitar-lgpd/` | Aceite inicial de contas comuns; somente raiz isenta |
+| GET `/api/auth/csrf/` | `{csrfToken}` e cookie CSRF; token mascarado mantido apenas em memória no Angular |
+| POST `/api/auth/login/` | `{email,password}`; `{user}` com cookies ou desafio MFA |
+| POST `/api/auth/login/codigo/` | `{desafio,codigo,lembrar?}`; `{user}` com cookies; lembrar emite reconhecimento do navegador |
+| POST `/api/auth/login/codigo/reenviar/` | `{desafio}`; espera de 60 s, até 3 reenvios; erros preservados |
+| GET `/api/auth/me/` | Identidade atual; valida assinatura, validade, atividade, vínculo da credencial e sessão não revogada |
+| POST `/api/auth/refresh/` | `{}`; cookie refresh obrigatório; `{detail}` e novos cookies |
+| POST `/api/auth/logout/` | `{}`; revoga a sessão identificada pelos cookies e apaga access/refresh; idempotente |
+| POST `/api/auth/dispositivo/revogar/` | `{}`; revoga somente o reconhecimento apresentado, apaga seu cookie e retorna `{detail}` |
+| POST `/api/auth/recuperar-senha/` | `{email}`; resposta genérica, sem revelar cadastro |
+| POST `/api/auth/definir-senha/` | `{uid,token,password}`; validação de senha e token, revoga sessões e reconhecimentos anteriores |
+| POST `/api/auth/aceitar-lgpd/` | Aceite inicial da conta comum; somente raiz isenta |
 
-MFA: seis dígitos, dez minutos, até cinco tentativas, hash no cache. O desafio informa `reenvio_em_segundos` e `lembrar_horas`. O frontend guarda o `dispositivo` por e-mail em `paroquia.mfa-dispositivo.v1.<modo>` (fora da chave de sessão, preservado no logout) e o envia no login; token inválido ou vencido apenas volta a pedir o código. Access: trinta minutos; refresh: doze horas. Preservar proteções de concorrência de sessão, interceptor limitado à API configurada, rotação e logout. Tokens/identidade mínima continuam sujeitos aos limites de armazenamento descritos em [SECURITY.md](../../SECURITY.md).
+Cookies host-only: `paroquia_access` em `/api/` (30 minutos), `paroquia_refresh` em `/api/auth/` (sessão de até 12 horas, limite absoluto), `paroquia_navegador` em `/api/auth/` (MFA_DISPOSITIVO_HORAS, padrão 168 horas/sete dias; zero desativa). Todos HttpOnly e SameSite=Lax; Secure obrigatório em produção, desligado apenas em desenvolvimento HTTP local. O cookie de confiança é um segredo aleatório; somente seu SHA-256 é guardado no banco. O vínculo inclui senha, e-mail e atividade. Não é identificação física do navegador.
 
-Nova conta não recebe senha escolhida pelo gestor: enviar link de definição por e-mail após a transação. A página pública de definição usa senha/confirmação e não persiste senha ou token. Testes não enviam mensagens reais.
+Refresh é rotativo com transação/bloqueio da sessão. O anterior tem tolerância de cinco segundos para requisições simultâneas: pode renovar access, mas não altera o cookie refresh novo. Fora dessa janela é rejeitado. A sessão no banco é verificada em todas as requisições, inclusive Bearer com sid válido usado por clientes de teste; não há aceitação de JWT sem sessão. Sair revoga somente aquela sessão. Trocar senha/e-mail, desativar ou excluir conta revoga todas; reativar não restaura sessões ou reconhecimentos. Logout preserva a confiança até sua expiração; Sair e remover acesso, no menu da conta, revoga esse reconhecimento e, após sucesso, encerra a sessão.
+
+CSRF é exigido em todas as mutações de `/api/`, inclusive login, código, refresh, logout e recuperação. Exceção: links assinados de `/api/publico/`, que mantêm seu controle próprio. Enviar `X-CSRFToken` obtido em `/auth/csrf/` junto aos cookies; token/origem inválidos retornam 403 `csrf_falhou`. As origens do frontend devem estar explicitamente em CORS_ALLOWED_ORIGINS e CSRF_TRUSTED_ORIGINS. Não usar wildcard nem confiar em CORS como autorização. Respostas de `/auth/` têm Cache-Control private/no-store.
+
+Angular mantém apenas identidade em memória, consulta `/me/` na restauração e após refresh e usa guards para navegação. O interceptor restringe cookies/CSRF à API configurada, sem acrescentar Bearer ou credenciais a terceiros/links públicos. Remove chaves legadas de tokens ao inicializar. O evento de sincronização no localStorage em HTTP é um marcador aleatório de login/logout, sem identidade ou credenciais, para sincronizar abas. Operações de login, código, me, refresh e logout são serializadas por Web Locks entre abas quando disponível; fallback serial por aba. A versão local da sessão impede respostas antigas de restaurarem identidade; a geração de refresh evita renovações duplicadas em 401 atrasados. Uma falha de rede no logout mantém a restauração bloqueada naquela aba até nova tentativa ou login explícito e oferece Tentar sair novamente; sem confirmação do servidor não se promete revogação.
+
+Mock explícito guarda apenas o ID fictício em localStorage para sobreviver a reload; não usa tokens nem simula a segurança de cookies. HTTP nunca recorre ao mock. O backend continua sendo a autoridade de permissões, independentemente dos guards. Login com e-mail/código mantém limites da seção 2.6 das regras; desafios antigos são vinculados à credencial e o cache serializa seu consumo.
+
+### Preferências de entrada
+
+A dispensa de MFA é opt-in, desmarcada por padrão. MFA_DISPOSITIVO_HORAS=168 corresponde a sete dias fixos desde a confirmação; login e refresh posteriores não renovam esse reconhecimento. A sessão continua com prazo absoluto de 12 horas. Logout revoga a sessão e exige senha no próximo acesso, preservando reconhecimento ainda válido; navegador diferente ou reconhecimento expirado exige senha e código. Sair e remover acesso revoga o reconhecimento e então encerra a sessão. O desafio mantém lembrar_horas por compatibilidade e a interface apresenta o período em dias quando múltiplo de 24.
+
+Lembrar meu e-mail é independente e não altera o contrato HTTP. Chave localStorage `paroquia.email-lembrado.v1.<modo>`: somente string de e-mail válido, até 254 caracteres, normalizada sem espaços externos e em minúsculas. Começa desmarcada quando não existe preferência. Ao marcar, guarda o endereço válido informado; enquanto marcada, alterações válidas atualizam a preferência, e valores inválidos removem o salvo. Desmarcar remove imediatamente. Ao abrir o login, valida o salvo antes de preencher, nunca preenche a senha nem marca a dispensa do código. Armazenamento indisponível não impede login. Logout não apaga a escolha; não registrar esse dado em logs. Conta raiz com identificador legado continua podendo autenticar; esta preferência não amplia a validação do cadastro.
+
+### Aviso de login por e-mail
+
+Decisão do mantenedor em 08/11/2026: cada login concluído agenda um aviso ao endereço da conta, inclusive com navegador confiável ou MFA desativado. Enviar somente após emissão da sessão e commit; desafio/código pendente ou inválido, reenvio de código, refresh e restauração da sessão não geram esse aviso. O e-mail contém data e hora do evento em America/Sao_Paulo (horário de Brasília), IP e nome resumido do navegador, além da orientação para redefinir senha e procurar a secretaria se o acesso não for reconhecido. Não consultar cidade ou geolocalização; não incluir senha, códigos, tokens ou cabeçalho User-Agent bruto.
+
+O aviso é assíncrono, pelo Celery e pelo e-mail já configurados. Falha de fila/SMTP não desfaz o login nem expõe metadados nos logs de falha; não há outbox, reenvio automático ou garantia de entrega. O horário é capturado na autenticação, não no processamento do worker. IP segue NUM_PROXIES do DRF: 0 usa a conexão direta; em produção, 1 pressupõe API interna e Caddy sobrescrevendo X-Forwarded-For com client_ip validado. IP inválido/ausente e navegador desconhecido têm indicação de indisponibilidade. Os metadados não autorizam acesso e não provam identidade ou localização.
+
+## Reforço de autenticação: 08/11/2026
+
+Implementação local autorizada pelo mantenedor: inatividade de 30 minutos e confirmação recente de cinco minutos. A sessão continua limitada a 12 horas. GET, polling, refresh e restauração não renovam atividade. O frontend registra cliques reais em botões, links e seletores, agrupados em até dez segundos, por POST explícito; digitação, movimento do mouse e simples permanência na página não renovam. O servidor é a autoridade do prazo; uma chamada não comprova presença física e scripts na origem comprometida podem simular atividade.
+
+| Método e rota | Contrato |
+| --- | --- |
+| GET `/api/auth/atividade/` | `{agora,inativa_em,expira_em}`; consulta sem prorrogação |
+| POST `/api/auth/atividade/` | `{}`; registra interação e retorna os mesmos prazos; nunca reativa sessão vencida |
+| POST `/api/auth/confirmar/` | `{password}` → `{detail}` ou desafio MFA; depois `{desafio,codigo}` → `{detail}`. Não cria sessão nem confiança nova |
+| GET `/api/auth/seguranca/` | `{sessoes:[{id,atual,navegador,criada_em,atividade_em,expira_em}],navegadores_confiaveis}`; somente dados do titular e acessos vigentes |
+| POST `/api/auth/seguranca/` | `{operacao:"encerrar_outras"}` revoga outras sessões; `{operacao:"remover_navegadores"}` revoga todos os reconhecimentos e apaga o cookie apresentado, preservando sessões abertas |
+
+Gravações em `/usuarios/`, `/grupos/`, `/acessos/` e `/coordenacoes/` e alterações da segurança própria exigem confirmação recente. Consultas GET não exigem essa confirmação. Sem ela: 403 `confirmacao_necessaria`. O frontend abre diálogo de senha e, com MFA habilitado, código mesmo em navegador confiável; somente após sucesso repete a operação uma vez, desde que a sessão não tenha mudado. Cancelar não executa a operação. Links de recuperação continuam com prova própria e sem exigir sessão anterior. Permissões e alcances continuam obrigatórios. A confirmação começa válida no login concluído e dura cinco minutos, sem ser renovada por atividade ou refresh. Desafios de confirmação são vinculados à sessão e não servem para login nem para confirmar outra sessão.
+
+A interface avisa aos 28 minutos, com contagem e Continuar conectado. Fechar não renova. No vencimento, consulta o servidor antes de sair, pois outra aba pode ter registrado atividade; falha de rede no vencimento bloqueia a sessão local. Falha ao renovar antes do vencimento não altera o prazo. O limite absoluto de 12 horas prevalece, mesmo após Continuar conectado.
+
+Confirmação e reenvio de MFA são serializados por desafio com advisory lock transacional PostgreSQL. Erro preserva a expiração original; reenvio válido cria código novo, com dez minutos próprios. Redis compartilhado é obrigatório em produção para desafios/throttle; a aplicação recusa configuração ausente. Não há renovação de código por tentativas incorretas.
+
+Falhas de senha são contadas atomicamente por IP e identificador normalizado da conta, com chaves HMAC sem identificadores em claro. Janela de 15 minutos: a partir de cinco falhas, espera de 1s, 2s, 4s etc., até 300s, retornando 429 e Retry-After. Sucesso da senha limpa o contador da conta, preservando o IP. Não há bloqueio permanente. O limite do DRF continua adicional: login/código 10/min, sessão/refresh/atividade 120/min e saída/revogação do navegador 60/min, configuráveis nos escopos existentes onde aplicável.
+
+Refresh substituído fora da tolerância de cinco segundos revoga a sessão, retorna 401 `refresh_reutilizado` e registra aviso sem tokens, IP ou destinatário. A tolerância mantém a regra de não sobrescrever o refresh mais novo. A revogação não afeta outras sessões da conta.
+
+Migration `0025_seguranca_conta`: atividade, confirmação e nome resumido do navegador em SessaoUsuario; LimiteAutenticacao para contadores compartilhados. Sessões existentes recebem atividade no momento da migração, preservando expiração absoluta, e confirmação vazia. Google permanece fora do escopo. Nenhum endpoint retorna tokens ou segredos dos navegadores.
 
 ## Operações da gestão implementadas
 
@@ -51,7 +97,7 @@ Autoedição é permitida. Perda da própria gestão exige confirmação explíc
 
 ## Editor e alcance
 
-Tabela com Permissão, Permitir, Negar e Pastoral/alcance. Sem pastoral: Não se aplica. Global: Todas as pastorais — ação global. Por pastoral: seletor múltiplo com etiquetas removíveis e opção Todas incluindo futuras. Não aceitar ação permitida sem alcance obrigatório, IDs inexistentes, códigos desconhecidos ou combinações inconsistentes.
+Tabela com Permissão, Permitir, Negar e Pastoral/alcance. Sem pastoral: Não se aplica. Global: Todas as pastorais: ação global. Por pastoral: seletor múltiplo com etiquetas removíveis e opção Todas incluindo futuras. Não aceitar ação permitida sem alcance obrigatório, IDs inexistentes, códigos desconhecidos ou combinações inconsistentes.
 
 Permitir tudo/Negar tudo só editam o formulário. Permitir tudo marca Todas as pastorais nas ações POR_PASTORAL e limpa suas seleções nominais; não concede ações futuras. As demais ações mantêm seu alcance fixo. Negar tudo preserva alcances. Dependências de consulta são selecionadas e explicadas no mesmo alcance; a API valida. Cancelar não grava.
 
@@ -76,7 +122,7 @@ Validar criação sem Membro, duplicidade de Pessoa/e-mail, raiz por ID e Pessoa
 | GET `/api/acessos/catalogo/` | `{permissoes:[{codigo,nome,alcance,dependencias}],pastorais:[{id,nome}],pessoas:[{id,nome_completo}]}`; pessoas sem conta, não anonimizadas e sem raiz |
 | GET `/api/usuarios/` e GET `/api/usuarios/{id}/` | Lista sem paginação e objeto de conta, respectivamente |
 | POST `/api/usuarios/` | `{email,pessoa_id,permissoes}` ou `{email,pessoa:{nome_completo,data_nascimento,telefone},permissoes}`; pessoa existente e nova são exclusivos; retorna conta |
-| PATCH `/api/usuarios/{id}/` | `{version,email?,permissoes?,confirmar_perda_gestao?}`; não transfere nem edita Pessoa |
+| PATCH `/api/usuarios/{id}/` | `{version,email?,dados_pessoais?,pessoa_version?,permissoes?,confirmar_perda_gestao?}`; não transfere Pessoa. Dados pessoais exigem a versão da Pessoa e os alcances descritos abaixo. `membros.ocultar` permitido não vale para quem já é Membro (400) |
 | DELETE `/api/usuarios/{id}/` | Corpo `{version}`; 204 |
 | POST `/api/usuarios/{id}/atividade/` | `{version,conta_ativa}`; retorna conta |
 | POST `/api/usuarios/{id}/aplicar-grupo/` | `{grupo_id}` gera prévia com antes/depois e token `previa`; repetir com `{grupo_id,previa,confirmar_perda_gestao?}` confirma e retorna conta |
@@ -119,3 +165,11 @@ GET /api/usuarios/{id}/ e PATCH bem-sucedido acrescentam data_nascimento, telefo
 Revisão de 07/11/2026, autorizada pelo mantenedor: editar dados pessoais de um responsável legal pela conta exige `acessos.gerenciar` e `membros.editar` em todas as pastorais dos membros vinculados, inclusive se a Pessoa também for Membro (nesse caso, exige também edição na própria pastoral). Sem alcance completo, a API retorna 403 e não grava nenhuma parte da edição. Responsável sem membros vinculados segue a regra de Pessoa sem Membro. Trocar somente o e-mail da conta não altera dados pessoais do responsável.
 
 PATCH `/api/usuarios/{id}/`: e-mail já utilizado retorna HTTP 400 (`code=invalid`, `campos.email`), inclusive se a colisão ocorrer após a consulta preventiva. A edição inteira é revertida, incluindo dados pessoais e permissões; nenhum aviso de troca é enviado.
+
+O e-mail de MFA apresenta o código de seis dígitos isolado em uma linha no início do corpo, para facilitar seleção e reconhecimento por leitores de e-mail. O botão nativo de copiar depende do aplicativo destinatário; não há garantia de exibição. O assunto não contém o código. O campo da interface mantém autocomplete=one-time-code, sem leitura automática da caixa de entrada.
+
+### Encerramento individual de sessão
+
+Revisão aprovada em 08/11/2026: POST /api/auth/seguranca/ também aceita {operacao:"encerrar_sessao",sessao_id:inteiro positivo}. Exige a mesma confirmação recente; revoga somente a sessão indicada pertencente ao titular. ID inválido retorna 400; inexistente ou de outra conta retorna 404 com a mesma mensagem. Encerramento repetido da própria sessão-alvo é idempotente enquanto a sessão chamadora estiver válida. Se o alvo é a sessão chamadora, apaga os cookies access/refresh. Não revoga confiança nem modifica outras sessões.
+
+A tela /seguranca exibe somente sessões, com ação individual por linha. Na atual, Sair usa o logout existente. O bloco de navegadores confiáveis e a ação em lote saem da interface. As operações anteriores da API são preservadas por compatibilidade. Não houve alteração de modelo ou migration nesta revisão.

@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
+> **Fluxo da implementação local.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC1.4] - [Visualizar Membros]
 
@@ -9,7 +9,7 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC1.4 |
-| **Autorização-alvo** | membros.consultar; dependências e alcance conforme catálogo |
+| **Autorização** | membros.consultar; dependências e alcance conforme catálogo |
 | **Nome** | Visualizar Membros |
 | **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Nenhum |

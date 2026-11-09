@@ -22,7 +22,6 @@
 
   <div style="max-width: 900px">
     <div>
-      <!-- Banner de Erros Consolidado -->
       @if (submetido() && formMembro.invalid) {
         <div class="note n-red" style="margin-bottom: 16px" role="alert">
           <span class="ic i-alert"></span>
@@ -47,6 +46,10 @@
             <button type="button" class="btn btn-secondary" (click)="carregar()">
               Tentar novamente
             </button>
+          } @else if (pessoaId && !carregandoPessoa()) {
+            <button type="button" class="btn btn-secondary" (click)="selecionarPessoa(pessoaId)">
+              Recarregar Pessoa
+            </button>
           }
         </div>
       }
@@ -56,9 +59,36 @@
       <form [formGroup]="formMembro" (ngSubmit)="onSubmit()" novalidate>
         <fieldset
           class="panel cadastro-fields"
-          [disabled]="carregando() || !carregado() || salvando()"
+          [disabled]="carregando() || !carregado() || salvando() || carregandoPessoa()"
         >
-          <!-- Seção 1: Identificação -->
+          @if (!modoEdicao && podeReutilizarPessoa()) {
+            <div class="section">
+              <div class="section-aside"><h2 class="h3">Pessoa</h2></div>
+              <div class="section-fields">
+                <label for="pessoa-existente" class="label">Pessoa</label>
+                <select
+                  id="pessoa-existente"
+                  class="input"
+                  [value]="pessoaId"
+                  (change)="selecionarPessoa(+$any($event.target).value)"
+                >
+                  <option value="0">Cadastrar nova Pessoa</option>
+                  @for (p of pessoas(); track p.id) {
+                    <option [value]="p.id">{{ p.nome_completo }}</option>
+                  }
+                </select>
+                @if (pessoaSelecionada()) {
+                  <p class="small">
+                    Os dados pessoais e o consentimento existentes serão preservados. Complete o
+                    telefone se ainda não estiver informado.
+                  </p>
+                }
+              </div>
+            </div>
+          }
+          @if (carregandoPessoa()) {
+            <p role="status">Carregando Pessoa…</p>
+          }
           <div class="section section-identificacao">
             <div class="section-aside">
               <h2 class="h3">Identificação</h2>
@@ -70,6 +100,7 @@
                 >
                 <input
                   id="campo-nome"
+                  [readOnly]="!!pessoaSelecionada()"
                   type="text"
                   formControlName="nome"
                   class="input"
@@ -96,6 +127,7 @@
                 >
                 <input
                   id="campo-data-nasc"
+                  [readOnly]="!!pessoaSelecionada()"
                   type="text"
                   formControlName="dataNascimento"
                   appDateMask
@@ -133,6 +165,7 @@
                 </label>
                 <input
                   id="campo-telefone"
+                  [readOnly]="!!pessoaSelecionada()?.telefone"
                   type="tel"
                   formControlName="telefone"
                   appPhoneMask
@@ -150,7 +183,6 @@
             </div>
           </div>
 
-          <!-- Seção 2: Responsável Legal (Condicional à Maioridade - desliza suavemente de trás da Identificação) -->
           <div class="section-responsavel-wrapper visivel">
             <div class="section-responsavel-inner">
               <div class="section section-responsavel">
@@ -240,7 +272,6 @@
             </div>
           </div>
 
-          <!-- Rodapé de Ações do Formulário -->
           <div class="panel-ft" style="justify-content: flex-end">
             <button type="button" class="btn btn-secondary" (click)="voltar()">Cancelar</button>
             <button

@@ -1,8 +1,8 @@
 # Testes do backend
 
-> **Nova gestão de acesso: especificação aprovada, implementação pendente.** Exemplos de perfis e contas deste guia ainda pertencem ao código anterior. Para o alvo sem perfis fixos, consulte [regras](../../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../../docs/contracts/frontend-auth.md). Não tratar resultados históricos como validação da mudança.
+> **Gestão de acessos implementada localmente.** Exemplos históricos de perfis não concedem acesso no modelo atual. Consulte [regras](../../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../../docs/contracts/frontend-auth.md). Não tratar resultados históricos como validação da mudança.
 
-São 364 testes (unitários e de API), todos passando em PostgreSQL 16 (situação em 04/11/2026).
+Registro histórico de 04/11/2026: 364 testes aprovados em PostgreSQL 16. A suíte atual contém entregas posteriores; essa contagem não representa o código atual nem uma execução desta revisão documental.
 A suíte nasceu das issues das sprints (TDD) e foi reescrita para o contrato atual do MVP;
 os contratos vigentes estão em [`docs/contracts/`](../../docs/contracts/).
 
@@ -28,7 +28,7 @@ Ao entregar uma funcionalidade nova, acrescente a etiqueta dela nesse arquivo e 
 |---|---|
 | `interfaces.py` | Onde a suíte procura cada peça do código (nomes e caminhos). |
 | `fabricas.py` | Cria dados de teste; único lugar que conhece os nomes dos campos dos modelos. |
-| `base.py` | `BaseAPITest` (pastorais e um usuário por perfil), `WhatsAppFalso` e as etiquetas `issue()`, `conflito()` e `lacuna()`. |
+| `base.py` | `BaseAPITest` (pastorais e contas com concessões fictícias; nomes de perfis legados são apenas atalhos das fábricas), `WhatsAppFalso` e as etiquetas `issue()`, `conflito()` e `lacuna()`. |
 | `unit/` | Permissões e idade, grade, Magic Link, algoritmo de alocação, WhatsApp e comando `criar_pastorais`. |
 | `api/` | Contrato HTTP por área (rota, permissão, payload, status e resposta). |
 
@@ -45,11 +45,14 @@ Ao entregar uma funcionalidade nova, acrescente a etiqueta dela nesse arquivo e 
 | Rotinas e ciclo completo | `test_s4_be_03_rotinas_ciclo.py` |
 | LGPD e anonimização | `test_s4_be_04_lgpd.py`, `test_s4_be_04_anonimizacao.py` |
 | Funções e mensagens | `test_funcoes.py` |
+| Acessos e delegação | `test_acessos.py`, `test_coordenacoes.py` |
+| Cookies, MFA e segurança da conta | `test_sessoes_cookies.py`, `test_seguranca_conta.py`, `test_concorrencia_autenticacao.py`, `test_aviso_login.py` |
+| Pessoa existente e Membro | `test_membro_pessoa_existente.py` |
 | Segurança, desempenho, migração e seed | `test_seguranca.py`, `test_desempenho.py`, `test_migracao_ciclo_mensal.py`, `test_seed_dev.py`, `test_ciclo_mensal.py` |
 
 ## Testes pulados de propósito
 
-`@conflito(...)` e `@lacuna(...)` marcam regras sem decisão; hoje resta um teste marcado.
+`@conflito(...)` e `@lacuna(...)` identificam regras sem decisão. Consulte as marcações atuais no código e o relatório da execução; não inferir cobertura pela contagem histórica.
 Quando a equipe decidir, basta remover a marca e ajustar o teste. Não remova etiquetas nem
 enfraqueça testes para esconder uma regressão.
 

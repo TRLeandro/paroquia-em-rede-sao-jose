@@ -93,16 +93,6 @@ export class UsuariosComponent implements OnInit {
   readonly podeConsultar = computed(
     () => this.podeGerir() || pode(this.auth.currentUser(), 'acessos.consultar'),
   );
-  nomePermissao(codigo: string) {
-    return this.catalogo()?.permissoes.find((p) => p.codigo === codigo)?.nome ?? codigo;
-  }
-  alcanceNomeacao(item: { todas_pastorais: boolean; pastorais: number[] }) {
-    if (item.todas_pastorais) return 'Todas as pastorais';
-    if (!item.pastorais.length) return '';
-    return item.pastorais
-      .map((id) => this.catalogo()?.pastorais.find((p) => p.id === id)?.nome ?? String(id))
-      .join(', ');
-  }
   async ngOnInit() {
     await this.carregar();
   }

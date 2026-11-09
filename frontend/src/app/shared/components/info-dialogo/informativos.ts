@@ -12,6 +12,36 @@ export interface Informativo {
   alerta?: { tipo: TipoAlertaInfo; texto: string };
 }
 export const INFORMATIVOS = {
+  seguranca: {
+    titulo: 'Segurança da conta',
+    resumo: 'Consulte suas sessões e encerre apenas o acesso que escolher.',
+    itens: [
+      {
+        icone: 'users',
+        titulo: 'Sessões abertas',
+        texto:
+          'Cada entrada cria uma sessão. A etiqueta Esta sessão identifica o acesso que você está usando agora.',
+      },
+      {
+        icone: 'circle-check',
+        titulo: 'Encerrar uma sessão',
+        texto:
+          'O botão da linha encerra somente aquela sessão. Os outros acessos permanecem conectados. Na sessão atual, use Sair.',
+      },
+      {
+        icone: 'lock',
+        titulo: 'Confirmação de identidade',
+        texto:
+          'Ao encerrar outro acesso, podemos pedir sua senha e o código de acesso antes de concluir.',
+      },
+      {
+        icone: 'info-circle',
+        titulo: 'Prazos de acesso',
+        texto:
+          'A sessão expira após 30 minutos sem clicar em controles ou navegar, ou após 12 horas desde a entrada. Consultas automáticas não prolongam esses prazos.',
+      },
+    ],
+  },
   dashboard: {
     titulo: 'Painel geral',
     resumo: 'Como ler os números do mês selecionado.',
@@ -181,6 +211,12 @@ export const INFORMATIVOS = {
         titulo: 'Acessos dados em Membros',
         texto:
           'Somam aos desta tela, mesmo onde aparece Negar. Para retirá-los, use Membros > Usuários.',
+      },
+      {
+        icone: 'lock',
+        titulo: 'Ocultar no sistema',
+        texto:
+          'Com Permitir, a pessoa dona da conta some das escolhas de Pessoa do sistema, exceto desta tela, e não pode ser cadastrada como membro. Quem já é membro não pode receber esta permissão.',
       },
       {
         icone: 'device-floppy',

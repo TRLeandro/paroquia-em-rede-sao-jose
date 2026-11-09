@@ -4,7 +4,7 @@ from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..catalogo_acessos import CATALOGO, DEPENDENCIAS
-from ..models import GrupoModelo, Pastoral, Permissao, PermissaoGrupo, PermissaoUsuario
+from ..models import GrupoModelo, Membro, NomeacaoCoordenacao, Pastoral, Permissao, PermissaoGrupo, PermissaoUsuario
 
 
 def configuracao(titular):
@@ -140,9 +140,29 @@ def normalizar(dados):
     return sorted(resultado.values(), key=lambda c: c["codigo"])
 
 
+def pessoas_ocultas_ids():
+    """Pessoas cuja conta tem Ocultar no sistema permitido, direto ou por nomeação.
+
+    Ficam fora das escolhas de Pessoa; a gestão de usuários e grupos continua listando todas.
+    """
+    ids = set(
+        PermissaoUsuario.objects.filter(permissao__codigo="membros.ocultar", permitido=True).values_list("usuario__pessoa_id", flat=True)
+    )
+    for nomeacao in NomeacaoCoordenacao.objects.select_related("usuario"):
+        if any(i.get("codigo") == "membros.ocultar" and i.get("permitido") for i in nomeacao.permissoes):
+            ids.add(nomeacao.usuario.pessoa_id)
+    return ids
+
+
 @transaction.atomic
 def substituir(titular, dados):
     dados = normalizar(dados)
+    if (
+        not isinstance(titular, GrupoModelo)
+        and any(c["codigo"] == "membros.ocultar" and c["permitido"] for c in dados)
+        and Membro.objects.filter(pk=titular.pessoa_id).exists()
+    ):
+        raise ValidationError({"permissoes": "Quem já é membro não pode ser ocultado no sistema."})
     if hasattr(titular, "_acessos_requisicao"):
         del titular._acessos_requisicao
     titular.concessoes.all().delete()
@@ -182,11 +202,13 @@ def acessos_por_nomeacao(usuario):
 
 
 def encerrar_sessoes(usuario):
-    """Cancela todos os refresh tokens emitidos para a conta (outros navegadores e abas).
+    """Revoga sessões e navegadores, inclusive depois de eventual reativação."""
+    from django.utils import timezone
 
-    Access tokens já emitidos expiram sozinhos (30 min) e, a cada requisição, a conta
-    é conferida de novo: desativada ou excluída, eles deixam de valer na hora.
-    """
+    from administrativo.models import NavegadorConfiavel, SessaoUsuario
+
+    SessaoUsuario.objects.filter(usuario=usuario, revogada_em__isnull=True).update(revogada_em=timezone.now())
+    NavegadorConfiavel.objects.filter(usuario=usuario, revogado_em__isnull=True).update(revogado_em=timezone.now())
     from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
     for token in OutstandingToken.objects.filter(user_id=usuario.pk).exclude(blacklistedtoken__isnull=False):

@@ -83,7 +83,6 @@ export class MissasComponent extends MonthlyPage {
     return this.weekdays[new Date(this.year, this.month - 1, day).getDay()];
   }
 
-  // ---------------------------------------------------------------- calendário litúrgico
   /** Celebrações do mês visível (vazio se o calendário do ano não foi importado). */
   readonly celebracoesMes = signal<CelebracaoLiturgica[]>([]);
   private readonly nomesGrau: Record<GrauLiturgico, string> = {

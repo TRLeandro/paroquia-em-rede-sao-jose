@@ -14,6 +14,8 @@ os.environ.update({
     # A suíte exercita muitos logins na mesma origem; limites de abuso são cobertos no backend.
     'THROTTLE_LOGIN': '1000/min', 'THROTTLE_SENHA': '1000/min', 'THROTTLE_PUBLICO': '1000/min',
     'DB_CONN_MAX_AGE': '0',
+    'CSRF_TRUSTED_ORIGINS': f"http://127.0.0.1:{os.getenv('E2E_FRONT_PORT', '4202')}",
+    'AUTH_COOKIE_SECURE': 'false',
 })
 sys.path.insert(0, str(ROOT / 'backend'))
 from freezegun import freeze_time  # noqa: E402
@@ -69,7 +71,7 @@ conta_e2e('admin@admin', 'Raiz fictícia E2E', 'Teste1234', raiz=True)
 conta_e2e('admin@paroquia.local', 'Administrador fictício E2E')
 conta_e2e('paroco@paroquia.local', 'Usuário de aprovação fictício E2E')
 conta_e2e('cerimoniarios@paroquia.local', 'Recuperação fictícia E2E')
-conta_e2e('gestor-acessos@example.test', 'Gestor fictício de acessos', capacidades=['acessos.gerenciar'])
+conta_e2e('gestor-acessos@example.test', 'Gestor fictício de acessos', capacidades=['acessos.consultar', 'acessos.gerenciar'])
 from administrativo.models import Pastoral  # noqa: E402
 for email,nome in [('coroinhas@paroquia.local','Coroinhas'),('acolitos@paroquia.local','Acólitos')]:
     conta_e2e(email, 'Montador fictício '+nome, capacidades=[c for c,i in CATALOGO.items() if i['alcance']=='POR_PASTORAL']+['calendario.consultar'], pastoral=Pastoral.objects.get(nome=nome).pk)

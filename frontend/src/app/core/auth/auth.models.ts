@@ -15,11 +15,7 @@ export interface AuthUser {
   precisa_aceitar_lgpd?: boolean;
 }
 export interface AuthResponse {
-  access: string;
-  refresh: string;
   user: AuthUser;
-  /** Token que dispensa o código neste navegador; só vem quando a pessoa pediu para lembrar. */
-  dispositivo?: string;
 }
 /** Login com segundo fator: a senha confere e o código foi enviado por e-mail. */
 export interface MfaChallenge {
@@ -42,11 +38,9 @@ export function isMfaChallenge(value: unknown): value is MfaChallenge {
 export interface Credentials {
   email: string;
   password: string;
-  dispositivo?: string;
 }
 export interface RefreshResponse {
-  access: string;
-  refresh?: string;
+  detail: string;
 }
 export interface DetailResponse {
   detail: string;
@@ -76,12 +70,4 @@ export function validUser(value: unknown): value is AuthUser {
         p.pastorais.every((id) => Number.isInteger(id) && id > 0),
     )
   );
-}
-export function tokenExpiry(token: string): number {
-  try {
-    const exp = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp;
-    return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : 0;
-  } catch {
-    return 0;
-  }
 }

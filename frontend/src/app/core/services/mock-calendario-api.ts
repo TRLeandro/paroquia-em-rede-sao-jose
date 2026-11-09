@@ -97,9 +97,6 @@ export class MockCalendarioApi implements CalendarioApi {
   private locked(id: number) {
     return this.month(id)?.status_calendario === 'HOMOLOGADO';
   }
-  private scope(pastoral?: number) {
-    return pastoral;
-  }
   catalogoPastorais() {
     return this.catalog.map((p) => ({ id: p.id, nome: p.nome }));
   }
@@ -307,7 +304,7 @@ export class MockCalendarioApi implements CalendarioApi {
   }
   missas(mes: number, pastoral?: number) {
     if (!pode(this.auth.currentUser(), 'missas.consultar')) return this.fail(403, 'sem_permissao');
-    const p = this.scope(pastoral);
+    const p = pastoral;
     return this.copy(
       this.masses.filter(
         (m) =>
@@ -394,7 +391,7 @@ export class MockCalendarioApi implements CalendarioApi {
   escala(id: number, pastoral?: number) {
     if (!pode(this.auth.currentUser(), 'escalas.consultar', pastoral))
       return this.fail(403, 'sem_permissao');
-    const p = this.scope(pastoral);
+    const p = pastoral;
     return defer(() =>
       this.copy({
         status_escala: this.month(id).status_escala,
@@ -736,7 +733,7 @@ export class MockCalendarioApi implements CalendarioApi {
     if (!pode(this.auth.currentUser(), 'painel.consultar', pastoral))
       return this.fail(403, 'sem_permissao');
     const m = this.months.find((m) => m.ano === ano && m.mes === mes);
-    const p = this.scope(pastoral);
+    const p = pastoral;
     return this.copy({
       membros_por_pastoral: this.catalog
         .filter(

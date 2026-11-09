@@ -22,7 +22,6 @@ export class DefinirSenhaComponent {
   private readonly token = this.params.get('token') ?? '';
   readonly hasLink = !!this.uid && !!this.token;
   readonly loading = signal(false);
-  /** Olhinho: mostra ou esconde a senha digitada. */
   readonly verSenha = signal(false);
   readonly verConfirmacao = signal(false);
   readonly saved = signal(false);

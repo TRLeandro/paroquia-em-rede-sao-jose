@@ -1,6 +1,6 @@
 # Design e protótipo
 
-Referência visual do Paróquia em Rede. **O protótipo é o próprio frontend**: o mesmo código do sistema, publicado no modo de demonstração (dados fictícios em memória, sem backend). A tela publicada é sempre a tela real da `develop`.
+Referência visual do Paróquia em Rede. **O protótipo é o próprio frontend**: o mesmo código do sistema, publicado no modo de demonstração (dados fictícios em memória, sem backend). O workflow compila a `develop`; a versão atualmente publicada não foi consultada nesta revisão local.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -13,7 +13,7 @@ Referência visual do Paróquia em Rede. **O protótipo é o próprio frontend**
 
 Atualiza sozinha a cada merge na `develop` que altere o `frontend/` (workflow `.github/workflows/prototipo-pages.yml`).
 
-**Entrar:** `padre@paroquia.org` (Pároco), `admin@paroquia.org` (Administrador) ou `coord@paroquia.org` (Coordenador de Coroinhas), todos com a senha `Senha-Forte-2026`. Os dados são fictícios e voltam ao estado inicial ao recarregar a página.
+**Entrar:** `padre@paroquia.org` (conta comum com concessões amplas), `admin@paroquia.org` (raiz) ou `coord@paroquia.org` (conta comum com ações por pastoral em Coroinhas), todos com a senha `Senha-Forte-2026`. Os dados são fictícios e voltam ao estado inicial ao recarregar a página.
 
 ### Link direto para cada tela
 
@@ -24,15 +24,16 @@ Atualiza sozinha a cada merge na `develop` que altere o `frontend/` (workflow `.
 | Gestão de membros | [`/membros`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/membros) |
 | Cadastro de membro | [`/membros/novo`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/membros/novo) |
 | Perfil do membro (desativar, desligar, revogar) | [`/membros/1`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/membros/1) |
-| Perfis de acesso (rota antiga; será substituída) | [`/membros?perfis=1`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/membros?perfis=1) |
+| Usuários e grupos | [`/usuarios`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/usuarios) |
+| Segurança da conta | [`/seguranca`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/seguranca) |
 | Homologar cadastro | [`/homologacao`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/homologacao) |
 | Escalas litúrgicas | [`/escalas`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/escalas) |
 | Missas (inclui missa de última hora) | [`/missas`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/missas) |
-| Configurações (só Administrador: calendário litúrgico, funções, mensagens) | [`/configuracoes`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/configuracoes) |
+| Configurações (conforme permissões: pastorais, calendário litúrgico, funções e mensagens) | [`/configuracoes`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/configuracoes) |
 | Formulário de disponibilidade (link do WhatsApp) | [`/d/demonstracao`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/d/demonstracao) |
 | Confirmação de ciência (link do WhatsApp) | [`/c/demonstracao`](https://davirsuassuna.github.io/Paroquia-Em-Rede/prototipo/c/demonstracao) |
 
-As telas internas pedem login primeiro e depois abrem a tela do link. No código anterior, o que um perfil não pode usar não aparece para ele: telas fora do alcance somem do menu e ações sem permissão somem da tela. Para ver como Coordenador, saia e entre com `coord@paroquia.org`.
+As telas internas pedem login primeiro e depois abrem a tela do link. No código atual, o que a conta não pode usar não aparece para ela: telas fora do alcance somem do menu e ações sem permissão somem da tela. Para ver como Coordenador, saia e entre com `coord@paroquia.org`.
 
 O aceite do termo LGPD por link (`/l/...`) e o código de acesso por e-mail dependem do backend e não funcionam no modo de demonstração.
 
@@ -56,6 +57,6 @@ Alterar o protótipo é alterar o frontend:
 2. **Settings → Environments → github-pages → Deployment branches and tags:** adicionar a regra `develop`. Por padrão o ambiente só aceita a branch padrão (`master`), e o deploy a partir da `develop` seria bloqueado.
 3. Em **Actions → prototipo → Run workflow**, rodar uma vez na `develop` para a primeira publicação.
 
-## Navegação-alvo aprovada
+## Navegação implementada
 
-Ainda não publicada: Painel geral → Membros → Escalas → Missas → **Usuários e grupos** → **Configurações**. Configurações permanece a última. A gestão depende de acessos.gerenciar; demais itens/ações dependem de suas capacidades. O protótipo publicado e suas contas acima ainda representam os perfis anteriores. Seguir [DESIGN.md](DESIGN.md) e o [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento).
+No código local: Painel geral → Membros → Escalas → Missas → **Usuários e grupos** → **Configurações**. Configurações permanece a última. Consultar a gestão exige acessos.consultar e gravar exige acessos.gerenciar; demais itens e ações dependem de suas capacidades. As contas de demonstração usam concessões fictícias do catálogo, sem perfis fixos. Seguir [DESIGN.md](DESIGN.md) e o [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento).

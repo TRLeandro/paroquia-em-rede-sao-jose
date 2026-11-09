@@ -15,7 +15,7 @@ COPY . .
 
 # Usuário sem privilégios: a aplicação nunca roda como root.
 RUN useradd --create-home --uid 1000 app \
-    && DJANGO_DEBUG=false DJANGO_SECRET_KEY=build-only DJANGO_ADMIN_URL=build-only/ python manage.py collectstatic --noinput \
+    && DJANGO_DEBUG=false DJANGO_SECRET_KEY=build-only DJANGO_ADMIN_URL=build-only/ CACHE_REDIS_URL=redis://build-only:6379/0 python manage.py collectstatic --noinput \
     && chown -R app:app /app
 USER app
 

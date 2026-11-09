@@ -23,8 +23,8 @@
 | :---: | :--- | :--- |
 | **1** | O [Ator] navega até o menu [X] e clica em [Novo/Adicionar]. | O sistema exibe o formulário de cadastro com os campos obrigatórios. |
 | **2** | O [Ator] preenche os campos requeridos ([Campo A], [Campo B]) e clica em "Salvar". | O sistema valida os dados inseridos. |
-| **3** | — | O sistema persiste as informações no banco de dados. |
-| **4** | — | O sistema exibe mensagem de sucesso e redireciona para a tela de listagem. |
+| **3** |: | O sistema persiste as informações no banco de dados. |
+| **4** |: | O sistema exibe mensagem de sucesso e redireciona para a tela de listagem. |
 
 ---
 
@@ -56,3 +56,30 @@
 | **RNF-02** | Requisito Não Funcional | [Ex: Em conformidade com a LGPD para dados sensíveis.] |
 
 ---
+
+## Segurança da própria conta (08/11/2026)
+
+Qualquer titular autenticado, inclusive sem permissões de gestão, pode abrir Segurança da conta no menu do usuário (/seguranca), consultar apenas suas sessões, encerrar as demais e remover todos os navegadores confiáveis. Alterações exigem identidade confirmada nos últimos cinco minutos; cancelar a confirmação não altera dados. Remover confiança não encerra sessões já abertas. Sessões encerram após 30 minutos sem clicar em controles/navegar, com aviso aos 28 minutos; consultas automáticas não renovam. Contrato: [autenticação](../contracts/frontend-auth.md#reforço-de-autenticação-08112026).
+
+```mermaid
+sequenceDiagram
+    actor Titular
+    participant Interface
+    participant API
+    Titular->>Interface: Abre Segurança da conta
+    Interface->>API: GET auth/seguranca
+    API-->>Interface: Somente sessões e contagem próprias
+    Titular->>Interface: Seleciona a sessão para encerrar
+    Interface->>API: POST auth/seguranca
+    alt Confirmação recente vencida
+        API-->>Interface: 403 confirmacao_necessaria
+        Interface->>Titular: Solicita senha e código quando habilitado
+        Titular->>Interface: Confirma identidade ou cancela
+        Interface->>API: POST auth/confirmar (se confirmou)
+        API-->>Interface: Identidade confirmada ou desafio MFA
+        Interface->>API: Repete operação somente após confirmação completa
+    end
+    API-->>Interface: Confirma revogação
+```
+
+Revisão de /seguranca: o titular escolhe Encerrar sessão na linha do acesso desejado, confirma identidade quando solicitado e a API revoga somente esse acesso. As demais sessões permanecem válidas. Sair na sessão atual usa logout. A tela não exibe mais a gestão de navegadores confiáveis; operações antigas da API permanecem compatíveis.

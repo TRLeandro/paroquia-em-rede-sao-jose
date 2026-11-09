@@ -32,7 +32,7 @@
 }
 .lembrar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   margin: 4px 0 16px;
   font-size: 14px;
@@ -42,7 +42,116 @@
 .lembrar input {
   width: 18px;
   height: 18px;
-  margin: 1px 0 0;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
   flex: none;
   accent-color: var(--navy, #16305a);
+}
+
+/* Mensagens curtas usam a linha do rótulo, sem criar espaço extra entre campos. */
+.field {
+  margin-bottom: 20px;
+}
+.label-row {
+  min-height: 20px;
+  margin-bottom: 6px;
+  align-items: center;
+}
+.label-row label {
+  margin: 0;
+  line-height: 20px;
+}
+.label-row .field-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 20px;
+}
+.login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 4px 0 16px;
+}
+.login-options .lembrar {
+  margin: 0;
+}
+.password-recovery {
+  display: block;
+  margin: 0;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--color-navy);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.code-feedback {
+  display: flow-root;
+  min-height: 40px;
+}
+.login-form {
+  position: relative;
+}
+.button-primary {
+  display: block;
+}
+/* O alerta ocupa o espaço livre abaixo do formulário, sem entrar no seu cálculo de altura. */
+.login-feedback {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  padding-top: 12px;
+}
+.login-feedback .message {
+  margin: 0;
+}
+
+.login-subtitle {
+  margin-bottom: 12px;
+}
+.login-form > .field:first-child {
+  margin-bottom: 10px;
+}
+
+.code-subtitle {
+  margin-bottom: 12px;
+}
+.code-form > .field {
+  margin-bottom: 0;
+}
+
+.code-feedback > p {
+  margin: 6px 0 0;
+  line-height: 17px;
+}
+
+.code-form {
+  position: relative;
+}
+.code-form > .lembrar {
+  margin: 8px 0 16px;
+}
+.code-form > .button-primary {
+  margin-top: 0;
+}
+.code-actions {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+}
+.code-actions .button-link {
+  margin: 0;
+  min-height: 36px;
+}
+@media (min-width: 768px) and (min-height: 650px) {
+  .code-actions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+  }
 }

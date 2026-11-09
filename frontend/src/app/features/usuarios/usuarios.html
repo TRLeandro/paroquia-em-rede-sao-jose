@@ -239,29 +239,6 @@
             }
           </div>
         }
-        @if (contaEmEdicao()?.acessos_por_nomeacao?.length) {
-          <section class="nomeacao-info" aria-labelledby="nomeacao-titulo">
-            <h3 id="nomeacao-titulo" class="h3">Acessos concedidos em Membros</h3>
-            <p class="small">
-              Estes acessos valem além das permissões abaixo, mesmo que estejam como Negar. Para
-              retirá-los, use Membros &gt; Usuários.
-            </p>
-            <ul>
-              @for (
-                item of contaEmEdicao()!.acessos_por_nomeacao!;
-                track item.nomeacao_id + item.codigo
-              ) {
-                <li>
-                  <strong>{{ nomePermissao(item.codigo) }}</strong>
-                  @if (alcanceNomeacao(item); as alcance) {
-                    <span> · {{ alcance }}</span>
-                  }
-                  <span class="small"> (modelo {{ item.modelo_nome }})</span>
-                </li>
-              }
-            </ul>
-          </section>
-        }
         <fieldset [disabled]="ocupado() || !podeGerir()">
           <div class="fields">
             @if (edicao()?.tipo === 'grupos') {

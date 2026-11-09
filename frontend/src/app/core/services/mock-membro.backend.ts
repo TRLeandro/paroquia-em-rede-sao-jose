@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
-import { defer, of } from 'rxjs';
+import { defer, map, of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { hasRole, MANAGER_ROLES, pode } from '../auth/permissions';
-import { mockError } from '../auth/mock-auth.api';
+import { MockAuthApi, mockError } from '../auth/mock-auth.api';
 import { pastorais } from '../auth/mock-data';
 import {
   EnviarAvisoPayload,
@@ -87,6 +87,33 @@ export function resumoMembro(m: MembroDetalhe): MembroResumo {
 @Injectable({ providedIn: 'root' })
 export class MockMembroBackend implements MembroBackend {
   private readonly auth = inject(AuthService);
+  private readonly banco = inject(MockAuthApi);
+  pessoasDisponiveis() {
+    return defer(() => {
+      this.authorize('membros.cadastrar');
+      this.authorize('acessos.gerenciar');
+      return of(
+        this.banco.pessoas
+          .filter((p) => p.ativo && !p.usuario?.raiz && !this.membros.some((m) => m.id === p.id))
+          .map((p) => ({ id: p.id, nome_completo: p.nome_completo })),
+      );
+    });
+  }
+  pessoaDisponivel(id: number) {
+    return this.pessoasDisponiveis().pipe(
+      map((ps) => {
+        if (!ps.some((p) => p.id === id)) return mockError(404, 'Pessoa indisponível.');
+        const p = this.banco.pessoas.find((p) => p.id === id)!;
+        return {
+          id: p.id,
+          nome_completo: p.nome_completo,
+          data_nascimento: p.data_nascimento ?? '1980-01-01',
+          telefone: p.telefone ?? '',
+          version: p.version ?? 0,
+        };
+      }),
+    );
+  }
   private membros = membrosMock();
   dadosPessoaisParaAcesso(id: number) {
     this.authorize('acessos.gerenciar');
@@ -176,12 +203,33 @@ export class MockMembroBackend implements MembroBackend {
   cadastrar(d: MembroEscrita) {
     return defer(() => {
       this.canWrite(d.pastoral_id, 'membros.cadastrar');
+      if (
+        (!d.pessoa_id && d.pessoa_version !== undefined) ||
+        (d.pessoa_id !== undefined && d.pessoa_id < 1)
+      )
+        return mockError(400, 'Selecione uma Pessoa válida.');
+      if (d.pessoa_id) {
+        this.authorize('acessos.gerenciar');
+        const p = this.banco.pessoas.find(
+          (p) => p.id === d.pessoa_id && p.ativo && !p.usuario?.raiz,
+        );
+        if (!p || this.membros.some((m) => m.id === p.id))
+          return mockError(404, 'Pessoa indisponível.');
+        if (d.pessoa_version !== (p.version ?? 0))
+          return mockError(409, 'Pessoa alterada. Selecione novamente.');
+        if (d.nome !== p.nome_completo || d.data_nascimento !== (p.data_nascimento ?? '1980-01-01'))
+          return mockError(400, 'Preserve os dados da Pessoa selecionada.');
+        if (p.telefone && (d.telefone ?? '').replace(/\D/g, '') !== p.telefone.replace(/\D/g, ''))
+          return mockError(400, 'Preserve o telefone existente.');
+      }
       this.validate(d);
+      const campos = structuredClone(d);
+      delete campos.pessoa_id;
+      delete campos.pessoa_version;
       const m: MembroDetalhe = {
-        ...structuredClone(d),
-        id: Math.max(0, ...this.membros.map((m) => m.id)) + 1,
+        ...campos,
+        id: d.pessoa_id ?? Math.max(0, ...this.membros.map((m) => m.id)) + 1,
         pastoral: { ...pastorais.find((p) => p.id === d.pastoral_id)! },
-        // Pároco e Admin homologam ao cadastrar; o Coordenador envia para homologação.
         status_aprovacao: pode(this.auth.currentUser(), 'membros.homologar', d.pastoral_id)
           ? 'APROVADO'
           : 'PENDENTE',
@@ -189,11 +237,18 @@ export class MockMembroBackend implements MembroBackend {
         data_consentimento_lgpd: null,
       };
       this.membros.push(m);
+      if (d.pessoa_id) {
+        const pessoa = this.banco.pessoas.find((p) => p.id === d.pessoa_id)!;
+        pessoa.telefone ||= d.telefone ?? '';
+        pessoa.version = (pessoa.version ?? 0) + 1;
+      }
       return of(structuredClone(m));
     });
   }
   atualizar(id: number, d: MembroEscrita) {
     return defer(() => {
+      if (d.pessoa_id !== undefined || d.pessoa_version !== undefined)
+        return mockError(400, 'O vínculo de Pessoa não pode ser transferido.');
       const m = this.find(id);
       this.canWrite(m.pastoral_id);
       this.canWrite(d.pastoral_id);

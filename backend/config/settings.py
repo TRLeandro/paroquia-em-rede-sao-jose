@@ -87,7 +87,7 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",  # antes do CommonMiddleware
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "django.middleware.csrf.CsrfViewMiddleware",
+    "administrativo.autenticacao.CsrfAPI",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -172,7 +172,7 @@ CORS_ALLOWED_ORIGINS = env_lista("CORS_ALLOWED_ORIGINS", "http://localhost:4200"
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "administrativo.autenticacao.AutenticacaoCookie",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
@@ -192,6 +192,8 @@ REST_FRAMEWORK = {
 }
 # Cache do throttle: Redis em produção (vale entre os processos do gunicorn).
 _REDIS_CACHE = os.getenv("CACHE_REDIS_URL", "")
+if not DEBUG and not _REDIS_CACHE.startswith(("redis://", "rediss://")):
+    raise RuntimeError("Configure CACHE_REDIS_URL compartilhado em produção.")
 CACHES = {
     "health": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "health"},
     "default": (
@@ -225,6 +227,7 @@ SIMPLE_JWT = {
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
@@ -233,7 +236,7 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Paróquia em Rede <nao-res
 # Segundo fator por e-mail no login: ligado em produção (desligue só em teste/CI).
 MFA_EMAIL = env_bool("MFA_EMAIL", not DEBUG)
 # Horas em que um navegador confirmado com "lembrar" dispensa o código. 0 desativa.
-MFA_DISPOSITIVO_HORAS = int(os.getenv("MFA_DISPOSITIVO_HORAS", "24"))
+MFA_DISPOSITIVO_HORAS = int(os.getenv("MFA_DISPOSITIVO_HORAS", "168"))
 
 # Endereço do frontend, usado no link de redefinição de senha enviado por e-mail.
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:4200")
@@ -252,6 +255,7 @@ CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", DEBUG)
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
+    "expirar-contadores-login": {"task": "administrativo.tasks.expirar_contadores_login", "schedule": 3600.0},
     "lembretes-vespera": {"task": "administrativo.tasks.enviar_lembretes_24h", "schedule": 600.0},
     "encerrar-coletas": {"task": "administrativo.tasks.encerrar_coletas_expiradas", "schedule": 60.0},
     "anonimizar-desligados": {"task": "administrativo.tasks.anonimizar_vencidos", "schedule": 60.0},
@@ -264,3 +268,12 @@ WHATSAPP_BACKEND = os.getenv("WHATSAPP_BACKEND", "console")
 EVOLUTION_API_URL = os.getenv("EVOLUTION_API_URL", "")
 EVOLUTION_API_INSTANCE = os.getenv("EVOLUTION_API_INSTANCE", "")
 EVOLUTION_API_KEY = os.getenv("EVOLUTION_API_KEY", "")
+
+AUTH_COOKIE_SECURE = env_bool("AUTH_COOKIE_SECURE", not DEBUG)
+AUTH_INATIVIDADE_SEGUNDOS = 1800
+AUTH_CONFIRMACAO_SEGUNDOS = 300
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update({"sessao": "120/min", "saida": "60/min"})
+if not DEBUG and not AUTH_COOKIE_SECURE:
+    raise RuntimeError("Cookies de autenticação exigem Secure em produção.")
+CSRF_COOKIE_HTTPONLY = True
+CORS_ALLOW_CREDENTIALS = True

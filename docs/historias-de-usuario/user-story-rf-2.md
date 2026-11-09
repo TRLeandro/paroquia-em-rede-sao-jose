@@ -1,6 +1,6 @@
-# Histórias de usuário — RF 2: usuários e grupos
+# Histórias de usuário: RF 2: usuários e grupos
 
-> Escopo aprovado em 05/11/2026, ainda não implementado. Fonte das regras: [seção 2](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Fluxos: [UC 2.1](../casos-de-uso/rf-2/caso_de_uso_uc2.1.md), [UC 2.2](../casos-de-uso/rf-2/caso_de_uso_uc2.2.md), [UC 2.3](../casos-de-uso/rf-2/caso_de_uso_uc2.3.md), [UC 2.4](../casos-de-uso/rf-2/caso_de_uso_uc2.4.md), [UC 2.5](../casos-de-uso/rf-2/caso_de_uso_uc2.5.md).
+> Escopo aprovado em 05/11/2026 e implementado no código local. As caixas abaixo preservam o planejamento e não comprovam validação ou implantação. Fonte das regras: [seção 2](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Fluxos: [UC 2.1](../casos-de-uso/rf-2/caso_de_uso_uc2.1.md), [UC 2.2](../casos-de-uso/rf-2/caso_de_uso_uc2.2.md), [UC 2.3](../casos-de-uso/rf-2/caso_de_uso_uc2.3.md), [UC 2.4](../casos-de-uso/rf-2/caso_de_uso_uc2.4.md), [UC 2.5](../casos-de-uso/rf-2/caso_de_uso_uc2.5.md).
 
 | Como | Quero | Para |
 | --- | --- | --- |

@@ -6,7 +6,7 @@ skinparam usecaseBorderColor #102F5D
 actor "Gestor de acessos\n(acessos.gerenciar)" as Gestor
 actor "Operador da gestão simplificada\n(coordenacoes.gerenciar)" as Operador
 actor "Operador do terminal" as Terminal
-rectangle "RF 2: Usuários e grupos — alvo aprovado, pendente" {
+rectangle "RF 2: Usuários e grupos" {
  usecase "UC 2.1\nCriar e editar contas" as UC2_1
  usecase "UC 2.2\nConfigurar permissões e alcances" as UC2_2
  usecase "UC 2.3\nCriar e aplicar modelos" as UC2_3
@@ -41,4 +41,5 @@ note bottom of UC2_6
   Cópia exata dos alcances, inclusive globais autorizadas.
   Retirar preserva conta e demais acessos.
 end note
+note "Gravações exigem confirmação recente de identidade.\nPessoas ocultas não são candidatas na gestão simplificada." as Seguranca
 @enduml

@@ -15,7 +15,7 @@ Atualmente, a elaboração da escala mensal consome cerca de 24 horas de esforç
 
 ## Principais Funcionalidades
 
-- **Cadastro de membros com LGPD:** menores com responsável legal; homologação de cadastros, a adaptar para permissões; aceite do termo por link no WhatsApp; desativar, desligar (anonimização após 90 dias) e revogar consentimento.
+- **Cadastro de membros com LGPD:** menores com responsável legal; homologação de cadastros por permissão e alcance; aceite do termo por link no WhatsApp; desativar, desligar (anonimização após 90 dias) e revogar consentimento.
 - **Calendário de missas:** horários semanais, "Gerar missas do mês", missa avulsa e homologação do calendário. O **calendário litúrgico** do ano é importado (`.ics`) e define o nome e a cor das missas, com celebração escolhida por missa ou personalizada.
 - **Coleta de disponibilidade por link (Magic Link):** o membro responde pelo celular, sem senha, até o prazo definido.
 - **Escala automática:** prévia por rodízio (quem serviu menos primeiro) ou FIFO, com ajustes manuais e **funções** por servidor (ex.: Turíbulo).
@@ -24,20 +24,20 @@ Atualmente, a elaboração da escala mensal consome cerca de 24 horas de esforç
 - **Painel geral** e **PDF da escala** no formato da escala impressa da paróquia.
 - **Login com segundo fator** por código enviado ao e-mail.
 
-## Usuários e grupos — evolução aprovada
+## Usuários e grupos
 
-**Implementação pendente nesta branch.** A autorização por Pároco/Coordenador/Administrador foi substituída por contas comuns com permissões detalhadas e alcance por ação, mais uma raiz única protegida e mantida pelo terminal.
+**Implementado no código local.** A autorização por Pároco/Coordenador/Administrador foi substituída por contas comuns com permissões detalhadas e alcance por ação, mais uma raiz única protegida e mantida pelo terminal.
 
-Grupos serão modelos copiados para a conta, sem herança: aplicar exige prévia e substitui toda a configuração. A nova página fica entre Missas e Configurações. Membro/Responsável pode continuar sem conta, usando links públicos.
+Grupos são modelos copiados para a conta, sem herança: aplicar exige prévia e substitui toda a configuração. A nova página fica entre Missas e Configurações. Membro/Responsável pode continuar sem conta, usando links públicos.
 
 Regras, catálogo e limites: [REGRAS_NEGOCIO.md](docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Modelo de dados: [diagrama](docs/diagramas/administrativo.plantuml). Contrato: [autenticação e acessos](docs/contracts/frontend-auth.md). Estado atual: [contexto](docs/CONTEXTO_PROJETO.md).
 
 ## Tecnologias e Arquitetura
 
-- **Frontend:** Angular 22 (Standalone, Zoneless, Vitest), Angular Material M3 (tema personalizado com as cores do Santuário: Azul-Marinho `#102F5D`, Dourado `#FDC204`, Verde `#057D36`), TailwindCSS v4, com foco Mobile-First.
+- **Frontend:** Angular 22 (Standalone, Zoneless, Vitest), Angular Material M3 (tema personalizado conforme o [design system](docs/design/DESIGN.md)), TailwindCSS v4, com foco Mobile-First.
 - **Backend:** Python com Django REST Framework.
 - **Banco de Dados:** PostgreSQL 16+.
-- **Fila e Background Jobs:** Celery & Redis 7+ para tarefas assíncronas (geração de escalas e disparos de mensagens).
+- **Fila e Background Jobs:** Celery & Redis 7+ para tarefas agendadas e disparos de mensagens.
 - **Integração Externa:** Gateway WhatsApp (Evolution API / Baileys).
 - **Hospedagem:** API em Docker Compose numa VM do Azure (Caddy, gunicorn, Celery, Redis, Evolution), PostgreSQL gerenciado no Azure e frontend no Cloudflare Pages.
 
@@ -50,7 +50,7 @@ O frontend está localizado no diretório `/frontend`.
 cd frontend
 
 # 2. Instale as dependências (caso ainda não tenham sido instaladas)
-npm install
+npm ci
 
 # 3. Inicie o servidor de desenvolvimento (com proxy configurado para http://localhost:8000)
 npm start
@@ -89,8 +89,9 @@ python -m venv .venv
 .venv\Scripts\activate         # no Linux/macOS: source .venv/bin/activate
 pip install -r requirements-dev.txt
 
-# 5. Aplique as migrations e inicie o servidor
+# 5. Aplique as migrations, crie a raiz pelo terminal e inicie o servidor
 python manage.py migrate
+python manage.py criar_administrador
 python manage.py runserver
 ```
 A API estará disponível em `http://localhost:8000/` e a documentação Swagger em `http://localhost:8000/api/docs/`.
@@ -105,11 +106,11 @@ Mais detalhes em [`backend/tests/README.md`](backend/tests/README.md).
 ## Comandos de gerenciamento (backend)
 
 Rodar dentro de `backend/` com o ambiente virtual ativo. Em produção, usar o container `api`:
-`docker compose -f deploy/docker-compose.prod.yml exec api python manage.py <comando>`.
+`docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api python manage.py <comando>`.
 
 ### Primeira configuração
 
-Os comandos abaixo ainda são os existentes, não a criação da nova raiz. O comando de raiz será adaptado e documentado na implementação. Não usar perfis antigos como orientação para novos acessos.
+Depois das migrations, crie a raiz com o comando abaixo. Contas comuns e modelos são configurados pela gestão de acessos, sem perfis predefinidos.
 
 | Comando | O que faz |
 |---|---|
@@ -118,8 +119,8 @@ Os comandos abaixo ainda são os existentes, não a criação da nova raiz. O co
 | `python manage.py criar_pastorais "Ministros" "Leitores"` | Cria as pastorais informadas. |
 | `python manage.py criar_administrador` | Cria a raiz única pelo terminal (pergunta nome, nascimento, telefone, e-mail e senha). Substitui o `createsuperuser`. |
 | `python manage.py criar_administrador --redefinir` | Recupera a senha e reativa a raiz existente pelo terminal. |
-| (pela tela) | Em Configurações, o Administrador importa o calendário litúrgico do ano (`.ics`). |
-| `python manage.py seed_dev` | Dados fictícios para desenvolvimento. Só funciona com `DEBUG=true`. Senha das contas: `DevParoquia123!`. |
+| (pela tela) | Em Configurações, quem possui `liturgia.importar` importa o calendário litúrgico do ano (`.ics`). |
+| `python manage.py seed_dev` | Cria pastorais, membros, responsáveis e horários fictícios com `DEBUG=true`; não cria contas, raiz ou modelos e não altera registros existentes. |
 
 ### Rotinas (já rodam sozinhas pelo Celery Beat)
 
@@ -128,7 +129,7 @@ Os comandos abaixo ainda são os existentes, não a criação da nova raiz. O co
 | `python manage.py enviar_lembretes` | `enviar_lembretes_24h` | 10 min | Lembrete da véspera aos convocados. |
 | `python manage.py encerrar_coletas` | `encerrar_coletas_expiradas` | 1 min | Encerra coletas que passaram do prazo. |
 | `python manage.py anonimizar_vencidos` | `anonimizar_vencidos` | 1 min | Anonimiza desligados com o prazo da LGPD vencido. |
-| (sem comando) | `vigiar_whatsapp` | 5 min | Confere a conexão do WhatsApp e avisa os Admins por e-mail. |
+| (sem comando) | `vigiar_whatsapp` | 5 min | Confere a conexão e avisa contas ativas com `whatsapp.reconectar`, incluindo raiz. |
 
 ### LGPD
 
@@ -160,9 +161,9 @@ Os comandos abaixo ainda são os existentes, não a criação da nova raiz. O co
 Passo a passo do servidor em [`deploy/README.md`](deploy/README.md).
 
 ```bash
-docker compose -f deploy/docker-compose.prod.yml up -d --build   # subir ou atualizar
-docker compose -f deploy/docker-compose.prod.yml logs -f api      # ver logs
-docker compose -f deploy/docker-compose.prod.yml ps               # status dos containers
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build   # subir ou atualizar
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs -f api      # ver logs
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env ps               # status dos containers
 ```
 
 ## Contribuição, revisão e segurança
@@ -177,7 +178,7 @@ e contexto de segurança.
 ## Status do Projeto e Sprints
 O projeto está sendo desenvolvido como requisito prático da disciplina de **Projeto Integrador** no curso de Sistemas de Informação da **UNITINS - Universidade Estadual do Tocantins** (segundo semestre letivo de 2026).
 
-O MVP está implementado e em produção (Azure e Cloudflare). Documentação atual:
+O MVP está implementado no repositório, com configuração para Azure e Cloudflare. O código local não comprova que as últimas mudanças foram implantadas. Documentação atual:
 - [PRD](docs/PRD-Paroquia-Em-Rede.md) e [casos de uso](docs/casos-de-uso/) (RF 1 a RF 9)
 - [Diagrama de classes](docs/diagramas/administrativo.plantuml) e [contratos da API](docs/contracts/)
 - Notas [`backend/NOTAS-DESENVOLVIMENTO.md`](backend/NOTAS-DESENVOLVIMENTO.md) e [`frontend/NOTAS-DESENVOLVIMENTO.md`](frontend/NOTAS-DESENVOLVIMENTO.md)

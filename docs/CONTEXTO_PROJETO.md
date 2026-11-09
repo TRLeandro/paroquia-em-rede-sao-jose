@@ -1,9 +1,15 @@
 # Contexto do projeto
 
+Preferências de entrada revisadas localmente em 08/11/2026: dispensa de código por sete dias (opt-in), sessão mantida em até 12 horas e Lembrar meu e-mail independente. Logout exige senha no próximo login e preserva reconhecimento ainda válido. Sem nova migration, sem Google e sem alteração em produção. Detalhes no [contrato](contracts/frontend-auth.md#preferências-de-entrada).
+
+Autenticação migrada localmente em 08/11/2026 para cookies HttpOnly, sessões revogáveis no servidor e CSRF. Migration aditiva 0024; login antigo precisa ser refeito. Sem implantação em produção. Ver [contrato](contracts/frontend-auth.md#autenticação-por-cookies-e-sessão-revogável).
+
+Aviso de segurança de login implementado localmente em 08/11/2026: e-mail por autenticação concluída com IP, navegador resumido e horário de Brasília, sem geolocalização. Envio assíncrono após commit, sem alterar corpos HTTP ou modelos; SMTP e worker precisam estar configurados no ambiente. Detalhes no [contrato de autenticação](contracts/frontend-auth.md#aviso-de-login-por-e-mail). Produção não foi alterada.
+
 Monitoramento externo preparado localmente em 07/11/2026: saúde API/PostgreSQL,
 controle de IP e Basic Auth no Caddy, sem cache e com testes locais. Configuração
 de UptimeRobot/Cloudflare e implantação em produção permanecem pendentes.
-Procedimento no [deploy](../deploy/README.md#monitoramento-externo--desenvolvimento-primeiro)
+Procedimento no [deploy](../deploy/README.md#monitoramento-externo-desenvolvimento-primeiro)
 e contrato em [monitoramento](contracts/monitoramento.md).
 
 Retrato atual do Paróquia em Rede: visão, stack, decisões de arquitetura, o que está
@@ -11,9 +17,9 @@ pronto e o que falta. Regras de domínio ficam em [REGRAS_NEGOCIO.md](REGRAS_NEG
 e o modelo de dados, no [diagrama de classes](diagramas/administrativo.plantuml).
 O [índice da documentação](README.md) explica o papel de cada fonte.
 
-**Última revisão documental:** 05/11/2026, branch `feat/usuarios-grupos-permissoes`, base `e0b0cb2`.
+**Última revisão documental:** 09/11/2026, com base no código local e nas alterações ainda não commitadas. Não comprova implantação em produção.
 
-> Gestão de usuários, permissões e modelos de grupo implementada localmente em 06/11/2026. A migração ainda precisa ser aplicada no ambiente do mantenedor; esta tarefa não alterou produção.
+> Gestão de usuários, permissões e modelos de grupo implementada localmente em 06/11/2026. A aplicação das migrations depende do ambiente; esta revisão não consultou nem alterou bancos ou produção.
 
 ## 1. Visão
 
@@ -33,7 +39,7 @@ O piloto atende Coroinhas e Acólitos, mas o catálogo de pastorais é cadastrá
 É o Projeto Integrador de Sistemas de Informação da UNITINS (segundo semestre de 2026),
 desenvolvido por uma equipe de cinco pessoas em dois squads, backend e frontend.
 
-### Quem usa — modelo aprovado
+### Quem usa
 
 | Público | Acesso | Uso |
 | --- | --- | --- |
@@ -76,9 +82,9 @@ Párocos e coordenadores continuam sendo pessoas da organização, mas seus tít
 | --- | --- | --- |
 | Monorepo com API REST e SPA separadas | Backend e frontend avançam em paralelo por contrato | `backend/`, `frontend/` |
 | Um único app Django de domínio | O domínio é pequeno e muito interligado | `backend/administrativo/` |
-| `Pessoa` separada de `Usuario` | Membro não tem login; os IDs não são intercambiáveis | `models.py` |
+| `Pessoa` separada de `Usuario` | Membro pode ter conta opcional; IDs de Pessoa e Usuario não são intercambiáveis | `models.py` |
 | Herança multitabela em `Pessoa` | `Membro` e `Responsavel` compartilham dados pessoais e a anonimização | `models.py` |
-| Sem perfil `MEMBRO` | Membros agem só por links assinados | `services/magic_link.py` |
+| Sem perfil `MEMBRO` | Links públicos funcionam sem conta; conta opcional usa permissões próprias | `services/magic_link.py` |
 | Tokens por `django.core.signing`, sem tabela | Cada finalidade tem salt próprio; a assinatura é a credencial, e o conteúdo não é segredo | `services/magic_link.py` |
 | `EscalaMes` único por ano e mês | O status é do mês inteiro: o envio para aprovação encerra a montagem para todas as pastorais | `backend/NOTAS-DESENVOLVIMENTO.md` |
 | Bloqueio de linha em `EscalaMes` | Serializa calendário, montagem e publicação | `calendario_views.py` |
@@ -87,8 +93,8 @@ Párocos e coordenadores continuam sendo pessoas da organização, mas seus tít
 | Cliente de WhatsApp atrás de uma interface | `console` em desenvolvimento e `evolution` em produção; testes usam um falso | `services/whatsapp.py` |
 | Rotinas no Celery Beat | Encerram coletas, enviam lembretes, anonimizam e vigiam o WhatsApp | `config/settings.py` |
 | Textos de WhatsApp editáveis | O padrão fica no código e a alteração, em `ModeloMensagem` | `services/mensagens.py` |
-| JWT com refresh rotativo e lista de bloqueio | Logout cancela o refresh no servidor | `config/settings.py` |
-| Segundo fator por e-mail | Ligado por padrão fora de `DEBUG`; o código fica só no cache, como hash; reenvio após 60 s (até 3) e navegador lembrado por `MFA_DISPOSITIVO_HORAS` (padrão 24 h) | `mfa.py` |
+| JWT com refresh rotativo e lista de bloqueio | Sessão revogável invalida access e refresh no logout | `config/settings.py` |
+| Segundo fator por e-mail | Ligado por padrão fora de `DEBUG`; o código fica no cache como hash; reenvio após 60 s (até 3) e navegador lembrado por `MFA_DISPOSITIVO_HORAS` (padrão 168 h, sete dias) | `mfa.py` |
 | Erros em `{"detail", "code"}` | Formato único para a interface | `excecoes.py` |
 | Modo mock do frontend | O mesmo código é o protótipo público, sem fallback para mock em erro da API | `frontend/src/environments/` |
 | Frontend só reflete permissões | A autorização definitiva é da API | `core/auth/permissions.ts` |
@@ -101,7 +107,7 @@ Párocos e coordenadores continuam sendo pessoas da organização, mas seus tít
 - Modelos sem herança, cópia integral com prévia assinada e validação de versões.
 - Navegação com Usuários e grupos entre Missas e Configurações.
 - Membro nasce aprovado quando o autor pode homologar naquela pastoral; alertas de WhatsApp usam a permissão de reconectar.
-- Catálogo de 55 capacidades e dependências no backend; autorização definitiva na API.
+- Catálogo de 58 capacidades e dependências no backend; autorização definitiva na API.
 
 ### Ambientes e publicação
 
@@ -120,10 +126,10 @@ só as etiquetas de `backend/tests/issues-entregues.txt` bloqueiam o merge.
 
 | Área | Situação | Requisito |
 | --- | --- | --- |
-| Autenticação | Login, segundo fator (com reenvio e navegador lembrado), refresh, logout, recuperação e definição de senha; troca de senha ou e-mail, desativação e exclusão encerram as sessões | RF 2, RNF 1.3 |
-| Perfis | Contas, concessões e modelos de grupo | RF 2 |
+| Autenticação | Cookies HttpOnly/CSRF, MFA, refresh, logout revogável, recuperação, inatividade, confirmação recente e gestão das próprias sessões; troca de credencial, desativação ou exclusão da conta revoga sessões e reconhecimento | RF 2, RNF 1.3 |
+| Usuários e grupos | Contas, concessões e modelos de grupo, sem perfis fixos | RF 2 |
 | Pastorais e funções | Catálogo de pastorais e funções por pastoral | RF 9 para funções; API de pastorais |
-| Membros | Cadastro, edição, homologação, desativação, reativação, listagem e aviso | RF 1 |
+| Membros | Cadastro de Pessoa nova ou existente, edição, homologação, desativação, reativação, listagem e aviso | RF 1 |
 | LGPD | Aceite por link e no primeiro acesso, reenvio, revogação e anonimização | RF 1 |
 | Calendário | Mês, grade semanal, geração de missas, missas manuais e homologação | RF 3, RF 4 |
 | Calendário litúrgico | Importação anual `.ics` com permissão específica, prévia, reimportação e seleção de celebrações nas missas | RF 9, UC 9.3 |
@@ -133,11 +139,15 @@ só as etiquetas de `backend/tests/issues-entregues.txt` bloqueiam o merge.
 | Última hora | Missa, convocação direta e ciência por link | RF 4, RF 7 |
 | Notificações | Coleta, convocação, PDF da escala, lembrete da véspera e LGPD | RF 7 |
 | Painel e PDF | Indicadores operacionais e PDF geral, por pastoral e individual | RF 8 e UC 5.5 |
-| Configurações | Tela filtrada por permissões para calendário litúrgico, funções e mensagens | RF 9 |
+| Configurações | Tela filtrada por permissões para pastorais, calendário litúrgico, funções e mensagens | RF 9 |
 | WhatsApp | Vigia de conexão, aviso por e-mail e reconexão por QR Code | RF 9, UC 9.4 |
 | Deploy | Compose de produção, Caddy e workflow de deploy | RNF |
 
 ### Evidência de validação
+
+Na refatoração local anterior a esta revisão, passaram 225 testes do frontend, dez testes da grade, 18 cenários de membros (um após repetição por timeout) e 41 cenários HTTP; 11 cenários E2E estavam desabilitados. Build, lint e diff check passaram. A ampliação dos testes backend foi limitada pelo acesso ao PostgreSQL. Não houve homologação integral.
+
+Esta revisão documental de 09/11/2026 confere código, contratos, permissões, links locais e fontes/renderizações dos diagramas. Não executa novamente a aplicação nem testes funcionais.
 
 Validação desta implementação em 06/11/2026: 371 testes backend aprovados; esquema OpenAPI validado sem avisos e nenhuma migration pendente de geração. E2E de usuários e grupos: dois cenários mock (desktop/celular) e um cenário com API real aprovados. As suítes legadas completas de E2E não foram reexecutadas. Resultados unitários frontend e build são registrados nas notas da área.
 
@@ -164,7 +174,6 @@ Qualquer evolução desses controles exige uma tarefa própria; esta revisão s�
 | `TermoLgpd` versionado e reaceite | Não implementados; issues #44 e #45 fechadas como "não planejadas" |
 | Contexto litúrgico por API externa | Sem consulta automática a API externa; o contexto litúrgico é importado por `.ics`. Issues #51 e #52 fechadas como "não planejadas" |
 | Rota para `ConfiguracaoTipoMissa` | Não existe; a configuração é feita fora da API |
-| Gestão de pastorais | Já existe na tela Configurações após o merge de CRUD; adaptar ações para permissões granulares |
 
 ### Qualidade e operação
 
@@ -187,34 +196,29 @@ Atualize este arquivo no mesmo trabalho que:
 - produzir novos resultados de validação (seção 5);
 - resolver ou descobrir uma pendência (seção 6).
 
-Ao revisar, atualize a data e o commit do início do arquivo. Registre apenas o que
+Ao revisar, atualize a data e a base de conferência do início do arquivo. Indique quando houver alterações locais sem commit. Registre apenas o que
 foi conferido, e separe sempre o que foi planejado do que foi entregue.
 
-Em 06/11/2026, por decisão do mantenedor, Permitir tudo passou a selecionar Todas as pastorais nas ações por pastoral, ainda sem gravar antes de Salvar. O botão Aplicar grupo mantém prévia e confirmação com rótulo abreviado.
+## 8. Detalhes das entregas recentes
 
-A gestão de grupos exibe a contagem de contas cujo último modelo aplicado é aquele grupo, por referência histórica de ID. A migration 0019 acrescenta a referência anulável sem herança de autorização; não foi aplicada a produção.
+### Contas, modelos e concessões simplificadas
 
-## Gestão simplificada de coordenadores, 06/11/2026
+Permitir tudo seleciona Todas as pastorais nas ações por pastoral sem gravar antes de Salvar. Modelos são cópias independentes. A contagem de contas por grupo usa o último modelo aplicado por ID, incluindo contas desativadas, e preserva o nome histórico se o modelo for excluído. A migration 0019 adiciona essa referência.
 
-Implementada localmente em Membros: capacidade coordenacoes.gerenciar (sem pastoral desde a 0023), janela de nomeações e configuração de vários modelos autorizados pelo gestor de acessos. Nomeações são cópias independentes; a autorização efetiva une acessos diretos e cópias. A retirada preserva conta e demais origens. Ações globais autorizadas continuam globais e são mostradas na prévia. Conta nova recebe convite de senha após confirmação e commit. Mocks usam dados fictícios e não enviam e-mail real.
+Usuários e grupos permite criar conta para Pessoa nova ou existente, com modelo opcional, e editar nome, nascimento, telefone e e-mail da mesma Pessoa. As versões de conta e Pessoa são conferidas separadamente. Para Membros e responsáveis vinculados, a edição pessoal exige também os alcances de membros.editar. Colisão de e-mail reverte a operação inteira. Nova conta recebe convite após commit.
 
-Migration 0020 cria ConfiguracaoCoordenacao e NomeacaoCoordenacao e cadastra a nova capacidade, negada por padrão. Não cria modelos ou nomeações iniciais nem converte perfis antigos. A migration 0020 foi aplicada no banco local de desenvolvimento após verificar que era a única pendente. Nenhum modelo, nomeação ou concessão foi criado automaticamente; produção não foi acessada. Detalhes em regras 2.8, contrato frontend-auth e UC 2.6.
+Membros > Usuários usa abas Com acesso, Permitir acesso e Configurar grupos, esta última restrita à gestão completa. Não há seletor de pastoral. A lista geral de modelos é liberada pelo administrador; as permissões e os alcances são copiados exatamente, inclusive fora das pastorais do operador. Modelos com poderes administrativos de gestão não podem ser delegados. Candidatos respeitam as regras de visibilidade e proteção da raiz. Retirar uma origem preserva conta, concessões diretas e outras nomeações.
 
-### Generalização para Usuários em Membros
+As migrations 0020 a 0023 introduzem a gestão simplificada e generalizam a lista de modelos. A 0020 foi aplicada no banco local em uma entrega anterior, conforme as notas do backend. Esta revisão documental não verificou quais migrations estão aplicadas nos demais ambientes nem criou concessões.
 
-O atalho Coordenadores passa a Usuários, sem o redirecionamento Usuários e grupos no cabeçalho de Membros. A janela permite concessões simplificadas a membros e a Pessoas sem vínculo de Membro, incluindo cadastro de nova Pessoa/conta somente após confirmação. O escopo de pastoral continua na concessão, não cria filiação de Membro para funcionários. A migration 0021 atualiza apenas o rótulo da capacidade; códigos técnicos, políticas e concessões existentes são mantidos. A gestão administrativa completa permanece no menu próprio.
+### Sessão e segurança da conta
 
+As migrations 0024 e 0025 implementam sessões revogáveis por cookies, CSRF, reconhecimento opcional, atividade, confirmação recente e contadores de falhas. Inatividade de 30 minutos, aviso aos 28, limite absoluto padrão de 12 horas e confirmação recente de cinco minutos para gravações sensíveis. MFA e contadores usam serialização no PostgreSQL; Redis compartilhado é obrigatório em produção.
 
-Novo usuário da gestão administrativa também seleciona modelo no diálogo padronizado e cria conta com cópia atômica das permissões e registro do último modelo aplicado. Não altera modelos de dados nem exige migration.
+O menu da conta abre /seguranca para listar e encerrar sessões individualmente. A tela tem largura integral e não mostra navegadores confiáveis nem encerramento em lote; a API mantém as operações anteriores por compatibilidade. Sair preserva reconhecimento; Sair e remover acesso revoga o cookie de reconhecimento apresentado antes de encerrar a sessão. Google permanece adiado. Detalhes no [contrato](contracts/frontend-auth.md).
 
+### Pessoa existente e visibilidade
 
-Editar dados do usuário na gestão completa inclui nome, nascimento, telefone e e-mail, carregados do detalhe autorizado. API e mock mantêm o vínculo com Pessoa; a API reutiliza a validação de Membro quando aplicável e confere versão pessoal. Modelo no cadastro administrativo é opcional; na gestão simplificada em Membros continua obrigatório. Sem nova entidade ou migration.
+Membros > Novo membro permite escolher Pessoa elegível com membros.cadastrar no destino e acessos.gerenciar. Reutiliza o ID, preserva conta, dados pessoais e consentimento já registrado; confere versão e bloqueia a Pessoa antes de criar somente a filiação. Não foi adicionada interface para exclusão ou anonimização direta de Pessoa. Contrato em [membros](contracts/frontend-membros.md#cadastro-a-partir-de-pessoa-existente).
 
-
-A janela Usuários em Membros foi reorganizada em três abas, com Novo usuário e ajuda no cabeçalho. A listagem reúne os alcances retornados pela API e permite busca por nome. A pastoral sai do filtro e permanece na concessão e configuração de modelos. Sem mudança de endpoints ou modelo de dados.
-
-
-Revisão de 06/11/2026 (substitui o fluxo anterior por pastoral): a janela Usuários em Membros não solicita nem exibe pastoral. Configurar modelos libera uma lista geral; operadores podem aplicar qualquer modelo autorizado, com cópia exata de seus alcances, inclusive fora das pastorais do operador. Configuração exige gestão completa; modelos administrativos continuam bloqueados. Migration 0022 preserva concessões antigas e inicia a lista geral vazia, para liberação explícita pelo administrador. Ver regras 2.8 e contrato frontend-auth para o fluxo atual.
-
-
-Revisão de segurança de 07/11/2026: edição de responsáveis na gestão de contas exige edição em todas as pastorais dos membros vinculados; colisão concorrente de e-mail devolve validação e reverte a edição inteira. Critérios de candidatos simplificados consolidados nas [regras 2.8](REGRAS_NEGOCIO.md#28-gestão-simplificada-de-usuários-em-membros). Sem alteração de entidades ou migrations.
+Ocultar no sistema é a capacidade membros.ocultar, sem campo separado em Pessoa. Quando permitida direta ou por nomeação, retira a Pessoa das escolhas operacionais e impede sua filiação como Membro; quem já é Membro não pode receber essa permissão. A Pessoa continua na gestão completa. As migrations 0026 e 0027 foram etapas intermediárias; a 0028 remove os campos e converte registros para permissões. Ver [regras 2.9](REGRAS_NEGOCIO.md#29-ocultar-no-sistema).

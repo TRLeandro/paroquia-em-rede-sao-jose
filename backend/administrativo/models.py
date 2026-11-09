@@ -4,7 +4,7 @@ Fonte de verdade: docs/diagramas/administrativo.plantuml.
 """
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -189,6 +189,14 @@ class Usuario(DefaultEntity, AbstractBaseUser, PermissionsMixin):
         constraints = [
             models.UniqueConstraint(fields=["is_superuser"], condition=Q(is_superuser=True), name="usuario_raiz_unica"),
         ]
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            anterior = type(self).objects.select_for_update().filter(pk=self.pk).first() if self.pk else None
+            super().save(*args, **kwargs)
+            if anterior and any(getattr(anterior, c) != getattr(self, c) for c in ("password", "email", "conta_ativa")):
+                from .services.acessos import encerrar_sessoes
+                encerrar_sessoes(self)
 
     @property
     def raiz(self):
@@ -464,3 +472,31 @@ class Escalacao(DefaultEntity):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["membro", "missa"], name="uniq_escalacao_membro_missa")]
+
+
+class SessaoUsuario(DefaultEntity):
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="sessoes")
+    expira_em = models.DateTimeField()
+    revogada_em = models.DateTimeField(null=True, blank=True)
+    vinculo = models.CharField(max_length=64)
+    refresh_jti = models.CharField(max_length=64)
+    refresh_anterior_jti = models.CharField(max_length=64, blank=True)
+    renovada_em = models.DateTimeField(null=True, blank=True)
+    atividade_em = models.DateTimeField(default=timezone.now)
+    confirmada_em = models.DateTimeField(null=True, blank=True)
+    navegador = models.CharField(max_length=80, blank=True)
+
+
+class LimiteAutenticacao(DefaultEntity):
+    chave = models.CharField(max_length=64, unique=True)
+    falhas = models.PositiveIntegerField(default=0)
+    inicio_em = models.DateTimeField(default=timezone.now)
+    bloqueado_ate = models.DateTimeField(null=True, blank=True)
+
+
+class NavegadorConfiavel(DefaultEntity):
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="navegadores")
+    segredo_hash = models.CharField(max_length=64, unique=True)
+    vinculo = models.CharField(max_length=64)
+    expira_em = models.DateTimeField()
+    revogado_em = models.DateTimeField(null=True, blank=True)

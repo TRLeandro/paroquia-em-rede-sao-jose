@@ -1,6 +1,6 @@
-# UC 2.3 — Criar e aplicar modelos de grupo
+# UC 2.3: Criar e aplicar modelos de grupo
 
-> Especificação aprovada em 05/11/2026; implementado nesta branch. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
+> Implementação local do modelo de acesso aprovado em 05/11/2026. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
 
 ## Atores e condições
 
@@ -26,6 +26,8 @@
 - Modelo que retire a própria gestão exige confirmação de perda de acesso.
 - Excluir modelo preserva coerência do histórico de aplicação.
 
-Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. Não afirmar execução integral enquanto a implementação não existir.
+Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. A descrição do fluxo não comprova execução integral dos testes ou implantação.
 
 A lista de modelos informa a quantidade de contas cujo último modelo aplicado é cada grupo, conforme a seção 2.4 das regras. Isso não cria associação permanente nem histórico de todas as aplicações.
+
+Segurança atual: antes de gravar, a API exige confirmação de identidade de até cinco minutos (senha e código quando MFA ligado); se vencida, a interface pede confirmação e só então repete a operação. Cancelar não grava. Sessão vencida por 30 minutos de inatividade exige novo login. Detalhes no [contrato](../../contracts/frontend-auth.md#reforço-de-autenticação-08112026).

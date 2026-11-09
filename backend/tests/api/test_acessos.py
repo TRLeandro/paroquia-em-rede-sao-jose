@@ -6,11 +6,11 @@ from unittest.mock import patch
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from administrativo.catalogo_acessos import CATALOGO, DEPENDENCIAS
 from administrativo.models import GrupoModelo, Membro, Pastoral, Permissao, PermissaoUsuario, Pessoa, Responsavel, Usuario
 from administrativo.services.acessos import normalizar, substituir
+from tests import fabricas as f
 from tests.base import issue
 
 
@@ -88,6 +88,18 @@ class AcessosTest(TestCase):
         self.assertIn("definir-senha", mail.outbox[-1].body)
         self.assertNotIn("password", r.data)
 
+    def test_conta_com_ocultar_permitido_continua_na_gestao_de_usuarios(self):
+        self.conceder(self.alvo, "membros.ocultar")
+        self.assertIn(self.alvo.pk, [u["id"] for u in self.api.get("/api/usuarios/").data])
+
+    def test_nao_concede_ocultar_a_quem_ja_e_membro(self):
+        membro = self.membro(self.a)
+        conta = Usuario.objects.create_user("membro@example.test", Pessoa.objects.get(pk=membro.pk), "Senha-Ficticia-2026!")
+        permissoes = [{"codigo": c, "permitido": True} for c in ("acessos.consultar", "acessos.gerenciar", "membros.ocultar")]
+        r = self.api.patch(f"/api/usuarios/{conta.pk}/", {"version": conta.version, "permissoes": permissoes}, format="json")
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertFalse(conta.concessoes.filter(permissao__codigo="membros.ocultar").exists())
+
     def test_pessoa_existente_e_preservada_e_nao_recebe_segunda_conta(self):
         body = {"email": "duplicado@example.test", "pessoa_id": self.alvo.pessoa_id}
         self.assertEqual(self.api.post("/api/usuarios/", body, format="json").status_code, 400)
@@ -98,7 +110,7 @@ class AcessosTest(TestCase):
         self.assertEqual(self.api.post(url + "atividade/", {"version": 0, "conta_ativa": False}, format="json").status_code, 403)
 
     def test_retirar_propria_gestao_pede_confirmacao_e_revoga_com_jwt_aberto(self):
-        access = str(RefreshToken.for_user(self.gestor).access_token)
+        access = str(f.refresh_sessao(self.gestor).access_token)
         self.api.force_authenticate(user=None)
         self.api.credentials(HTTP_AUTHORIZATION="Bearer " + access)
         url = f"/api/usuarios/{self.gestor.pk}/"
@@ -109,7 +121,7 @@ class AcessosTest(TestCase):
         self.assertEqual(self.api.get("/api/usuarios/").status_code, 403)
 
     def test_desativacao_revoga_token_anterior_e_preserva_pessoa(self):
-        access = str(RefreshToken.for_user(self.alvo).access_token)
+        access = str(f.refresh_sessao(self.alvo).access_token)
         r = self.api.post(f"/api/usuarios/{self.alvo.pk}/atividade/", {"version": 0, "conta_ativa": False}, format="json")
         self.assertEqual(r.status_code, 200, r.data)
         self.api.force_authenticate(user=None)
@@ -331,22 +343,26 @@ class AcessosTest(TestCase):
     def test_troca_de_email_avisa_endereco_antigo_e_encerra_sessoes(self):
         from django.core import mail
 
-        refresh = RefreshToken.for_user(self.alvo)
+        refresh = f.refresh_sessao(self.alvo)
         with self.captureOnCommitCallbacks(execute=True):
             r = self.api.patch(f"/api/usuarios/{self.alvo.pk}/", {"version": 0, "email": "novo-alvo@example.test"},
                                format="json")
         self.assertEqual(r.status_code, 200, r.data)
         self.assertTrue(any("alvo@example.test" in m.to and "alterado" in m.subject for m in mail.outbox))
-        renovar = APIClient().post("/api/auth/refresh/", {"refresh": str(refresh)}, format="json")
+        cliente = APIClient()
+        cliente.cookies["paroquia_refresh"] = str(refresh)
+        renovar = cliente.post("/api/auth/refresh/", {}, format="json")
         self.assertEqual(renovar.status_code, 401)
 
     def test_desativar_encerra_refresh_tokens(self):
-        refresh = RefreshToken.for_user(self.alvo)
+        refresh = f.refresh_sessao(self.alvo)
         r = self.api.post(f"/api/usuarios/{self.alvo.pk}/atividade/", {"version": 0, "conta_ativa": False}, format="json")
         self.assertEqual(r.status_code, 200, r.data)
         # Reativa direto no banco: o refresh antigo deve continuar bloqueado mesmo com a conta ativa.
         Usuario.objects.filter(pk=self.alvo.pk).update(conta_ativa=True)
-        renovar = APIClient().post("/api/auth/refresh/", {"refresh": str(refresh)}, format="json")
+        cliente = APIClient()
+        cliente.cookies["paroquia_refresh"] = str(refresh)
+        renovar = cliente.post("/api/auth/refresh/", {}, format="json")
         self.assertEqual(renovar.status_code, 401)
 
     def test_definir_senha_encerra_sessoes_abertas(self):
@@ -354,14 +370,16 @@ class AcessosTest(TestCase):
         from django.utils.encoding import force_bytes
         from django.utils.http import urlsafe_base64_encode
 
-        refresh = RefreshToken.for_user(self.alvo)
+        refresh = f.refresh_sessao(self.alvo)
         r = APIClient().post("/api/auth/definir-senha/", {
             "uid": urlsafe_base64_encode(force_bytes(self.alvo.pk)),
             "token": default_token_generator.make_token(self.alvo),
             "password": "Nova-Senha-Ficticia-2026!",
         }, format="json")
         self.assertEqual(r.status_code, 200, r.data)
-        renovar = APIClient().post("/api/auth/refresh/", {"refresh": str(refresh)}, format="json")
+        cliente = APIClient()
+        cliente.cookies["paroquia_refresh"] = str(refresh)
+        renovar = cliente.post("/api/auth/refresh/", {}, format="json")
         self.assertEqual(renovar.status_code, 401)
 
     def test_rota_antiga_de_pessoas_removida(self):

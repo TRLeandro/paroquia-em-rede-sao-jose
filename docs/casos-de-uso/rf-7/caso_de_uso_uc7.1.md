@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
+> **Fluxo da implementação local.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC7.1] - [Enviar Notificações]
 
@@ -9,7 +9,7 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC7.1 |
-| **Autorização-alvo** | Rotina do sistema; ação de origem autorizada; dependências e alcance conforme catálogo |
+| **Autorização** | Rotina do sistema; ação de origem autorizada; dependências e alcance conforme catálogo |
 | **Nome** | Enviar Notificações |
 | **Ator Principal** | Sistema |
 | **Atores Secundários / Interessados** | Membros, Responsáveis, contas ativas com whatsapp.reconectar |
@@ -41,7 +41,7 @@
 
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
-| **1b** | **WhatsApp desconectado** | A rotina de vigilância avisa os contas ativas com whatsapp.reconectar por e-mail (UC 9.4). |
+| **1b** | **WhatsApp desconectado** | A rotina de vigilância avisa as contas ativas com whatsapp.reconectar por e-mail (UC 9.4). |
 
 ---
 

@@ -19,7 +19,7 @@ from .acessos_views import PessoaContaSerializer
 from .emails import enviar_boas_vindas_usuario
 from .excecoes import conferir_versao
 from .models import ConfiguracaoCoordenacao, GrupoModelo, Membro, NomeacaoCoordenacao, Pastoral, Pessoa, Usuario
-from .services.acessos import alcance, configuracao, exigir, normalizar, pode
+from .services.acessos import alcance, configuracao, exigir, normalizar, pessoas_ocultas_ids, pode
 
 SALT = "usuarios-modelos-previsao-v2"
 BLOQUEADAS = {"acessos.gerenciar", "coordenacoes.gerenciar"}
@@ -34,6 +34,7 @@ def pessoas_visiveis(usuario, qs):
     """Gestão completa vê todos. A simplificada vê quem já tem conta, pessoas sem vínculo
     de membro e os membros das pastorais em que pode consultar membros; membros de
     outras pastorais ficam ocultos."""
+    qs = qs.exclude(pk__in=pessoas_ocultas_ids())
     if pode(usuario, "acessos.gerenciar"):
         return qs
     ids = alcance(usuario, "membros.consultar")
@@ -129,6 +130,7 @@ class CoordenacoesView(APIView):
     def get(self, request):
         exigir_gestao(request.user)
         politica = get_object_or_404(ConfiguracaoCoordenacao.objects.prefetch_related("modelos"), geral=True)
+        ocultas = pessoas_ocultas_ids()
         pessoas = pessoas_visiveis(request.user, Pessoa.objects).filter(ativo=True, anonimizado=False).filter(
             Q(membro__isnull=True) | Q(membro__status_aprovacao="APROVADO")
         ).exclude(usuario__is_superuser=True).select_related("usuario", "membro").order_by("nome_completo")
@@ -149,7 +151,7 @@ class CoordenacoesView(APIView):
                 {"id": n.pk, "version": n.version, "usuario_id": n.usuario_id,
                  "pessoa_id": n.usuario.pessoa_id, "membro_id": n.usuario.pessoa_id,
                  "nome": n.usuario.nome_completo, "pastoral_id": n.pastoral_id, "modelo_nome": n.modelo_nome}
-                for n in NomeacaoCoordenacao.objects.filter(usuario__is_superuser=False)
+                for n in NomeacaoCoordenacao.objects.filter(usuario__is_superuser=False).exclude(usuario__pessoa_id__in=ocultas)
                 .select_related("usuario__pessoa").order_by("usuario__pessoa__nome_completo")
             ],
         })

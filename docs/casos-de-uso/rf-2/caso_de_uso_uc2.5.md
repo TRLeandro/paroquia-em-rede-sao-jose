@@ -1,6 +1,6 @@
-# UC 2.5 — Criar e manter a conta raiz
+# UC 2.5: Criar e manter a conta raiz
 
-> Especificação aprovada em 05/11/2026; implementado nesta branch. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
+> Implementação local do modelo de acesso aprovado em 05/11/2026. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
 
 ## Atores e condições
 
@@ -18,10 +18,10 @@
 
 ## Exceções e critérios de aceite
 
-- Nome final e argumentos do comando serão definidos junto da implementação; não executar comandos inventados.
+- Criar com `python manage.py criar_administrador`; recuperar senha e reativar com `python manage.py criar_administrador --redefinir`. A execução é interativa no terminal do backend.
 - Garantir unicidade e impedir elevação a raiz pela web.
 - Raiz oculta na gestão, mas identificada na própria sessão.
 - API, Django Admin, Pessoa vinculada e operações em lote não podem alterar, desativar ou excluir raiz.
 - Nenhum modelo inicial é criado automaticamente.
 
-Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. Não afirmar execução integral enquanto a implementação não existir.
+Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. A descrição do fluxo não comprova execução integral dos testes ou implantação.
