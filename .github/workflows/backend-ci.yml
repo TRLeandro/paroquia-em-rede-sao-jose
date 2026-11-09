@@ -78,6 +78,13 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U paroquia -d paroquia_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      # O cache compartilhado (throttle) exige Redis quando DJANGO_DEBUG=false.
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       # Ajuste os nomes para os que o settings.py ler (issue #S1-BE-01).
       DJANGO_SETTINGS_MODULE: config.settings
@@ -96,6 +103,7 @@ jobs:
       DB_PASSWORD: ""
       DB_HOST: localhost
       DB_PORT: "5432"
+      CACHE_REDIS_URL: redis://localhost:6379/1
       WHATSAPP_BACKEND: console
       TZ: America/Sao_Paulo
     steps:
