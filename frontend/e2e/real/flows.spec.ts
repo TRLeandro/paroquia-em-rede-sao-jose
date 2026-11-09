@@ -82,43 +82,22 @@ test('autenticação real, refresh, expiração, logout e recuperação pelo con
 }) => {
   await login(page);
   await expect(page.getByText('Dados simulados', { exact: true })).toHaveCount(0);
-  const before = await page.evaluate(
-    () => JSON.parse(localStorage.getItem('paroquia.auth.v1.http')!).access,
-  );
-  await page.evaluate(() => {
-    const key = 'paroquia.auth.v1.http';
-    const s = JSON.parse(localStorage.getItem(key)!);
-    const parts = s.access.split('.');
-    const payload = JSON.parse(atob(parts[1]));
-    payload.exp = 1;
-    parts[1] = btoa(JSON.stringify(payload));
-    s.access = parts.join('.');
-    localStorage.setItem(key, JSON.stringify(s));
-  });
-  const refreshed = page.waitForResponse(
-    (r) => r.url().includes('/auth/refresh/') && r.status() === 200,
-  );
+  const before = (await page.context().cookies()).find((c) => c.name === 'paroquia_access')!;
+  await page.context().addCookies([{ ...before, value: 'access-invalido' }]);
   await page.reload();
-  await refreshed;
   await expect(page).toHaveURL(/dashboard/);
-  expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('paroquia.auth.v1.http')!).access),
-  ).not.toBe(before);
-  await page.addInitScript(() => {
-    if (!sessionStorage.getItem('e2e.corromper-sessao')) return;
-    sessionStorage.removeItem('e2e.corromper-sessao');
-    const key = 'paroquia.auth.v1.http';
-    const s = JSON.parse(localStorage.getItem(key)!);
-    s.access = 'expirado';
-    s.refresh = 'expirado';
-    localStorage.setItem(key, JSON.stringify(s));
-  });
-  await page.evaluate(() => sessionStorage.setItem('e2e.corromper-sessao', '1'));
+  const after = (await page.context().cookies()).find((c) => c.name === 'paroquia_access')!;
+  expect(after.value).not.toBe(before.value);
+  const refresh = (await page.context().cookies()).find((c) => c.name === 'paroquia_refresh')!;
+  await page.context().addCookies([
+    { ...after, value: 'access-invalido' },
+    { ...refresh, value: 'refresh-invalido' },
+  ]);
   await page.reload();
   await expect(page).toHaveURL(/login/);
   await login(page);
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
   await expect(page).toHaveURL(/login/);
   expect(await page.evaluate(() => localStorage.getItem('paroquia.auth.v1.http'))).toBeNull();
   // Conta de seed secundária: jamais altera admin@admin nem a senha dos outros fluxos.
@@ -132,11 +111,14 @@ test('autenticação real, refresh, expiração, logout e recuperação pelo con
   await page.getByLabel('Confirmar nova senha', { exact: true }).fill('NovaSenhaE2e123!');
   await page.getByRole('button', { name: 'Salvar senha' }).click();
   await expect(page.getByRole('status')).toContainText('Senha definida');
+  const csrfCheck = (await (await request.get('/api/auth/csrf/')).json()).csrfToken;
   const changed = await request.post('/api/auth/login/', {
+    headers: { 'X-CSRFToken': csrfCheck },
     data: { email: 'cerimoniarios@paroquia.local', password: 'NovaSenhaE2e123!' },
   });
   expect(changed.status()).toBe(200);
   const reused = await request.post('/api/auth/definir-senha/', {
+    headers: { 'X-CSRFToken': csrfCheck },
     data: {
       uid: new URL(link).searchParams.get('uid'),
       token: new URL(link).searchParams.get('token'),
@@ -153,7 +135,7 @@ test('login da conta admin@admin e logout pela interface', async ({ page, reques
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/dashboard$/);
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
   await expect(page).toHaveURL(/login$/);
 });
 
@@ -233,10 +215,8 @@ test('adulto e menor: cadastro, edição, aprovação, recusa, aviso e desativa�
   expect((await json(request, `membros/${minor.id}/`, access)).responsavel.nome).toBe(
     'Responsável integração',
   );
-  await page.evaluate(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-  });
+  const csrf = (await (await page.request.get('/api/auth/csrf/')).json()).csrfToken;
+  await page.request.post('/api/auth/logout/', { headers: { 'X-CSRFToken': csrf }, data: {} });
   await login(page, 'admin@paroquia.local', '/homologacao');
   await page.getByRole('button', { name: 'Aprovar cadastro', exact: true }).click();
   await confirm(page);
@@ -405,7 +385,11 @@ test('ciclo mensal real: horários, vagas, coleta, rodízio FIFO, publicação, 
   await confirm(page);
   expect((await json(request, `missas/?escala_mes=${state.id}`, access)).length).toBe(count);
   await page.getByRole('button', { name: 'Homologar calendário' }).click();
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .last()
+    .getByRole('button', { name: 'Confirmar', exact: true })
+    .click();
   await expect(page.getByRole('button', { name: 'Homologar calendário', exact: true })).toHaveCount(
     0,
   );
