@@ -9,6 +9,8 @@ export function authStub(perfil: string = 'PAROCO') {
     currentUser,
     currentUser$: of(currentUser()),
     notice: signal(''),
+    logoutFalhou: signal(false),
+    navegadorEsquecido: signal(false),
     ensureSession: () => of(currentUser()),
     logout: vi.fn(),
   };

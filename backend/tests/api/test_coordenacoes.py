@@ -5,11 +5,11 @@ from datetime import date
 from django.core import mail
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from administrativo.models import ConfiguracaoCoordenacao, GrupoModelo, Membro, NomeacaoCoordenacao, Pastoral, Pessoa, Usuario
 from administrativo.serializers import UsuarioLogadoSerializer
 from administrativo.services.acessos import configuracao_efetiva, normalizar, substituir
+from tests import fabricas as f
 from tests.base import issue
 
 
@@ -54,6 +54,19 @@ class CoordenacoesTest(TestCase):
         previa = self.api.post("/api/coordenacoes/previa/", dados, format="json")
         self.assertEqual(previa.status_code, 200, previa.data)
         return self.api.post("/api/coordenacoes/nomear/", {**dados, "previa": previa.data["previa"]}, format="json")
+
+    def test_pessoa_oculta_nao_aparece_na_gestao_simplificada(self):
+        oculta = Pessoa.objects.create(nome_completo="Pessoa oculta", data_nascimento=date(1990, 1, 1))
+        conta = Usuario.objects.create_user("oculta@example.test", oculta, "Senha-Ficticia-2026!")
+        substituir(conta, [{"codigo": c, "permitido": True, "pastorais": []}
+                           for c in ("acessos.consultar", "acessos.gerenciar", "membros.ocultar")])
+        visivel = Pessoa.objects.create(nome_completo="Pessoa visível", data_nascimento=date(1990, 1, 1))
+        ids = [p["id"] for p in self.api.get("/api/coordenacoes/").data["pessoas"]]
+        self.assertIn(visivel.pk, ids)
+        self.assertNotIn(oculta.pk, ids)
+        previa = self.api.post("/api/coordenacoes/previa/", {"pessoa_id": oculta.pk, "grupo_id": self.grupo.pk,
+                                                              "email": "oculta@example.test"}, format="json")
+        self.assertEqual(previa.status_code, 404)
 
     def test_operador_ve_somente_pastoral_e_nao_administra_acessos(self):
         resposta = self.api.get("/api/coordenacoes/")
@@ -147,7 +160,7 @@ class CoordenacoesTest(TestCase):
     def test_revogacao_imediata_na_identidade_e_autorizacao_com_token_anterior(self):
         self.assertEqual(self.nomear().status_code, 200)
         usuario = Usuario.objects.get(pessoa_id=self.alvo.pk)
-        token = str(RefreshToken.for_user(usuario).access_token)
+        token = str(f.refresh_sessao(usuario).access_token)
         cliente = APIClient()
         cliente.credentials(HTTP_AUTHORIZATION="Bearer " + token)
         self.assertEqual(cliente.get("/api/membros/").status_code, 200)

@@ -1,6 +1,5 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenRefreshView
 
 from .acessos_views import CatalogoAcessosView, GrupoViewSet, UsuarioViewSet
 from .calendario_views import (
@@ -32,14 +31,14 @@ from .lgpd import (
     ReenviarLinkLgpdView,
     RevogarConsentimentoView,
 )
+from .pessoas_membros import PessoaParaMembroView, PessoasParaMembroView
+from .seguranca_conta import AtividadeView, ConfirmarIdentidadeView, SegurancaContaView
+from .sessoes import CsrfView, LoginCodigoView, LoginView, LogoutView, RefreshView, RevogarNavegadorView
 from .views import (
     DefinirSenhaView,
     DesativarMembroView,
     EnviarAvisoMembroView,
     HomologarMembroView,
-    LoginCodigoView,
-    LoginView,
-    LogoutView,
     MembroCriacaoView,
     MembroFuncoesView,
     MembroView,
@@ -52,6 +51,8 @@ from .views import (
 from .whatsapp_views import WhatsAppReconectarView, WhatsAppStatusView
 
 urlpatterns = [
+    path("auth/csrf/", CsrfView.as_view(), name="auth-csrf"),
+    path("auth/dispositivo/revogar/", RevogarNavegadorView.as_view(), name="auth-dispositivo-revogar"),
     path("acessos/catalogo/", CatalogoAcessosView.as_view()),
     path("health/", HealthView.as_view(), name="health"),
     path("whatsapp/status/", WhatsAppStatusView.as_view(), name="whatsapp-status"),
@@ -60,7 +61,7 @@ urlpatterns = [
     path("auth/login/codigo/", LoginCodigoView.as_view(), name="auth-login-codigo"),
     path("auth/login/codigo/reenviar/", ReenviarCodigoView.as_view(), name="auth-login-codigo-reenviar"),
     path("auth/me/", UsuarioLogadoView.as_view(), name="auth-me"),
-    path("auth/refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
+    path("auth/refresh/", RefreshView.as_view(), name="auth-refresh"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/recuperar-senha/", RecuperarSenhaView.as_view(), name="auth-recuperar-senha"),
     path("auth/definir-senha/", DefinirSenhaView.as_view(), name="auth-definir-senha"),
@@ -76,6 +77,15 @@ urlpatterns = [
 
 
 router = DefaultRouter()
+urlpatterns += [
+    path("membros/pessoas-disponiveis/", PessoasParaMembroView.as_view()),
+    path("membros/pessoas-disponiveis/<int:pk>/", PessoaParaMembroView.as_view()),
+]
+urlpatterns += [
+    path("auth/atividade/", AtividadeView.as_view()),
+    path("auth/confirmar/", ConfirmarIdentidadeView.as_view()),
+    path("auth/seguranca/", SegurancaContaView.as_view()),
+]
 router.register("usuarios", UsuarioViewSet, basename="usuario")
 router.register("grupos", GrupoViewSet, basename="grupo")
 router.register("escalas-mes", EscalaMesViewSet, basename="escala-mes")

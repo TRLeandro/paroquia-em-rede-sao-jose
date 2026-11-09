@@ -29,7 +29,6 @@ export abstract class MembroAcoes {
       digits = digits.slice(2);
     return /^[1-9][0-9][2-9][0-9]{7,8}$/.test(digits);
   });
-  // Modal de Aviso Individual (UC 1.6)
   readonly isAvisoOpen = signal<boolean>(false);
   readonly avisoMembro = signal<MembroItem | null>(null);
   readonly avisoTexto = signal<string>('');
@@ -39,7 +38,6 @@ export abstract class MembroAcoes {
 
   readonly caracteresRestantes = computed(() => this.maxCaracteresAviso - this.avisoTexto().length);
 
-  // Modelos de mensagens rápidas de aviso
   readonly templatesAviso: AvisoTemplate[] = [
     {
       label: 'Lembrete de escala',
@@ -63,7 +61,6 @@ export abstract class MembroAcoes {
     },
   ];
 
-  // Modal de Desativação (UC 1.5)
   readonly isConfirmarDesativarOpen = signal<boolean>(false);
   readonly membroParaDesativar = signal<MembroItem | null>(null);
   readonly isDesativando = signal<boolean>(false);
@@ -72,9 +69,6 @@ export abstract class MembroAcoes {
   readonly erroDesativacao = signal('');
   readonly isReativando = signal(false);
 
-  // -------------------------------------------------------------
-  // MODAL DE AVISO INDIVIDUAL (UC 1.6)
-  // -------------------------------------------------------------
   abrirModalAviso(membro: MembroItem): void {
     if (!this.authService.podeAvisar(membro)) return;
     this.avisoErro.set('');
@@ -150,9 +144,6 @@ export abstract class MembroAcoes {
       });
   }
 
-  // -------------------------------------------------------------
-  // DESATIVAÇÃO DE MEMBRO (UC 1.5 - apenas Pároco e Admin)
-  // -------------------------------------------------------------
   abrirConfirmarDesativar(membro: MembroItem): void {
     if (
       (!this.pode('membros.desativar', membro.pastoral_id) &&
@@ -248,9 +239,6 @@ export abstract class MembroAcoes {
   /** Telas que guardam o membro em estado próprio (ex.: perfil) recarregam aqui. */
   protected aposAlterarSituacao(_id: number, _r: DesativacaoMembro): void {}
 
-  // -------------------------------------------------------------
-  // MÉTODOS AUXILIARES DE FORMATAÇÃO E LGPD
-  // -------------------------------------------------------------
   obterIniciais(nome: string): string {
     if (!nome) return '';
     const partes = nome.trim().split(/\s+/);

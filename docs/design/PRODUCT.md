@@ -25,8 +25,8 @@ Feito para o rito real de uma paróquia: grade fixa de missas, missas solenes e 
 
 ## Capabilities and Constraints
 - Stack de produção: Angular 22 com TailwindCSS (mobile-first), Django REST, PostgreSQL, Celery/Redis, gateway WhatsApp (Evolution API).
-- O protótipo é o próprio frontend publicado no modo de demonstração (GitHub Pages), com contas fictícias; o mock deverá acompanhar o novo modelo.
-- Alvo aprovado: raiz única e contas comuns com permissões e alcances por ação. Grupos são modelos copiados, sem herança. Membro/Responsável pode usar links públicos sem conta.
+- O protótipo é o próprio frontend publicado no modo de demonstração (GitHub Pages), com contas fictícias; o mock usa o mesmo catálogo de permissões.
+- Implementado: raiz única e contas comuns com permissões e alcances por ação. Grupos são modelos copiados, sem herança. Membro/Responsável pode usar links públicos sem conta.
 - Dados pessoais só no perfil individual. Não há log de auditoria de acessos.
 - Todas as telas seguem o redesenho. Relatórios e assiduidade saíram do MVP.
 - Sem app nativo nesta fase.
@@ -38,7 +38,7 @@ Feito para o rito real de uma paróquia: grade fixa de missas, missas solenes e 
 - Direção visual: padrão SaaS limpo, no nível de acabamento de Linear/Notion (escolha do usuário na rodada de direção).
 
 ## Evidence on Hand
-- Requisitos e casos de uso em `docs/` (contexto.md, PRD, casos de uso RF 1–9).
+- Requisitos e casos de uso em `docs/` (contexto.md, PRD, casos de uso RF 1-9).
 - Nenhum logo oficial fornecido; não inventar um logotipo como se fosse oficial.
 - Nomes de membros no protótipo são fictícios.
 
@@ -55,4 +55,4 @@ Público inclui crianças (coroinhas a partir de ~9 anos) e pais/responsáveis d
 
 A nova gestão de usuários e grupos está implementada nesta branch. Mantém o design atual; a página entra entre Missas e Configurações. Detalhes na [seção 2 das regras](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). A estrutura de conta é independente da participação como membro.
 
-Gestão simplificada de coordenadores: janela em Membros por capacidade e pastoral, com modelos autorizados pelo gestor de acessos, prévia de nomeação e retirada preservando conta e acessos diretos. Não usa papéis fixos; ver [UC 2.6](../casos-de-uso/rf-2/caso_de_uso_uc2.6.md) e [regras 2.8](../REGRAS_NEGOCIO.md#28-gestão-simplificada-de-coordenadores).
+Gestão simplificada de usuários: janela em Membros por capacidade, sem seletor de pastoral, com lista geral de modelos autorizados, prévia com os alcances exatos e retirada preservando conta e acessos diretos. Não usa papéis fixos; ver [UC 2.6](../casos-de-uso/rf-2/caso_de_uso_uc2.6.md) e [regras 2.8](../REGRAS_NEGOCIO.md#28-gestão-simplificada-de-coordenadores).

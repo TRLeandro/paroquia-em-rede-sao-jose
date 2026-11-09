@@ -1,24 +1,11 @@
-"""Segundo fator por e-mail no login das contas administrativas.
-
-1. POST /api/auth/login/ com e-mail e senha corretos: em vez dos tokens, devolve
-   {"mfa_required": true, "desafio": "...", "email": "d***@gmail.com"} e envia um código de 6 dígitos.
-2. POST /api/auth/login/codigo/ {desafio, codigo}: devolve {access, refresh, user}.
-
-O código vale 10 minutos, aceita até 5 tentativas e fica só no cache (hash), nunca no banco.
-
-3. POST /api/auth/login/codigo/reenviar/ {desafio}: novo código para o mesmo desafio,
-   após 60 segundos do último envio e no máximo 3 reenvios. Invalida o código anterior.
-4. Dispositivo confiável: com "lembrar" no passo 2, a resposta traz ``dispositivo``, um
-   token assinado que dispensa o código por MFA_DISPOSITIVO_HORAS no mesmo navegador.
-   Ele é ligado à senha, ao e-mail e à atividade da conta: trocar senha ou e-mail,
-   desativar ou excluir a conta invalida todos os dispositivos lembrados.
-"""
+"""Segundo fator por e-mail: desafio vinculado à credencial e consumo exclusivo pelo cache."""
 import hashlib
 import hmac
+import math
 import secrets
+from functools import wraps
 
 from django.conf import settings
-from django.core import signing
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.utils import timezone
@@ -27,6 +14,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, Throttled
 
 from .models import Usuario
+from .protecao_login import exclusivo
 
 VALIDADE_SEGUNDOS = 600
 MAX_TENTATIVAS = 5
@@ -52,8 +40,8 @@ def _enviar_codigo(usuario, codigo):
     send_mail(
         subject="Paróquia em Rede: código de acesso",
         message=(
+            f"Seu código de acesso ao Paróquia em Rede:\n\n{codigo}\n\n"
             f"Olá, {usuario.pessoa.nome_completo}.\n\n"
-            f"Seu código para entrar no Paróquia em Rede é: {codigo}\n\n"
             "Ele vale por 10 minutos. Se não foi você que tentou entrar, troque sua senha "
             "e avise a secretaria do Santuário."
         ),
@@ -66,12 +54,13 @@ def _agora():
     return timezone.now().timestamp()
 
 
-def iniciar(usuario):
+def iniciar(usuario, contexto="login"):
     codigo = f"{secrets.randbelow(1_000_000):06d}"
     desafio = secrets.token_urlsafe(32)
     cache.set(
         _chave(desafio),
-        {"usuario": usuario.pk, "hash": _hash(codigo), "tentativas": 0, "enviado_em": _agora(), "reenvios": 0},
+        {"usuario": usuario.pk, "contexto": contexto, "vinculo": _vinculo(usuario), "hash": _hash(codigo),
+         "tentativas": 0, "enviado_em": _agora(), "expira_em": _agora() + VALIDADE_SEGUNDOS, "reenvios": 0},
         VALIDADE_SEGUNDOS,
     )
     _enviar_codigo(usuario, codigo)
@@ -84,10 +73,19 @@ def iniciar(usuario):
     }
 
 
+def serializado(funcao):
+    @wraps(funcao)
+    def executar(desafio, *args):
+        with exclusivo("mfa:" + str(desafio)):
+            return funcao(desafio, *args)
+    return executar
+
+
+@serializado
 def reenviar(desafio):
     """Gera e envia outro código para o mesmo desafio; o anterior deixa de valer."""
     dados = cache.get(_chave(desafio or ""))
-    if not dados:
+    if not dados or dados.get("expira_em", 0) <= _agora():
         raise AuthenticationFailed("Código expirado. Entre de novo com e-mail e senha.", code="mfa_expirado")
     if dados.get("reenvios", 0) >= MAX_REENVIOS:
         raise AuthenticationFailed(
@@ -101,7 +99,8 @@ def reenviar(desafio):
         cache.delete(_chave(desafio))
         raise AuthenticationFailed("Usuário inativo.", code="mfa_inativo")
     codigo = f"{secrets.randbelow(1_000_000):06d}"
-    dados.update(hash=_hash(codigo), tentativas=0, enviado_em=_agora(), reenvios=dados.get("reenvios", 0) + 1)
+    dados.update(hash=_hash(codigo), tentativas=0, enviado_em=_agora(), expira_em=_agora() + VALIDADE_SEGUNDOS,
+                 reenvios=dados.get("reenvios", 0) + 1)
     cache.set(_chave(desafio), dados, VALIDADE_SEGUNDOS)
     _enviar_codigo(usuario, codigo)
     return {
@@ -122,39 +121,31 @@ def _vinculo(usuario):
     return salted_hmac(SALT_DISPOSITIVO, base).hexdigest()
 
 
-def emitir_dispositivo(usuario):
-    if not horas_dispositivo():
-        return None
-    return signing.dumps({"u": usuario.pk, "v": _vinculo(usuario)}, salt=SALT_DISPOSITIVO)
+@serializado
+def verificar(desafio, codigo, contexto="login"):
+    return _verificar(desafio, codigo, contexto)
 
 
-def dispositivo_valido(token, usuario):
-    horas = horas_dispositivo()
-    if not token or not horas or not isinstance(token, str):
-        return False
-    try:
-        dados = signing.loads(token, salt=SALT_DISPOSITIVO, max_age=horas * 3600)
-    except signing.BadSignature:
-        return False
-    return dados.get("u") == usuario.pk and hmac.compare_digest(str(dados.get("v", "")), _vinculo(usuario))
-
-
-def verificar(desafio, codigo):
+def _verificar(desafio, codigo, contexto="login"):
     """Devolve o usuário se o código estiver certo; senão levanta AuthenticationFailed."""
     dados = cache.get(_chave(desafio or ""))
-    if not dados:
+    if not dados or dados.get("expira_em", 0) <= _agora():
         raise AuthenticationFailed("Código expirado. Entre de novo com e-mail e senha.", code="mfa_expirado")
+    if dados.get("contexto", "login") != contexto:
+        raise AuthenticationFailed("Código inválido para esta operação.", code="mfa_contexto")
     if dados["tentativas"] >= MAX_TENTATIVAS:
         cache.delete(_chave(desafio))
         raise AuthenticationFailed("Muitas tentativas. Entre de novo com e-mail e senha.", code="mfa_bloqueado")
     if not hmac.compare_digest(dados["hash"], _hash(str(codigo or "").strip())):
         dados["tentativas"] += 1
-        cache.set(_chave(desafio), dados, VALIDADE_SEGUNDOS)
+        cache.set(_chave(desafio), dados, max(1, math.ceil(dados["expira_em"] - _agora())))
         raise AuthenticationFailed("Código incorreto.", code="mfa_incorreto")
     cache.delete(_chave(desafio))
     usuario = Usuario.objects.select_related("pessoa").filter(pk=dados["usuario"]).first()
     if not usuario or not usuario.is_active:
         raise AuthenticationFailed("Usuário inativo.", code="mfa_inativo")
+    if not hmac.compare_digest(dados.get("vinculo", ""), _vinculo(usuario)):
+        raise AuthenticationFailed("A conta mudou. Entre novamente.", code="mfa_expirado")
     return usuario
 
 

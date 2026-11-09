@@ -1,293 +1,221 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { firstValueFrom, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AUTH_API, AUTH_MODE, AuthApi } from './auth.api';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { AUTH_API, AUTH_MODE } from './auth.api';
 import { AuthService, SESSION_STORAGE } from './auth.service';
-import { MockAuthApi } from './mock-auth.api';
-import { AuthResponse, AuthUser } from './auth.models';
-import { token, usuarios, SENHA } from './mock-data';
-import { controlClock, deferred, isolatedStorage } from '../../../testing/helpers';
-const user: AuthUser = structuredClone(usuarios[0]);
-const response = (): AuthResponse => ({
-  user,
-  access: token(),
-  refresh: token(Date.now() / 1000 + 86400, 1, 'refresh'),
-});
+import { usuarios } from './mock-data';
+import { isolatedStorage } from '../../../testing/helpers';
+const user = structuredClone(usuarios[0]);
+let api: any;
 let storage: Storage;
-let api: AuthApi;
-let router: { navigate: ReturnType<typeof vi.fn> };
-function setup(mode = 'mock') {
-  TestBed.configureTestingModule({
-    providers: [
-      { provide: AUTH_MODE, useValue: mode },
-      { provide: SESSION_STORAGE, useValue: storage },
-      { provide: AUTH_API, useValue: api },
-      { provide: Router, useValue: router },
-    ],
-  });
-  return TestBed.inject(AuthService);
-}
+let auth: AuthService;
+let router: any;
 beforeEach(() => {
-  controlClock();
   storage = isolatedStorage();
   router = { navigate: vi.fn().mockResolvedValue(true) };
   api = {
-    login: vi.fn(() => of(response())),
-    refresh: vi.fn(() => of({ access: token() })),
-    me: vi.fn(() => of(user)),
-    recover: vi.fn(() => of({ detail: 'Instruções enviadas por e-mail se cadastrado.' })),
-    definePassword: vi.fn(() => of({ detail: 'Senha definida com sucesso.' })),
-
-    loginCodigo: vi.fn(),
-    reenviarCodigo: vi.fn(),
+    login: vi.fn(() => of({ user })),
+    loginCodigo: vi.fn(() => of({ user })),
+    me: vi.fn(() => of(structuredClone(user))),
+    refresh: vi.fn(() => of({ detail: 'ok' })),
     logout: vi.fn(() => of({})),
+    recover: vi.fn(() => of({ detail: 'ok' })),
+    definePassword: vi.fn(() => of({ detail: 'ok' })),
+    reenviarCodigo: vi.fn(() => of({ detail: 'ok' })),
   };
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: AUTH_API, useValue: api },
+      { provide: AUTH_MODE, useValue: 'http' },
+      { provide: SESSION_STORAGE, useValue: storage },
+      { provide: Router, useValue: router },
+    ],
+  });
 });
+afterEach(() => TestBed.resetTestingModule());
+function service() {
+  return (auth ??= TestBed.inject(AuthService));
+}
 afterEach(() => {
-  TestBed.resetTestingModule();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
+  auth = undefined as any;
 });
-describe('AuthService', () => {
-  it.each(['PAROCO', 'ADMINISTRADOR', 'COORDENADOR'] as const)(
-    'autentica %s e emite usuário sem persistir senha',
-    async (perfil) => {
-      const nextUser = structuredClone(
-        usuarios[perfil === 'ADMINISTRADOR' ? 1 : perfil === 'COORDENADOR' ? 2 : 0],
-      );
-      vi.mocked(api.login).mockReturnValue(of({ ...response(), user: nextUser }));
-      const auth = setup();
-      const received = vi.fn();
-      auth.currentUser$.subscribe(received);
-      await firstValueFrom(auth.login({ email: user.email, password: SENHA }));
-      expect(received).toHaveBeenLastCalledWith(nextUser);
-      expect(auth.currentUser()).toEqual(nextUser);
-      expect(storage.getItem(auth.storageKey)).not.toContain(SENHA);
-    },
-  );
-  it.each([401, 0])('propaga erro de login %s sem sessão', async (status) => {
-    vi.mocked(api.login).mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
-    const auth = setup();
-    await expect(firstValueFrom(auth.login({ email: '', password: '' }))).rejects.toBeDefined();
-    expect(auth.currentUser()).toBeNull();
-    expect(storage.length).toBe(0);
-  });
-  it('restaura pelo servidor antes de autorizar', async () => {
-    storage.setItem('paroquia.auth.v1.mock', JSON.stringify(response()));
-    const auth = setup();
-    expect(auth.currentUser()).toBeNull();
-    await firstValueFrom(auth.ensureSession());
-    expect(auth.currentUser()).toEqual(user);
-    expect(api.me).toHaveBeenCalledWith(response().access);
-  });
-  it.each([
-    '{',
-    '{}',
-    JSON.stringify({ ...response(), user: { ...user, conta_ativa: 'INVALIDO' } }),
-  ])('descarta armazenamento inválido: %s', async (value) => {
-    storage.setItem('paroquia.auth.v1.mock', value);
-    const auth = setup();
-    expect(await firstValueFrom(auth.ensureSession())).toBeNull();
-    expect(storage.length).toBe(0);
-  });
-  it('não reaproveita sessão mock no modo HTTP', async () => {
-    storage.setItem('paroquia.auth.v1.mock', JSON.stringify(response()));
-    const auth = setup('http');
-    expect(await firstValueFrom(auth.ensureSession())).toBeNull();
-    expect(api.me).not.toHaveBeenCalled();
-  });
-  it('funciona em memória quando armazenamento falha', async () => {
-    storage = {
-      getItem() {
-        throw Error();
-      },
-      setItem() {
-        throw Error();
-      },
-      removeItem() {
-        throw Error();
-      },
-    } as unknown as Storage;
-    const auth = setup();
-    await firstValueFrom(auth.login({ email: '', password: '' }));
-    expect(auth.currentUser()).toEqual(user);
-    auth.logout();
-    expect(auth.currentUser()).toBeNull();
-  });
-  it('renova access expirado e atualiza o perfil', async () => {
-    storage.setItem(
-      'paroquia.auth.v1.mock',
-      JSON.stringify({ ...response(), access: token(Date.now() / 1000 - 1) }),
-    );
-    const changed = { ...user, permissoes: [] };
-    vi.mocked(api.me).mockReturnValue(of(changed));
-    const auth = setup();
-    expect(await firstValueFrom(auth.ensureSession())).toEqual(changed);
-    expect(api.refresh).toHaveBeenCalledOnce();
-  });
-  it('encerra sessão com refresh rejeitado', async () => {
-    storage.setItem(
-      'paroquia.auth.v1.mock',
-      JSON.stringify({ ...response(), access: token(Date.now() / 1000 - 1) }),
-    );
-    vi.mocked(api.refresh).mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 401 })),
-    );
-    const auth = setup();
-    expect(await firstValueFrom(auth.ensureSession())).toBeNull();
-    expect(storage.length).toBe(0);
-  });
-  it('não autoriza na falha temporária, permitindo tentar novamente', async () => {
-    storage.setItem('paroquia.auth.v1.mock', JSON.stringify(response()));
-    vi.mocked(api.me).mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
-    const auth = setup();
-    expect(await firstValueFrom(auth.ensureSession())).toBeNull();
-    expect(storage.length).toBe(1);
-    expect(await firstValueFrom(auth.ensureSession())).toEqual(user);
-  });
-  it('rejeita conta desativada na restauração', async () => {
-    storage.setItem('paroquia.auth.v1.mock', JSON.stringify(response()));
-    vi.mocked(api.me).mockReturnValue(of({ ...user, conta_ativa: false }));
-    const auth = setup();
-    expect(await firstValueFrom(auth.ensureSession())).toBeNull();
-    expect(auth.currentUser()).toBeNull();
-  });
-  it('logout preserva preferências e remove apenas sessão', async () => {
-    const auth = setup();
-    storage.setItem('paroquia_sidebar_collapsed', 'true');
-    await firstValueFrom(auth.login({ email: '', password: '' }));
-    auth.logout();
-    expect(storage.getItem(auth.storageKey)).toBeNull();
-    expect(storage.getItem('paroquia_sidebar_collapsed')).toBe('true');
-    expect(auth.currentUser()).toBeNull();
-    expect(router.navigate).toHaveBeenCalledWith(['/login']);
-  });
-  it('sincroniza logout de outra aba', async () => {
-    const auth = setup();
-    await firstValueFrom(auth.login({ email: '', password: '' }));
-    storage.removeItem(auth.storageKey);
-    window.dispatchEvent(new StorageEvent('storage', { key: auth.storageKey, newValue: null }));
-    expect(auth.currentUser()).toBeNull();
-  });
-  it('logout durante refresh impede restauração tardia', async () => {
-    const auth = setup();
-    await firstValueFrom(auth.login({ email: '', password: '' }));
-    const pending = deferred<{ access: string }>();
-    vi.mocked(api.refresh).mockReturnValue(pending);
-    const result = firstValueFrom(auth.refreshToken());
-    auth.logout();
-    pending.next({ access: token() });
-    await expect(result).rejects.toThrow('A sessão mudou');
-    expect(auth.currentUser()).toBeNull();
-    expect(storage.length).toBe(0);
-  });
-  it('login mais recente vence resposta atrasada do anterior', async () => {
-    const auth = setup();
-    const pending = deferred<AuthResponse>();
-    vi.mocked(api.login).mockReturnValueOnce(pending);
-    const stale = firstValueFrom(auth.login({ email: '', password: '' }));
-    await firstValueFrom(auth.login({ email: '', password: '' }));
-    pending.next({ ...response(), user: { ...user, nome_completo: 'Antigo' } });
-    await expect(stale).rejects.toThrow();
-    expect(auth.currentUser()?.nome_completo).toBe(user.nome_completo);
-  });
-  it('recuperação usa adaptador e propaga erro', async () => {
-    const auth = setup();
-    expect((await firstValueFrom(auth.recuperarSenha(user.email))).detail).toContain(
-      'se cadastrado',
-    );
-    vi.mocked(api.recover).mockReturnValue(throwError(() => Error('offline')));
-    await expect(firstValueFrom(auth.recuperarSenha(''))).rejects.toThrow('offline');
-  });
-  it('envia a nova senha ao adaptador sem persistir senha ou token do link', async () => {
-    const auth = setup();
-    const definition = { uid: 'MQ', token: 'token-do-link', password: 'Nova-Senha-Forte' };
-    await firstValueFrom(auth.definirSenha(definition));
-    expect(api.definePassword).toHaveBeenCalledWith(definition);
-    expect(storage.length).toBe(0);
-  });
+it('consulta a API antes de restaurar identidade, sem depender do armazenamento', async () => {
+  expect(service().currentUser()).toBeNull();
+  expect(await firstValueFrom(auth.ensureSession())).toEqual(user);
+  expect(api.me).toHaveBeenCalledWith();
 });
-describe('MockAuthApi', () => {
-  it('valida credenciais e restringe membro', async () => {
-    const mock = new MockAuthApi();
-    for (const email of ['padre@paroquia.org', 'admin@paroquia.org', 'coord@paroquia.org'])
-      expect((await firstValueFrom(mock.login({ email, password: SENHA }))).user.email).toBe(email);
-    for (const email of ['maria@paroquia.org', 'ausente@paroquia.org'])
-      await expect(firstValueFrom(mock.login({ email, password: SENHA }))).rejects.toBeDefined();
-    await expect(
-      firstValueFrom(mock.login({ email: user.email, password: 'errada' })),
-    ).rejects.toBeDefined();
-  });
-  it('refresh expira, atualiza usuário e recuperação não revela conta', async () => {
-    const mock = new MockAuthApi();
-    const data = await firstValueFrom(mock.login({ email: user.email, password: SENHA }));
-    expect((await firstValueFrom(mock.refresh(data.refresh))).access).toBeTruthy();
-    await expect(
-      firstValueFrom(mock.refresh(token(Date.now() / 1000 - 1, 1, 'refresh'))),
-    ).rejects.toBeDefined();
-    expect(await firstValueFrom(mock.recover(user.email))).toEqual(
-      await firstValueFrom(mock.recover('desconhecido')),
-    );
-    mock.pessoas[0].usuario = null;
-    await expect(firstValueFrom(mock.me(data.access))).rejects.toBeDefined();
-  });
+it('remove credenciais legadas e não as restaura', async () => {
+  storage.setItem('paroquia.auth.v1.http', 'credencial-antiga');
+  storage.setItem('paroquia.mfa-dispositivo.v1.http', 'segredo');
+  service();
+  expect(storage.getItem('paroquia.auth.v1.http')).toBeNull();
+  expect(storage.getItem('paroquia.mfa-dispositivo.v1.http')).toBeNull();
 });
-it('persiste somente tokens e usuário mínimo mesmo com campos extras na resposta', async () => {
-  vi.mocked(api.login).mockReturnValue(
-    of({
-      ...response(),
-      user: { ...user, telefone: 'privado', password: 'não salvar' } as AuthUser,
-    }),
-  );
-  const auth = setup();
-  await firstValueFrom(auth.login({ email: user.email, password: SENHA }));
-  const stored = JSON.parse(storage.getItem(auth.storageKey)!);
-  expect(Object.keys(stored).sort()).toEqual(['access', 'refresh', 'user']);
-  expect(Object.keys(stored.user).sort()).toEqual([
-    'conta_ativa',
-    'email',
-    'id',
-    'nome_completo',
-    'permissoes',
-    'raiz',
-  ]);
+it('login publica signal e observable sem persistir credenciais ou identidade', async () => {
+  await firstValueFrom(service().login({ email: user.email, password: 'senha-ficticia' }));
+  expect(auth.currentUser()).toEqual(user);
+  const evento = JSON.parse(storage.getItem(auth.storageKey)!);
+  expect(Object.keys(evento).sort()).toEqual(['evento', 'tipo']);
+  expect(JSON.stringify(evento)).not.toContain(user.email);
 });
-
-it('restaura e renova os acessos atuais sem reaproveitar concessões retiradas', async () => {
-  const auth = setup('http');
-  await firstValueFrom(auth.login({ email: user.email, password: SENHA }));
-  const semAcesso = { ...user, raiz: false, permissoes: [] };
-  vi.mocked(api.me).mockReturnValue(of(semAcesso));
+it('desafio MFA não autoriza sessão', async () => {
+  api.login.mockReturnValue(of({ mfa_required: true, desafio: 'ficticio' }));
+  await firstValueFrom(service().login({ email: user.email, password: 'senha' }));
+  expect(auth.currentUser()).toBeNull();
+});
+it('confirma código e deixa o navegador reconhecido exclusivamente com a API', async () => {
+  await firstValueFrom(service().confirmarCodigo('desafio', '123456', true));
+  expect(api.loginCodigo).toHaveBeenCalledWith('desafio', '123456', true);
+  expect(auth.currentUser()).toEqual(user);
+});
+it('401 na restauração renova e consulta identidade atual', async () => {
+  api.me
+    .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })))
+    .mockReturnValue(of(user));
+  expect(await firstValueFrom(service().ensureSession())).toEqual(user);
+  expect(api.refresh).toHaveBeenCalledTimes(1);
+});
+it('falha temporária não autoriza e permite tentar novamente', async () => {
+  api.me
+    .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+    .mockReturnValue(of(user));
+  expect(await firstValueFrom(service().ensureSession())).toBeNull();
+  expect(await firstValueFrom(auth.ensureSession())).toEqual(user);
+});
+it('refresh rejeitado limpa identidade e encaminha ao login', async () => {
+  await firstValueFrom(service().login({ email: user.email, password: 'senha' }));
+  api.me.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+  api.refresh.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+  expect(await firstValueFrom(service().ensureSession())).toBeNull();
+  expect(router.navigate).toHaveBeenCalledWith(['/login']);
+});
+it('compartilha refresh concorrente', async () => {
+  const pending = new Subject<any>();
+  api.refresh.mockReturnValue(pending);
+  const a = firstValueFrom(service().refreshToken());
+  const b = firstValueFrom(auth.refreshToken());
+  expect(api.refresh).toHaveBeenCalledTimes(1);
+  pending.next({ detail: 'ok' });
+  await Promise.all([a, b]);
+});
+it('logout limpa signal, chama servidor e encaminha ao login', async () => {
+  await firstValueFrom(service().login({ email: user.email, password: 'senha' }));
+  auth.logout();
+  expect(auth.currentUser()).toBeNull();
+  expect(api.logout).toHaveBeenCalledWith();
+  expect(router.navigate).toHaveBeenCalledWith(['/login']);
+});
+it('falha de logout é informada, sem restaurar identidade', async () => {
+  api.logout.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+  service().logout();
+  expect(auth.currentUser()).toBeNull();
+  expect(auth.notice()).toContain('confirmar a saída');
+});
+it('resposta de login anterior ao logout não restaura identidade', async () => {
+  const pending = new Subject<any>();
+  api.login.mockReturnValue(pending);
+  const result = firstValueFrom(service().login({ email: user.email, password: 'senha' }));
+  const rejected = expect(result).rejects.toThrow('sessão mudou');
+  auth.logout();
+  pending.next({ user });
+  await rejected;
+  expect(auth.currentUser()).toBeNull();
+});
+it('refresh anterior ao logout é rejeitado', async () => {
+  const pending = new Subject<any>();
+  api.refresh.mockReturnValue(pending);
+  const result = firstValueFrom(service().refreshToken());
+  const rejected = expect(result).rejects.toThrow('sessão mudou');
+  auth.logout();
+  pending.next({ detail: 'ok' });
+  await rejected;
+  expect(auth.currentUser()).toBeNull();
+});
+it('login mais recente vence resposta atrasada', async () => {
+  const pending = new Subject<any>();
+  api.login.mockReturnValueOnce(pending);
+  const old = firstValueFrom(service().login({ email: user.email, password: 'senha' }));
+  const rejected = expect(old).rejects.toThrow();
+  await firstValueFrom(auth.login({ email: user.email, password: 'senha' }));
+  pending.next({ user });
+  await rejected;
+  expect(auth.currentUser()).toEqual(user);
+});
+it('atualização consulta permissões atuais', async () => {
+  await firstValueFrom(service().login({ email: user.email, password: 'senha' }));
+  api.me.mockReturnValue(of({ ...user, raiz: false, permissoes: [] }));
   await firstValueFrom(auth.atualizarIdentidade());
   expect(auth.currentUser()?.permissoes).toEqual([]);
-  await firstValueFrom(auth.refreshToken());
-  expect(auth.currentUser()?.permissoes).toEqual([]);
 });
-it('aceita conta ativa sem permissões, preservando identidade sem conceder acesso', async () => {
-  const auth = setup();
-  vi.mocked(api.login).mockReturnValue(
-    of({ ...response(), user: { ...user, raiz: false, permissoes: [] } }),
-  );
-  await firstValueFrom(auth.login({ email: user.email, password: SENHA }));
-  expect(auth.currentUser()?.id).toBe(user.id);
-  expect(auth.currentUser()?.permissoes).toEqual([]);
+it('conta ativa sem permissões mantém identidade', async () => {
+  api.me.mockReturnValue(of({ ...user, raiz: false, permissoes: [] }));
+  expect(await firstValueFrom(service().ensureSession())).toMatchObject({ permissoes: [] });
 });
-it('nega identidade antiga sem campos de autorização novos', async () => {
-  const auth = setup();
-  vi.mocked(api.login).mockReturnValue(
-    of({
-      ...response(),
-      user: {
-        id: 1,
-        email: user.email,
-        nome_completo: 'Teste',
-        perfis: ['PAROCO'],
-      } as unknown as AuthUser,
-    }),
-  );
-  await expect(
-    firstValueFrom(auth.login({ email: user.email, password: SENHA })),
-  ).rejects.toBeDefined();
+it('rejeita identidade inválida e desativada', async () => {
+  api.me.mockReturnValue(of({ ...user, conta_ativa: false }));
+  expect(await firstValueFrom(service().ensureSession())).toBeNull();
+});
+it('aceite LGPD atualiza apenas identidade em memória', async () => {
+  await firstValueFrom(service().login({ email: user.email, password: 'senha' }));
+  auth.marcarLgpdAceito();
+  expect(auth.currentUser()?.precisa_aceitar_lgpd).toBe(false);
+});
+it('encaminha recuperação e definição de senha sem persistência', async () => {
+  await firstValueFrom(service().recuperarSenha(user.email));
+  const data = { uid: '1', token: 'ficticio', password: 'senha-ficticia' };
+  await firstValueFrom(auth.definirSenha(data));
+  expect(api.definePassword).toHaveBeenCalledWith(data);
+  expect(storage.length).toBe(0);
+});
+
+it('restauração antiga rejeitada não agenda refresh após outro login', async () => {
+  const pending = new Subject<any>();
+  api.me.mockReturnValue(pending);
+  const old = firstValueFrom(service().ensureSession());
+  await firstValueFrom(auth.login({ email: user.email, password: 'senha' }));
+  pending.error(new HttpErrorResponse({ status: 401 }));
+  expect(await old).toBeNull();
+  expect(api.refresh).not.toHaveBeenCalled();
+  expect(auth.currentUser()).toEqual(user);
+});
+
+it('continua em memória com armazenamento indisponível', async () => {
+  TestBed.overrideProvider(SESSION_STORAGE, { useValue: null });
+  await firstValueFrom(service().login({ email: user.email, password: 'senha' }));
+  expect(auth.currentUser()).toEqual(user);
+});
+it('saída com falha não restaura cookies ainda válidos até nova tentativa', async () => {
+  api.logout.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+  await firstValueFrom(service().login({ email: user.email, password: 'senha' }));
+  auth.logout();
+  api.me.mockClear();
+  expect(await firstValueFrom(auth.ensureSession())).toBeNull();
+  expect(api.me).not.toHaveBeenCalled();
+  expect(auth.logoutFalhou()).toBe(true);
+  api.logout.mockReturnValue(of({}));
+  auth.logout();
+  expect(auth.logoutFalhou()).toBe(false);
+});
+
+it('aguarda revogação antes de concluir redirecionamento de saída', async () => {
+  const pending = new Subject<any>();
+  api.logout.mockReturnValue(pending);
+  service().logout();
+  expect(router.navigate).not.toHaveBeenCalled();
+  pending.next({});
+  expect(router.navigate).toHaveBeenCalledWith(['/login']);
+});
+
+it('oculta esquecer navegador somente após revogação confirmada e reinicia no novo login', async () => {
+  api.revogarNavegador = vi.fn(() => throwError(() => new Error('falha')));
+  const s = service();
+  await expect(firstValueFrom(s.revogarNavegador())).rejects.toThrow('falha');
+  expect(s.navegadorEsquecido()).toBe(false);
+  api.revogarNavegador.mockReturnValue(of({ detail: 'ok' }));
+  await firstValueFrom(s.revogarNavegador());
+  expect(s.navegadorEsquecido()).toBe(true);
+  await firstValueFrom(s.login({ email: 'pessoa@example.test', password: 'ficticia' }));
+  expect(s.navegadorEsquecido()).toBe(false);
 });

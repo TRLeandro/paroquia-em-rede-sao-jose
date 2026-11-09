@@ -54,10 +54,9 @@ it.each([SidebarComponent, DashboardComponent, ConfiguracoesComponent])(
     expect(paths).not.toContain('/missa-ultima-hora');
   },
 );
-// Perfis de acesso saiu do menu: virou pop-up em Membros.
-it.each([ConfiguracoesComponent])('mostra gestão de perfis ao Admin em $name', (component) => {
+it('não duplica o atalho de usuários no cabeçalho de Configurações, inclusive para raiz', () => {
   stub.currentUser.set({ ...stub.currentUser()!, raiz: true });
-  const fixture = TestBed.createComponent(component as any);
+  const fixture = TestBed.createComponent(ConfiguracoesComponent);
   fixture.detectChanges();
-  expect(fixture.nativeElement.querySelector('a[href="/usuarios"]')).not.toBeNull();
+  expect(fixture.nativeElement.querySelector('a[href="/usuarios"]')).toBeNull();
 });

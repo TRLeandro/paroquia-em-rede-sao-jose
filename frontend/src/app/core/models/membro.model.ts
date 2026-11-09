@@ -45,7 +45,16 @@ export interface MembroResumo {
 export type MembroEscrita = Pick<
   MembroDTO,
   'nome' | 'data_nascimento' | 'telefone' | 'pastoral_id' | 'responsavel'
->;
+> & { pessoa_id?: number; pessoa_version?: number };
+export interface PessoaParaMembro {
+  id: number;
+  nome_completo: string;
+}
+export interface PessoaParaMembroDetalhe extends PessoaParaMembro {
+  data_nascimento: string;
+  telefone: string;
+  version: number;
+}
 export interface DecisaoMembro {
   id: number;
   status_aprovacao: StatusAprovacao;

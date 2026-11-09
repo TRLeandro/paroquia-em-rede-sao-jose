@@ -1,8 +1,8 @@
 @startuml administrativo
-' Modelo-alvo aprovado em 05/11/2026; acesso ainda não implementado.
-' Demais entidades preservam o domínio existente. Tipos novos são conceituais.
+' Acesso aprovado em 05/11/2026; sessões adicionadas em 08/11/2026.
+' Modelo conferido com models.py; dependências de permissões são definidas no catálogo.
 ' Regras e catálogo: docs/REGRAS_NEGOCIO.md, seção 2.
-title Paróquia em Rede — modelo-alvo de acesso (implementação pendente)
+title Paróquia em Rede: modelo administrativo e sessões
 
 hide empty methods
 skinparam classAttributeIconSize 0
@@ -56,18 +56,49 @@ class Usuario {
     password: Hash
     last_login: DateTime [0..1]
     ultimo_modelo_id: BigInteger [0..1] <<FK historica>>
-    ultimo_modelo_nome: String [0..1]
+    ultimo_modelo_nome: Char(100) [blank]
     ultimo_modelo_aplicado_em: DateTime [0..1]
 }
 
+class SessaoUsuario {
+    expira_em: DateTime
+    revogada_em: DateTime [0..1]
+    vinculo: String(64)
+    refresh_jti: String(64)
+    refresh_anterior_jti: String(64) [blank]
+    renovada_em: DateTime [0..1]
+    atividade_em: DateTime
+    confirmada_em: DateTime [0..1]
+    navegador: String(80) [blank]
+}
+
+class NavegadorConfiavel {
+    segredo_hash: String(64) <<unique>>
+    vinculo: String(64)
+    expira_em: DateTime
+    revogado_em: DateTime [0..1]
+}
+
+class LimiteAutenticacao {
+    chave: String(64) <<unique>>
+    falhas: PositiveInteger
+    inicio_em: DateTime
+    bloqueado_ate: DateTime [0..1]
+}
+DefaultEntity <|-- LimiteAutenticacao
+DefaultEntity <|-- SessaoUsuario
+DefaultEntity <|-- NavegadorConfiavel
+Usuario "1" -- "0..*" SessaoUsuario : sessoes (cascade)
+Usuario "1" -- "0..*" NavegadorConfiavel : navegadores (cascade)
+
 class Permissao {
-    codigo: String <<unique>>
-    nome: String
-    alcance: TipoAlcance
+    codigo: Char(70) <<unique>>
+    nome: Char(150)
+    alcance: Char(20) <<TipoAlcance do catalogo>>
 }
 
 class GrupoModelo {
-    nome: String
+    nome: Char(100) <<unique>>
 }
 
 class ConfiguracaoCoordenacao {
@@ -77,7 +108,7 @@ class ConfiguracaoCoordenacao {
 }
 
 class NomeacaoCoordenacao {
-    modelo_nome: String
+    modelo_nome: Char(100)
     permissoes: JSON <<copia independente>>
     --
     unique (usuario, pastoral) para legadas
@@ -267,6 +298,7 @@ enum CorLiturgica {
 
 DefaultEntity <|-- Pessoa
 DefaultEntity <|-- Usuario
+DefaultEntity <|-- Permissao
 DefaultEntity <|-- GrupoModelo
 DefaultEntity <|-- PermissaoUsuario
 DefaultEntity <|-- PermissaoGrupo
@@ -297,7 +329,7 @@ GrupoModelo "1" *-- "*" PermissaoGrupo
 Permissao "1" -- "*" PermissaoGrupo
 PermissaoUsuario "*" -- "*" Pastoral : pastorais selecionadas
 PermissaoGrupo "*" -- "*" Pastoral : pastorais selecionadas
-Permissao "*" --> "*" Permissao : depende de
+Permissao "*" ..> "*" Permissao : dependencias no catalogo (sem FK)
 Usuario "*" ..> "0..1" GrupoModelo : último aplicado (histórico; sem herança)
 Pastoral "1" -- "*" Membro : pastoral, PROTECT
 Responsavel "0..1" -- "*" Membro : responsavel, PROTECT

@@ -15,3 +15,5 @@ Decisão revisada em 06/11/2026. Referências: [regras 2.8](../../REGRAS_NEGOCIO
 **Exceções:** falta de permissão/modelo liberado impede ação. Dados inválidos, cancelamento ou prévia expirada não gravam nem enviam mensagens. Mudança concorrente exige revisão. Lista geral vazia impede novas aplicações sem revogar existentes. Entrada antiga com pastoral pede recarregar.
 
 **Migração:** dados e IDs das concessões antigas são preservados. A lista geral começa vazia e exige liberação explícita do gestor. Não há propagação de edições de modelos nem herança.
+
+Gravações da gestão de usuários em Membros exigem confirmação de identidade de até cinco minutos; o diálogo pede senha e código quando MFA ligado e só então repete a gravação. Cancelar não altera acesso. Inatividade de 30 minutos exige novo login. Ver [contrato](../../contracts/frontend-auth.md#reforço-de-autenticação-08112026).

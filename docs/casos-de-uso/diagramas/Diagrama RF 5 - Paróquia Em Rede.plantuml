@@ -1,5 +1,5 @@
 @startuml
-title Modelo-alvo aprovado — implementação pendente
+title Fluxos implementados no código local
 left to right direction
 actor "Usuário autorizado\n(raiz: todas as ações)" as Autorizado
 skinparam packageStyle rectangle

@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
+> **Fluxo da implementação local.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC5.5] - [Visualizar a Escala e Baixar o PDF]
 
@@ -9,7 +9,7 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC5.5 |
-| **Autorização-alvo** | escalas.consultar / escalas.exportar_pdf; dependências e alcance conforme catálogo |
+| **Autorização** | escalas.consultar / escalas.exportar_pdf; dependências e alcance conforme catálogo |
 | **Nome** | Visualizar a Escala e Baixar o PDF |
 | **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Nenhum |

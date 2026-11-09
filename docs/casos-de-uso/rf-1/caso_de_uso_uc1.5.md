@@ -1,6 +1,6 @@
 # Casos de Uso Expandido
 
-> **Modelo-alvo aprovado em 05/11/2026; implementado nesta branch.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
+> **Fluxo da implementação local.** Autorização e alcance: [regras, seção 2](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Demais condições de domínio permanecem, salvo transições explicitadas.
 
 ### [UC1.5] - [Desativar, Desligar e Reativar Membros]
 
@@ -9,7 +9,7 @@
 | Item | Detalhes |
 | :--- | :--- |
 | **Identificador** | UC1.5 |
-| **Autorização-alvo** | membros.desativar / membros.reativar; dependências e alcance conforme catálogo |
+| **Autorização** | membros.desativar / membros.reativar; dependências e alcance conforme catálogo |
 | **Nome** | Desativar, Desligar e Reativar Membros |
 | **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membro |

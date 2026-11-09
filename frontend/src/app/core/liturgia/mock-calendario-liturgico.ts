@@ -97,11 +97,12 @@ export class MockCalendarioLiturgico {
 
   anos(): AnoLiturgico[] {
     return [...this.importados.keys()].sort().map((ano) => {
-      const porDia = this.porDia(this.doPeriodo(ano));
+      const celebracoes = this.doPeriodo(ano);
+      const porDia = this.porDia(celebracoes);
       return {
         ano,
         dias: porDia.size,
-        celebracoes: this.doPeriodo(ano).length,
+        celebracoes: celebracoes.length,
         dias_com_opcoes: [...porDia.values()].filter((l) => l.length > 1).length,
         importado_em: this.importados.get(ano) ?? null,
       };
@@ -117,6 +118,7 @@ export class MockCalendarioLiturgico {
     >;
     itens.forEach((i) => cores[i.cor_liturgica]++);
     const existentes = this.doPeriodo(ano);
+    const usadas = this.usadas();
     return {
       ano,
       dias: porDia.size,
@@ -124,7 +126,7 @@ export class MockCalendarioLiturgico {
       dias_com_opcoes: [...porDia.values()].filter((l) => l.length > 1).length,
       cores,
       ja_existe: existentes.length > 0,
-      mantidas: existentes.filter((c) => this.usadas().has(c.id)).length,
+      mantidas: existentes.filter((c) => usadas.has(c.id)).length,
       ...relatorio,
     };
   }
@@ -132,9 +134,8 @@ export class MockCalendarioLiturgico {
   gravar(itens: Item[], quando = new Date().toISOString()) {
     const ano = Number(itens[0].data.slice(0, 4));
     const prefixo = `${ano}-`;
-    const mantidas = this.lista.filter(
-      (c) => c.data.startsWith(prefixo) && this.usadas().has(c.id),
-    );
+    const usadas = this.usadas();
+    const mantidas = this.lista.filter((c) => c.data.startsWith(prefixo) && usadas.has(c.id));
     for (const mantida of mantidas) {
       const atual = itens.find((i) => i.data === mantida.data && i.nome === mantida.nome);
       if (atual) Object.assign(mantida, atual);
@@ -155,7 +156,11 @@ export class MockCalendarioLiturgico {
 
   private porDia<T extends { data: string }>(itens: T[]) {
     const mapa = new Map<string, T[]>();
-    for (const i of itens) mapa.set(i.data, [...(mapa.get(i.data) ?? []), i]);
+    for (const i of itens) {
+      const grupo = mapa.get(i.data);
+      if (grupo) grupo.push(i);
+      else mapa.set(i.data, [i]);
+    }
     return mapa;
   }
 }

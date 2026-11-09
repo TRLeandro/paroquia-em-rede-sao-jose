@@ -88,7 +88,7 @@ test('coordenador não tem ações de homologação/desativação; Admin desativ
   await expect(page.getByRole('button', { name: 'Desativar membro', exact: true })).toHaveCount(0);
   await expect(page.getByText('Voluntário Outra Pastoral')).toHaveCount(0);
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
   await login(page, 'admin@paroquia.org');
   await page.goto('/membros/1');
   await page.getByRole('button', { name: 'Desativar membro', exact: true }).first().click();
@@ -189,7 +189,7 @@ test('abas do Coordenador resistem à URL; perfil do Pároco oferece aviso', asy
   await page.goto('/membros/5');
   await expect(page.getByRole('alert')).toContainText('permissão');
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
   await login(page, 'padre@paroquia.org');
   await page.goto('/membros/1');
   await expect(page.getByRole('button', { name: 'Enviar aviso', exact: true })).toBeVisible();

@@ -9,7 +9,8 @@ from administrativo.services.magic_link import gerar_token_lgpd
 from tests import fabricas as f
 from tests.base import BaseAPITest, issue
 
-ROTAS_PUBLICAS = ("health/", "auth/login/", "auth/login/codigo/", "auth/refresh/", "auth/logout/",
+ROTAS_PUBLICAS = ("health/", "auth/csrf/", "auth/dispositivo/revogar/", "auth/login/", "auth/login/codigo/",
+                  "auth/refresh/", "auth/logout/",
                   "auth/recuperar-senha/", "auth/definir-senha/", "publico/")
 
 
@@ -33,7 +34,8 @@ class SegundoFatorTest(BaseAPITest):
         return self.cliente().post("/api/auth/login/", {"email": "padre@paroquia.org", "password": senha}, format="json")
 
     def codigo_do_email(self):
-        return re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        mensagem = next(m for m in reversed(mail.outbox) if m.subject == "Paróquia em Rede: código de acesso")
+        return re.search(r"\b(\d{6})\b", mensagem.body).group(1)
 
     def test_senha_certa_nao_entrega_token_sem_codigo(self):
         r = self.login()
@@ -47,7 +49,7 @@ class SegundoFatorTest(BaseAPITest):
         desafio = self.login().data["desafio"]
         r = self.cliente().post("/api/auth/login/codigo/", {"desafio": desafio, "codigo": self.codigo_do_email()}, format="json")
         self.assertStatus(r, 200)
-        self.assertIn("access", r.data)
+        self.assertIn("paroquia_access", r.cookies)
         # O desafio é de uso único.
         r = self.cliente().post("/api/auth/login/codigo/", {"desafio": desafio, "codigo": self.codigo_do_email()}, format="json")
         self.assertStatus(r, 401, 403)
@@ -74,20 +76,21 @@ class SegundoFatorTest(BaseAPITest):
         )
 
     def login_dispositivo(self, dispositivo, email="padre@paroquia.org", senha=f.SENHA):
-        return self.cliente().post(
-            "/api/auth/login/", {"email": email, "password": senha, "dispositivo": dispositivo}, format="json"
-        )
+        cliente = self.cliente()
+        cliente.cookies["paroquia_navegador"] = dispositivo
+        return cliente.post("/api/auth/login/", {"email": email, "password": senha}, format="json")
 
     @override_settings(MFA_DISPOSITIVO_HORAS=24)
     def test_dispositivo_lembrado_dispensa_codigo(self):
         r = self.confirmar(self.login().data["desafio"], lembrar=True)
         self.assertStatus(r, 200)
-        dispositivo = r.data["dispositivo"]
+        dispositivo = r.cookies["paroquia_navegador"].value
         mail.outbox.clear()
         r = self.login_dispositivo(dispositivo)
         self.assertStatus(r, 200)
-        self.assertIn("access", r.data)
-        self.assertEqual(mail.outbox, [])
+        self.assertIn("paroquia_access", r.cookies)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Paróquia em Rede: novo acesso à sua conta")
 
     @override_settings(MFA_DISPOSITIVO_HORAS=24)
     def test_sem_lembrar_nao_emite_dispositivo(self):
@@ -96,7 +99,7 @@ class SegundoFatorTest(BaseAPITest):
 
     @override_settings(MFA_DISPOSITIVO_HORAS=24)
     def test_dispositivo_nao_dispensa_senha_nem_vale_para_outra_conta(self):
-        dispositivo = self.confirmar(self.login().data["desafio"], lembrar=True).data["dispositivo"]
+        dispositivo = self.confirmar(self.login().data["desafio"], lembrar=True).cookies["paroquia_navegador"].value
         self.assertStatus(self.login_dispositivo(dispositivo, senha="errada"), 401)
         r = self.login_dispositivo(dispositivo, email="admin@paroquia.org")
         if r.status_code == 200:
@@ -106,7 +109,7 @@ class SegundoFatorTest(BaseAPITest):
     def test_troca_de_senha_invalida_dispositivo(self):
         from administrativo.models import Usuario
 
-        dispositivo = self.confirmar(self.login().data["desafio"], lembrar=True).data["dispositivo"]
+        dispositivo = self.confirmar(self.login().data["desafio"], lembrar=True).cookies["paroquia_navegador"].value
         usuario = Usuario.objects.get(email="padre@paroquia.org")
         usuario.set_password(f.SENHA)
         usuario.save()
@@ -117,8 +120,11 @@ class SegundoFatorTest(BaseAPITest):
     def test_dispositivo_expira(self):
         from unittest import mock
 
-        dispositivo = self.confirmar(self.login().data["desafio"], lembrar=True).data["dispositivo"]
-        with mock.patch("django.core.signing.time.time", return_value=__import__("time").time() + 3601):
+        dispositivo = self.confirmar(self.login().data["desafio"], lembrar=True).cookies["paroquia_navegador"].value
+        from datetime import timedelta
+
+        from django.utils import timezone
+        with mock.patch("administrativo.sessoes.timezone.now", return_value=timezone.now() + timedelta(hours=2)):
             r = self.login_dispositivo(dispositivo)
         self.assertTrue(r.data.get("mfa_required"))
 
@@ -227,21 +233,29 @@ class LinksPublicosTest(BaseAPITest):
 @issue("api")
 class TokensTest(BaseAPITest):
     def tokens(self):
-        r = self.cliente().post("/api/auth/login/", {"email": "padre@paroquia.org", "password": f.SENHA}, format="json")
-        return r.data["access"], r.data["refresh"]
+        c = self.cliente()
+        r = c.post("/api/auth/login/", {"email": "padre@paroquia.org", "password": f.SENHA}, format="json")
+        return c, r.cookies["paroquia_refresh"].value
 
     def test_refresh_rotativo_cancela_o_anterior(self):
-        _, refresh = self.tokens()
-        r = self.cliente().post("/api/auth/refresh/", {"refresh": refresh}, format="json")
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from administrativo.models import SessaoUsuario
+        c, refresh = self.tokens()
+        r = c.post("/api/auth/refresh/", {}, format="json")
         self.assertStatus(r, 200)
-        self.assertIn("refresh", r.data)
-        self.assertNotEqual(r.data["refresh"], refresh)
-        self.assertStatus(self.cliente().post("/api/auth/refresh/", {"refresh": refresh}, format="json"), 401)
+        self.assertNotEqual(r.cookies["paroquia_refresh"].value, refresh)
+        SessaoUsuario.objects.update(renovada_em=timezone.now() - timedelta(seconds=6))
+        c.cookies["paroquia_refresh"] = refresh
+        self.assertStatus(c.post("/api/auth/refresh/", {}, format="json"), 401)
 
     def test_sair_cancela_o_refresh_no_servidor(self):
-        _, refresh = self.tokens()
-        self.assertStatus(self.cliente().post("/api/auth/logout/", {"refresh": refresh}, format="json"), 200)
-        self.assertStatus(self.cliente().post("/api/auth/refresh/", {"refresh": refresh}, format="json"), 401)
+        c, refresh = self.tokens()
+        self.assertStatus(c.post("/api/auth/logout/", {}, format="json"), 200)
+        c.cookies["paroquia_refresh"] = refresh
+        self.assertStatus(c.post("/api/auth/refresh/", {}, format="json"), 401)
 
     def test_refresh_dura_12_horas(self):
         from django.conf import settings

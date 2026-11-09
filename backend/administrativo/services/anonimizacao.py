@@ -37,7 +37,6 @@ def anonimizar(membro, vencido_em=None):
     responsavel_id = membro.responsavel_id
     Membro.objects.filter(pk=membro.pk).update(responsavel=None)
     _limpar(membro.pk, f"Membro removido #{membro.pk}")
-    # Coordenador desligado perde o login junto.
     Usuario.objects.filter(pessoa_id=membro.pk).delete()
     if responsavel_id and not Membro.objects.filter(responsavel_id=responsavel_id).exists():
         _limpar(responsavel_id, f"Responsável removido #{responsavel_id}")

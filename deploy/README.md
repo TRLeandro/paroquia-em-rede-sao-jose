@@ -1,6 +1,6 @@
 # Deploy em produção
 
-## Monitoramento externo — desenvolvimento primeiro
+## Monitoramento externo: desenvolvimento primeiro
 
 Contrato em [monitoramento](../docs/contracts/monitoramento.md). Esta entrega não
 altera a VM nem cria monitores externos. Testar primeiro localmente com dados fictícios.
@@ -64,7 +64,7 @@ de homologação acessível por HTTPS ou a futura implantação autorizada.
    autorizado e saúde interna. Teste alertas com monitor temporário apontando para
    um caminho inexistente e depois correto, sem parar produção. Registre os resultados.
 
-> **Nova gestão de acesso: especificação aprovada, implementação pendente.** Exemplos de perfis e contas deste guia ainda pertencem ao código anterior. Para o alvo sem perfis fixos, consulte [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../docs/contracts/frontend-auth.md). Não tratar resultados históricos como validação da mudança.
+> **Gestão de acessos implementada localmente.** Exemplos históricos de perfis não concedem acesso no modelo atual. Consulte [regras](../docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](../docs/contracts/frontend-auth.md). Não tratar resultados históricos como validação da mudança.
 
 | Parte | Onde | Como atualiza |
 |---|---|---|
@@ -100,9 +100,9 @@ cp deploy/.env.example deploy/.env && nano deploy/.env    # preencha tudo
 chmod 600 deploy/.env
 mkdir -p deploy/certs && nano deploy/certs/origin.pem && nano deploy/certs/origin-key.pem && chmod 600 deploy/certs/*
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
-docker compose -f deploy/docker-compose.prod.yml exec api python manage.py criar_pastorais
-docker compose -f deploy/docker-compose.prod.yml exec api python manage.py criar_administrador
-docker compose -f deploy/docker-compose.prod.yml exec api python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/api/health/').read())"
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api python manage.py criar_pastorais
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api python manage.py criar_administrador
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/api/health/').read())"
 ```
 
 **Conectar o WhatsApp** (painel da Evolution não fica público): do seu PC,
@@ -145,3 +145,20 @@ dc logs -f api           # logs da API
 dc exec api python manage.py enviar_links_lgpd --simular
 dc restart worker        # reinicia Celery (worker + agendador)
 ```
+
+
+### Avisos de login
+
+Cada login concluído agenda um e-mail com IP, navegador resumido e horário de Brasília, inclusive quando o navegador dispensa MFA. Não usa localização por cidade nem requer serviço adicional. Configure SMTP, mantenha o worker Celery e o broker disponíveis e use EMAIL_TIMEOUT (padrão 10 segundos por operação SMTP). O aviso não impede login se fila ou envio falhar; consulte os avisos genéricos de falha nos logs. Não há outbox ou reenvio automático. Não faça login real em nome de usuários para testar envio; utilize conta fictícia em desenvolvimento com backend de e-mail locmem/console.
+
+NUM_PROXIES=1 pressupõe o caminho Cloudflare → Caddy → API interna; preserve header_up X-Forwarded-For {client_ip} no Caddy e não publique a porta do Django. Para conexão local direta, NUM_PROXIES=0 ignora cabeçalhos fornecidos pelo cliente. Nunca use metadados do e-mail como prova de identidade. O aviso captura o horário do evento mesmo se o worker processar depois. Mais detalhes no [contrato](../docs/contracts/frontend-auth.md#aviso-de-login-por-e-mail) e em [segurança](../SECURITY.md).
+
+
+### Migração para cookies de autenticação (0024)
+
+Implantar API e frontend coordenadamente e executar `python manage.py migrate`. A migration só adiciona SessaoUsuario/NavegadorConfiavel; sessões antigas precisam fazer novo login. Produção exige AUTH_COOKIE_SECURE=true e HTTPS, CORS_ALLOWED_ORIGINS e CSRF_TRUSTED_ORIGINS com as origens exatas do frontend. CORS aceita credenciais; não usar wildcard. Preservar cookies host-only e SameSite=Lax: frontend em paroquiaemrede.com.br/www e API no subdomínio configurado. Previews pages.dev não são equivalentes; usar domínio próprio de teste ou proxy, sem desligar Secure em produção. Não colocar cache nas rotas /api/auth/ e preservar no-store/private. Documentação do fluxo e limites no [contrato](../docs/contracts/frontend-auth.md#autenticação-por-cookies-e-sessão-revogável).
+
+
+Preferências de entrada: configurar MFA_DISPOSITIVO_HORAS=168 para dispensar apenas o código por sete dias, sem mudar JWT_REFRESH_HORAS=12. Variável existente no ambiente prevalece sobre o novo padrão; revisar exemplos ao atualizar. Não há migration adicional. Reconhecimentos previamente emitidos mantêm sua expiração original e novos logins não prolongam o prazo. O e-mail lembrado é preferência local opt-in, independente da sessão e do reconhecimento.
+
+Reforço de autenticação (migration 0025): CACHE_REDIS_URL é obrigatório com DJANGO_DEBUG=false, sem fallback para cache local. Aplicar as migrations pelo procedimento de deploy existente; sessões antigas conservam expiração absoluta e precisam confirmar identidade para gestão sensível. Inatividade de 30 minutos e confirmação recente de cinco minutos são políticas do código. Manter Beat/worker ativos para expirar contadores de falhas após um dia. Endpoints de sessão e saída têm limites próprios; não desabilitar CSRF nem enfraquecer os cookies para habilitar essas rotas.

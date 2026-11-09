@@ -1,12 +1,12 @@
 # Escala do mês, disponibilidade e missa de última hora
 
-> **Transição aprovada, implementada nesta branch (05/11/2026).** Formatos de domínio existentes são referência para adaptação; autorização-alvo por ação e alcance está no [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento). Não inferir entrega pelo texto desta especificação.
+> **Contrato da implementação local.** Autorização por ação e alcance conforme o [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento). Este documento não comprova implantação em produção.
 
 Contrato atual da API (base `/api/`). Fonte: `backend/administrativo/calendario_views.py` e
 `services/escala.py`. O calendário do mês e as missas estão em
 [calendario-liturgico.md](calendario-liturgico.md).
 
-Escopo significa as pastorais concedidas para a permissão daquela ação. Consultar e editar podem ter alcances distintos. Ações mensais globais atingem todas as pastorais; não podem ser limitadas por um filtro. O envio e o status de aprovação abaixo usam os nomes-alvo, ainda pendentes no código.
+Escopo significa as pastorais concedidas para a permissão daquela ação. Consultar e editar podem ter alcances distintos. Ações mensais globais atingem todas as pastorais; não podem ser limitadas por um filtro. O envio usa `enviar-para-aprovacao` e o status `AGUARDANDO_APROVACAO`, implementados no código.
 
 ## Ciclo da escala
 
@@ -61,3 +61,7 @@ A consulta aceita `?pastoral={id}`, sem permitir filtro fora do alcance autoriza
 Definir a função de um membro já escalado usa a rota de escalação da tabela acima,
 com o escopo da pastoral do membro, e não exige `EM_MONTAGEM`. Adicionar e remover
 escalados continuam restritos à montagem.
+
+### Limite da indicação de prazo no frontend
+
+A API usa o prazo livre `fim_coleta`. Texto e medidor do formulário público ainda usam cinco dias fixos como referência visual. Detalhes e evidência estão nas [regras, seção 12](../REGRAS_NEGOCIO.md#limite-da-indicação-de-prazo-no-frontend).

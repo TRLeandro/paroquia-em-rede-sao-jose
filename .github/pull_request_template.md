@@ -22,7 +22,7 @@ dados reais. Orientações: AGENTS.md e SECURITY.md. -->
 
 **Se mexe em tela do frontend**
 - [ ] Segue o protótipo (`docs/design/README.md` tem o link de cada tela)
-- [ ] Conferido no celular (360–480px) e no desktop
+- [ ] Conferido no celular (360-480px) e no desktop
 
 **Se altera o protótipo (`docs/design/`)**
 - [ ] Testei o protótipo localmente

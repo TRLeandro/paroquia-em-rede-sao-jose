@@ -1,6 +1,6 @@
 # Cadastro, edição, homologação e desligamento de membros
 
-> **Transição aprovada, implementada nesta branch (05/11/2026).** Formatos de domínio existentes são referência para adaptação; autorização-alvo por ação e alcance está no [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento). Não inferir entrega pelo texto desta especificação.
+> **Contrato da implementação local.** Autorização por ação e alcance conforme o [catálogo](../REGRAS_NEGOCIO.md#27-catálogo-de-planejamento). Este documento não comprova implantação em produção.
 
 Referências: [issue 6](https://github.com/DaviRSuassuna/Paroquia-Em-Rede/issues/6),
 [UC 1.1](../casos-de-uso/rf-1/caso_de_uso_uc1-1.md),
@@ -13,7 +13,7 @@ Referências: [issue 6](https://github.com/DaviRSuassuna/Paroquia-Em-Rede/issues
 
 Listar/detalhar exige `membros.consultar`; cadastrar, editar, homologar, desativar e reativar exigem suas ações distintas. Aviso, reenvio LGPD, consulta de anonimizados e revogação também são permissões próprias, todas com alcance por pastoral. Edição confere origem e destino. Seletores e agregações não podem ampliar o alcance. Ver [regras](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo).
 
-A lista abre o perfil do membro; ações aparecem somente quando autorizadas. Gestão de contas fica na aba Usuários e grupos, sem promoção/rebaixamento em Membros. Guards não substituem validação da API.
+A lista abre o perfil do membro; ações aparecem somente quando autorizadas. Gestão completa de contas fica em Usuários e grupos. Membros > Usuários oferece delegação por modelos autorizados, sem promoção/rebaixamento por perfil. Guards não substituem validação da API.
 
 ## Formatos HTTP
 
@@ -77,7 +77,22 @@ Se Chromium estiver instalado pelo sistema, o Playwright aceita
 `PLAYWRIGHT_HTTP_PORT` permitem usar portas isoladas sem reutilizar uma instância
 de desenvolvimento já aberta.
 E2E HTTP intercepta respostas no navegador e não comprova integração com um
-backend real. A suíte inclui cadastro/edição, perfis, homologação, falhas HTTP e
+backend real. A suíte inclui cadastro/edição, acessos, homologação, falhas HTTP e
 verificações de largura em 360px, 480px, 1024px e desktop.
 
 Desativar membro não desativa sua conta; desativar/excluir conta não desativa o membro. Anonimizar Pessoa remove a conta, com proteção da raiz em todos os caminhos.
+
+## Cadastro a partir de Pessoa existente
+
+Decisão do mantenedor em 08/11/2026: POST /api/membros/ aceita pessoa_id e pessoa_version para criar a filiação na mesma Pessoa, sem duplicar identidade. Exige membros.cadastrar na pastoral escolhida e acessos.gerenciar para reutilizar os dados da Pessoa, conforme a autoridade da gestão de usuários. O cadastro de Pessoa nova permanece disponível com membros.cadastrar, sem exigir gestão de acessos.
+
+- GET /api/membros/pessoas-disponiveis/ retorna [{id,nome_completo}], sem nascimento ou contatos na listagem.
+- GET /api/membros/pessoas-disponiveis/{id}/ retorna {id,nome_completo,data_nascimento,telefone,version}, apenas após seleção autorizada.
+- São elegíveis Pessoas ativas, não anonimizadas, sem Membro e sem conta raiz. Responsáveis de membros fora do alcance de membros.consultar não são expostos. Ausentes/inacessíveis retornam 404; falta da permissão para a operação retorna 403.
+- Pessoa cuja conta tem Ocultar no sistema permitido (REGRAS_NEGOCIO 2.9) não é aceita em pessoa_id: 404, e ela não aparece em pessoas-disponiveis.
+- Com pessoa_id, pessoa_version é obrigatório. Nome/nascimento são obtidos do registro; se enviados, devem coincidir. Telefone existente é preservado, aceitando formatação equivalente; telefone ausente pode ser completado. Se isso alterar um responsável vinculado, exige membros.editar em todas as pastorais afetadas.
+- Pessoa é bloqueada na transação e elegibilidade/versão são revalidadas ao salvar. Conflito de versão retorna 409; filiação concorrente não cria segunda Pessoa nem sobrescreve uma filiação existente. Os campos novos são somente de escrita e não alteram o detalhe retornado.
+- Preservar ID, dados pessoais, data de cadastro, consentimento e eventual conta. Aprovação segue a permissão membros.homologar na pastoral. Menor exige responsável; adulto exige telefone. Consentimento existente não é apagado e o cliente não pode conceder um aceite novo.
+- PUT não aceita pessoa_id para transferir a filiação de membro para outra Pessoa. O vínculo criado é permanente no cadastro atual.
+
+Na interface, Membros > Novo membro oferece Pessoa com Cadastrar nova Pessoa e opções existentes apenas aos gestores autorizados. A seleção preenche nome/nascimento para leitura; telefone existente fica para leitura e telefone vazio pode ser completado. Dados alterados ou indisponíveis precisam ser recarregados; falha não cria automaticamente outro registro.

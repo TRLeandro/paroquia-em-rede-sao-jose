@@ -170,3 +170,17 @@ def escalacao(missa_, membro_, tipo=AUTOMATICA, data_ciencia=None):
 
 
 __all__ = [n for n in dir() if not n.startswith("_")] + ["date", "datetime", "time", "timedelta"]
+
+
+def refresh_sessao(usuario):
+    from django.conf import settings
+    from django.utils import timezone
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    from administrativo.autenticacao import vinculo
+    from administrativo.models import SessaoUsuario
+    token = RefreshToken.for_user(usuario)
+    sessao = SessaoUsuario.objects.create(usuario=usuario, vinculo=vinculo(usuario), confirmada_em=timezone.now(),
+        expira_em=timezone.now() + settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"], refresh_jti=token["jti"])
+    token["sid"] = sessao.pk
+    return token

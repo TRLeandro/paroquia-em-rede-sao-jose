@@ -72,6 +72,12 @@ export const routes: Routes = [
     children: [
       { path: 'perfis', redirectTo: 'usuarios' },
       {
+        path: 'seguranca',
+        data: { breadcrumb: 'Segurança da conta' },
+        loadComponent: () =>
+          import('./features/auth/seguranca/seguranca').then((m) => m.SegurancaComponent),
+      },
+      {
         path: 'usuarios',
         canActivate: [roleGuard],
         data: { breadcrumb: 'Usuários e grupos' },

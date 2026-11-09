@@ -145,7 +145,6 @@ export class DashboardComponent implements OnInit {
       const [ano, mes] = [now.getFullYear(), now.getMonth() + 1];
       if (!this.membros.membros().length)
         this.membros.listar().subscribe({ error: () => undefined });
-      // As consultas são independentes: dispara todas juntas.
       const mesesReq = firstValueFrom(this.api.meses(ano, mes)).catch(() => null);
       const [pastorais, painel] = await Promise.all([
         this.global() ? firstValueFrom(this.api.pastorais()) : Promise.resolve(null),

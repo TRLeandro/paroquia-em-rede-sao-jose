@@ -1,13 +1,12 @@
 # Regras de negócio
 
-O que o sistema deve fazer: entidades, fluxos, validações e regras de domínio. A visão
+Comportamento implementado: entidades, fluxos, validações e regras de domínio. A visão
 geral e o progresso estão em [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md), e os atributos
 de cada entidade, no [diagrama de classes](diagramas/administrativo.plantuml).
 
-**Última revisão:** 05/11/2026. Autorização revisada conforme decisão do mantenedor; código de referência anterior: `e0b0cb2`.
+**Última revisão:** 09/11/2026. Conferência documental do código local, incluindo alterações ainda não commitadas; não comprova implantação.
 
-Este é o índice consolidado das regras. A nova autorização é especificação aprovada,
-entregue nesta branch. As demais regras preservam a referência existente, salvo transições explicitadas. Os contratos detalham HTTP e os casos de uso detalham as ações
+Este é o índice consolidado das regras implementadas no repositório. A autorização usa permissões por ação e alcance. Os contratos detalham HTTP e os casos de uso detalham as ações
 na interface; os documentos históricos não substituem essas referências.
 Limites atuais estão na [seção 12](#12-limites-atuais). Uma inconsistência nova exige
 análise e decisão do mantenedor; não autoriza alterar o código automaticamente.
@@ -24,8 +23,8 @@ consumidor, contrato, testes e deste documento.
 | `Responsavel` | Responsável legal de membro menor | Recebe as mensagens individuais do menor |
 | `Usuario` | Conta opcional de Pessoa | Atividade própria, permissões e alcances; raiz protegida |
 | `Permissao` | Capacidade definida pelo sistema | Código estável, tipo de alcance e dependências |
-| `ConfiguracaoCoordenacao` | Modelos autorizados pelo administrador por pastoral | Configuração versionada; não altera nomeações existentes |
-| `NomeacaoCoordenacao` | Cópia de acessos com origem independente | Uma por conta/pastoral; retirada preserva concessões diretas e outras nomeações |
+| `ConfiguracaoCoordenacao` | Lista geral de modelos autorizados pelo administrador | Configuração versionada; pastoral anulável preservada para registros legados |
+| `NomeacaoCoordenacao` | Cópia de acessos com origem independente | Uma origem geral por conta; origens legadas por pastoral são preservadas; retirada não afeta outras concessões |
 | `GrupoModelo` | Modelo de configuração | Copia permissões e alcances, sem herança |
 | `PermissaoUsuario` / `PermissaoGrupo` | Configuração de uma ação | Permitir/negar e alcance individual por ação |
 | `Pastoral` | Grupo de servidores | Nome único; catálogo cadastrável |
@@ -39,6 +38,9 @@ consumidor, contrato, testes e deste documento.
 | `Disponibilidade` | Resposta do membro para uma missa | Na última hora, registra a ciência |
 | `Escalacao` | Membro escalado em uma missa | Única por membro e missa |
 | `ModeloMensagem` | Texto de WhatsApp alterado | Sem registro, vale o texto padrão |
+| `SessaoUsuario` | Sessão revogável de uma conta | Prazo absoluto, inatividade, confirmação recente e refresh rotativo |
+| `NavegadorConfiavel` | Reconhecimento opcional do navegador | Segredo em cookie HttpOnly; somente o hash persiste no banco |
+| `LimiteAutenticacao` | Contagem compartilhada de falhas | Chaves HMAC por conta/IP e espera progressiva |
 
 Enumerações: `TipoMissa` (`DOMINICAL`, `COMUM`, `SOLENE`), `CorLiturgica` (`VERDE`,
 `BRANCO`, `VERMELHO`, `ROXO`, `ROSA`) e `StatusAprovacao` (`PENDENTE`, `APROVADO`,
@@ -64,6 +66,19 @@ A raiz fica fora das listagens de gestão e não pode ser consultada ou alterada
 
 O gestor pode retirar de si `acessos.gerenciar`, após confirmação explícita da perda de acesso, inclusive por Negar tudo ou aplicação de modelo. Depois de salvar, só outro gestor ou a raiz restaura seu acesso. Ninguém desativa ou exclui a própria conta pela interface; a API impõe a mesma regra. Não exigir outro gestor comum como condição para salvar: a raiz é a recuperação administrativa.
 
+Na criação administrativa por Novo usuário, selecionar modelo de grupo e confirmar copia suas permissões como concessões diretas, registrando o último modelo aplicado. Pessoa, conta e cópia são atômicas. A API preserva a criação sem modelo para compatibilidade; a interface permite Sem modelo de grupo e não exibe o editor detalhado na criação.
+
+
+Na gestão administrativa, Novo usuário e edição individual não exigem modelo de grupo. Sem modelo a conta nasce sem acessos e pode receber configuração individual depois. Em Membros, o modelo autorizado continua obrigatório. Editar dados do usuário permite alterar nome, nascimento, telefone e e-mail da mesma Pessoa, preservando vínculo, concessões e atividade. Telefone é opcional para não membros; para membros valem as regras existentes de cadastro, sem contornar responsável legal. A edição confere separadamente as versões de conta e Pessoa e grava atomicamente.
+
+Na edição administrativa de conta, e-mail duplicado retorna 400 por campo, inclusive em colisão concorrente na gravação; dados pessoais e permissões da mesma requisição são revertidos.
+
+
+Revisão de 07/11/2026, autorizada pelo mantenedor: editar dados pessoais de um responsável legal pela conta exige `acessos.gerenciar` e `membros.editar` em todas as pastorais dos membros vinculados, inclusive se a Pessoa também for Membro (nesse caso, exige também edição na própria pastoral). Sem alcance completo, a API retorna 403 e não grava nenhuma parte da edição. Responsável sem membros vinculados segue a regra de Pessoa sem Membro. Trocar somente o e-mail da conta não altera dados pessoais do responsável.
+
+
+A janela simplificada lista conjuntamente as concessões das pastorais autorizadas ao operador, sem filtro de pastoral. Com acesso e Permitir acesso são abas; a aba Configurar grupos exige acessos.gerenciar. A concessão e a configuração não escolhem pastoral; seguem a lista geral de modelos e cópia exata descritas na seção 2.8.
+
 ### 2.3 Permitir, negar e alcance por ação
 
 Cada permissão tem Permitir ou Negar, exclusivos; ausência de concessão significa negar. Não há herança de grupos nem precedência de bloqueios herdados. A API verifica a conta atual, a ação, o objeto, o alcance e as regras do domínio. Tokens antigos não mantêm acessos retirados.
@@ -71,7 +86,7 @@ Cada permissão tem Permitir ou Negar, exclusivos; ausência de concessão signi
 | Tipo de alcance | Efeito | Editor |
 | --- | --- | --- |
 | `SEM_PASTORAL` | Objeto do sistema sem vínculo com pastoral | Não se aplica, fixo |
-| `GLOBAL` | Operação indivisível que afeta todas as pastorais, como publicar mês | Todas as pastorais — ação global, fixo |
+| `GLOBAL` | Operação indivisível que afeta todas as pastorais, como publicar mês | Todas as pastorais: ação global, fixo |
 | `POR_PASTORAL` | Operação limitada às pastorais concedidas para aquela ação | Seleção múltipla ou Todas as pastorais |
 
 O tipo pertence ao catálogo e não é escolhido pelo gestor. O seletor lista pastorais e mostra selecionadas como etiquetas com × removível. Todas as pastorais inclui futuras; selecionar nominalmente todas as atuais não inclui futuras. Permitir uma ação por pastoral sem seleção impede salvar. Não há Todas exceto algumas.
@@ -104,17 +119,30 @@ Identidade restaurada e refresh consultam a conta atual antes de autorizar. Desa
 
 Membros e responsáveis sem conta continuam usando links assinados de disponibilidade, ciência e LGPD. Possuir conta não altera condições de aptidão do Membro.
 
-Parâmetros atuais: MFA de 6 dígitos, 10 minutos, até 5 tentativas; reenvio do código após 60 segundos, no máximo 3 vezes por desafio, invalidando o código anterior; navegador lembrado dispensa o código por `MFA_DISPOSITIVO_HORAS` (padrão 24 horas, 0 desativa), com token assinado ligado à senha, ao e-mail e à atividade da conta. Definir ou redefinir a senha, trocar o e-mail, desativar ou excluir a conta encerra os refresh tokens emitidos; access de 30 minutos e refresh de 12 horas, rotativo e bloqueável; recuperação com resposta genérica. Limites padrão: login 10/min, senha 5/min e links públicos 60/min.
+Parâmetros atuais: MFA de seis dígitos, dez minutos, até cinco tentativas; reenvio após 60 segundos, até três por desafio. Navegador reconhecido dispensa somente o código por MFA_DISPOSITIVO_HORAS (padrão 168 horas/sete dias; zero desativa), com senha obrigatória. A sessão é revogável no servidor, access de 30 minutos e refresh rotativo com limite absoluto de 12 horas. Logout invalida imediatamente access e refresh daquela sessão, preservando o reconhecimento do navegador. Sair e remover acesso revoga esse reconhecimento e então encerra a sessão. Trocar senha/e-mail, desativar ou excluir a conta revoga todas as sessões e reconhecimentos; reativação não os restaura. Cookies protegidos, CSRF, janela de concorrência de cinco segundos no refresh e migração dos clientes seguem o [contrato](contracts/frontend-auth.md#autenticação-por-cookies-e-sessão-revogável). Limites padrão: login 10/min, senha 5/min e links públicos 60/min.
 
-### 2.7 Catálogo de planejamento
+Preferências aprovadas em 08/11/2026: Não pedir código neste navegador por 7 dias começa desmarcada e controla somente a dispensa do código, sem estender sessão ou renovar automaticamente esse prazo. Lembrar meu e-mail é opção independente, inicialmente desmarcada; guarda só o e-mail válido no localStorage do respectivo modo, preenche próximos logins e remove o dado ao desmarcar. Nunca guardar senha ou credenciais nessa preferência. Só o e-mail lembrado não autoriza acesso. Logout preserva ambas as preferências; Sair e remover acesso revoga a dispensa de código e encerra a sessão sem apagar o e-mail. Google permanece fora do escopo.
+
+Reforço aprovado em 08/11/2026: sessão expira após 30 minutos sem interação explícita, com aviso dois minutos antes; consultas automáticas não renovam atividade. Confirmação recente de identidade (cinco minutos, senha e código quando MFA ligado) é exigida para gestão de contas, modelos, coordenações e revogação de acessos próprios. Cada titular pode listar e encerrar individualmente as próprias sessões pela tela Segurança da conta. O servidor também mantém operações em lote de encerramento das demais sessões e remoção dos navegadores confiáveis, sem expô-las nessa tela. Falhas de senha têm espera progressiva por conta/IP, sem bloqueio permanente; MFA usa consumo/reenvio exclusivo e erro não renova validade. Reutilização de refresh fora da janela de concorrência revoga aquela sessão. Formatos, limites e exceções no [contrato](contracts/frontend-auth.md#reforço-de-autenticação-08112026).
+
+Revisão de segurança da conta em 08/11/2026: permitir encerrar uma sessão específica do próprio titular, preservando as demais e exigindo confirmação recente para outro acesso. IDs de outras contas retornam 404 sem revelar existência. A sessão atual oferece Sair. A interface passa a mostrar apenas sessões; remover o bloco de navegadores confiáveis não revoga reconhecimentos existentes. Contrato: [encerramento individual](contracts/frontend-auth.md#encerramento-individual-de-sessão).
+
+#### Aviso de login por e-mail
+
+Decisão do mantenedor em 08/11/2026: cada autenticação concluída, inclusive em navegador confiável, agenda após commit um e-mail à conta com IP, navegador resumido e horário de Brasília. Não consultar cidade; não incluir credenciais. Desafio pendente ou inválido, reenvio, refresh e restauração de sessão não geram aviso. Falha de fila/SMTP não impede login; não há garantia de entrega. Conteúdo, fronteira de confiança do IP e limites operacionais ficam no [contrato de autenticação](contracts/frontend-auth.md#aviso-de-login-por-e-mail) e em [segurança](../SECURITY.md).
+
+<a id="27-catálogo-de-planejamento"></a>
+
+### 2.7 Catálogo de permissões
 
 Códigos abaixo compõem o catálogo implementado em `administrativo/catalogo_acessos.py`; o mapeamento das ações está em `administrativo/permissions.py`. Leituras auxiliares devem fornecer somente dados necessários à ação, sem autorizar a navegação completa em outra área. Dependências entre alcance global e consultas por pastoral exigem alcance suficiente para a operação global.
 
-| Código de planejamento | Permissão | Alcance | Dependências / limites |
+| Código | Permissão | Alcance | Dependências / limites |
 | --- | --- | --- | --- |
 | `coordenacoes.gerenciar` | Gerenciar usuários em Membros | `SEM_PASTORAL` | Só modelos autorizados e prévia; lista quem já tem conta, pessoas sem vínculo de membro e membros das pastorais em que o operador consulta membros; não concede nem retira acesso de si; não libera gestão completa |
 | `acessos.consultar` | Consultar usuários e grupos | `SEM_PASTORAL` | Leitura de contas, modelos e catálogo; nenhuma gravação |
 | `acessos.gerenciar` | Gerenciar usuários e grupos | `SEM_PASTORAL` | Requer acessos.consultar; contas comuns, modelos, prévia e aplicação; não concede as demais ações |
+| `membros.ocultar` | Ocultar no sistema | `SEM_PASTORAL` | Requer acessos.gerenciar; somente para Pessoa que ainda não é Membro; ver seção 2.9 |
 | `membros.consultar` | Consultar membros | `POR_PASTORAL` | Lista, detalhe e histórico de funções do membro |
 | `membros.cadastrar` | Cadastrar membros | `POR_PASTORAL` | Consulta necessária no mesmo alcance |
 | `membros.editar` | Editar membros | `POR_PASTORAL` | Consulta; conferir pastoral de origem e de destino |
@@ -177,7 +205,7 @@ Códigos abaixo compõem o catálogo implementado em `administrativo/catalogo_ac
 Decisão revisada em 06/11/2026: gestão de usuários por modelos autorizados em uma lista única, sem seleção de pastoral. Substitui a política anterior por pastoral.
 
 - Membros > Usuários exige `coordenacoes.gerenciar` (sem pastoral desde a migration 0023) ou `acessos.gerenciar`. Por decisão explícita, qualquer modelo liberado pelo administrador pode ser aplicado, inclusive com alcance fora das pastorais do operador. A escolha de pessoas existentes fica limitada a quem já tem conta, a pessoas sem vínculo de membro e aos membros das pastorais em que o operador pode consultar membros; outras pessoas só por cadastro novo. O operador não concede nem retira acessos da própria conta por essa tela. Isso não concede consulta operacional de membros ou outras ações além das permissões diretas do operador.
-- Acessos vindos de Membros somam-se às permissões da conta, mesmo que ali estejam como Negar. O detalhe da conta em Usuários e grupos mostra esses acessos à parte (`acessos_por_nomeacao`), somente para leitura; a retirada é feita em Membros > Usuários.
+- Acessos vindos de Membros somam-se às permissões da conta, mesmo que ali estejam como Negar. O detalhe da conta em Usuários e grupos traz esses acessos em `acessos_por_nomeacao`, somente para leitura, e o informativo da tela explica que valem além das permissões; a retirada é feita em Membros > Usuários.
 - Somente `acessos.gerenciar`/raiz configura a lista geral de modelos. Não há escolha de pastoral na configuração ou concessão. Modelo bloqueado: qualquer permissão permitida de `acessos.gerenciar` ou `coordenacoes.gerenciar`, inclusive após edição posterior do modelo.
 - A aplicação copia exatamente as permissões permitidas e alcances já definidos no modelo, sem recorte, ampliação ou inferência pelo nome. Todas as pastorais mantém semântica de atuais e futuras; IDs nominais continuam nominais. Ações globais conservam o alcance do catálogo. O administrador é responsável por liberar somente os modelos que deseja delegar.
 - Candidatos são Pessoas ativas, não anonimizadas, com ou sem vínculo de Membro. Membros devem estar aprovados e, quando ainda não têm conta, pertencer às pastorais em que o operador pode consultar membros, conforme o critério de visibilidade acima. A raiz é excluída e protegida por ID. Conta desativada exige regularização na gestão completa. A listagem auxiliar não expõe nascimento, telefone ou e-mail existente e não autoriza leitura operacional de membros.
@@ -190,6 +218,14 @@ Decisão revisada em 06/11/2026: gestão de usuários por modelos autorizados em
 
 Fluxo em [UC 2.6](casos-de-uso/rf-2/caso_de_uso_uc2.6.md), rotas em [frontend-auth](contracts/frontend-auth.md).
 
+### 2.9 Ocultar no sistema
+
+Decisão do mantenedor em 08/11/2026. `membros.ocultar` (Ocultar no sistema) é uma permissão como as demais, sem pastoral, definida em Usuários e grupos e dependente de `acessos.gerenciar`. Quando permitida na conta (direta ou por nomeação), a Pessoa dona da conta fica oculta. Não há campo separado na Pessoa.
+
+- Pessoa oculta não aparece nas escolhas de Pessoa do sistema, como as Pessoas disponíveis para novo Membro e Membros > Usuários. Continua visível em Usuários e grupos, onde a permissão é alterada.
+- Pessoa oculta não pode ser cadastrada como Membro, nem por requisição direta: o servidor responde 404, como se a Pessoa não existisse.
+- Quem já é Membro não pode receber a permissão (400 ao salvar a conta ou aplicar modelo).
+
 ## 3. Membros
 
 ### Cadastro e edição
@@ -200,8 +236,12 @@ Fluxo em [UC 2.6](casos-de-uso/rf-2/caso_de_uso_uc2.6.md), rotas em [frontend-au
 - Cadastro e edição exigem suas permissões no alcance da pastoral; edição confere origem e destino.
 - Cadastro nasce `APROVADO` se quem cadastra possui `membros.homologar` na pastoral do novo membro; caso contrário, `PENDENTE`. Possuir apenas `membros.cadastrar` não aprova automaticamente.
 - O cadastro administrativo não registra consentimento: `data_consentimento_lgpd` é
-  somente leitura e nasce vazia.
+  somente leitura. Para Pessoa nova nasce vazia; reutilizar Pessoa existente preserva o aceite anterior.
 - Membro anonimizado não pode ser editado.
+
+### Filiação de Pessoa existente como Membro
+
+Decisão de 08/11/2026: permitir cadastrar Membro a partir de Pessoa existente, preservando identidade, conta opcional e consentimento já registrado. Exige membros.cadastrar na pastoral e acessos.gerenciar para reutilizar dados pessoais, sem ampliar consulta de membros fora do alcance. Listagem auxiliar expõe apenas ID/nome; detalhe só para Pessoa elegível selecionada. Excluir inativas, anonimizadas, raiz e quem já é Membro. Responsável com vínculo fora do alcance de consulta não é candidato; completar telefone ausente de responsável exige edição em todas as pastorais afetadas. Versão e bloqueio transacional impedem sobrescrita e duplicação concorrente. Nome/nascimento e telefone existente são preservados. Homologação, idade e responsável continuam seguindo as regras de cadastro. Excluir Usuário continua preservando a Pessoa, que poderá ser reutilizada. Formatos no [contrato de membros](contracts/frontend-membros.md#cadastro-a-partir-de-pessoa-existente).
 
 ### Aprovação e situação
 
@@ -440,6 +480,7 @@ membro apto, com exceção do link LGPD, que precede o aceite.
 | `encerrar_coletas_expiradas` | 1 min | Move `EM_COLETA` vencida para `EM_MONTAGEM` |
 | `anonimizar_vencidos` | 1 min | Anonimiza desligados com prazo vencido |
 | `vigiar_whatsapp` | 5 min | Guarda o estado da conexão e avisa por e-mail contas ativas com `whatsapp.reconectar` |
+| `expirar_contadores_login` | 1 hora | Remove contadores de falhas cuja janela começou há mais de um dia |
 
 - Se o lembrete falhar, a marca é desfeita e a próxima rodada tenta de novo. Os demais
   envios registram a falha no log e seguem para o próximo membro, sem reenvio.
@@ -480,13 +521,13 @@ exige IP autorizado e credencial exclusiva no proxy; checagem interna Docker
 permanece por loopback. Contrato, códigos operacionais e limites em
 [monitoramento](contracts/monitoramento.md). Não altera permissões de usuários.
 
-Estes comportamentos foram conferidos no código em 05/11/2026. Sua descrição não
+Estes comportamentos foram conferidos no código local nesta revisão. Sua descrição não
 acrescenta controles à aplicação nem determina uma mudança de implementação.
 
 | Limite | Comportamento atual | Evidência |
 | --- | --- | --- |
-| Formulário desatualizado | Fora da gestão de usuários/modelos, a API não recebe `version` gravável do cliente. O bloqueio otimista cobre colisões entre leitura e gravação no servidor; um formulário antigo pode sobrescrever dados | `DefaultEntity._do_update`, serializers |
-| Aceite administrativo | O guard do frontend exige aceite de contas comuns. A API informa `precisa_aceitar` e oferece a rota de aceite, mas não bloqueia as demais rotas por esse motivo | `auth.guards.ts`, `lgpd.py` |
+| Formulário desatualizado | A gestão de contas/modelos e de concessões simplificadas exige versões do cliente. A filiação de Pessoa existente também exige `pessoa_version`. Nos demais formulários, o bloqueio otimista cobre colisões no servidor e não impede toda sobrescrita por formulário antigo | `DefaultEntity._do_update`, serializers |
+| Aceite administrativo | O guard do frontend exige aceite de contas comuns. A API informa `precisa_aceitar_lgpd` e oferece a rota de aceite, mas não bloqueia as demais rotas por esse motivo | `auth.guards.ts`, `lgpd.py` |
 | Entrega de mensagens | Enfileirar ou aceitar no gateway não comprova entrega ao destinatário. Não há outbox; só os lembretes tentam novamente automaticamente após falha do gateway | `tasks.py`, `SECURITY.md` |
 
 ### Transição implementada
@@ -497,22 +538,10 @@ O editor retira ações dependentes quando a consulta é negada e informa o efei
 
 A mudança não entrega relatórios, novos termos ou outbox. Não há modelo inicial nem obrigação de grupo chamado Coordenadores.
 
+### Limite da indicação de prazo no frontend
+
+A API encerra a coleta exclusivamente por `fim_coleta` e pelo status do mês. Em `features/calendario/public-link-page.ts`, o medidor `prazoPct` e o texto `prazoTexto` ainda usam cinco dias fixos como referência visual. Essa indicação pode divergir da duração configurada; não representa uma janela obrigatória do servidor. Esta revisão registra a diferença sem alterar a aplicação.
+
 ## 13. Como manter este documento
 
-Atualize este arquivo no mesmo trabalho que alterar uma regra, um status, uma permissão,
-uma validação, um código de erro ou um fluxo. Mantenha os contratos e os casos de uso afetados sincronizados. Se a mudança
-resolver um limite da seção 12, atualize a descrição e sua evidência.
-
-
-Na criação administrativa por Novo usuário, selecionar modelo de grupo e confirmar copia suas permissões como concessões diretas, registrando o último modelo aplicado. Pessoa, conta e cópia são atômicas. A API preserva a criação sem modelo para compatibilidade; a interface solicita o modelo e não exibe o editor detalhado.
-
-
-Na gestão administrativa, Novo usuário e edição individual não exigem modelo de grupo. Sem modelo a conta nasce sem acessos e pode receber configuração individual depois. Em Membros, o modelo autorizado continua obrigatório. Editar dados do usuário permite alterar nome, nascimento, telefone e e-mail da mesma Pessoa, preservando vínculo, concessões e atividade. Telefone é opcional para não membros; para membros valem as regras existentes de cadastro, sem contornar responsável legal. A edição confere separadamente as versões de conta e Pessoa e grava atomicamente.
-
-Na edição administrativa de conta, e-mail duplicado retorna 400 por campo, inclusive em colisão concorrente na gravação; dados pessoais e permissões da mesma requisição são revertidos.
-
-
-Revisão de 07/11/2026, autorizada pelo mantenedor: editar dados pessoais de um responsável legal pela conta exige `acessos.gerenciar` e `membros.editar` em todas as pastorais dos membros vinculados, inclusive se a Pessoa também for Membro (nesse caso, exige também edição na própria pastoral). Sem alcance completo, a API retorna 403 e não grava nenhuma parte da edição. Responsável sem membros vinculados segue a regra de Pessoa sem Membro. Trocar somente o e-mail da conta não altera dados pessoais do responsável.
-
-
-A janela simplificada lista conjuntamente as concessões das pastorais autorizadas ao operador, sem filtro de pastoral. Com acesso e Permitir acesso são abas; a aba Configurar grupos exige acessos.gerenciar. A concessão e a configuração não escolhem pastoral; seguem a lista geral de modelos e cópia exata descritas na seção 2.8.
+Atualize este arquivo no mesmo trabalho que alterar regra, status, permissão, validação, código de erro ou fluxo. Mantenha contratos e casos de uso sincronizados. Se uma mudança resolver um limite da seção 12, atualize a descrição e sua evidência.

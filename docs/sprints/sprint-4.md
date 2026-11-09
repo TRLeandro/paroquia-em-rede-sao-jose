@@ -1,4 +1,4 @@
-# Sprint 4 — Notificações WhatsApp, Relatórios/Dashboard e Homologação Piloto
+# Sprint 4: Notificações WhatsApp, Relatórios/Dashboard e Homologação Piloto
 
 > **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
 

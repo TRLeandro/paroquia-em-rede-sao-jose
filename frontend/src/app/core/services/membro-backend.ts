@@ -10,9 +10,13 @@ import {
   MembroDetalhe,
   MembroEscrita,
   MembroResumo,
+  PessoaParaMembro,
+  PessoaParaMembroDetalhe,
 } from '../models/membro.model';
 
 export interface MembroBackend {
+  pessoasDisponiveis(): Observable<PessoaParaMembro[]>;
+  pessoaDisponivel(id: number): Observable<PessoaParaMembroDetalhe>;
   enviarAviso(id: number, payload: EnviarAvisoPayload): Observable<EnviarAvisoResponse>;
   listar(): Observable<MembroResumo[]>;
   obter(id: number): Observable<MembroDetalhe>;
@@ -28,6 +32,12 @@ export interface MembroBackend {
 export class HttpMembroBackend implements MembroBackend {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/membros/`;
+  pessoasDisponiveis() {
+    return this.http.get<PessoaParaMembro[]>(`${this.url}pessoas-disponiveis/`);
+  }
+  pessoaDisponivel(id: number) {
+    return this.http.get<PessoaParaMembroDetalhe>(`${this.url}pessoas-disponiveis/${id}/`);
+  }
   enviarAviso(id: number, payload: EnviarAvisoPayload) {
     return this.http.post<EnviarAvisoResponse>(`${this.url}${id}/enviar-aviso/`, payload);
   }

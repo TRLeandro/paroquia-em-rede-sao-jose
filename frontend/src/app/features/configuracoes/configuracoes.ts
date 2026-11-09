@@ -1,9 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
-import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { hasRole, PROFILE_MANAGER_ROLES, pode } from '../../core/auth/permissions';
+import { pode } from '../../core/auth/permissions';
 import { firstValueFrom } from 'rxjs';
 import { PastoralItem } from '../../core/models/membro.model';
 import {
@@ -15,11 +14,10 @@ import {
 import { CALENDARIO_API } from '../../core/services/calendario-api';
 import { ToastService } from '../../shared/services/toast.service';
 
-/** Configurações do sistema (só Administrador): pastorais, funções por pastoral e mensagens. */
 @Component({
   selector: 'app-configuracoes',
   standalone: true,
-  imports: [FormsModule, RouterLink, A11yModule],
+  imports: [FormsModule, A11yModule],
   templateUrl: './configuracoes.html',
   styleUrl: './configuracoes.css',
 })
@@ -31,9 +29,7 @@ export class ConfiguracoesComponent implements OnInit {
   private readonly api = inject(CALENDARIO_API);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
-  readonly gerenciaPerfis = computed(() => hasRole(this.auth.currentUser(), PROFILE_MANAGER_ROLES));
 
-  // Calendário litúrgico
   readonly anosLiturgicos = signal<AnoLiturgico[]>([]);
   readonly importarAberto = signal(false);
   readonly previaCal = signal<PreviaCalendario | null>(null);

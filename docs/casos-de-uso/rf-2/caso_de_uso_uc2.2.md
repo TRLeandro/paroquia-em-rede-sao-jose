@@ -1,6 +1,6 @@
-# UC 2.2 — Configurar permissões e alcances
+# UC 2.2: Configurar permissões e alcances
 
-> Especificação aprovada em 05/11/2026; implementado nesta branch. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
+> Implementação local do modelo de acesso aprovado em 05/11/2026. RF 2 substitui promoção/rebaixamento. Referências: [regras](../../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo), [contrato](../../contracts/frontend-auth.md) e [modelo de dados](../../diagramas/administrativo.plantuml).
 
 ## Atores e condições
 
@@ -26,4 +26,6 @@
 - Retirar de si a gestão é permitido; depois só outro gestor ou raiz restaura.
 - Cancelar confirmação não altera acesso. Dependências não podem produzir configuração contraditória.
 
-Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. Não afirmar execução integral enquanto a implementação não existir.
+Mudanças de autorização valem na API com sessão aberta. Dados e mensagens dos testes são fictícios. A descrição do fluxo não comprova execução integral dos testes ou implantação.
+
+Segurança atual: antes de gravar, a API exige confirmação de identidade de até cinco minutos (senha e código quando MFA ligado); se vencida, a interface pede confirmação e só então repete a operação. Cancelar não grava. Sessão vencida por 30 minutos de inatividade exige novo login. Detalhes no [contrato](../../contracts/frontend-auth.md#reforço-de-autenticação-08112026).

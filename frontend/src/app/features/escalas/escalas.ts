@@ -145,7 +145,6 @@ export class EscalasComponent extends MonthlyPage {
       this.toast.success('Escala montada por ordem de disponibilidade.');
     });
   }
-  /** Funções cadastradas pelo Administrador, para atribuir aos escalados. */
   readonly funcoes = signal<FuncaoPastoral[]>([]);
   override async ngOnInit() {
     await super.ngOnInit();

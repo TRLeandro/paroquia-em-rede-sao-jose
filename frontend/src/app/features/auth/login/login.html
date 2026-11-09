@@ -1,11 +1,12 @@
 <app-auth-layout>
   @if (desafio(); as d) {
     <h1>Confirme o acesso</h1>
-    <p class="subtitle">
+    <p class="subtitle code-subtitle">
       Enviamos um código de 6 números para <b>{{ d.email }}</b
       >. Ele vale por 10 minutos.
     </p>
     <form
+      class="code-form"
       (submit)="$event.preventDefault(); confirmarCodigo()"
       novalidate
       [attr.aria-busy]="loading()"
@@ -27,13 +28,15 @@
           [attr.aria-invalid]="!!erroCodigo()"
           [attr.aria-describedby]="erroCodigo() ? 'codigo-error' : 'codigo-ajuda'"
         />
-        @if (erroCodigo()) {
-          <p id="codigo-error" class="field-error">{{ erroCodigo() }}</p>
-        } @else if (avisoCodigo()) {
-          <p id="codigo-ajuda" class="field-hint" role="status">{{ avisoCodigo() }}</p>
-        } @else {
-          <p id="codigo-ajuda" class="field-hint">Não chegou? Confira a caixa de spam.</p>
-        }
+        <div class="code-feedback">
+          @if (erroCodigo()) {
+            <p id="codigo-error" class="field-error">{{ erroCodigo() }}</p>
+          } @else if (avisoCodigo()) {
+            <p id="codigo-ajuda" class="field-hint" role="status">{{ avisoCodigo() }}</p>
+          } @else {
+            <p id="codigo-ajuda" class="field-hint">Não chegou? Confira a caixa de spam.</p>
+          }
+        </div>
       </div>
       @if (d.lembrar_horas) {
         <label class="lembrar">
@@ -43,50 +46,49 @@
             [checked]="lembrar()"
             (change)="lembrar.set($any($event.target).checked)"
           />
-          <span
-            >Não pedir código neste navegador por
-            {{ d.lembrar_horas === 1 ? '1 hora' : d.lembrar_horas + ' horas' }}</span
-          >
+          <span>Não pedir código neste navegador por {{ prazoNavegador(d.lembrar_horas) }}</span>
         </label>
       }
       <button class="button-primary" type="submit" [disabled]="loading()">
         {{ loading() ? 'Confirmando…' : 'Confirmar e entrar' }}
       </button>
-      <button
-        type="button"
-        class="button-link"
-        (click)="reenviarCodigo()"
-        [disabled]="reenviando() || esperaReenvio() > 0"
-        aria-live="polite"
-      >
-        @if (reenviando()) {
-          Reenviando…
-        } @else if (esperaReenvio() > 0) {
-          Reenviar código em {{ esperaReenvio() }}s
-        } @else {
-          Reenviar código
-        }
-      </button>
-      <button type="button" class="button-link" (click)="voltar()">Voltar</button>
+      <div class="code-actions">
+        <button
+          type="button"
+          class="button-link"
+          (click)="reenviarCodigo()"
+          [disabled]="reenviando() || esperaReenvio() > 0"
+          aria-live="polite"
+        >
+          @if (reenviando()) {
+            Reenviando…
+          } @else if (esperaReenvio() > 0) {
+            Reenviar código em {{ esperaReenvio() }}s
+          } @else {
+            Reenviar código
+          }
+        </button>
+        <button type="button" class="button-link" (click)="voltar()">Voltar</button>
+      </div>
     </form>
   } @else {
     <h1>Acesso administrativo</h1>
-    <p class="subtitle">Para pessoas com uma conta de acesso autorizada.</p>
-    @if (wrongCredentials()) {
-      <div class="message" role="alert">
-        <span class="icon i-alert" aria-hidden="true"></span>
-        <p><b>E-mail ou senha incorretos.</b> Confira os dados e tente de novo.</p>
-      </div>
-    } @else if (error() || auth.notice()) {
-      <div class="message" role="alert">
-        <span class="icon i-alert" aria-hidden="true"></span>
-        <p>{{ error() || auth.notice() }}</p>
-      </div>
-    }
-    <form [formGroup]="form" (ngSubmit)="submit()" novalidate [attr.aria-busy]="loading()">
+    <p class="subtitle login-subtitle">Para pessoas com uma conta de acesso autorizada.</p>
+    <form
+      class="login-form"
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      novalidate
+      [attr.aria-busy]="loading()"
+    >
       <div class="field">
-        <label for="email">E-mail</label
-        ><input
+        <div class="label-row">
+          <label for="email">E-mail</label>
+          @if (invalid('email')) {
+            <p id="email-error" class="field-error">Informe um e-mail válido.</p>
+          }
+        </div>
+        <input
           id="email"
           type="email"
           formControlName="email"
@@ -95,13 +97,13 @@
           [attr.aria-invalid]="invalid('email')"
           [attr.aria-describedby]="invalid('email') ? 'email-error' : null"
         />
-        @if (invalid('email')) {
-          <p id="email-error" class="field-error">Informe um e-mail válido.</p>
-        }
       </div>
       <div class="field">
         <div class="label-row">
-          <label for="password">Senha</label><a routerLink="/recuperar-senha">Esqueci a senha</a>
+          <label for="password">Senha</label>
+          @if (invalid('password')) {
+            <p id="password-error" class="field-error">Informe sua senha.</p>
+          }
         </div>
         <div class="pw-wrap">
           <input
@@ -124,13 +126,40 @@
             <span class="ic" [class.i-eye]="!verSenha()" [class.i-eye-off]="verSenha()"></span>
           </button>
         </div>
-        @if (invalid('password')) {
-          <p id="password-error" class="field-error">Informe sua senha.</p>
-        }
+      </div>
+      <div class="login-options">
+        <label class="lembrar">
+          <input
+            type="checkbox"
+            name="lembrar-email"
+            [checked]="lembrarEmail()"
+            (change)="alterarLembrarEmail($any($event.target).checked)"
+          />
+          <span>Lembrar meu e-mail</span>
+        </label>
+        <a class="password-recovery" routerLink="/recuperar-senha">Esqueci a senha</a>
       </div>
       <button class="button-primary" type="submit" [disabled]="loading()">
         {{ loading() ? 'Entrando…' : 'Entrar' }}
       </button>
+      <div class="login-feedback">
+        @if (wrongCredentials()) {
+          <div class="message" role="alert">
+            <span class="icon i-alert" aria-hidden="true"></span>
+            <p><b>E-mail ou senha incorretos.</b> Confira os dados e tente de novo.</p>
+          </div>
+        } @else if (error() || auth.notice()) {
+          <div class="message" role="alert">
+            <span class="icon i-alert" aria-hidden="true"></span>
+            <p>{{ error() || auth.notice() }}</p>
+          </div>
+        }
+        @if (auth.logoutFalhou()) {
+          <button type="button" class="button-link" (click)="auth.logout()">
+            Tentar sair novamente
+          </button>
+        }
+      </div>
     </form>
   }
 </app-auth-layout>

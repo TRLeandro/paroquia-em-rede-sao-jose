@@ -20,13 +20,22 @@ export async function login(page: Page, email = 'admin@paroquia.local', route = 
     await expect(page).not.toHaveURL(/aceite-lgpd/);
   }
 }
+const csrfTokens = new Map<string, string>();
 export async function token(request: APIRequestContext, email = 'admin@paroquia.local') {
-  const r = await request.post('/api/auth/login/', { data: { email, password } });
+  const csrf = (await (await request.get('/api/auth/csrf/')).json()).csrfToken;
+  const r = await request.post('/api/auth/login/', {
+    data: { email, password },
+    headers: { 'X-CSRFToken': csrf },
+  });
   expect(r.status()).toBe(200);
-  return (await r.json()).access as string;
+  const access = (await request.storageState()).cookies.find(
+    (c) => c.name === 'paroquia_access',
+  )!.value;
+  csrfTokens.set(access, csrf);
+  return access;
 }
 export function headers(access: string) {
-  return { Authorization: `Bearer ${access}` };
+  return { Authorization: `Bearer ${access}`, 'X-CSRFToken': csrfTokens.get(access) ?? '' };
 }
 export async function json(request: APIRequestContext, url: string, access: string) {
   const r = await request.get('/api/' + url, { headers: headers(access) });

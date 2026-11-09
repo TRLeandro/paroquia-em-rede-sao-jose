@@ -1,4 +1,4 @@
-# Sprint 1 — Fundação, Autenticação, Usuários & Membros (LGPD) e Perfis RBAC
+# Sprint 1: Fundação, Autenticação, Usuários & Membros (LGPD) e Perfis RBAC
 
 > **Transição de acesso aprovada em 05/11/2026.** Menções abaixo a perfis fixos, promoção/rebaixamento, pastoral única ou aprovação pelo Pároco registram o sistema/planejamento anterior; não são requisitos do novo modelo. A referência atual é [usuários, permissões e modelos de grupo](../REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo). Implementação local concluída em 06/11/2026; comandos/resultados históricos abaixo não substituem as validações desta entrega.
 
@@ -148,11 +148,11 @@
 
 Todos os endpoints abaixo exigem JWT e estão disponíveis para Administrador, Pároco e Coordenador:
 
-- `GET /api/pastorais/` — lista `{id, nome}` de cada pastoral.
-- `POST /api/pastorais/` — cria com `{"nome": "Leitores"}`; o nome deve ser único.
-- `GET /api/pastorais/{id}/` — consulta uma pastoral.
-- `PUT /api/pastorais/{id}/` e `PATCH /api/pastorais/{id}/` — atualiza o nome.
-- `DELETE /api/pastorais/{id}/` — exclui se não houver membros ou coordenadores vinculados; caso contrário retorna `409`.
+- `GET /api/pastorais/`: lista `{id, nome}` de cada pastoral.
+- `POST /api/pastorais/`: cria com `{"nome": "Leitores"}`; o nome deve ser único.
+- `GET /api/pastorais/{id}/`: consulta uma pastoral.
+- `PUT /api/pastorais/{id}/` e `PATCH /api/pastorais/{id}/`: atualiza o nome.
+- `DELETE /api/pastorais/{id}/`: exclui se não houver membros ou coordenadores vinculados; caso contrário retorna `409`.
 
 ### Issue #S1-BE-03: [Backend] CRUD de Membros, Responsáveis Legais, Termo LGPD e Fluxo de Homologação Pastoral
 - **Responsável:** Equipe Backend

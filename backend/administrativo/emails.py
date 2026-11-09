@@ -1,10 +1,17 @@
-"""E-mails de senha: link para o usuário criar ou redefinir a própria senha."""
+"""E-mails de senha e avisos de segurança da conta."""
+
+import logging
+from ipaddress import ip_address
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
+from django.db import transaction
+from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from rest_framework.throttling import BaseThrottle
 
 
 def link_definir_senha(usuario):
@@ -52,4 +59,64 @@ def enviar_aviso_troca_email(nome, email_anterior):
         ),
         from_email=None,
         recipient_list=[email_anterior],
+    )
+
+
+logger = logging.getLogger(__name__)
+
+
+def _navegador(user_agent):
+    """Resumo de uma entrada não confiável, sem reproduzir o cabeçalho no e-mail."""
+    for marcador, nome in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"),
+                           ("FxiOS/", "Firefox"), ("Chrome/", "Chrome"), ("CriOS/", "Chrome"),
+                           ("Safari/", "Safari")):
+        if marcador in user_agent[:1024]:
+            return nome
+    return "Não identificado"
+
+
+def notificar_login(usuario, request):
+    """Captura o evento concluído e agenda o aviso após commit, sem impedir o acesso."""
+    from .tasks import enviar_aviso_login
+
+    try:
+        # Mesma fronteira de confiança do throttling: NUM_PROXIES=0 ignora X-Forwarded-For;
+        # em produção o Caddy sobrescreve esse cabeçalho e a API não é pública diretamente.
+        ip = str(ip_address(BaseThrottle().get_ident(request)))
+    except (ValueError, TypeError):
+        ip = "Não disponível"
+    dados = {
+        "email": usuario.email,
+        "ip": ip,
+        "navegador": _navegador(request.META.get("HTTP_USER_AGENT", "")),
+        "horario": timezone.now().astimezone(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M:%S"),
+    }
+
+    def agendar():
+        try:
+            enviar_aviso_login.delay(**dados)
+        except Exception:
+            # Não registrar destinatário, IP, conteúdo nem detalhes do broker/SMTP.
+            logger.warning("Não foi possível agendar o aviso de login.")
+
+    transaction.on_commit(agendar)
+
+
+def enviar_email_aviso_login(email, ip, navegador, horario):
+    send_mail(
+        subject="Paróquia em Rede: novo acesso à sua conta",
+        message=(
+            "Um novo acesso à sua conta no Paróquia em Rede foi concluído.\n\n"
+            f"Data e hora: {horario} (horário de Brasília).\n"
+            f"Endereço IP: {ip}\n"
+            f"Navegador informado: {navegador}\n\n"
+            "Se foi você, nenhuma ação é necessária.\n"
+            "Se não reconhece este acesso, abra o Paróquia em Rede pelo endereço que você já conhece, "
+            "use Esqueci a senha para trocar sua senha e avise a secretaria do Santuário.\n\n"
+            "O navegador é informado pelo dispositivo e pode ser imitado. "
+            "O IP pode pertencer a uma rede compartilhada ou VPN; não indica a localização exata.\n"
+            "Nunca compartilhe sua senha nem códigos de acesso."
+        ),
+        from_email=None,
+        recipient_list=[email],
     )

@@ -101,7 +101,7 @@ async function switchProfile(page: Page, email: string) {
   if ((page.viewportSize()?.width ?? 1440) <= 760)
     await page.getByRole('button', { name: 'Abrir menu' }).click();
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
   await page.getByLabel('E-mail', { exact: true }).fill(email);
   await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();

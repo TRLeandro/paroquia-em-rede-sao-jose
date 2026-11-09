@@ -10,7 +10,7 @@ test('login por teclado e recuperação de senha', async ({ page }) => {
   await page.goto('/recuperar-senha');
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/recuperar-senha');
   await page.getByLabel('E-mail', { exact: true }).fill('desconhecido@paroquia.org');
@@ -53,7 +53,7 @@ for (const [email, allowed] of [
     await expect(page.getByRole('button', { name: 'Menu do usuário' })).toBeVisible();
     if (!allowed) await expect(page.locator('a[href="/homologacao"]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Menu do usuário' }).click();
-    await page.getByRole('menuitem', { name: 'Sair' }).click();
+    await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto('/membros');
     await expect(page).toHaveURL(/\/login\?returnUrl=/);
@@ -69,7 +69,7 @@ test('logout é sincronizado entre abas', async ({ page, context }) => {
   await other.goto('/membros');
   await expect(other).toHaveURL(/\/membros$/);
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
   await expect(other).toHaveURL(/\/login$/);
 });
 
@@ -86,7 +86,7 @@ test('novo login em outra aba preserva a sessão após eventos de storage', asyn
   await other.goto('/login');
   await expect(other).toHaveURL(/\/dashboard$/);
   await other.getByRole('button', { name: 'Menu do usuário' }).click();
-  await other.getByRole('menuitem', { name: 'Sair' }).click();
+  await other.getByRole('menuitem', { name: 'Sair', exact: true }).click();
   await expect(other).toHaveURL(/\/login$/);
   await other.getByLabel('E-mail', { exact: true }).fill('admin@paroquia.org');
   await other.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');

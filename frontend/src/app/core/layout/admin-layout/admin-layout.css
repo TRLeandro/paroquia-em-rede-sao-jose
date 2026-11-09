@@ -39,3 +39,11 @@
     transform: none;
   }
 }
+
+.content:has(app-sem-acesso) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  max-width: none;
+}

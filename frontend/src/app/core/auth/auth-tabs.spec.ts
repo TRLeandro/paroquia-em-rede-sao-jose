@@ -5,128 +5,53 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AUTH_API, AUTH_MODE } from './auth.api';
 import { AuthService, SESSION_STORAGE } from './auth.service';
 import { isolatedStorage } from '../../../testing/helpers';
-import { token, usuarios } from './mock-data';
-
-// O navegador enfileira eventos de storage apenas para as outras abas.
-let activeTab: string;
+import { usuarios } from './mock-data';
 let storage: Storage;
-let queue: { target: string; event: StorageEvent }[];
-let listeners: Map<string, EventListener>;
-
-function tab(name: string) {
-  activeTab = name;
-  return TestBed.runInInjectionContext(() => new AuthService());
-}
-function flushEvents() {
-  while (queue.length) {
-    const item = queue.shift()!;
-    activeTab = item.target;
-    listeners.get(item.target)!(item.event);
-  }
-}
-async function login(name: string, auth: AuthService) {
-  activeTab = name;
-  await firstValueFrom(auth.login({ email: usuarios[0].email, password: 'senha' }));
-}
-
+let auth: AuthService;
+let router: any;
+let api: any;
 beforeEach(() => {
-  activeTab = 'a';
-  queue = [];
-  listeners = new Map();
-  const data = isolatedStorage();
-  const notify = (key: string | null, oldValue: string | null, newValue: string | null) => {
-    if (key !== null && oldValue === newValue) return;
-    for (const target of listeners.keys()) {
-      if (target !== activeTab)
-        queue.push({ target, event: new StorageEvent('storage', { key, oldValue, newValue }) });
-    }
+  storage = isolatedStorage();
+  router = { navigate: vi.fn() };
+  api = {
+    me: vi.fn(() => of(usuarios[0])),
+    logout: () => of({}),
+    login: () => of({ user: usuarios[0] }),
   };
-  storage = {
-    ...data,
-    getItem: (key) => data.getItem(key),
-    setItem: (key, value) => {
-      const old = data.getItem(key);
-      data.setItem(key, value);
-      notify(key, old, value);
-    },
-    removeItem: (key) => {
-      const old = data.getItem(key);
-      data.removeItem(key);
-      notify(key, old, null);
-    },
-    clear: () => {
-      data.clear();
-      notify(null, null, null);
-    },
-  };
-  vi.spyOn(window, 'addEventListener').mockImplementation(((
-    type: string,
-    listener: EventListener,
-  ) => {
-    if (type === 'storage') listeners.set(activeTab, listener);
-  }) as typeof window.addEventListener);
   TestBed.configureTestingModule({
     providers: [
       { provide: SESSION_STORAGE, useValue: storage },
-      { provide: AUTH_MODE, useValue: 'mock' },
-      { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
-      {
-        provide: AUTH_API,
-        useValue: {
-          login: () =>
-            of({ user: usuarios[0], access: token(), refresh: token(Date.now() / 1000 + 86400) }),
-          me: () => of(usuarios[0]),
-          logout: () => of(null),
-        },
-      },
+      { provide: AUTH_MODE, useValue: 'http' },
+      { provide: AUTH_API, useValue: api },
+      { provide: Router, useValue: router },
     ],
   });
+  auth = TestBed.inject(AuthService);
 });
-afterEach(() => {
-  TestBed.resetTestingModule();
-  vi.restoreAllMocks();
+afterEach(() => TestBed.resetTestingModule());
+function event(value: string, save = true) {
+  if (save) storage.setItem(auth.storageKey, value);
+  window.dispatchEvent(new StorageEvent('storage', { key: auth.storageKey, newValue: value }));
+}
+it('sincroniza logout de outra aba', async () => {
+  await firstValueFrom(auth.ensureSession());
+  event(JSON.stringify({ tipo: 'logout', evento: 'ficticio' }));
+  expect(auth.currentUser()).toBeNull();
+  expect(router.navigate).toHaveBeenCalledWith(['/login']);
 });
-
-it.each(['remove', 'clear'])(
-  'preserva novo login após evento atrasado de %s',
-  async (operation) => {
-    const a = tab('a');
-    await login('a', a);
-    const b = tab('b');
-    await firstValueFrom(b.ensureSession());
-    flushEvents();
-    activeTab = 'b';
-    if (operation === 'clear') storage.clear();
-    await login('b', b);
-    flushEvents();
-    expect(b.currentUser()).toEqual(usuarios[0]);
-    expect(storage.getItem(b.storageKey)).not.toBeNull();
-  },
-);
-
-it('logout remoto invalida a memória sem remover a chave novamente', async () => {
-  const a = tab('a');
-  await login('a', a);
-  const b = tab('b');
-  await firstValueFrom(b.ensureSession());
-  flushEvents();
-  const remove = vi.spyOn(storage, 'removeItem');
-  activeTab = 'a';
-  a.logout();
-  flushEvents();
-  expect(b.currentUser()).toBeNull();
-  expect(remove).toHaveBeenCalledOnce();
-  expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/login']);
+it('evento de login consulta servidor em vez de confiar no evento', () => {
+  event(JSON.stringify({ tipo: 'login', evento: 'ficticio', user: { raiz: true } }));
+  expect(api.me).toHaveBeenCalled();
+  expect(auth.currentUser()).toEqual(usuarios[0]);
 });
-
-it('remoção de preferências não encerra a sessão', async () => {
-  const a = tab('a');
-  await login('a', a);
-  const b = tab('b');
-  await firstValueFrom(b.ensureSession());
-  activeTab = 'a';
-  storage.setItem('layout', 'collapsed');
-  storage.removeItem('layout');
-  flushEvents();
-  expect(b.currentUser()).toEqual(usuarios[0]);
+it('evento atrasado não encerra sessão mais recente', async () => {
+  await firstValueFrom(auth.ensureSession());
+  storage.setItem(auth.storageKey, 'evento-novo');
+  event(JSON.stringify({ tipo: 'logout' }), false);
+  expect(auth.currentUser()).not.toBeNull();
+});
+it('evento malformado não concede acesso', () => {
+  event('{');
+  expect(auth.currentUser()).toBeNull();
+  expect(api.me).not.toHaveBeenCalled();
 });

@@ -1,6 +1,6 @@
 # Orientações para agentes
 
-> **Transição aprovada (05/11/2026):** implementar usuários/permissões/modelos conforme [regras](docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e [contrato](docs/contracts/frontend-auth.md). O código ainda tem perfis antigos; a autorização explícita do mantenedor permite substituí-los. Não exigir nova confirmação das decisões já registradas. Não confundir especificação-alvo com entrega.
+> **Gestão de acessos implementada localmente.** Contas comuns usam permissões e alcances por ação; a raiz única é mantida pelo terminal. Consulte as [regras](docs/REGRAS_NEGOCIO.md#2-usuários-permissões-e-modelos-de-grupo) e o [contrato](docs/contracts/frontend-auth.md). Resultados históricos não comprovam validação do estado atual.
 
 Vale para todo o repositório. `backend/AGENTS.md` e `frontend/AGENTS.md` acrescentam
 o que é específico de cada área e não repetem o que está aqui.
@@ -113,7 +113,7 @@ tratar o comportamento existente como prova de que ele está correto.
 
 Divergências conhecidas:
 
-- `backend/NOTAS-DESENVOLVIMENTO.md` substitui os contratos históricos das sprints 2–4 nos pontos
+- `backend/NOTAS-DESENVOLVIMENTO.md` substitui os contratos históricos das sprints 2-4 nos pontos
   que lista, como a escala única por mês e o prazo por `fim_coleta` em vez de 5 dias.
 - Limites atuais de concorrência e aceite administrativo estão na seção 12 de
   `docs/REGRAS_NEGOCIO.md`. Não os trate como controles já implementados.

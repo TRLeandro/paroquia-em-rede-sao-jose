@@ -26,6 +26,13 @@ async function backend(page: Page) {
       },
     ] as MembroDetalhe[],
     membrosStatus: 200,
+    pessoasMembro: [] as {
+      id: number;
+      nome_completo: string;
+      data_nascimento: string;
+      telefone: string;
+      version: number;
+    }[],
     detalheStatus: 200,
     avisoStatus: 200,
     salvarMembroStatus: 200,
@@ -50,6 +57,16 @@ async function backend(page: Page) {
     access: jwt(900),
     refresh: jwt(86400),
     refreshCalls: 0,
+    logged: false,
+    trusted: false,
+    atividadeEm: 0,
+    falharAtividade: false,
+    relogioOffset: 0,
+    confirmacaoNecessaria: false,
+    confirmacaoMFA: false,
+    outrasSessoes: 1,
+    navegadoresConfiaveis: 1,
+    expired: false,
     loginStatus: 200,
     refreshStatus: 200,
     defineStatus: 200,
@@ -69,13 +86,14 @@ async function backend(page: Page) {
     const authorization = request.headers()['authorization'];
     state.requests.push({ path, method: request.method(), body, authorization });
     const send = (status: number, json: unknown) => route.fulfill({ status, json });
-    if (path === '/api/auth/login/' && state.mfa && body.dispositivo !== 'dispositivo-http')
+    if (path === '/api/auth/csrf/') return send(200, { csrfToken: 'csrf-http-ficticio' });
+    if (path === '/api/auth/login/' && state.mfa && !state.trusted)
       return send(200, {
         mfa_required: true,
         desafio: 'desafio-http',
         email: 'p***@paroquia.org',
         reenvio_em_segundos: 1,
-        lembrar_horas: 24,
+        lembrar_horas: 168,
       });
     if (path === '/api/auth/login/codigo/reenviar/') {
       state.reenvios++;
@@ -86,28 +104,32 @@ async function backend(page: Page) {
         reenvios_restantes: 2,
       });
     }
-    if (path === '/api/auth/login/codigo/')
-      return send(200, {
-        user: state.user,
-        access: state.access,
-        refresh: state.refresh,
-        ...(body.lembrar ? { dispositivo: 'dispositivo-http' } : {}),
-      });
-    if (path === '/api/auth/login/')
+    if (path === '/api/auth/login/codigo/') {
+      state.logged = true;
+      state.trusted = !!body.lembrar;
+      return send(200, { user: state.user });
+    }
+    if (path === '/api/auth/login/') {
+      state.logged = state.loginStatus === 200;
+      if (state.logged) state.refreshCalls = 0;
       return send(
         state.loginStatus,
-        state.loginStatus === 200
-          ? { user: state.user, access: state.access, refresh: state.refresh }
-          : { detail: 'Falha de autenticação.' },
+        state.logged ? { user: state.user } : { detail: 'Falha de autenticação.' },
       );
+    }
     if (path === '/api/auth/refresh/') {
       state.refreshCalls++;
-      if (state.refreshStatus !== 200)
-        return send(state.refreshStatus, { detail: 'Refresh inválido.' });
-      state.access = jwt(1800);
-      return send(200, { access: state.access });
+      if (!state.logged || state.refreshStatus !== 200) {
+        state.logged = false;
+        return send(401, { detail: 'Refresh inválido.' });
+      }
+      state.expired = false;
+      return send(200, { detail: 'Sessão renovada.' });
     }
-    if (path === '/api/auth/logout/') return send(200, {});
+    if (path === '/api/auth/logout/') {
+      state.logged = false;
+      return send(200, {});
+    }
     if (path === '/api/auth/recuperar-senha/')
       return send(200, { detail: 'Instruções enviadas por e-mail se cadastrado.' });
     if (path === '/api/auth/definir-senha/')
@@ -115,7 +137,70 @@ async function backend(page: Page) {
         state.defineStatus,
         state.defineStatus === 200 ? { detail: 'Senha definida com sucesso.' } : state.defineError,
       );
-    if (!authorization) return send(401, { detail: 'Bearer ausente.' });
+    if (!state.logged || state.expired) return send(401, { detail: 'Sessão ausente ou expirada.' });
+    if (path === '/api/auth/atividade/') {
+      if (request.method() === 'POST' && state.falharAtividade)
+        return send(503, { detail: 'Indisponível.' });
+      const now = Date.now() + state.relogioOffset;
+      if (!state.atividadeEm) state.atividadeEm = now;
+      if (now - state.atividadeEm >= 1800000) {
+        state.logged = false;
+        return send(401, { detail: 'Sessão encerrada por inatividade.' });
+      }
+      if (request.method() === 'POST') state.atividadeEm = now;
+      return send(200, {
+        agora: new Date(now).toISOString(),
+        inativa_em: new Date(state.atividadeEm + 1800000).toISOString(),
+        expira_em: new Date(now + 43200000).toISOString(),
+      });
+    }
+    if (path === '/api/auth/confirmar/') {
+      if (body.desafio === 'confirmacao-http' && body.codigo === '123456') {
+        state.confirmacaoNecessaria = false;
+        return send(200, { detail: 'Identidade confirmada.' });
+      }
+      if (body.password !== 'senha-http') return send(401, { detail: 'Senha inválida.' });
+      if (state.confirmacaoMFA)
+        return send(200, {
+          mfa_required: true,
+          desafio: 'confirmacao-http',
+          email: 'p***@paroquia.org',
+          reenvio_em_segundos: 1,
+        });
+      state.confirmacaoNecessaria = false;
+      return send(200, { detail: 'Identidade confirmada.' });
+    }
+    if (path === '/api/auth/seguranca/') {
+      if (request.method() === 'POST') {
+        if (state.confirmacaoNecessaria)
+          return send(403, { detail: 'Confirme sua identidade.', code: 'confirmacao_necessaria' });
+        if (body.operacao === 'encerrar_outras') state.outrasSessoes = 0;
+        else if (body.operacao === 'encerrar_sessao')
+          state.outrasSessoes = Math.max(0, state.outrasSessoes - 1);
+        else state.navegadoresConfiaveis = 0;
+        return send(200, { detail: 'Atualizado.' });
+      }
+      const sessao = {
+        id: 1,
+        atual: true,
+        navegador: 'Chrome',
+        criada_em: new Date().toISOString(),
+        atividade_em: new Date().toISOString(),
+        expira_em: new Date(Date.now() + 43200000).toISOString(),
+      };
+      return send(200, {
+        sessoes: [
+          sessao,
+          ...Array.from({ length: state.outrasSessoes }, (_, i) => ({
+            ...sessao,
+            id: i + 2,
+            atual: false,
+            navegador: 'Firefox',
+          })),
+        ],
+        navegadores_confiaveis: state.navegadoresConfiaveis,
+      });
+    }
     if (path === '/api/auth/me/') return send(200, state.user);
     if (state.failProtectedOnce && !state.failed.has(path)) {
       state.failed.add(path);
@@ -154,6 +239,16 @@ async function backend(page: Page) {
         missas_com_vagas_abertas: 0,
       });
     if (path === '/api/pastorais/') return send(200, pastorais);
+    if (path === '/api/membros/pessoas-disponiveis/')
+      return send(
+        200,
+        state.pessoasMembro.map(({ id, nome_completo }) => ({ id, nome_completo })),
+      );
+    if (path.startsWith('/api/membros/pessoas-disponiveis/')) {
+      const id = Number(path.split('/').at(-2));
+      const pessoa = state.pessoasMembro.find((p) => p.id === id);
+      return send(pessoa ? 200 : 404, pessoa ?? { detail: 'Pessoa indisponível.' });
+    }
     if (path === '/api/membros/') {
       if (request.method() === 'GET')
         return send(
@@ -180,7 +275,7 @@ async function backend(page: Page) {
         return send(state.salvarMembroStatus, { detail: 'Cadastro recusado' });
       const m = {
         ...body,
-        id: 72,
+        id: body.pessoa_id ?? 72,
         pastoral: { id: body.pastoral_id, nome: 'Coroinhas' },
         status_aprovacao: 'PENDENTE',
         ativo: true,
@@ -232,7 +327,11 @@ async function login(page: Page, destination = '/dashboard') {
   await page.goto(destination);
   await page.getByLabel('E-mail', { exact: true }).fill('padre@paroquia.org');
   await page.getByLabel('Senha', { exact: true }).fill('senha-http');
+  const response = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/auth/login/');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  const result = await response;
+  const data = await result.json();
+  if (result.ok() && data.user && !data.mfa_required) await expect(page).not.toHaveURL(/\/login/);
 }
 test('produção usa HTTP no login e na gestão de usuários', async ({ page }) => {
   const state = await backend(page);
@@ -247,27 +346,20 @@ test('produção usa HTTP no login e na gestão de usuários', async ({ page }) 
   expect(
     state.requests.find((request) => request.path === '/api/auth/login/')?.authorization,
   ).toBeUndefined();
-  expect(state.requests.find((request) => request.path === '/api/usuarios/')?.authorization).toBe(
-    `Bearer ${state.access}`,
-  );
+  expect(
+    state.requests.find((request) => request.path === '/api/usuarios/')?.authorization,
+  ).toBeUndefined();
 });
 test('produção renova access expirado no reload', async ({ page }) => {
   const state = await backend(page);
   await login(page);
   await expect(page).toHaveURL(/\/dashboard$/);
-  const expired = jwt(-1);
-  await page.evaluate((value) => {
-    const key = 'paroquia.auth.v1.http';
-    const session = JSON.parse(localStorage.getItem(key)!);
-    session.access = value;
-    localStorage.setItem(key, JSON.stringify(session));
-  }, expired);
+  state.expired = true;
+  state.refreshCalls = 0;
   await page.reload();
   await expect(page.getByRole('button', { name: 'Menu do usuário' })).toBeVisible();
   expect(state.refreshCalls).toBe(1);
-  expect(state.requests.find((request) => request.path === '/api/auth/refresh/')?.body).toEqual({
-    refresh: state.refresh,
-  });
+  expect(state.requests.find((request) => request.path === '/api/auth/refresh/')?.body).toEqual({});
 });
 test('listagem ausente mostra erro sem mock e permite tentar de novo', async ({ page }) => {
   const state = await backend(page);
@@ -325,9 +417,11 @@ test('produção compartilha refresh entre respostas 401 concorrentes', async ({
 });
 test('refresh inválido encerra sessão e retorna ao login', async ({ page }) => {
   const state = await backend(page);
+  await login(page);
+  await expect(page.getByRole('button', { name: 'Menu do usuário' })).toBeVisible();
   state.failProtectedOnce = true;
   state.refreshStatus = 401;
-  await login(page, '/usuarios');
+  await page.getByRole('link', { name: 'Usuários e grupos', exact: true }).first().click();
   await expect(page.getByRole('alert')).toContainText('sessão expirou');
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate(() => localStorage.getItem('paroquia.auth.v1.http'))).toBeNull();
@@ -342,6 +436,7 @@ test('falha HTTP não usa mock e permite nova tentativa', async ({ page }) => {
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('incorretos');
   await page.getByRole('link', { name: 'Esqueci a senha' }).click();
+  await expect(page.getByRole('heading', { name: 'Recuperar senha' })).toBeVisible();
   await page.getByLabel('E-mail', { exact: true }).fill('desconhecido@paroquia.org');
   await page.getByRole('button', { name: 'Enviar instruções' }).click();
   await expect(page.getByRole('status')).toContainText('Se o e-mail estiver cadastrado');
@@ -475,7 +570,7 @@ test.fixme('membros HTTP: erro não vira lista vazia e cadastro envia DTO sem ac
       data_nascimento: '1980-01-01',
     },
   });
-  expect(post.authorization).toBe(`Bearer ${state.access}`);
+  expect(post.authorization).toBeUndefined();
 });
 
 test('homologação HTTP: 403 preserva candidato, sucesso parcial confirma último e recusa não desativa', async ({
@@ -540,7 +635,7 @@ test('aviso no perfil HTTP preserva texto após 403 e confirma somente após suc
   await page.goto('/membros/71');
   await expect(page.getByRole('heading', { name: 'Cadastro HTTP', exact: true })).toBeVisible();
   const get = state.requests.find((r) => r.method === 'GET' && r.path === '/api/membros/71/')!;
-  expect(get.authorization).toBe(`Bearer ${state.access}`);
+  expect(get.authorization).toBeUndefined();
   await page.getByRole('button', { name: 'Enviar aviso', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Mensagem:', { exact: true }).fill('Texto que deve ser preservado');
@@ -557,7 +652,7 @@ test('aviso no perfil HTTP preserva texto após 403 e confirma somente após suc
   await expect(page.locator('.toast-success')).toContainText('responsável de Cadastro HTTP');
   const post = state.requests.filter((r) => r.path === '/api/membros/71/enviar-aviso/').at(-1)!;
   expect(post.body).toEqual({ mensagem: 'Texto que deve ser preservado' });
-  expect(post.authorization).toBe(`Bearer ${state.access}`);
+  expect(post.authorization).toBeUndefined();
 });
 test('perfil HTTP sem telefone do responsável bloqueia envio mesmo com telefone próprio', async ({
   page,
@@ -792,8 +887,18 @@ test('segundo fator: reenviar código e lembrar o navegador', async ({ page }) =
     desafio: 'desafio-http',
   });
   await expect(
-    page.getByRole('checkbox', { name: /Não pedir código neste navegador/ }),
-  ).toBeChecked();
+    page.getByRole('checkbox', { name: 'Não pedir código neste navegador por 7 dias' }),
+  ).not.toBeChecked();
+  await page.getByRole('checkbox', { name: 'Não pedir código neste navegador por 7 dias' }).check();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const check = await page
+      .getByRole('checkbox', { name: 'Não pedir código neste navegador por 7 dias' })
+      .boundingBox();
+    const text = await page.locator('.lembrar span').boundingBox();
+    expect(Math.abs(check!.y + check!.height / 2 - text!.y - text!.height / 2)).toBeLessThan(1);
+    await page.screenshot({ path: `test-results/mfa-cookies-${width}.png` });
+  }
   await page.getByLabel('Código de acesso').fill('123456');
   await page.getByRole('button', { name: 'Confirmar e entrar' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -803,10 +908,359 @@ test('segundo fator: reenviar código e lembrar o navegador', async ({ page }) =
     lembrar: true,
   });
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await login(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   const ultimoLogin = state.requests.filter((r) => r.path === '/api/auth/login/').at(-1);
-  expect(ultimoLogin?.body.dispositivo).toBe('dispositivo-http');
+  expect(ultimoLogin?.body.dispositivo).toBeUndefined();
+  expect(state.trusted).toBe(true);
 });
+
+test('lembrar e-mail persiste só endereço e pode ser removido no próximo login', async ({
+  page,
+}) => {
+  await backend(page);
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Acesso administrativo' })).toBeVisible();
+  const remember = page.getByRole('checkbox', { name: 'Lembrar meu e-mail', exact: true });
+  await expect(remember).not.toBeChecked();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: `test-results/lembrar-email-${width}.png` });
+  }
+  await page.getByLabel('E-mail', { exact: true }).fill('padre@paroquia.org');
+  await remember.check();
+  await page.reload();
+  await expect(page.getByLabel('E-mail', { exact: true })).toHaveValue('padre@paroquia.org');
+  await expect(page.getByLabel('Senha', { exact: true })).toHaveValue('');
+  await expect(remember).toBeChecked();
+  await remember.uncheck();
+  await page.reload();
+  await expect(page.getByLabel('E-mail', { exact: true })).toHaveValue('');
+  await expect(remember).not.toBeChecked();
+});
+
+for (const width of [360, 390, 1440]) {
+  test(`login mantém posições ao validar campos e mostrar falha em ${width}px`, async ({
+    page,
+  }) => {
+    const state = await backend(page);
+    state.loginStatus = 401;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Acesso administrativo' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const locators = [
+      page.getByRole('heading', { name: 'Acesso administrativo' }),
+      page.getByLabel('E-mail', { exact: true }),
+      page.getByLabel('Senha', { exact: true }),
+      page.getByRole('checkbox', { name: 'Lembrar meu e-mail' }),
+      page.getByRole('button', { name: 'Entrar', exact: true }),
+      page.getByRole('link', { name: 'Esqueci a senha', exact: true }),
+    ];
+    const positions = async () =>
+      Promise.all(
+        locators.map(async (item) => {
+          const b = (await item.boundingBox())!;
+          return [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 10) / 10);
+        }),
+      );
+    const before = await positions();
+    const heading = (await locators[0].boundingBox())!;
+    const button = (await locators[4].boundingBox())!;
+    expect(Math.abs((heading.y + button.y + button.height) / 2 - 450)).toBeLessThan(2);
+    const emailBox = (await locators[1].boundingBox())!;
+    const passwordBox = (await locators[2].boundingBox())!;
+    expect(passwordBox.y - emailBox.y - emailBox.height).toBeLessThan(50);
+    const recovery = (await locators[5].boundingBox())!;
+    const remember = (await locators[3].boundingBox())!;
+    expect(recovery.y).toBeGreaterThanOrEqual(passwordBox.y + passwordBox.height);
+    expect(
+      Math.abs(recovery.y + recovery.height / 2 - remember.y - remember.height / 2),
+    ).toBeLessThan(1);
+    await page.screenshot({ path: `test-results/login-estavel-${width}-inicial.png` });
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByText('Informe um e-mail válido.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Informe sua senha.', { exact: true })).toBeVisible();
+    const passwordError = (await page.locator('#password-error').boundingBox())!;
+    expect(
+      Math.abs(passwordError.x + passwordError.width - passwordBox.x - passwordBox.width),
+    ).toBeLessThan(1);
+    expect(await positions()).toEqual(before);
+    await page.getByLabel('E-mail', { exact: true }).fill('pessoa@example.test');
+    await expect(page.locator('#email-error')).toHaveCount(0);
+    expect(await positions()).toEqual(before);
+    await page.screenshot({ path: `test-results/login-estavel-${width}-senha.png` });
+    await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('incorretos');
+    expect(await positions()).toEqual(before);
+    const alert = (await page.getByRole('alert').boundingBox())!;
+    expect(alert.y).toBeGreaterThan(button.y + button.height);
+    await page.screenshot({ path: `test-results/login-estavel-${width}-credenciais.png` });
+  });
+  test(`código mantém posições ao alternar ajuda, erro e reenvio em ${width}px`, async ({
+    page,
+  }) => {
+    const state = await backend(page);
+    state.mfa = true;
+    await page.setViewportSize({ width, height: 900 });
+    await login(page);
+    await expect(page.getByRole('heading', { name: 'Confirme o acesso' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const locators = [
+      page.getByLabel('Código de acesso'),
+      page.getByRole('checkbox'),
+      page.getByRole('button', { name: 'Confirmar e entrar' }),
+      page.getByRole('button', { name: /^Reenviar código/ }),
+    ];
+    const positions = async () =>
+      Promise.all(
+        locators.map(async (item) => {
+          const b = (await item.boundingBox())!;
+          return [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 10) / 10);
+        }),
+      );
+    const before = await positions();
+    if (width >= 768) {
+      const heading = (await page
+        .getByRole('heading', { name: 'Confirme o acesso' })
+        .boundingBox())!;
+      const confirm = (await page
+        .getByRole('button', { name: 'Confirmar e entrar' })
+        .boundingBox())!;
+      expect(Math.abs((heading.y + confirm.y + confirm.height) / 2 - 450)).toBeLessThan(2);
+    }
+    await page.getByRole('button', { name: 'Confirmar e entrar' }).click();
+    await expect(page.getByText('Digite os 6 números do código.')).toBeVisible();
+    expect(await positions()).toEqual(before);
+    await expect(page.getByRole('button', { name: 'Reenviar código', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Reenviar código', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Enviamos um novo código');
+    expect(await positions()).toEqual(before);
+    await page.screenshot({ path: `test-results/codigo-estavel-${width}.png` });
+  });
+}
+
+test('aviso de login continua acessível em tela baixa, sem sobrepor controles', async ({
+  page,
+}) => {
+  const state = await backend(page);
+  state.loginStatus = 401;
+  await page.setViewportSize({ width: 360, height: 480 });
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Acesso administrativo' })).toBeVisible();
+  await page.getByLabel('E-mail', { exact: true }).fill('pessoa@example.test');
+  await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('incorretos');
+  await alert.scrollIntoViewIfNeeded();
+  await expect(alert).toBeInViewport();
+  const buttonBox = (await page
+    .getByRole('button', { name: 'Entrar', exact: true })
+    .boundingBox())!;
+  expect((await alert.boundingBox())!.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+for (const width of [360, 390, 1440]) {
+  test(`segurança da conta confirma identidade antes de encerrar uma sessão em ${width}px`, async ({
+    page,
+  }) => {
+    const state = await backend(page);
+    state.confirmacaoNecessaria = true;
+    await page.setViewportSize({ width, height: 900 });
+    await login(page);
+    await page.goto('/seguranca');
+    await expect(page.getByRole('heading', { name: 'Segurança da conta' })).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Encerrar sessão de Firefox', exact: true })
+      .first()
+      .click();
+    await expect(page.getByRole('dialog', { name: 'Confirme sua identidade' })).toBeVisible();
+    expect(state.outrasSessoes).toBe(1);
+    await page.getByLabel('Sua senha', { exact: true }).fill('errada');
+    await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+    await expect(page.getByText('Senha inválida.')).toBeVisible();
+    expect(state.outrasSessoes).toBe(1);
+    await page.getByLabel('Sua senha', { exact: true }).fill('senha-http');
+    await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+    await expect(page.getByText('A sessão selecionada foi encerrada.')).toBeVisible();
+    expect(state.outrasSessoes).toBe(0);
+    await expect(page.getByRole('heading', { name: 'Navegadores confiáveis' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Como funciona esta tela' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar diálogo' }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: `test-results/seguranca-conta-${width}.png` });
+  });
+}
+
+test('inatividade avisa aos 28 minutos e continuar renova somente após confirmação do servidor', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const state = await backend(page);
+  await login(page);
+  await expect.poll(() => state.atividadeEm).toBeGreaterThan(0);
+  state.relogioOffset += 28 * 60 * 1000 + 1000;
+  await page.clock.fastForward(28 * 60 * 1000 + 1000);
+  const dialog = page.getByRole('dialog', { name: 'Sua sessão está prestes a encerrar' });
+  await expect(dialog).toBeVisible();
+  const antes = state.atividadeEm;
+  await page.getByRole('button', { name: 'Continuar conectado' }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(state.atividadeEm).toBeGreaterThan(antes);
+  state.relogioOffset += 30 * 60 * 1000 + 1000;
+  await page.clock.fastForward(30 * 60 * 1000 + 1000);
+  await expect(page).toHaveURL(/login$/);
+  expect(state.logged).toBe(false);
+});
+
+test('cancelar confirmação não executa a alteração sensível', async ({ page }) => {
+  const state = await backend(page);
+  state.confirmacaoNecessaria = true;
+  await login(page);
+  await page.goto('/seguranca');
+  await page
+    .getByRole('button', { name: 'Encerrar sessão de Firefox', exact: true })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  expect(state.outrasSessoes).toBe(1);
+});
+
+test('fechar aviso de inatividade não renova a sessão', async ({ page }) => {
+  await page.clock.install();
+  const state = await backend(page);
+  await login(page);
+  await expect.poll(() => state.atividadeEm).toBeGreaterThan(0);
+  const antes = state.atividadeEm;
+  state.relogioOffset += 28 * 60 * 1000 + 1000;
+  await page.clock.fastForward(28 * 60 * 1000 + 1000);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Fechar diálogo' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  expect(state.atividadeEm).toBe(antes);
+  state.relogioOffset += 2 * 60 * 1000 + 1000;
+  await page.clock.fastForward(2 * 60 * 1000 + 1000);
+  await expect(page).toHaveURL(/login$/);
+});
+
+test('atividade em outra aba impede saída por prazo local desatualizado', async ({ page }) => {
+  await page.clock.install();
+  const state = await backend(page);
+  await login(page);
+  await expect.poll(() => state.atividadeEm).toBeGreaterThan(0);
+  state.atividadeEm += 15 * 60 * 1000;
+  state.relogioOffset += 30 * 60 * 1000 + 1000;
+  await page.clock.fastForward(30 * 60 * 1000 + 1000);
+  await expect(page.getByRole('button', { name: 'Menu do usuário' })).toBeVisible();
+  expect(state.logged).toBe(true);
+  expect(state.requests.filter((r) => r.path === '/api/auth/logout/')).toHaveLength(0);
+});
+
+test('confirmação de operação sensível exige código após a senha', async ({ page }) => {
+  const state = await backend(page);
+  state.confirmacaoNecessaria = true;
+  state.confirmacaoMFA = true;
+  await login(page);
+  await page.goto('/seguranca');
+  await page
+    .getByRole('button', { name: 'Encerrar sessão de Firefox', exact: true })
+    .first()
+    .click();
+  await page.getByLabel('Sua senha', { exact: true }).fill('senha-http');
+  await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await expect(page.getByLabel('Código de acesso', { exact: true })).toBeVisible();
+  expect(state.outrasSessoes).toBe(1);
+  await page.getByLabel('Código de acesso', { exact: true }).fill('123456');
+  await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await expect(page.getByText('A sessão selecionada foi encerrada.')).toBeVisible();
+  expect(state.outrasSessoes).toBe(0);
+});
+
+test('falha ao continuar conectado preserva o prazo e o aviso de inatividade', async ({ page }) => {
+  await page.clock.install();
+  const state = await backend(page);
+  await login(page);
+  await expect.poll(() => state.atividadeEm).toBeGreaterThan(0);
+  const antes = state.atividadeEm;
+  state.relogioOffset += 28 * 60 * 1000 + 1000;
+  await page.clock.fastForward(28 * 60 * 1000 + 1000);
+  state.falharAtividade = true;
+  await page.getByRole('button', { name: 'Continuar conectado' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(
+    page.getByText('Não foi possível confirmar sua atividade. Tente novamente.'),
+  ).toBeVisible();
+  expect(state.atividadeEm).toBe(antes);
+  state.relogioOffset += 2 * 60 * 1000 + 1000;
+  await page.clock.fastForward(2 * 60 * 1000 + 1000);
+  await expect(page).toHaveURL(/login$/);
+});
+
+test('segurança segue largura das outras telas e menu não sublinha ao passar o mouse', async ({
+  page,
+}) => {
+  await backend(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await page.getByRole('button', { name: 'Menu do usuário' }).click();
+  const item = page.getByRole('menuitem', { name: 'Segurança da conta', exact: true });
+  await item.hover();
+  expect(await item.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('none');
+  await item.click();
+  await expect(page).toHaveURL(/seguranca$/);
+  const tela = page.locator('app-seguranca');
+  await expect(tela.getByRole('heading', { name: 'Segurança da conta' })).toBeVisible();
+  const larguraTela = (await tela.boundingBox())!.width;
+  const larguraConteudo = (await page.locator('#main-content').boundingBox())!.width;
+  expect(larguraTela / larguraConteudo).toBeGreaterThan(0.9);
+  expect(await tela.textContent()).not.toContain('\u2014');
+  await expect(tela.getByRole('heading', { name: 'Navegadores confiáveis' })).toHaveCount(0);
+});
+
+for (const width of [390, 1440]) {
+  test(`membro reutiliza Pessoa existente sem alterar identidade em ${width}px`, async ({
+    page,
+  }) => {
+    const state = await backend(page);
+    state.pessoasMembro = [
+      {
+        id: 904,
+        nome_completo: 'Pessoa Fictícia Existente',
+        data_nascimento: '1980-01-01',
+        telefone: '+5563999990000',
+        version: 3,
+      },
+    ];
+    await page.setViewportSize({ width, height: 1000 });
+    await login(page);
+    await page.goto('/membros/novo');
+    await page.getByLabel('Pessoa', { exact: true }).selectOption('904');
+    await expect(page.locator('#campo-nome')).toHaveValue('Pessoa Fictícia Existente');
+    await expect(page.locator('#campo-nome')).toHaveAttribute('readonly', '');
+    await expect(page.locator('#campo-data-nasc')).toHaveValue('01/01/1980');
+    await expect(page.locator('#campo-telefone')).toHaveValue('(63) 99999-0000');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({
+      path: `test-results/membro-pessoa-existente-${width}.png`,
+      fullPage: true,
+    });
+    await page.locator('.btn-salvar').click();
+    await expect(page).toHaveURL(/membros$/);
+    const cadastro = state.requests.find((r) => r.path === '/api/membros/' && r.method === 'POST')!;
+    expect(cadastro.body.pessoa_id).toBe(904);
+    expect(cadastro.body.pessoa_version).toBe(3);
+    expect(cadastro.body.telefone).toBe('+5563999990000');
+    expect(state.membros.some((m) => m.id === 904)).toBe(true);
+  });
+}
