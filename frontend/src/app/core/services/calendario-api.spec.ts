@@ -36,6 +36,18 @@ describe('Contrato HTTP do MVP', () => {
       path: '/api/pastorais/',
     },
     {
+      name: 'pastorais para escolher nas telas',
+      call: (a) => a.pastoraisEscolha().subscribe(),
+      method: 'GET',
+      path: '/api/pastorais/escolha/',
+    },
+    {
+      name: 'funções para escolher na escala',
+      call: (a) => a.funcoesEscolha().subscribe(),
+      method: 'GET',
+      path: '/api/funcoes/escolha/',
+    },
+    {
       name: 'mês',
       call: (a) => a.meses(2026, 10).subscribe(),
       method: 'GET',

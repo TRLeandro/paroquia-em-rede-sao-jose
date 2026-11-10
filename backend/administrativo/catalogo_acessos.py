@@ -76,6 +76,7 @@ DEPENDENCIAS = {
     "pastorais.cadastrar": ["pastorais.consultar"],
     "pastorais.editar": ["pastorais.consultar"],
     "pastorais.excluir": ["pastorais.consultar"],
+    "funcoes.consultar": ["pastorais.consultar"],
     "funcoes.cadastrar": ["funcoes.consultar"],
     "funcoes.editar": ["funcoes.consultar"],
     "funcoes.excluir": ["funcoes.consultar"],
@@ -95,7 +96,7 @@ DEPENDENCIAS = {
     "escalas.aplicar_algoritmo": ["escalas.consultar", "disponibilidades.consultar"],
     "escalas.adicionar": ["escalas.consultar"],
     "escalas.remover": ["escalas.consultar"],
-    "escalas.definir_funcao": ["escalas.consultar", "funcoes.consultar"],
+    "escalas.definir_funcao": ["escalas.consultar"],
     "escalas.enviar_aprovacao": ["escalas.consultar"],
     "escalas.publicar": ["escalas.consultar"],
     "escalas.excluir": ["escalas.consultar"],
@@ -107,13 +108,8 @@ DEPENDENCIAS = {
     "whatsapp.reconectar": ["whatsapp.consultar"],
 }
 
-for _codigo, _info in CATALOGO.items():
-    if _info["alcance"] == "POR_PASTORAL" and _codigo != "pastorais.consultar":
-        DEPENDENCIAS.setdefault(_codigo, []).append("pastorais.consultar")
-
-for _codigo, _info in CATALOGO.items():
-    if _info["alcance"] == "GLOBAL":
-        DEPENDENCIAS.setdefault(_codigo, []).append("pastorais.consultar")
+# pastorais.consultar e funcoes.consultar valem só para a gestão em Configurações; as demais
+# telas usam os endpoints pastorais/escolha/ e funcoes/escolha/.
 
 DEPENDENCIAS.setdefault("escalas.consultar", []).append("calendario.consultar")
 

@@ -238,7 +238,8 @@ async function backend(page: Page) {
         total_convocados: 0,
         missas_com_vagas_abertas: 0,
       });
-    if (path === '/api/pastorais/') return send(200, pastorais);
+    if (path === '/api/pastorais/' || path === '/api/pastorais/escolha/')
+      return send(200, pastorais);
     if (path === '/api/membros/pessoas-disponiveis/')
       return send(
         200,
@@ -819,7 +820,7 @@ test.fixme('Falha do catálogo mantém erro e recarrega as vagas ao tentar novam
 }) => {
   await backend(page);
   let fail = true;
-  await page.route('**/api/pastorais/', (r) =>
+  await page.route('**/api/pastorais/escolha/', (r) =>
     r.fulfill(
       fail ? { status: 503, json: { detail: 'Catálogo indisponível' } } : { json: pastorais },
     ),

@@ -18,12 +18,31 @@ export function pastoraisPermitidas(user: AuthUser | null, codigo: string): numb
   const c = user?.permissoes.find((p) => p.codigo === codigo && p.permitido);
   return c?.todas_pastorais ? null : (c?.pastorais ?? []);
 }
+// Espelha pastorais_para_escolha do backend; null = todas.
+export function pastoraisParaEscolha(user: AuthUser | null): number[] | null {
+  if (!user || !user.conta_ativa) return [];
+  if (user.raiz) return null;
+  const ids = new Set<number>();
+  for (const c of user.permissoes) {
+    const tipo = CATALOGO_ACESSOS.find((p) => p.codigo === c.codigo)?.alcance;
+    if (!c.permitido || !tipo || tipo === 'SEM_PASTORAL') continue;
+    if (tipo === 'GLOBAL' || c.todas_pastorais) return null;
+    c.pastorais.forEach((id) => ids.add(id));
+  }
+  return [...ids];
+}
 // Constantes de capacidades mantêm pontos de consumo compartilhados, sem papéis de login.
 export const ADMINISTRATIVE_ROLES = ['membros.consultar', 'escalas.consultar', 'painel.consultar'];
 export const MEMBER_EDITOR_ROLES = ['membros.cadastrar', 'membros.editar'];
 export const MANAGER_ROLES = ['calendario.consultar', 'escalas.publicar'];
 export const PROFILE_MANAGER_ROLES = ['acessos.consultar', 'acessos.gerenciar'];
-export const ADMIN_ROLES = ['liturgia.consultar_anos', 'funcoes.consultar', 'mensagens.consultar'];
+export const ADMIN_ROLES = [
+  'liturgia.consultar',
+  'liturgia.consultar_anos',
+  'pastorais.consultar',
+  'funcoes.consultar',
+  'mensagens.consultar',
+];
 export const ROUTE_ROLES: Readonly<Record<string, readonly string[]>> = {
   '/dashboard': ['painel.consultar'],
   '/membros': ['membros.consultar'],

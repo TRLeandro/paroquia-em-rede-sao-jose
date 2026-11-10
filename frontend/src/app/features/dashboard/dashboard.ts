@@ -147,7 +147,7 @@ export class DashboardComponent implements OnInit {
         this.membros.listar().subscribe({ error: () => undefined });
       const mesesReq = firstValueFrom(this.api.meses(ano, mes)).catch(() => null);
       const [pastorais, painel] = await Promise.all([
-        this.global() ? firstValueFrom(this.api.pastorais()) : Promise.resolve(null),
+        this.global() ? firstValueFrom(this.api.pastoraisEscolha()) : Promise.resolve(null),
         firstValueFrom(this.api.dashboard(ano, mes, this.pastoral() || undefined)),
       ]);
       if (pastorais) this.pastorals.set(pastorais);

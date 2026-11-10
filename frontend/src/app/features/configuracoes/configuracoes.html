@@ -5,323 +5,334 @@
     </div>
   </div>
 
-  <div class="panel" style="margin-bottom: 20px">
-    <div class="panel-hd cfg-lit-hd">
-      <div>
-        <h2 class="h2">Calendário litúrgico</h2>
-        <div class="xs" style="margin-top: 2px">
-          Celebrações e cores de cada dia, usadas para preencher as missas.
-        </div>
-      </div>
-      <button
-        class="btn btn-primary"
-        (click)="abrirImportacao()"
-        [hidden]="!can('liturgia.importar')"
-      >
-        <span class="ic i-upload"></span>Importar calendário
-      </button>
-    </div>
-    @for (a of anosLiturgicos(); track a.ano) {
-      <div class="lit-row">
-        <span class="lit-ano num">{{ a.ano }}</span>
-        <span class="lit-info"
-          ><b class="num">{{ a.dias }}</b> dias · <b class="num">{{ a.celebracoes }}</b> celebrações
-          · <b class="num">{{ a.dias_com_opcoes }}</b> dias com mais de uma opção</span
-        >
-        <span class="xs lit-data">Importado em {{ dataHora(a.importado_em) }}</span>
-      </div>
-    } @empty {
-      <div class="list-empty">Nenhum calendário importado.</div>
-    }
-  </div>
-
-  <div class="panel">
-    <div class="panel-hd">
-      <div>
-        <h2 class="h2">Pastorais e funções</h2>
-        <div class="xs" style="margin-top: 2px">
-          Selecione uma pastoral para gerenciar suas funções.
-        </div>
-      </div>
-    </div>
-    <div class="cfg-grid">
-      <nav class="cfg-lista" aria-label="Pastorais">
-        <div class="cfg-lista-hd">
-          <span class="cfg-lista-label">Pastorais</span>
-          <button
-            class="btn btn-secondary btn-sm"
-            [disabled]="carregando() || busy()"
-            (click)="abrirNovaPastoral()"
-            [hidden]="!can('pastorais.cadastrar')"
-          >
-            <span class="ic i-plus" aria-hidden="true"></span>Nova pastoral
-          </button>
-        </div>
-        <div
-          class="cfg-pastorais-scroll"
-          tabindex="0"
-          role="region"
-          aria-label="Lista de pastorais"
-        >
-          @for (g of porPastoral(); track g.pastoral.id) {
-            <button
-              class="cfg-item"
-              [class.on]="pastoralSelecionada()?.pastoral.id === g.pastoral.id"
-              [attr.aria-current]="
-                pastoralSelecionada()?.pastoral.id === g.pastoral.id ? 'true' : null
-              "
-              (click)="selecionarPastoral(g.pastoral.id)"
-            >
-              <span class="ic lg i-users" aria-hidden="true"></span>
-              <span class="cfg-item-texto">
-                <strong>{{ g.pastoral.nome }}</strong>
-                <span class="xs"
-                  >{{ plural(g.pastoral.total_membros, 'membro', 'membros') }} ·
-                  {{ plural(g.funcoes.length, 'função', 'funções') }}</span
-                >
-              </span>
-            </button>
-          } @empty {
-            <div class="cfg-vazio" role="status">
-              {{ carregando() ? 'Carregando…' : 'Nenhuma pastoral cadastrada.' }}
-            </div>
-          }
-        </div>
-      </nav>
-      <div class="cfg-detalhe">
-        @if (pastoralSelecionada(); as g) {
-          <div class="cfg-detalhe-hd">
-            <div>
-              <div class="cfg-titulo-linha">
-                <h3 class="cfg-pastoral-t">{{ g.pastoral.nome }}</h3>
-                <span class="badge b-neutral">{{
-                  plural(g.pastoral.total_membros, 'membro', 'membros')
-                }}</span>
-              </div>
-              <div class="xs">Pastoral selecionada</div>
-            </div>
-            <div class="cfg-acoes">
-              <button
-                type="button"
-                class="icon-btn"
-                [attr.aria-label]="'Renomear pastoral ' + g.pastoral.nome"
-                title="Renomear pastoral"
-                (click)="editarPastoral(g.pastoral)"
-                [hidden]="!can('pastorais.editar')"
-              >
-                <span class="ic i-pencil" aria-hidden="true"></span>
-              </button>
-              <button
-                type="button"
-                class="icon-btn cfg-del"
-                [attr.aria-label]="'Excluir pastoral ' + g.pastoral.nome"
-                title="Excluir pastoral"
-                (click)="excluindoPastoral.set(g.pastoral)"
-                [hidden]="!can('pastorais.excluir')"
-              >
-                <span class="ic i-trash" aria-hidden="true"></span>
-              </button>
+  <div class="cfg-pilha">
+    @if (verLiturgia()) {
+      <div class="panel">
+        <div class="panel-hd cfg-lit-hd">
+          <div>
+            <h2 class="h2">Calendário litúrgico</h2>
+            <div class="xs" style="margin-top: 2px">
+              Celebrações e cores de cada dia, usadas para preencher as missas.
             </div>
           </div>
-          <section aria-labelledby="cfg-funcoes-titulo">
-            <h4 class="h2" id="cfg-funcoes-titulo">Funções de {{ g.pastoral.nome }}</h4>
-            <p class="xs cfg-funcoes-descricao">
-              Atividades que os membros exercem durante as celebrações.
-            </p>
+          <button
+            class="btn btn-primary"
+            (click)="abrirImportacao()"
+            [hidden]="!can('liturgia.importar')"
+          >
+            <span class="ic i-upload"></span>Importar calendário
+          </button>
+        </div>
+        @for (a of anosLiturgicos(); track a.ano) {
+          <div class="lit-row">
+            <span class="lit-ano num">{{ a.ano }}</span>
+            <span class="lit-info"
+              ><b class="num">{{ a.dias }}</b> dias ·
+              <b class="num">{{ a.celebracoes }}</b> celebrações ·
+              <b class="num">{{ a.dias_com_opcoes }}</b> dias com mais de uma opção</span
+            >
+            <span class="xs lit-data">Importado em {{ dataHora(a.importado_em) }}</span>
+          </div>
+        } @empty {
+          <div class="list-empty">Nenhum calendário importado.</div>
+        }
+      </div>
+    }
+
+    @if (verPastorais()) {
+      <div class="panel">
+        <div class="panel-hd">
+          <div>
+            <h2 class="h2">Pastorais e funções</h2>
+            <div class="xs" style="margin-top: 2px">
+              Selecione uma pastoral para gerenciar suas funções.
+            </div>
+          </div>
+        </div>
+        <div class="cfg-grid">
+          <nav class="cfg-lista" aria-label="Pastorais">
+            <div class="cfg-lista-hd">
+              <span class="cfg-lista-label">Pastorais</span>
+              <button
+                class="btn btn-secondary btn-sm"
+                [disabled]="carregando() || busy()"
+                (click)="abrirNovaPastoral()"
+                [hidden]="!can('pastorais.cadastrar')"
+              >
+                <span class="ic i-plus" aria-hidden="true"></span>Nova pastoral
+              </button>
+            </div>
             <div
-              class="cfg-funcoes-scroll"
+              class="cfg-pastorais-scroll"
               tabindex="0"
               role="region"
-              aria-label="Lista de funções"
+              aria-label="Lista de pastorais"
             >
-              @for (f of g.funcoes; track f.id) {
-                <div class="cfg-row">
-                  @if (editandoId === f.id) {
-                    <input
-                      class="input"
-                      [attr.aria-label]="'Novo nome para ' + f.nome"
-                      maxlength="60"
-                      [(ngModel)]="editandoNome"
-                      (keydown.enter)="salvarEdicao(f)"
-                      (keydown.escape)="editandoId = null"
-                    />
-                    <div class="cfg-acoes">
-                      <button class="btn btn-secondary btn-sm" (click)="editandoId = null">
-                        Cancelar
-                      </button>
-                      <button
-                        class="btn btn-primary btn-sm"
-                        [disabled]="busy()"
-                        (click)="salvarEdicao(f)"
-                        [hidden]="!can('funcoes.editar')"
-                      >
-                        Salvar
-                      </button>
-                    </div>
-                  } @else {
-                    <span class="cfg-dot" aria-hidden="true"></span>
-                    <div class="cfg-nome">{{ f.nome }}</div>
-                    <div class="cfg-acoes">
-                      <button
-                        class="icon-btn"
-                        [attr.aria-label]="'Renomear ' + f.nome"
-                        title="Renomear"
-                        (click)="editar(f)"
-                        [hidden]="!can('funcoes.editar')"
-                      >
-                        <span class="ic i-pencil"></span>
-                      </button>
-                      <button
-                        class="icon-btn cfg-del"
-                        [attr.aria-label]="'Excluir ' + f.nome"
-                        title="Excluir"
-                        (click)="excluindo.set(f)"
-                        [hidden]="!can('funcoes.excluir')"
-                      >
-                        <span class="ic i-trash"></span>
-                      </button>
-                    </div>
-                  }
-                </div>
+              @for (g of porPastoral(); track g.pastoral.id) {
+                <button
+                  class="cfg-item"
+                  [class.on]="pastoralSelecionada()?.pastoral.id === g.pastoral.id"
+                  [attr.aria-current]="
+                    pastoralSelecionada()?.pastoral.id === g.pastoral.id ? 'true' : null
+                  "
+                  (click)="selecionarPastoral(g.pastoral.id)"
+                >
+                  <span class="ic lg i-users" aria-hidden="true"></span>
+                  <span class="cfg-item-texto">
+                    <strong>{{ g.pastoral.nome }}</strong>
+                    <span class="xs"
+                      >{{ plural(g.pastoral.total_membros, 'membro', 'membros') }} ·
+                      {{ plural(g.funcoes.length, 'função', 'funções') }}</span
+                    >
+                  </span>
+                </button>
               } @empty {
-                <div class="cfg-vazio">Nenhuma função cadastrada.</div>
+                <div class="cfg-vazio" role="status">
+                  {{ carregando() ? 'Carregando…' : 'Nenhuma pastoral cadastrada.' }}
+                </div>
               }
             </div>
-            <label class="cfg-field-label" [for]="'nova-funcao-' + g.pastoral.id"
-              >Nova função</label
-            >
-            <form class="cfg-nova" (ngSubmit)="adicionar(g.pastoral)">
-              <input
-                class="input"
-                [id]="'nova-funcao-' + g.pastoral.id"
-                [name]="'nova-' + g.pastoral.id"
-                [attr.aria-label]="'Nova função para ' + g.pastoral.nome"
-                placeholder="Ex.: Naveta"
-                maxlength="60"
-                [(ngModel)]="novas[g.pastoral.id]"
-              />
-              <button
-                type="submit"
-                class="btn btn-primary"
-                [disabled]="busy() || !(novas[g.pastoral.id] || '').trim()"
-              >
-                <span class="ic i-plus"></span>Adicionar função
-              </button>
-            </form>
-            <p class="xs cfg-funcoes-nota">As funções pertencem somente à pastoral selecionada.</p>
-          </section>
-        } @else {
-          <div class="list-empty">
-            {{ carregando() ? 'Carregando…' : 'Cadastre uma pastoral para adicionar funções.' }}
-          </div>
-        }
-      </div>
-    </div>
-  </div>
-
-  <div class="panel" style="margin-top: 20px">
-    <div class="panel-hd">
-      <div>
-        <h2 class="h2">Mensagens do WhatsApp</h2>
-        <div class="xs" style="margin-top: 2px">
-          Textos enviados automaticamente. As palavras entre chaves são trocadas no envio.
-        </div>
-      </div>
-    </div>
-    <div class="msg-grid">
-      <nav class="msg-lista" aria-label="Mensagens">
-        <select
-          class="input msg-sel"
-          aria-label="Escolher mensagem"
-          [ngModel]="aberta"
-          (ngModelChange)="aberta = $event"
-        >
-          @for (m of mensagens(); track m.chave) {
-            <option [ngValue]="m.chave">{{ m.titulo }}</option>
-          }
-        </select>
-        @for (m of mensagens(); track m.chave) {
-          <button
-            type="button"
-            class="msg-item"
-            [class.on]="aberta === m.chave"
-            [attr.aria-current]="aberta === m.chave"
-            (click)="aberta = m.chave"
-          >
-            <span class="ic i-message msg-item-ic"></span>
-            <span class="msg-item-tx">
-              <span class="msg-item-t">{{ m.titulo }}</span>
-              @if (m.alterada) {
-                <span class="xs msg-item-p">Personalizada</span>
-              }
-            </span>
-          </button>
-        }
-      </nav>
-      @for (m of mensagens(); track m.chave) {
-        @if (aberta === m.chave) {
-          <div class="msg-bd">
-            <div class="msg-conteudo">
-              <div class="msg-t">
-                <span class="msg-titulo">{{ m.titulo }}</span>
-                @if (m.alterada) {
-                  <span class="badge b-navy">Personalizada</span>
-                }
-              </div>
-              <div class="xs" style="margin-bottom: 12px">{{ m.descricao }}</div>
-              <label class="label" [for]="'msg-' + m.chave">Texto</label>
-              <textarea
-                #campo
-                class="input msg-txt"
-                rows="4"
-                maxlength="1000"
-                [id]="'msg-' + m.chave"
-                [(ngModel)]="rascunhos[m.chave]"
-              ></textarea>
-              <div class="msg-vars">
-                <span class="xs">Inserir:</span>
-                @for (v of m.variaveis; track v.nome) {
+          </nav>
+          <div class="cfg-detalhe">
+            @if (pastoralSelecionada(); as g) {
+              <div class="cfg-detalhe-hd">
+                <div>
+                  <div class="cfg-titulo-linha">
+                    <h3 class="cfg-pastoral-t">{{ g.pastoral.nome }}</h3>
+                    <span class="badge b-neutral">{{
+                      plural(g.pastoral.total_membros, 'membro', 'membros')
+                    }}</span>
+                  </div>
+                  <div class="xs">Pastoral selecionada</div>
+                </div>
+                <div class="cfg-acoes">
                   <button
                     type="button"
-                    class="msg-var"
-                    [title]="v.descricao"
-                    (click)="inserir(m, v.nome, campo)"
+                    class="icon-btn"
+                    [attr.aria-label]="'Renomear pastoral ' + g.pastoral.nome"
+                    title="Renomear pastoral"
+                    (click)="editarPastoral(g.pastoral)"
+                    [hidden]="!can('pastorais.editar')"
                   >
-                    {{ '{' + v.nome + '}' }}
+                    <span class="ic i-pencil" aria-hidden="true"></span>
                   </button>
-                }
+                  <button
+                    type="button"
+                    class="icon-btn cfg-del"
+                    [attr.aria-label]="'Excluir pastoral ' + g.pastoral.nome"
+                    title="Excluir pastoral"
+                    (click)="excluindoPastoral.set(g.pastoral)"
+                    [hidden]="!can('pastorais.excluir')"
+                  >
+                    <span class="ic i-trash" aria-hidden="true"></span>
+                  </button>
+                </div>
               </div>
-              <div class="msg-prev">
-                <div class="xs" style="margin-bottom: 4px">Como fica</div>
-                <div class="msg-bolha">{{ previa(m) }}</div>
-              </div>
-            </div>
-            <div class="msg-ft">
-              @if (m.alterada) {
-                <button
-                  class="btn btn-secondary"
-                  [disabled]="busy()"
-                  (click)="restaurarMensagem(m)"
-                  [hidden]="!can('mensagens.restaurar')"
+              <section aria-labelledby="cfg-funcoes-titulo">
+                <h4 class="h2" id="cfg-funcoes-titulo">Funções de {{ g.pastoral.nome }}</h4>
+                <p class="xs cfg-funcoes-descricao">
+                  Atividades que os membros exercem durante as celebrações.
+                </p>
+                <div
+                  class="cfg-funcoes-scroll"
+                  tabindex="0"
+                  role="region"
+                  aria-label="Lista de funções"
                 >
-                  Restaurar padrão
-                </button>
-              } @else {
-                <span></span>
-              }
-              <button
-                class="btn btn-primary"
-                [disabled]="busy() || !mudou(m) || !rascunhos[m.chave].trim()"
-                (click)="salvarMensagem(m)"
-                [hidden]="!can('mensagens.editar')"
-              >
-                Salvar
-              </button>
+                  @for (f of g.funcoes; track f.id) {
+                    <div class="cfg-row">
+                      @if (editandoId === f.id) {
+                        <input
+                          class="input"
+                          [attr.aria-label]="'Novo nome para ' + f.nome"
+                          maxlength="60"
+                          [(ngModel)]="editandoNome"
+                          (keydown.enter)="salvarEdicao(f)"
+                          (keydown.escape)="editandoId = null"
+                        />
+                        <div class="cfg-acoes">
+                          <button class="btn btn-secondary btn-sm" (click)="editandoId = null">
+                            Cancelar
+                          </button>
+                          <button
+                            class="btn btn-primary btn-sm"
+                            [disabled]="busy()"
+                            (click)="salvarEdicao(f)"
+                            [hidden]="!can('funcoes.editar')"
+                          >
+                            Salvar
+                          </button>
+                        </div>
+                      } @else {
+                        <span class="cfg-dot" aria-hidden="true"></span>
+                        <div class="cfg-nome">{{ f.nome }}</div>
+                        <div class="cfg-acoes">
+                          <button
+                            class="icon-btn"
+                            [attr.aria-label]="'Renomear ' + f.nome"
+                            title="Renomear"
+                            (click)="editar(f)"
+                            [hidden]="!can('funcoes.editar')"
+                          >
+                            <span class="ic i-pencil"></span>
+                          </button>
+                          <button
+                            class="icon-btn cfg-del"
+                            [attr.aria-label]="'Excluir ' + f.nome"
+                            title="Excluir"
+                            (click)="excluindo.set(f)"
+                            [hidden]="!can('funcoes.excluir')"
+                          >
+                            <span class="ic i-trash"></span>
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  } @empty {
+                    <div class="cfg-vazio">Nenhuma função cadastrada.</div>
+                  }
+                </div>
+                <label class="cfg-field-label" [for]="'nova-funcao-' + g.pastoral.id"
+                  >Nova função</label
+                >
+                <form class="cfg-nova" (ngSubmit)="adicionar(g.pastoral)">
+                  <input
+                    class="input"
+                    [id]="'nova-funcao-' + g.pastoral.id"
+                    [name]="'nova-' + g.pastoral.id"
+                    [attr.aria-label]="'Nova função para ' + g.pastoral.nome"
+                    placeholder="Ex.: Naveta"
+                    maxlength="60"
+                    [(ngModel)]="novas[g.pastoral.id]"
+                  />
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    [disabled]="busy() || !(novas[g.pastoral.id] || '').trim()"
+                  >
+                    <span class="ic i-plus"></span>Adicionar função
+                  </button>
+                </form>
+                <p class="xs cfg-funcoes-nota">
+                  As funções pertencem somente à pastoral selecionada.
+                </p>
+              </section>
+            } @else {
+              <div class="list-empty">
+                {{ carregando() ? 'Carregando…' : 'Cadastre uma pastoral para adicionar funções.' }}
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (verMensagens()) {
+      <div class="panel">
+        <div class="panel-hd">
+          <div>
+            <h2 class="h2">Mensagens do WhatsApp</h2>
+            <div class="xs" style="margin-top: 2px">
+              Textos enviados automaticamente. As palavras entre chaves são trocadas no envio.
             </div>
           </div>
-        }
-      }
-    </div>
+        </div>
+        <div class="msg-grid">
+          <nav class="msg-lista" aria-label="Mensagens">
+            <select
+              class="input msg-sel"
+              aria-label="Escolher mensagem"
+              [ngModel]="aberta"
+              (ngModelChange)="aberta = $event"
+            >
+              @for (m of mensagens(); track m.chave) {
+                <option [ngValue]="m.chave">{{ m.titulo }}</option>
+              }
+            </select>
+            @for (m of mensagens(); track m.chave) {
+              <button
+                type="button"
+                class="msg-item"
+                [class.on]="aberta === m.chave"
+                [attr.aria-current]="aberta === m.chave"
+                (click)="aberta = m.chave"
+              >
+                <span class="ic i-message msg-item-ic"></span>
+                <span class="msg-item-tx">
+                  <span class="msg-item-t">{{ m.titulo }}</span>
+                  @if (m.alterada) {
+                    <span class="xs msg-item-p">Personalizada</span>
+                  }
+                </span>
+              </button>
+            }
+          </nav>
+          @for (m of mensagens(); track m.chave) {
+            @if (aberta === m.chave) {
+              <div class="msg-bd">
+                <div class="msg-conteudo">
+                  <div class="msg-t">
+                    <span class="msg-titulo">{{ m.titulo }}</span>
+                    @if (m.alterada) {
+                      <span class="badge b-navy">Personalizada</span>
+                    }
+                  </div>
+                  <div class="xs" style="margin-bottom: 12px">{{ m.descricao }}</div>
+                  <label class="label" [for]="'msg-' + m.chave">Texto</label>
+                  <textarea
+                    #campo
+                    class="input msg-txt"
+                    rows="4"
+                    maxlength="1000"
+                    [id]="'msg-' + m.chave"
+                    [(ngModel)]="rascunhos[m.chave]"
+                  ></textarea>
+                  <div class="msg-vars">
+                    <span class="xs">Inserir:</span>
+                    @for (v of m.variaveis; track v.nome) {
+                      <button
+                        type="button"
+                        class="msg-var"
+                        [title]="v.descricao"
+                        (click)="inserir(m, v.nome, campo)"
+                      >
+                        {{ '{' + v.nome + '}' }}
+                      </button>
+                    }
+                  </div>
+                  <div class="msg-prev">
+                    <div class="xs" style="margin-bottom: 4px">Como fica</div>
+                    <div class="msg-bolha">{{ previa(m) }}</div>
+                  </div>
+                </div>
+                <div class="msg-ft">
+                  @if (m.alterada) {
+                    <button
+                      class="btn btn-secondary"
+                      [disabled]="busy()"
+                      (click)="restaurarMensagem(m)"
+                      [hidden]="!can('mensagens.restaurar')"
+                    >
+                      Restaurar padrão
+                    </button>
+                  } @else {
+                    <span></span>
+                  }
+                  <button
+                    class="btn btn-primary"
+                    [disabled]="busy() || !mudou(m) || !rascunhos[m.chave].trim()"
+                    (click)="salvarMensagem(m)"
+                    [hidden]="!can('mensagens.editar')"
+                  >
+                    Salvar
+                  </button>
+                </div>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    }
   </div>
 </div>
 

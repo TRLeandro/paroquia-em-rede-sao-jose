@@ -15,6 +15,6 @@ export class HttpPerfisApi implements PerfisApi {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
   pastorais() {
-    return this.http.get<Pastoral[]>(`${this.base}/pastorais/`);
+    return this.http.get<Pastoral[]>(`${this.base}/pastorais/escolha/`);
   }
 }

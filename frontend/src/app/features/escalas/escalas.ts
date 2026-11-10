@@ -149,7 +149,7 @@ export class EscalasComponent extends MonthlyPage {
   override async ngOnInit() {
     await super.ngOnInit();
     try {
-      this.funcoes.set(await firstValueFrom(this.api.funcoes()));
+      this.funcoes.set(await firstValueFrom(this.api.funcoesEscolha()));
     } catch {
       this.funcoes.set([]);
     }

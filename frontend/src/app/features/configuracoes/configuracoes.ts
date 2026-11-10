@@ -25,6 +25,13 @@ export class ConfiguracoesComponent implements OnInit {
   can(codigo: string, pastoral?: number) {
     return pode(this.auth.currentUser(), codigo, pastoral);
   }
+  readonly verLiturgia = computed(
+    () => this.can('liturgia.consultar') || this.can('liturgia.consultar_anos'),
+  );
+  readonly verPastorais = computed(
+    () => this.can('pastorais.consultar') || this.can('funcoes.consultar'),
+  );
+  readonly verMensagens = computed(() => this.can('mensagens.consultar'));
 
   private readonly api = inject(CALENDARIO_API);
   private readonly toast = inject(ToastService);
