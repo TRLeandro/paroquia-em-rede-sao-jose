@@ -17,11 +17,21 @@ from .models import NavegadorConfiavel, SessaoUsuario, Usuario
 from .protecao_login import chaves_login, conferir_limites, registrar_falha
 
 
-def exigir_confirmacao(request):
+def _recente(momento):
+    return bool(momento) and momento + timedelta(seconds=settings.AUTH_CONFIRMACAO_SEGUNDOS) > timezone.now()
+
+
+def exigir_confirmacao(request, apenas_senha=False):
     sessao = getattr(request, "sessao", None)
-    if sessao and (not sessao.confirmada_em or
-                   sessao.confirmada_em + timedelta(seconds=settings.AUTH_CONFIRMACAO_SEGUNDOS) <= timezone.now()):
-        raise PermissionDenied("Confirme sua identidade para continuar.", code="confirmacao_necessaria")
+    if not sessao:
+        return
+    if _recente(sessao.confirmada_em):
+        return
+    if apenas_senha:
+        if _recente(sessao.senha_confirmada_em):
+            return
+        raise PermissionDenied("Confirme sua senha para continuar.", code="confirmacao_senha_necessaria")
+    raise PermissionDenied("Confirme sua identidade para continuar.", code="confirmacao_necessaria")
 
 
 def prazos(sessao):
@@ -52,6 +62,7 @@ class ConfirmacaoEntrada(serializers.Serializer):
     password = serializers.CharField(required=False, trim_whitespace=False, max_length=1024)
     desafio = serializers.CharField(required=False, max_length=100)
     codigo = serializers.RegexField(r"^\d{6}$", required=False)
+    escopo = serializers.ChoiceField(choices=["acessos"], required=False)
 
 
 class ConfirmarIdentidadeView(APIView):
@@ -62,6 +73,7 @@ class ConfirmarIdentidadeView(APIView):
         entrada = ConfirmacaoEntrada(data=request.data)
         entrada.is_valid(raise_exception=True)
         dados = entrada.validated_data
+        so_senha = dados.get("escopo") == "acessos"
         chaves = chaves_login(request, request.user.email)
         conferir_limites(chaves)
         usuario = Usuario.objects.get(pk=request.user.pk)
@@ -74,7 +86,7 @@ class ConfirmarIdentidadeView(APIView):
             if not usuario.check_password(dados.get("password", "")):
                 registrar_falha(chaves)
                 raise AuthenticationFailed("Não foi possível confirmar sua identidade.")
-            if settings.MFA_EMAIL:
+            if settings.MFA_EMAIL and not so_senha:
                 return Response(iniciar(usuario, contexto))
         # Conferir de novo sob os mesmos bloqueios das alterações de credenciais.
         with transaction.atomic():
@@ -85,8 +97,9 @@ class ConfirmarIdentidadeView(APIView):
                 sessao.expira_em <= agora or
                 sessao.atividade_em + timedelta(seconds=settings.AUTH_INATIVIDADE_SEGUNDOS) <= agora):
                 raise AuthenticationFailed("Sessão encerrada.")
-            sessao.confirmada_em = agora
-            sessao.save(update_fields=["confirmada_em"])
+            campo = "senha_confirmada_em" if so_senha else "confirmada_em"
+            setattr(sessao, campo, agora)
+            sessao.save(update_fields=[campo])
         return Response({"detail": "Identidade confirmada."})
 
 

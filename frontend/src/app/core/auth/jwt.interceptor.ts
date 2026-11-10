@@ -39,11 +39,12 @@ export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
         if (
           error instanceof HttpErrorResponse &&
           error.status === 403 &&
-          error.error?.code === 'confirmacao_necessaria' &&
+          (error.error?.code === 'confirmacao_necessaria' ||
+            error.error?.code === 'confirmacao_senha_necessaria') &&
           !request.context.get(BYPASS_AUTH)
         ) {
           return confirmacao
-            .solicitar()
+            .solicitar(error.error?.code === 'confirmacao_senha_necessaria')
             .pipe(
               switchMap((ok) =>
                 ok && version === auth.sessionVersion ? next(secured) : throwError(() => error),

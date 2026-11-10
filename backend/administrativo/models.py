@@ -484,6 +484,7 @@ class SessaoUsuario(DefaultEntity):
     renovada_em = models.DateTimeField(null=True, blank=True)
     atividade_em = models.DateTimeField(default=timezone.now)
     confirmada_em = models.DateTimeField(null=True, blank=True)
+    senha_confirmada_em = models.DateTimeField(null=True, blank=True)
     navegador = models.CharField(max_length=80, blank=True)
 
 

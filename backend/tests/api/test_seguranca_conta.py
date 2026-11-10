@@ -116,6 +116,19 @@ class SegurancaContaTest(BaseAPITest):
         SessaoUsuario.objects.update(confirmada_em=None)
         r = c.post("/api/usuarios/", {}, format="json")
         self.assertStatus(r, 403)
+        self.assertEqual(r.data["code"], "confirmacao_senha_necessaria")
+
+    @override_settings(MFA_EMAIL=True)
+    def test_gestao_de_acessos_pede_so_a_senha_sem_codigo(self):
+        with override_settings(MFA_EMAIL=False):
+            c, _ = self.entrar()
+        SessaoUsuario.objects.update(confirmada_em=None, senha_confirmada_em=None)
+        r = c.post("/api/auth/confirmar/", {"password": f.SENHA, "escopo": "acessos"}, format="json")
+        self.assertStatus(r, 200)
+        self.assertNotIn("desafio", r.data)
+        self.assertNotEqual(c.post("/api/usuarios/", {}, format="json").status_code, 403)
+        r = c.post("/api/auth/seguranca/", {"operacao": "encerrar_outras"}, format="json")
+        self.assertStatus(r, 403)
         self.assertEqual(r.data["code"], "confirmacao_necessaria")
 
     @override_settings(MFA_EMAIL=True)

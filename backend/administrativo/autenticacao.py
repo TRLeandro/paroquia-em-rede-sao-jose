@@ -60,7 +60,7 @@ class AutenticacaoCookie(JWTAuthentication):
             "/api/usuarios/", "/api/grupos/", "/api/acessos/", "/api/coordenacoes/",
         )):
             from .seguranca_conta import exigir_confirmacao
-            exigir_confirmacao(request)
+            exigir_confirmacao(request, apenas_senha=True)
         return sessao.usuario, token
 
 
