@@ -55,6 +55,7 @@ def itens(resposta):
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     # Nunca envia WhatsApp de verdade nos testes, mesmo com evolution no .env.
     WHATSAPP_BACKEND="console",
+    MFA_EMAIL=False,
 )
 class BaseAPITest(TestCase):
     """Cria 2 pastorais e um usuário por perfil.
