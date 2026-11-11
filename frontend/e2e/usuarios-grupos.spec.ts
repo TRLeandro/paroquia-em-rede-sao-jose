@@ -129,9 +129,9 @@ test('raiz configura modelo, cria conta e aplica cópia com prévia', async ({ p
     page.getByRole('dialog', { name: 'Aplicar Modelo fictício de teste' }),
   ).toBeVisible();
   const previaGrupo = page.getByRole('dialog', { name: 'Aplicar Modelo fictício de teste' });
-  // A prévia segue a ordem do editor: permissões do mesmo assunto ficam juntas.
+  // A prévia segue a ordem das telas no editor: o Painel geral vem primeiro.
   await expect(previaGrupo.locator('.diff-row:not(.headings)').first()).toContainText(
-    'Consultar usuários e grupos',
+    'Consultar indicadores do painel',
   );
   await expect(
     previaGrupo.locator('.diff-row').filter({ hasText: /^Consultar membros(?! anonimizados)/ }),
