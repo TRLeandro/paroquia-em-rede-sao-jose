@@ -62,6 +62,7 @@ ACOES = {
         "partial_update": "horarios.editar",
         "destroy": "horarios.excluir",
     },
+    "FuncoesEscolhaView": {"GET": "escalas.consultar"},
     "FuncaoPastoralViewSet": {
         "list": "funcoes.consultar",
         "retrieve": "funcoes.consultar",

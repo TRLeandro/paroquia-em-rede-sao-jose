@@ -102,7 +102,10 @@ export class ConfirmacaoIdentidadeComponent {
     const geracao = this.confirmacao.geracao();
     const dados = this.desafio()
       ? { desafio: this.desafio(), codigo: this.codigo() }
-      : { password: this.senha() };
+      : {
+          password: this.senha(),
+          ...(this.confirmacao.somenteSenha() ? { escopo: 'acessos' as const } : {}),
+        };
     this.ocupado.set(true);
     this.erro.set('');
     this.api.confirmar(dados).subscribe({

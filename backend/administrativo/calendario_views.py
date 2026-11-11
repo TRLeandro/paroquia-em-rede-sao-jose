@@ -53,7 +53,7 @@ from .models import (
     VagasPastoral,
 )
 from .permissions import PermissaoDaAcao
-from .services.acessos import alcance, exigir, filtrar
+from .services.acessos import alcance, carregar_acessos_requisicao, exigir, filtrar, pastorais_para_escolha
 from .services.calendario_liturgico import (
     ArquivoInvalido,
     importar,
@@ -718,6 +718,33 @@ class DashboardView(APIView):
                 "missas_com_vagas_abertas": abertas,
             }
         )
+
+
+class PastoraisEscolhaView(APIView):
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        carregar_acessos_requisicao(request.user)
+        ids = pastorais_para_escolha(request.user)
+        if ids is not None and not ids:
+            raise PermissionDenied("Você não possui permissão para esta ação.")
+        pastorais = Pastoral.objects.order_by("nome")
+        if ids is not None:
+            pastorais = pastorais.filter(pk__in=ids)
+        return Response([{"id": p.pk, "nome": p.nome} for p in pastorais])
+
+
+class FuncoesEscolhaView(APIView):
+    permission_classes = [PermissaoDaAcao]
+
+    @extend_schema(responses={200: FuncaoPastoralSerializer(many=True)})
+    def get(self, request):
+        funcoes = filtrar(
+            FuncaoPastoral.objects.select_related("pastoral").filter(ativa=True),
+            request.user,
+            request.codigo_acesso,
+            campo="pastoral_id",
+        ).annotate(total_escalacoes=Count("escalacoes")).order_by("pastoral__nome", "nome")
+        return Response(FuncaoPastoralSerializer(funcoes, many=True).data)
 
 
 class FuncaoPastoralViewSet(viewsets.ModelViewSet):

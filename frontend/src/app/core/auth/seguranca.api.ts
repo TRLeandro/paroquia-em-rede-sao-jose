@@ -81,7 +81,7 @@ export class SegurancaApi {
       { withCredentials: true },
     );
   }
-  confirmar(dados: { password?: string; desafio?: string; codigo?: string }) {
+  confirmar(dados: { password?: string; desafio?: string; codigo?: string; escopo?: 'acessos' }) {
     if (this.mock) return of<DetailResponse | MfaChallenge>({ detail: 'Identidade confirmada.' });
     return this.http.post<DetailResponse | MfaChallenge>(
       `${this.base}/confirmar/`,

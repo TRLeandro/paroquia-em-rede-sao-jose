@@ -94,7 +94,7 @@ Párocos e coordenadores continuam sendo pessoas da organização, mas seus tít
 | Rotinas no Celery Beat | Encerram coletas, enviam lembretes, anonimizam e vigiam o WhatsApp | `config/settings.py` |
 | Textos de WhatsApp editáveis | O padrão fica no código e a alteração, em `ModeloMensagem` | `services/mensagens.py` |
 | JWT com refresh rotativo e lista de bloqueio | Sessão revogável invalida access e refresh no logout | `config/settings.py` |
-| Segundo fator por e-mail | Ligado por padrão fora de `DEBUG`; o código fica no cache como hash; reenvio após 60 s (até 3) e navegador lembrado por `MFA_DISPOSITIVO_HORAS` (padrão 168 h, sete dias) | `mfa.py` |
+| Segundo fator por e-mail | Ligado por padrão fora de `DEBUG`; o código fica no cache como hash; reenvio após 60 s (até 3) e navegador lembrado por `MFA_DISPOSITIVO_HORAS` (padrão 720 h, 30 dias) | `mfa.py` |
 | Erros em `{"detail", "code"}` | Formato único para a interface | `excecoes.py` |
 | Modo mock do frontend | O mesmo código é o protótipo público, sem fallback para mock em erro da API | `frontend/src/environments/` |
 | Frontend só reflete permissões | A autorização definitiva é da API | `core/auth/permissions.ts` |

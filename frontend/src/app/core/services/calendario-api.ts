@@ -22,6 +22,8 @@ import {
 } from '../models/calendario.model';
 export interface CalendarioApi {
   pastorais(): Observable<PastoralItem[]>;
+  pastoraisEscolha(): Observable<PastoralItem[]>;
+  funcoesEscolha(): Observable<FuncaoPastoral[]>;
   salvarPastoral(body: { nome: string; version?: number }, id?: number): Observable<PastoralItem>;
   excluirPastoral(id: number): Observable<unknown>;
   meses(ano: number, mes: number): Observable<EscalaMes[]>;
@@ -96,6 +98,12 @@ export class HttpCalendarioApi implements CalendarioApi {
   }
   pastorais() {
     return this.http.get<PastoralItem[]>(`${this.base}pastorais/`);
+  }
+  pastoraisEscolha() {
+    return this.http.get<PastoralItem[]>(`${this.base}pastorais/escolha/`);
+  }
+  funcoesEscolha() {
+    return this.http.get<FuncaoPastoral[]>(`${this.base}funcoes/escolha/`);
   }
   salvarPastoral(body: { nome: string; version?: number }, id?: number) {
     return id

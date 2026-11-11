@@ -66,7 +66,7 @@ export class NotificacoesService {
       });
     const m = this.mes();
     const d = this.painel();
-    if (global && m?.status_calendario !== 'HOMOLOGADO')
+    if (hasRole(user, ['calendario.homologar']) && m?.status_calendario !== 'HOMOLOGADO')
       lista.push({
         id: 'calendario',
         icone: 'calendar',
@@ -74,7 +74,7 @@ export class NotificacoesService {
         texto: `Calendário de missas de ${nomeMes} aguardando homologação`,
         rota: '/missas',
       });
-    if (m?.status_escala === 'EM_COLETA') {
+    if (hasRole(user, ['disponibilidades.consultar']) && m?.status_escala === 'EM_COLETA') {
       const prazo = m.fim_coleta
         ? new Date(m.fim_coleta).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
         : '';
@@ -89,7 +89,11 @@ export class NotificacoesService {
         rota: '/escalas',
       });
     }
-    if (m?.status_escala === 'EM_MONTAGEM' && d?.missas_com_vagas_abertas)
+    if (
+      hasRole(user, ['escalas.adicionar']) &&
+      m?.status_escala === 'EM_MONTAGEM' &&
+      d?.missas_com_vagas_abertas
+    )
       lista.push({
         id: 'vagas',
         icone: 'alert',
@@ -97,14 +101,12 @@ export class NotificacoesService {
         texto: `${d.missas_com_vagas_abertas} ${d.missas_com_vagas_abertas === 1 ? 'missa' : 'missas'} com vagas em aberto na escala`,
         rota: '/escalas',
       });
-    if (m?.status_escala === 'AGUARDANDO_APROVACAO')
+    if (hasRole(user, ['escalas.publicar']) && m?.status_escala === 'AGUARDANDO_APROVACAO')
       lista.push({
         id: 'aprovacao',
         icone: 'send',
         tom: 'gold',
-        texto: global
-          ? 'Escala enviada pela coordenação aguardando sua aprovação'
-          : 'Escala enviada; aguardando aprovação',
+        texto: 'Escala enviada pela coordenação aguardando sua aprovação',
         rota: '/escalas',
       });
     return lista;

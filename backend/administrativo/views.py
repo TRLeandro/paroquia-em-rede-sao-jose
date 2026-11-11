@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.conf import settings
@@ -94,6 +95,10 @@ class RecuperarSenhaView(APIView):
         )
         if usuario is not None:
             enviar_recuperacao_de_senha(usuario)
+        elif settings.DEBUG:
+            logging.getLogger(__name__).warning(
+                "Recuperação de senha: nenhum e-mail enviado para %s (conta inexistente, inativa ou raiz).",
+                serializer.validated_data["email"])
         return Response({"detail": MENSAGEM_RECUPERACAO})
 
 

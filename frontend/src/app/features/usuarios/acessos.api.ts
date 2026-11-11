@@ -9,22 +9,25 @@ export interface PermissaoCatalogo {
   alcance: string;
   dependencias: readonly string[];
 }
-/** Assunto de cada prefixo de código, na ordem em que aparecem no editor. */
-export const ORDEM_ASSUNTOS: readonly (readonly string[])[] = [
-  ['acessos'],
-  ['membros', 'coordenacoes', 'lgpd'],
-  ['pastorais'],
-  ['funcoes'],
-  ['painel'],
-  ['calendario', 'coleta'],
-  ['horarios'],
-  ['missas'],
-  ['escalas', 'disponibilidades'],
-  ['convocacoes'],
-  ['liturgia'],
-  ['mensagens'],
-  ['whatsapp'],
+export const TELAS_PERMISSOES: readonly { nome: string; prefixos: readonly string[] }[] = [
+  { nome: 'Painel geral', prefixos: ['painel'] },
+  { nome: 'Membros', prefixos: ['membros', 'coordenacoes', 'lgpd'] },
+  { nome: 'Missas', prefixos: ['calendario', 'coleta', 'missas', 'horarios'] },
+  { nome: 'Escalas', prefixos: ['escalas', 'disponibilidades'] },
+  { nome: 'Última hora', prefixos: ['convocacoes'] },
+  { nome: 'Usuários e grupos', prefixos: ['acessos'] },
+  { nome: 'Configurações, calendário litúrgico', prefixos: ['liturgia'] },
+  { nome: 'Configurações, pastorais e funções', prefixos: ['pastorais', 'funcoes'] },
+  { nome: 'Configurações, mensagens do WhatsApp', prefixos: ['mensagens'] },
+  { nome: 'WhatsApp, aviso e reconexão', prefixos: ['whatsapp'] },
 ];
+export const ORDEM_ASSUNTOS: readonly (readonly string[])[] = TELAS_PERMISSOES.map(
+  (t) => t.prefixos,
+);
+export function telaPermissao(codigo: string): string {
+  const i = assuntoPermissao(codigo);
+  return TELAS_PERMISSOES[i]?.nome ?? 'Outras';
+}
 export function assuntoPermissao(codigo: string): number {
   const prefixo = codigo.split('.')[0];
   const i = ORDEM_ASSUNTOS.findIndex((grupo) => grupo.includes(prefixo));

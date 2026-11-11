@@ -163,7 +163,7 @@ export class MonthlyPage implements OnInit {
       this.schedule.set([]);
       // Pastorais, mês e (na última hora) membros não dependem um do outro: busca em paralelo.
       const [pastorais, ms] = await Promise.all([
-        firstValueFrom(this.api.pastorais()),
+        firstValueFrom(this.api.pastoraisEscolha()),
         firstValueFrom(this.api.meses(this.year, this.month)),
         this.mode() === 'ultima' ? firstValueFrom(this.members.listar()) : Promise.resolve(null),
       ]);

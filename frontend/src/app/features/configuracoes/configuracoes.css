@@ -522,3 +522,8 @@
     justify-content: center;
   }
 }
+
+.cfg-pilha {
+  display: grid;
+  gap: 20px;
+}

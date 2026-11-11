@@ -78,6 +78,23 @@ def alcance(usuario, codigo):
     return ids
 
 
+def pastorais_para_escolha(usuario):
+    """Soma o alcance de todas as permissões sobre pastorais. None = todas; vazio = nenhuma."""
+    if not usuario or not usuario.is_authenticated or not usuario.is_active:
+        return set()
+    if usuario.raiz:
+        return None
+    ids = set()
+    for codigo, info in CATALOGO.items():
+        if info["alcance"] == "SEM_PASTORAL":
+            continue
+        escopo = alcance(usuario, codigo)
+        if escopo is None:
+            return None
+        ids |= escopo
+    return ids
+
+
 def pode(usuario, codigo, pastoral_id=None):
     ids = alcance(usuario, codigo)
     return ids is None or bool(ids) and (pastoral_id is None or pastoral_id in ids)

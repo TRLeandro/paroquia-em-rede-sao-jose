@@ -2,7 +2,7 @@ import { Component, computed, inject, input, model, signal } from '@angular/core
 import { ToastService } from '../../shared/services/toast.service';
 import { FormsModule } from '@angular/forms';
 import { Concessao } from '../../core/auth/auth.models';
-import { ordenarPermissoes, PermissaoCatalogo } from './acessos.api';
+import { ordenarPermissoes, PermissaoCatalogo, telaPermissao } from './acessos.api';
 @Component({
   selector: 'app-editor-permissoes',
   imports: [FormsModule],
@@ -18,111 +18,111 @@ import { ordenarPermissoes, PermissaoCatalogo } from './acessos.api';
       </div>
     }
     <div class="permission-table" role="group" aria-label="Permissões e alcance">
-      @for (p of catalogoOrdenado(); track p.codigo) {
-        @if (
-          !busca() || p.nome.toLocaleLowerCase('pt-BR').includes(busca().toLocaleLowerCase('pt-BR'))
-        ) {
-          <div class="permission-row" [class.allowed]="valor(p.codigo).permitido">
-            @if (p.alcance === 'POR_PASTORAL') {
-              <button
-                type="button"
-                class="permission-title"
-                [attr.aria-expanded]="abertas().has(p.codigo)"
-                [attr.aria-controls]="'alcance-' + p.codigo"
-                (click)="expandir(p.codigo)"
-              >
-                <span
-                  class="ic sm"
-                  [class.i-chevron-down]="abertas().has(p.codigo)"
-                  [class.i-chevron-right]="!abertas().has(p.codigo)"
-                  aria-hidden="true"
-                ></span>
-                <span>{{ p.nome }}</span>
-                <span class="scope-summary">{{
-                  valor(p.codigo).todas_pastorais
-                    ? 'Todas as pastorais'
-                    : valor(p.codigo).pastorais.length
-                      ? valor(p.codigo).pastorais.length +
-                        (valor(p.codigo).pastorais.length === 1 ? ' selecionada' : ' selecionadas')
-                      : ''
-                }}</span>
-              </button>
-            } @else {
-              <span class="permission-title">{{ p.nome }}</span>
-            }
-            <div class="permission-toggle" role="radiogroup" [attr.aria-label]="p.nome">
-              <label class="choice" [class.selected]="valor(p.codigo).permitido">
-                <input
-                  type="radio"
-                  [name]="p.codigo"
-                  [checked]="valor(p.codigo).permitido"
-                  (change)="permitir(p.codigo, true)"
-                  [attr.aria-label]="'Permitir ' + p.nome"
-                />Permitir
-              </label>
-              <label class="choice" [class.selected]="!valor(p.codigo).permitido">
-                <input
-                  type="radio"
-                  [name]="p.codigo"
-                  [checked]="!valor(p.codigo).permitido"
-                  (change)="permitir(p.codigo, false)"
-                  [attr.aria-label]="'Negar ' + p.nome"
-                />Negar
-              </label>
-            </div>
-            @if (p.alcance === 'POR_PASTORAL' && abertas().has(p.codigo)) {
-              <div class="scope-editor" [id]="'alcance-' + p.codigo">
-                <details>
-                  <summary [attr.aria-label]="'Selecionar pastorais para ' + p.nome">
-                    Selecionar pastorais
-                  </summary>
+      @for (l of linhas(); track l.p.codigo) {
+        @let p = l.p;
+        @if (l.titulo) {
+          <h3 class="permission-screen">{{ l.titulo }}</h3>
+        }
+        <div class="permission-row" [class.allowed]="valor(p.codigo).permitido">
+          @if (p.alcance === 'POR_PASTORAL') {
+            <button
+              type="button"
+              class="permission-title"
+              [attr.aria-expanded]="abertas().has(p.codigo)"
+              [attr.aria-controls]="'alcance-' + p.codigo"
+              (click)="expandir(p.codigo)"
+            >
+              <span
+                class="ic sm"
+                [class.i-chevron-down]="abertas().has(p.codigo)"
+                [class.i-chevron-right]="!abertas().has(p.codigo)"
+                aria-hidden="true"
+              ></span>
+              <span>{{ p.nome }}</span>
+              <span class="scope-summary">{{
+                valor(p.codigo).todas_pastorais
+                  ? 'Todas as pastorais'
+                  : valor(p.codigo).pastorais.length
+                    ? valor(p.codigo).pastorais.length +
+                      (valor(p.codigo).pastorais.length === 1 ? ' selecionada' : ' selecionadas')
+                    : ''
+              }}</span>
+            </button>
+          } @else {
+            <span class="permission-title">{{ p.nome }}</span>
+          }
+          <div class="permission-toggle" role="radiogroup" [attr.aria-label]="p.nome">
+            <label class="choice" [class.selected]="valor(p.codigo).permitido">
+              <input
+                type="radio"
+                [name]="p.codigo"
+                [checked]="valor(p.codigo).permitido"
+                (change)="permitir(p.codigo, true)"
+                [attr.aria-label]="'Permitir ' + p.nome"
+              />Permitir
+            </label>
+            <label class="choice" [class.selected]="!valor(p.codigo).permitido">
+              <input
+                type="radio"
+                [name]="p.codigo"
+                [checked]="!valor(p.codigo).permitido"
+                (change)="permitir(p.codigo, false)"
+                [attr.aria-label]="'Negar ' + p.nome"
+              />Negar
+            </label>
+          </div>
+          @if (p.alcance === 'POR_PASTORAL' && abertas().has(p.codigo)) {
+            <div class="scope-editor" [id]="'alcance-' + p.codigo">
+              <details>
+                <summary [attr.aria-label]="'Selecionar pastorais para ' + p.nome">
+                  Selecionar pastorais
+                </summary>
+                <label class="option"
+                  ><input
+                    type="checkbox"
+                    [checked]="valor(p.codigo).todas_pastorais"
+                    (change)="todas(p.codigo, $any($event.target).checked)"
+                  />Todas as pastorais</label
+                >
+                @for (pa of pastorais(); track pa.id) {
                   <label class="option"
                     ><input
                       type="checkbox"
-                      [checked]="valor(p.codigo).todas_pastorais"
-                      (change)="todas(p.codigo, $any($event.target).checked)"
-                    />Todas as pastorais</label
+                      [checked]="valor(p.codigo).pastorais.includes(pa.id)"
+                      [disabled]="valor(p.codigo).todas_pastorais"
+                      (change)="pastoral(p.codigo, pa.id, $any($event.target).checked)"
+                    />{{ pa.nome }}</label
                   >
-                  @for (pa of pastorais(); track pa.id) {
-                    <label class="option"
-                      ><input
-                        type="checkbox"
-                        [checked]="valor(p.codigo).pastorais.includes(pa.id)"
-                        [disabled]="valor(p.codigo).todas_pastorais"
-                        (change)="pastoral(p.codigo, pa.id, $any($event.target).checked)"
-                      />{{ pa.nome }}</label
+                }
+              </details>
+              <div class="tags">
+                @if (valor(p.codigo).todas_pastorais) {
+                  <span class="tag"
+                    >Todas as pastorais<button
+                      type="button"
+                      (click)="todas(p.codigo, false)"
+                      [attr.aria-label]="'Remover todas as pastorais de ' + p.nome"
                     >
-                  }
-                </details>
-                <div class="tags">
-                  @if (valor(p.codigo).todas_pastorais) {
-                    <span class="tag"
-                      >Todas as pastorais<button
-                        type="button"
-                        (click)="todas(p.codigo, false)"
-                        [attr.aria-label]="'Remover todas as pastorais de ' + p.nome"
-                      >
-                        ×
-                      </button></span
+                      ×
+                    </button></span
+                  >
+                }
+                @for (id of valor(p.codigo).pastorais; track id) {
+                  <span class="tag"
+                    >{{ nomePastoral(id)
+                    }}<button
+                      type="button"
+                      (click)="pastoral(p.codigo, id, false)"
+                      [attr.aria-label]="'Remover ' + nomePastoral(id) + ' de ' + p.nome"
                     >
-                  }
-                  @for (id of valor(p.codigo).pastorais; track id) {
-                    <span class="tag"
-                      >{{ nomePastoral(id)
-                      }}<button
-                        type="button"
-                        (click)="pastoral(p.codigo, id, false)"
-                        [attr.aria-label]="'Remover ' + nomePastoral(id) + ' de ' + p.nome"
-                      >
-                        ×
-                      </button></span
-                    >
-                  }
-                </div>
+                      ×
+                    </button></span
+                  >
+                }
               </div>
-            }
-          </div>
-        }
+            </div>
+          }
+        </div>
       }
     </div>
     <div class="permission-tools permission-footer">
@@ -134,6 +134,16 @@ import { ordenarPermissoes, PermissaoCatalogo } from './acessos.api';
   styles: `
     :host {
       display: block;
+    }
+    .permission-screen {
+      margin: 10px 0 0;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--navy, inherit);
+    }
+    .permission-screen:first-child {
+      margin-top: 0;
     }
     .permission-row {
       display: grid;
@@ -346,6 +356,18 @@ import { ordenarPermissoes, PermissaoCatalogo } from './acessos.api';
 export class EditorPermissoesComponent {
   readonly catalogo = input.required<readonly PermissaoCatalogo[]>();
   readonly catalogoOrdenado = computed(() => ordenarPermissoes(this.catalogo()));
+  readonly linhas = computed(() => {
+    const termo = this.busca().toLocaleLowerCase('pt-BR');
+    let anterior = '';
+    const saida: { p: PermissaoCatalogo; titulo: string | null }[] = [];
+    for (const p of this.catalogoOrdenado()) {
+      if (termo && !p.nome.toLocaleLowerCase('pt-BR').includes(termo)) continue;
+      const tela = telaPermissao(p.codigo);
+      saida.push({ p, titulo: tela !== anterior ? tela : null });
+      anterior = tela;
+    }
+    return saida;
+  });
   readonly pastorais = input.required<readonly { id: number; nome: string }[]>();
   readonly value = model<Concessao[]>([]);
   readonly busca = model('');

@@ -10,11 +10,13 @@ from .calendario_views import (
     DisponibilidadePublicaView,
     EscalaMesViewSet,
     FuncaoPastoralViewSet,
+    FuncoesEscolhaView,
     HorarioViewSet,
     ImportarCalendarioView,
     MensagemView,
     MensagensView,
     MissaViewSet,
+    PastoraisEscolhaView,
 )
 from .coordenacoes_views import (
     ConfigurarCoordenacaoView,
@@ -65,6 +67,8 @@ urlpatterns = [
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/recuperar-senha/", RecuperarSenhaView.as_view(), name="auth-recuperar-senha"),
     path("auth/definir-senha/", DefinirSenhaView.as_view(), name="auth-definir-senha"),
+    path("pastorais/escolha/", PastoraisEscolhaView.as_view(), name="pastoral-escolha"),
+    path("funcoes/escolha/", FuncoesEscolhaView.as_view(), name="funcao-escolha"),
     path("pastorais/", PastoralListCreateView.as_view(), name="pastoral-lista-criacao"),
     path("pastorais/<int:pk>/", PastoralDetailView.as_view(), name="pastoral-detalhe"),
     path("membros/", MembroCriacaoView.as_view(), name="membro-criacao"),

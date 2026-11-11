@@ -53,7 +53,17 @@ it('concede consultas dependentes no alcance da edição, sem ampliar edição',
   c.permitir('membros.editar', true);
   expect(c.valor('membros.consultar').pastorais.sort()).toEqual([1, 2]);
   expect(c.valor('membros.editar').pastorais).toEqual([1]);
-  expect(c.valor('pastorais.consultar').permitido).toBe(true);
+  expect(c.valor('pastorais.consultar').permitido).toBe(false);
+});
+it('agrupa as permissões pela tela em que valem', () => {
+  const f = editor();
+  f.detectChanges();
+  const titulos = Array.from(f.nativeElement.querySelectorAll('.permission-screen')).map((e) =>
+    (e as HTMLElement).textContent!.trim(),
+  );
+  expect(titulos).toContain('Membros');
+  expect(titulos).toContain('Configurações, pastorais e funções');
+  expect(new Set(titulos).size).toBe(titulos.length);
 });
 it('negar consulta retira ações dependentes e explica antes de salvar', () => {
   const c = editor().componentInstance;

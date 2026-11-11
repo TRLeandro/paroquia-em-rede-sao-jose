@@ -264,7 +264,7 @@ PDF publicado com o frontend (`/termos/termo-lgpd-v2.pdf`) e o aceite fica em
 ## Implementado depois do MVP inicial
 
 - **LGPD:** aceite por link (membro/responsável) e no primeiro acesso de contas comuns, com raiz isenta; desativar temporariamente, desligar com anonimização em 90 dias, reativar e revogar consentimento, cada ação com permissão própria no alcance.
-- **Segundo fator** por código no e-mail (`MFA_EMAIL`), com reenvio (60 s, até 3 por desafio) e navegador lembrado por `MFA_DISPOSITIVO_HORAS` (padrão 168 horas, 0 desativa); logout revoga a sessão, incluindo access e refresh. Troca de senha ou e-mail, desativação e exclusão revogam sessões e reconhecimentos da conta.
+- **Segundo fator** por código no e-mail (`MFA_EMAIL`), com reenvio (60 s, até 3 por desafio) e navegador lembrado por `MFA_DISPOSITIVO_HORAS` (padrão 720 horas, 0 desativa); logout revoga a sessão, incluindo access e refresh. Troca de senha ou e-mail, desativação e exclusão revogam sessões e reconhecimentos da conta.
 - **Funções por pastoral** (`FuncaoPastoral`) e função na escalação.
 - **Mensagens editáveis** (`ModeloMensagem`), com texto padrão em `services/mensagens.py`.
 - **Calendário litúrgico importado** (`CelebracaoLiturgica`), ver

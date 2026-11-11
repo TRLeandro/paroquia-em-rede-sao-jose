@@ -1,4 +1,4 @@
-import { pode, pastoraisPermitidas } from '../auth/permissions';
+import { pode, pastoraisParaEscolha, pastoraisPermitidas } from '../auth/permissions';
 import { inject, Injectable } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defer, map, of, throwError } from 'rxjs';
@@ -112,6 +112,22 @@ export class MockCalendarioApi implements CalendarioApi {
           total_membros: this.people.filter((x) => x.pastoral_id === p.id).length,
           total_funcoes: this.roles.filter((f) => f.pastoral_id === p.id).length,
         })),
+    );
+  }
+  pastoraisEscolha() {
+    const ids = pastoraisParaEscolha(this.auth.currentUser());
+    if (ids !== null && !ids.length) return this.fail(403, 'sem_permissao');
+    return this.copy(
+      [...this.catalog]
+        .filter((p) => ids === null || ids.includes(p.id))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .map((p) => ({ id: p.id, nome: p.nome })),
+    );
+  }
+  funcoesEscolha() {
+    if (!pode(this.auth.currentUser(), 'escalas.consultar')) return this.fail(403, 'sem_permissao');
+    return this.copy(
+      this.roles.filter((f) => pode(this.auth.currentUser(), 'escalas.consultar', f.pastoral_id)),
     );
   }
   salvarPastoral(body: { nome: string; version?: number }, id?: number) {

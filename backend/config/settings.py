@@ -8,6 +8,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -223,8 +224,14 @@ SIMPLE_JWT = {
 }
 
 # ------------------------------------------------------------------ e-mail (recuperação de senha)
-# Em desenvolvimento o e-mail é só impresso no terminal (console backend).
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+# Em DEBUG todo e-mail vai para o terminal (salvo EMAIL_REAL_EM_DEV=true); fora do DEBUG o console é proibido.
+_EMAIL_CONSOLE = "django.core.mail.backends.console.EmailBackend"
+if DEBUG and not env_bool("EMAIL_REAL_EM_DEV", False):
+    EMAIL_BACKEND = _EMAIL_CONSOLE
+else:
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+if not DEBUG and EMAIL_BACKEND == _EMAIL_CONSOLE:
+    raise ImproperlyConfigured("EMAIL_BACKEND de console só é permitido com DJANGO_DEBUG=true.")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
@@ -236,7 +243,7 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Paróquia em Rede <nao-res
 # Segundo fator por e-mail no login: ligado em produção (desligue só em teste/CI).
 MFA_EMAIL = env_bool("MFA_EMAIL", not DEBUG)
 # Horas em que um navegador confirmado com "lembrar" dispensa o código. 0 desativa.
-MFA_DISPOSITIVO_HORAS = int(os.getenv("MFA_DISPOSITIVO_HORAS", "168"))
+MFA_DISPOSITIVO_HORAS = int(os.getenv("MFA_DISPOSITIVO_HORAS", "720"))
 
 # Endereço do frontend, usado no link de redefinição de senha enviado por e-mail.
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:4200")
