@@ -29,7 +29,8 @@ A lista abre o perfil do membro; ações aparecem somente quando autorizadas. Ge
 | POST `/api/membros/{id}/revogar-consentimento/` | `{confirmacao: <nome completo>}` | Anonimiza na hora, com `lgpd.revogar` no alcance |
 | POST `/api/membros/{id}/enviar-aviso/` | `{mensagem}` | Aviso pelo WhatsApp (menor: telefone do responsável) |
 | POST `/api/membros/{id}/reenviar-lgpd/` | sem corpo | Reenvia o link do termo |
-| GET `/api/membros/{id}/funcoes/` | sem corpo | Quantas vezes serviu em cada função (`servidas`, `agendadas`) |
+| GET `/api/membros/{id}/funcoes/` | sem corpo | Quantas vezes serviu em cada função (`servidas`, `agendadas`, `proxima`) |
+| PATCH `/api/membros/{id}/habilidades/` | `{habilidades: [funcao_id]}` | `membros.editar`; só funções ativas da pastoral do membro. Editado no perfil |
 | GET `/api/publico/lgpd/{token}/` | sem corpo | Contexto do termo e membro, sem login |
 | POST `/api/publico/lgpd/{token}/` | `{aceito: true}` | Registra o aceite pelo membro ou responsável, sem login |
 

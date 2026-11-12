@@ -13,7 +13,7 @@
 | **Nome** | Escalar Manualmente e Definir Função |
 | **Ator Principal** | Usuário autorizado para a ação (ou raiz) |
 | **Atores Secundários / Interessados** | Membro |
-| **Pré-condições** | 1. Para adicionar ou remover: escala EM_MONTAGEM.<br>2. Para definir função de membro já escalado: não há restrição pelo status da escala. |
+| **Pré-condições** | 1. Para adicionar ou remover: escala EM_MONTAGEM.<br>2. Para definir função de membro já escalado: escala não PUBLICADA. |
 | **Pós-condições (Sucesso)** | 1. O membro fica escalado (ou removido) na missa, com a função escolhida. |
 
 ---
@@ -41,7 +41,7 @@
 | Identificador | Ponto de Falha / Causa | Ação do Sistema / Resolução |
 | :---: | :--- | :--- |
 | **2b** | **Membro inativo, não aprovado ou sem termo LGPD** | Recusa. |
-| **3a** | **Função de outra pastoral** | Recusa com 400. |
+| **3a** | **Função de outra pastoral ou fora do tipo da missa** | Recusa com 400. |
 
 ---
 
