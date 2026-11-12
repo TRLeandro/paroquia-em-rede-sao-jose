@@ -3,7 +3,7 @@
   <app-sidebar />
   <div class="main">
     <main id="main-content" class="content" tabindex="-1">
-      @if (helpChave()) {
+      @if (helpChave() && !carregandoTela()) {
         <button
           class="icon-btn help-btn layout-help"
           type="button"
@@ -14,7 +14,15 @@
           <span class="ic lg i-info" aria-hidden="true"></span>
         </button>
       }
-      <router-outlet />
+      <div class="tela" [class.tela-carregando]="carregandoTela()">
+        <router-outlet />
+      </div>
+      @if (carregandoTela()) {
+        <div class="tela-loader" role="status" aria-live="polite">
+          <span class="tela-spinner" aria-hidden="true"></span>
+          <span>Carregando...</span>
+        </div>
+      }
     </main>
   </div>
   <app-toast />
