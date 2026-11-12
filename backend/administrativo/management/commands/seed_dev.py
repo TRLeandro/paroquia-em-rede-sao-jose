@@ -18,8 +18,6 @@ from administrativo.models import (
     VagasPastoral,
 )
 
-SENHA_DEV = "DevParoquia123!"
-
 
 class Command(BaseCommand):
     help = "Cria dados fictícios idempotentes, exclusivamente com DEBUG=true."

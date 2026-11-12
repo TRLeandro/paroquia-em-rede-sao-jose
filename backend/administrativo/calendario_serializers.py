@@ -170,6 +170,11 @@ class UltimaHoraSerializer(MissaSerializer):
     class Meta(MissaSerializer.Meta):
         fields = MissaSerializer.Meta.fields + ["membros", "funcoes"]
 
+    def validate_funcoes(self, funcoes):
+        if not all(str(k).isdigit() for k in funcoes):
+            raise serializers.ValidationError("As chaves devem ser IDs de membros.")
+        return {int(k): v for k, v in funcoes.items() if v}
+
     def validate_data(self, data):
         # Última hora é para o que ainda vai acontecer: de hoje em diante.
         if timezone.localtime(data).date() < timezone.localdate():
@@ -233,7 +238,6 @@ class FuncaoPastoralSerializer(serializers.ModelSerializer):
         return funcao.escalacoes.count() if total is None else total
 
     def validate_tipos_missa(self, tipos):
-        # Sem repetição e numa ordem estável.
         return [t for t in ("COMUM", "DOMINICAL", "SOLENE", "OUTRA") if t in set(tipos)]
 
     def validate(self, attrs):

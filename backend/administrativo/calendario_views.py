@@ -62,7 +62,7 @@ from .services.calendario_liturgico import (
     previa,
     resumo_anos,
 )
-from .services.escala import ALGORITMOS, aplicar_algoritmo, gerar_previa
+from .services.escala import ALGORITMOS, gerar_previa
 from .services.magic_link import TokenExpirado, TokenInvalido, ler_token, validar_token
 from .services.mensagens import MENSAGENS, VARIAVEL, renderizar
 from .services.pdf import gerar_pdf
@@ -231,25 +231,6 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
         if mes.status_escala == "EM_COLETA" and (not mes.fim_coleta or timezone.now() < mes.fim_coleta):
             erro("Aguarde o fim da coleta para gerar a prévia.", "coleta_aberta")
         gerar_previa(mes, pastoral, algoritmo)
-        mes.status_escala = "EM_MONTAGEM"
-        mes.save()
-        return Response(self.get_serializer(mes).data)
-
-    @extend_schema(request=inline_serializer("AplicarAlgoritmo", {"algoritmo": serializers.ChoiceField(choices=sorted(ALGORITMOS))}))
-    @action(detail=True, methods=["post"], url_path="aplicar-algoritmo")
-    @transaction.atomic
-    def aplicar_algoritmo(self, request, pk=None):
-        pastoral = escopo(request)
-        mes = self.mes_bloqueado()
-        exigir_participacao(mes, pastoral)
-        algoritmo = str((request.data or {}).get("algoritmo", "")).upper()
-        if algoritmo not in ALGORITMOS:
-            erro("Algoritmo desconhecido.", "algoritmo_invalido")
-        if mes.status_calendario != "HOMOLOGADO" or mes.status_escala not in ("EM_COLETA", "EM_MONTAGEM"):
-            erro("A escala precisa estar em montagem para aplicar um algoritmo.")
-        if mes.status_escala == "EM_COLETA" and (not mes.fim_coleta or timezone.now() < mes.fim_coleta):
-            erro("Aguarde o fim da coleta para escalar.", "coleta_aberta")
-        aplicar_algoritmo(mes, algoritmo, pastoral)
         mes.status_escala = "EM_MONTAGEM"
         mes.save()
         return Response(self.get_serializer(mes).data)
@@ -530,7 +511,7 @@ class MissaViewSet(viewsets.GenericViewSet):
         if mes.status_calendario != "HOMOLOGADO":
             erro("Homologue o calendário antes de convocar.")
         ids = s.validated_data.pop("membros")
-        funcoes = {int(k): v for k, v in (s.validated_data.pop("funcoes", None) or {}).items() if v}
+        funcoes = s.validated_data.pop("funcoes", None) or {}
         membros = [membro_ativo(pk) for pk in set(ids)]
         missa = s.save()
         for membro in membros:

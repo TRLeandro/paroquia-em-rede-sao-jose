@@ -37,7 +37,6 @@ ACOES = {
         "homologar": "calendario.homologar",
         "abrir_coleta": "coleta.abrir",
         "previa": "escalas.gerar_previa",
-        "aplicar_algoritmo": "escalas.aplicar_algoritmo",
         "excluir_escala": "escalas.excluir",
         "excluir_missas": "missas.excluir_mes",
         "escala": "escalas.consultar",
