@@ -34,6 +34,7 @@ from .permissions import (
 from .serializers import (
     DefinirSenhaSerializer,
     EnviarAvisoSerializer,
+    HabilidadesSerializer,
     HomologarMembroSerializer,
     MembroListagemSerializer,
     MembroSerializer,
@@ -41,7 +42,6 @@ from .serializers import (
     RecuperarSenhaSerializer,
     UsuarioLogadoSerializer,
     validar_senha,
-    HabilidadesSerializer,
 )
 from .services import whatsapp
 from .services.acessos import encerrar_sessoes, exigir, filtrar

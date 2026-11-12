@@ -214,7 +214,8 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
         enfileirar("enviar_coleta", mes.pk)
         return Response(self.get_serializer(mes).data)
 
-    @extend_schema(request=inline_serializer("GerarPrevia", {"algoritmo": serializers.ChoiceField(choices=sorted(ALGORITMOS), required=False)}))
+    @extend_schema(request=inline_serializer(
+        "GerarPrevia", {"algoritmo": serializers.ChoiceField(choices=sorted(ALGORITMOS), required=False)}))
     @action(detail=True, methods=["post"], url_path="gerar-escala-previa")
     @transaction.atomic
     def previa(self, request, pk=None):
