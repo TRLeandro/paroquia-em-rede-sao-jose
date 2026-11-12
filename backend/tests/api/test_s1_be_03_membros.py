@@ -257,3 +257,27 @@ class DesativarMembroTest(BaseAPITest):
     @issue("uc1.5-rn-10")
     def test_coordenador_de_outra_pastoral_nao_desativa(self):
         self.assertProibido(self.cliente(self.coord_aco).patch(self.url))
+
+
+class HabilidadesTest(BaseAPITest):
+    def setUp(self):
+        super().setUp()
+        from administrativo.models import FuncaoPastoral
+
+        self.membro = f.membro("Ana", self.cor)
+        self.cruz = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Cruz")
+        self.alheia = FuncaoPastoral.objects.create(pastoral=self.aco, nome="Turíbulo")
+        self.url = f"/api/membros/{self.membro.pk}/habilidades/"
+
+    def test_grava_no_perfil_e_aparece_no_detalhe(self):
+        r = self.cliente(self.coord).patch(self.url, {"habilidades": [self.cruz.pk]}, format="json")
+        self.assertStatus(r, 200)
+        detalhe = self.cliente(self.coord).get(f"/api/membros/{self.membro.pk}/")
+        self.assertEqual(detalhe.data["habilidades"], [self.cruz.pk])
+
+    def test_recusa_funcao_de_outra_pastoral(self):
+        r = self.cliente(self.admin).patch(self.url, {"habilidades": [self.alheia.pk]}, format="json")
+        self.assertStatus(r, 400)
+
+    def test_coordenador_de_outra_pastoral_nao_edita(self):
+        self.assertStatus(self.cliente(self.coord_aco).patch(self.url, {"habilidades": []}, format="json"), 403)

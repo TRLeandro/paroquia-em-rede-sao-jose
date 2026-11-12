@@ -163,9 +163,18 @@ class EscalacaoSerializer(serializers.Serializer):
 
 class UltimaHoraSerializer(MissaSerializer):
     membros = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False, write_only=True)
+    # Função de cada convocado: {"<membro_id>": funcao_id}. Quem não aparece fica sem função.
+    funcoes = serializers.DictField(
+        child=serializers.IntegerField(min_value=1, allow_null=True), required=False, write_only=True)
 
     class Meta(MissaSerializer.Meta):
-        fields = MissaSerializer.Meta.fields + ["membros"]
+        fields = MissaSerializer.Meta.fields + ["membros", "funcoes"]
+
+    def validate_data(self, data):
+        # Última hora é para o que ainda vai acontecer: de hoje em diante.
+        if timezone.localtime(data).date() < timezone.localdate():
+            raise serializers.ValidationError("A missa de última hora precisa ser de hoje em diante.")
+        return data
 
 
 class MissaPublicaSerializer(serializers.Serializer):
@@ -200,6 +209,8 @@ class CienciaMembroSerializer(serializers.Serializer):
     membro_id = serializers.IntegerField()
     nome = serializers.CharField()
     confirmado_em = serializers.DateTimeField(allow_null=True)
+    # Função do convocado nesta missa (null = sem função).
+    funcao = serializers.CharField(allow_null=True)
 
 
 class FuncaoPastoralSerializer(serializers.ModelSerializer):
@@ -207,16 +218,23 @@ class FuncaoPastoralSerializer(serializers.ModelSerializer):
     pastoral_nome = serializers.CharField(source="pastoral.nome", read_only=True)
     nome = serializers.CharField(max_length=60, trim_whitespace=True)
     total_escalacoes = serializers.SerializerMethodField()
+    # Categorias de missa em que a função aparece (pelo menos uma).
+    tipos_missa = serializers.ListField(
+        child=serializers.ChoiceField(choices=["COMUM", "DOMINICAL", "SOLENE", "OUTRA"]), allow_empty=False, required=False)
 
     class Meta:
         model = FuncaoPastoral
-        fields = ["id", "pastoral_id", "pastoral_nome", "nome", "version", "total_escalacoes"]
+        fields = ["id", "pastoral_id", "pastoral_nome", "nome", "tipos_missa", "version", "total_escalacoes"]
         read_only_fields = ["version"]
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_total_escalacoes(self, funcao):
         total = getattr(funcao, "total_escalacoes", None)
         return funcao.escalacoes.count() if total is None else total
+
+    def validate_tipos_missa(self, tipos):
+        # Sem repetição e numa ordem estável.
+        return [t for t in ("COMUM", "DOMINICAL", "SOLENE", "OUTRA") if t in set(tipos)]
 
     def validate(self, attrs):
         pastoral = attrs.get("pastoral", getattr(self.instance, "pastoral", None))
@@ -243,7 +261,9 @@ class FuncaoPastoralSerializer(serializers.ModelSerializer):
             return super().create(validated_data)
         arquivada.nome = validated_data["nome"]
         arquivada.ativa = True
-        arquivada.save(update_fields=["nome", "ativa", "data_atualizacao"])
+        if "tipos_missa" in validated_data:
+            arquivada.tipos_missa = validated_data["tipos_missa"]
+        arquivada.save(update_fields=["nome", "ativa", "tipos_missa", "data_atualizacao"])
         return arquivada
 
 

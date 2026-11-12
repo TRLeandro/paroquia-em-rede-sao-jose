@@ -126,6 +126,36 @@ class MissaTest(ComWhatsAppFalso, BaseAPITest):
         self.assertStatus(r, 201)
         self.assertEqual(self.whats.telefones(), [menor.responsavel.telefone])
 
+    def test_ultima_hora_recusa_data_passada(self):
+        self.homologar()
+        membro = f.membro("Ana", self.cor)
+        passada = {**self.dados, "data": "2026-10-19T20:00:00-03:00", "membros": [membro.pk]}
+        passada["escala_mes"] = f.calendario(2026, 10, status=f.CAL_PUBLICADO).pk
+        self.assertStatus(self.c.post("/api/missas/ultima-hora/", passada, format="json"), 400)
+        self.assertFalse(Escalacao.objects.exists())
+
+    def test_ultima_hora_grava_a_funcao_do_convocado(self):
+        from administrativo.models import FuncaoPastoral
+
+        self.homologar()
+        membro = f.membro("Ana", self.cor)
+        turibulo = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Turíbulo")
+        r = self.c.post("/api/missas/ultima-hora/",
+                        {**self.dados, "membros": [membro.pk], "funcoes": {str(membro.pk): turibulo.pk}}, format="json")
+        self.assertStatus(r, 201)
+        self.assertEqual(Escalacao.objects.get(membro=membro).funcao_id, turibulo.pk)
+
+    def test_ultima_hora_recusa_funcao_de_outra_pastoral(self):
+        from administrativo.models import FuncaoPastoral
+
+        self.homologar()
+        membro = f.membro("Ana", self.cor)
+        alheia = FuncaoPastoral.objects.create(pastoral=self.aco, nome="Cruz")
+        r = self.c.post("/api/missas/ultima-hora/",
+                        {**self.dados, "membros": [membro.pk], "funcoes": {str(membro.pk): alheia.pk}}, format="json")
+        self.assertStatus(r, 400)
+        self.assertFalse(Missa.objects.filter(nome="Missa avulsa").exists())
+
     def test_ultima_hora_coordenador_proibido(self):
         self.assertStatus(self.cliente(self.coord).post("/api/missas/ultima-hora/", self.dados, format="json"), 403)
 

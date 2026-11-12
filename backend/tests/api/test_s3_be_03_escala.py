@@ -42,10 +42,60 @@ class PreviaTest(ComWhatsAppFalso, BaseAPITest):
     def test_previa_nao_carrega_pastorais_individualmente(self):
         self.responder(self.ana, self.m1)
         # Mês com duas missas: leitura das vagas, candidatos, histórico e existentes,
-        # mais uma inserção; sem consultas extras para materializar cada Pastoral.
-        with self.assertNumQueries(10):
+        # funções ocupadas e habilidades de quem entrou, mais uma inserção;
+        # sem consultas extras para materializar cada Pastoral.
+        with self.assertNumQueries(12):
             gerar_previa(self.cal, self.cor.pk)
         self.assertEqual(Escalacao.objects.get().membro_id, self.ana.pk)
+
+    def test_previa_escolhe_quem_chegou_primeiro(self):
+        antigo = f.missa(f.calendario(2026, 10), f.quando(2026, 10, 1))
+        f.escalacao(antigo, self.ana)  # pelo rodízio, Bia entraria
+        self.responder(self.ana, self.m1, 0)
+        self.responder(self.bia, self.m1, 30)
+        self.assertStatus(self.c.post(self.base + "gerar-escala-previa/", {"algoritmo": "FIFO"}, format="json"), 200)
+        self.assertEqual(Escalacao.objects.get(missa=self.m1).membro_id, self.ana.pk)
+
+    def test_previa_recusa_algoritmo_desconhecido(self):
+        self.assertStatus(self.c.post(self.base + "gerar-escala-previa/", {"algoritmo": "X"}, format="json"), 400)
+
+    def test_previa_sorteia_funcao_entre_as_habilidades_sem_repetir(self):
+        from administrativo.models import FuncaoPastoral
+
+        self.m1.vagas.update(vagas=2)
+        cruz = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Cruz")
+        vela = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Vela")
+        self.ana.habilidades.set([cruz])
+        self.bia.habilidades.set([cruz, vela])
+        for m in (self.ana, self.bia):
+            self.responder(m, self.m1)
+        self.assertStatus(self.previa(), 200)
+        funcoes = dict(Escalacao.objects.filter(missa=self.m1).values_list("membro_id", "funcao_id"))
+        # Ana só sabe Cruz; Bia fica com a outra para não repetir.
+        self.assertEqual(funcoes, {self.ana.pk: cruz.pk, self.bia.pk: vela.pk})
+
+    def test_previa_nao_sorteia_funcao_de_outra_categoria(self):
+        from administrativo.models import FuncaoPastoral
+
+        naveta = FuncaoPastoral.objects.create(pastoral=self.cor, nome="Naveta", tipos_missa=["SOLENE"])
+        self.ana.habilidades.set([naveta])
+        self.responder(self.ana, self.m1)
+        self.previa()
+        self.assertIsNone(Escalacao.objects.get().funcao_id)
+
+    def test_previa_ignora_missa_de_ultima_hora(self):
+        # Convocação direta: a missa já está montada e o algoritmo não mexe nela.
+        self.m1.vagas.update(vagas=2)
+        Escalacao.objects.create(missa=self.m1, membro=self.ana, convocacao_direta=True)
+        self.responder(self.bia, self.m1)
+        self.previa()
+        self.assertEqual(list(Escalacao.objects.filter(missa=self.m1).values_list("membro_id", flat=True)),
+                         [self.ana.pk])
+
+    def test_previa_sem_habilidade_fica_sem_funcao(self):
+        self.responder(self.ana, self.m1)
+        self.previa()
+        self.assertIsNone(Escalacao.objects.get().funcao_id)
 
     def test_historico_prioritario(self):
         antigo = f.missa(f.calendario(2026, 10), f.quando(2026, 10, 1))

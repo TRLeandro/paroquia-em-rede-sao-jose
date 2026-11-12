@@ -41,6 +41,7 @@ from .views import (
     DesativarMembroView,
     EnviarAvisoMembroView,
     HomologarMembroView,
+    MembroHabilidadesView,
     MembroCriacaoView,
     MembroFuncoesView,
     MembroView,
@@ -76,6 +77,7 @@ urlpatterns = [
     path("membros/<int:pk>/homologar/", HomologarMembroView.as_view(), name="membro-homologar"),
     path("membros/<int:pk>/desativar/", DesativarMembroView.as_view(), name="membro-desativar"),
     path("membros/<int:pk>/funcoes/", MembroFuncoesView.as_view(), name="membro-funcoes"),
+    path("membros/<int:pk>/habilidades/", MembroHabilidadesView.as_view(), name="membro-habilidades"),
     path("membros/<int:pk>/enviar-aviso/", EnviarAvisoMembroView.as_view(), name="membro-enviar-aviso"),
 ]
 

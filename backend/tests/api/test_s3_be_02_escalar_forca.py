@@ -76,7 +76,7 @@ class EscalarTest(BaseAPITest):
         f.escalacao(self.missa, self.outro)
         r = self.c.get(f"/api/escalas-mes/{self.cal.pk}/escala/")
         escalados = [{k: e[k] for k in ("membro_id", "nome")} for e in r.data["missas"][0]["escalados"]]
-        self.assertEqual(escalados, [{"membro_id": self.m.pk, "nome": "Ana"}])
+        self.assertEqual(escalados, [{"membro_id": self.m.pk, "nome": "Ana", "pastoral_id": self.m.pastoral_id}])
         self.assertEqual([v["pastoral_id"] for v in r.data["missas"][0]["vagas"]], [self.cor.pk])
 
     def test_filtro_outra_pastoral_403(self):
@@ -85,7 +85,7 @@ class EscalarTest(BaseAPITest):
     def test_painel_grupos(self):
         f.disponibilidade(self.m, self.missa)
         r = self.c.get(f"/api/escalas-mes/{self.cal.pk}/escala/")
-        self.assertEqual(r.data["missas"][0]["disponiveis"], [{"membro_id": self.m.pk, "nome": "Ana"}])
+        self.assertEqual(r.data["missas"][0]["disponiveis"], [{"membro_id": self.m.pk, "nome": "Ana", "pastoral_id": self.m.pastoral_id}])
         f.escalacao(self.missa, self.m)
         r = self.c.get(f"/api/escalas-mes/{self.cal.pk}/escala/")
         self.assertEqual(r.data["missas"][0]["disponiveis"], [])

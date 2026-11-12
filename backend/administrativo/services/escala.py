@@ -3,6 +3,8 @@
 RODIZIO (padrão da prévia): menos participações, depois quem respondeu primeiro.
 FIFO: só a ordem de resposta da disponibilidade (first in, first out).
 """
+import random
+
 from django.db.models import Count
 
 from ..models import Disponibilidade, Escalacao, Membro
@@ -24,10 +26,34 @@ def alocar_vagas(candidatos, vagas, algoritmo="RODIZIO"):
     return escolhidos
 
 
+def sortear_funcoes(membros, pastoral_id, ocupadas=(), tipo_missa=None):
+    """Sorteia uma função para cada membro entre as que ele sabe exercer (habilidades).
+
+    Não repete função na mesma missa: quem não tiver função livre fica sem função.
+    Quem é mais restrito (menos habilidades) escolhe primeiro, para sobrar mais combinação.
+    """
+    habilidades = {}
+    for membro_id, funcao_id, tipos in Membro.habilidades.through.objects.filter(
+        membro_id__in=membros, funcaopastoral__pastoral_id=pastoral_id, funcaopastoral__ativa=True,
+    ).values_list("membro_id", "funcaopastoral_id", "funcaopastoral__tipos_missa"):
+        # Função que não existe nessa categoria de missa (ex.: Naveta fora de solenidade) fica de fora.
+        if tipo_missa is None or tipo_missa in (tipos or []):
+            habilidades.setdefault(membro_id, []).append(funcao_id)
+    usadas = set(ocupadas)
+    escolhidas = {}
+    for membro_id in sorted(membros, key=lambda m: (len(habilidades.get(m, [])), random.random())):
+        livres = [f for f in habilidades.get(membro_id, []) if f not in usadas]
+        if livres:
+            escolhidas[membro_id] = random.choice(livres)
+            usadas.add(escolhidas[membro_id])
+    return escolhidas
+
+
 def gerar_previa(mes, pastoral_id=None, algoritmo="RODIZIO"):
     # Preserva convocação direta e ajustes manuais. A repetição só preenche vagas restantes.
     pastorais = [pastoral_id] if isinstance(pastoral_id, int) else pastoral_id
-    for missa in mes.missas.order_by("data", "pk"):
+    # Missa de última hora já foi montada na convocação direta: fica fora do algoritmo.
+    for missa in mes.missas.exclude(escalacoes__convocacao_direta=True).order_by("data", "pk"):
         vagas = missa.vagas.all()
         if pastoral_id:
             vagas = vagas.filter(pastoral_id__in=pastorais)
@@ -43,8 +69,13 @@ def gerar_previa(mes, pastoral_id=None, algoritmo="RODIZIO"):
             existentes = Escalacao.objects.filter(missa=missa, membro__pastoral_id=vaga.pastoral_id)
             ids = set(existentes.values_list("membro_id", flat=True))
             candidatos = [c for c in candidatos if c["membro_id"] not in ids]
-            for c in alocar_vagas(candidatos, max(0, vaga.vagas - len(ids)), algoritmo):
-                Escalacao.objects.create(missa=missa, membro_id=c["membro_id"])
+            novos = [c["membro_id"] for c in alocar_vagas(candidatos, max(0, vaga.vagas - len(ids)), algoritmo)]
+            if not novos:
+                continue
+            ocupadas = set(existentes.exclude(funcao=None).values_list("funcao_id", flat=True))
+            funcoes = sortear_funcoes(novos, vaga.pastoral_id, ocupadas, missa.tipo_missa)
+            Escalacao.objects.bulk_create(
+                [Escalacao(missa=missa, membro_id=m, funcao_id=funcoes.get(m)) for m in novos])
 
 
 def aplicar_algoritmo(mes, algoritmo, pastoral_id=None):

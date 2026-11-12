@@ -35,6 +35,24 @@ class FuncoesTest(BaseAPITest):
         self.assertStatus(self.cliente(self.padre).patch(url, {"funcao_id": None}, format="json"), 204)
         self.assertIsNone(Escalacao.objects.get(missa=self.missa, membro=self.m).funcao)
 
+    def test_escala_publicada_nao_muda_funcao(self):
+        self.cal.status_escala = "PUBLICADA"
+        self.cal.save()
+        url = f"/api/missas/{self.missa.pk}/escalacoes/{self.m.pk}/funcao/"
+        self.assertStatus(self.cliente(self.padre).patch(url, {"funcao_id": self.turibulo.pk}, format="json"), 400)
+
+    def test_categorias_de_missa_da_funcao(self):
+        r = self.cliente(self.admin).post(
+            "/api/funcoes/", {"pastoral_id": self.cor.pk, "nome": "Naveta", "tipos_missa": ["SOLENE"]}, format="json")
+        self.assertStatus(r, 201)
+        self.assertEqual(r.data["tipos_missa"], ["SOLENE"])
+        # Missa comum: a Naveta (só solenidade) é recusada.
+        url = f"/api/missas/{self.missa.pk}/escalacoes/{self.m.pk}/funcao/"
+        self.assertStatus(self.cliente(self.padre).patch(url, {"funcao_id": r.data["id"]}, format="json"), 400)
+        self.assertEqual(self.turibulo.tipos_missa, ["COMUM", "DOMINICAL", "SOLENE", "OUTRA"])
+        sem_categoria = {"pastoral_id": self.cor.pk, "nome": "Cruz", "tipos_missa": []}
+        self.assertStatus(self.cliente(self.admin).post("/api/funcoes/", sem_categoria, format="json"), 400)
+
     def test_funcao_de_outra_pastoral_recusada(self):
         outra = FuncaoPastoral.objects.create(pastoral=self.aco, nome="Cerimoniário")
         url = f"/api/missas/{self.missa.pk}/escalacoes/{self.m.pk}/funcao/"
@@ -154,4 +172,6 @@ class MembroFuncoesTest(BaseAPITest):
         self.assertStatus(r, 200)
         self.assertEqual([(x["funcao"], x["servidas"], x["agendadas"]) for x in r.data],
                          [("Turíbulo", 2, 1), ("Sem função", 1, 0)])
+        self.assertIsNotNone(r.data[0]["proxima"])
+        self.assertIsNone(r.data[1]["proxima"])
         self.assertStatus(self.cliente(self.coord_aco).get(f"/api/membros/{m.pk}/funcoes/"), 403)
