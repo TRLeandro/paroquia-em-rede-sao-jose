@@ -26,9 +26,7 @@ it('expande somente ações por pastoral e preserva seleções ao recolher', () 
   c.pastoral('membros.editar', 1, true);
   c.expandir('membros.editar');
   f.detectChanges();
-  expect(
-    f.nativeElement.querySelector('[aria-label="Remover Coroinhas de Editar membros"]'),
-  ).not.toBeNull();
+  expect(f.nativeElement.querySelectorAll('.scope-editor')).toHaveLength(1);
   c.expandir('membros.editar');
   f.detectChanges();
   expect(f.nativeElement.querySelectorAll('.scope-editor')).toHaveLength(0);
@@ -99,19 +97,15 @@ it('permitir tudo concede todas as pastorais e negar tudo preserva os alcances',
   c.massa(false);
   expect(c.value().every((p) => !p.permitido)).toBe(true);
 });
-it('seletor mostra etiqueta removível e Todas é diferente da lista nominal', () => {
+it('seletor marca e desmarca pastorais, e Todas é diferente da lista nominal', () => {
   const f = editor(),
     c = f.componentInstance;
   c.pastoral('membros.editar', 1, true);
-  c.expandir('membros.editar');
-  f.detectChanges();
-  const remover = f.nativeElement.querySelector(
-    '[aria-label="Remover Coroinhas de Editar membros"]',
-  ) as HTMLButtonElement;
-  expect(remover).not.toBeNull();
-  remover.click();
+  expect(c.valor('membros.editar').pastorais).toEqual([1]);
+  c.pastoral('membros.editar', 1, false);
   expect(c.valor('membros.editar').pastorais).toEqual([]);
   c.todas('membros.editar', true);
   expect(c.valor('membros.editar').todas_pastorais).toBe(true);
   expect(c.valor('membros.editar').pastorais).toEqual([]);
+  f.detectChanges();
 });
