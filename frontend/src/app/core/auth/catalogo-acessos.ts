@@ -240,12 +240,6 @@ export const CATALOGO_ACESSOS = [
     dependencias: ['escalas.consultar', 'disponibilidades.consultar'],
   },
   {
-    codigo: 'escalas.aplicar_algoritmo',
-    nome: 'Aplicar algoritmo',
-    alcance: 'POR_PASTORAL',
-    dependencias: ['escalas.consultar', 'disponibilidades.consultar'],
-  },
-  {
     codigo: 'escalas.adicionar',
     nome: 'Adicionar membro à escala',
     alcance: 'POR_PASTORAL',

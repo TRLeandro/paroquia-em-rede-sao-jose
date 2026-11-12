@@ -35,7 +35,6 @@ export function pastoraisParaEscolha(user: AuthUser | null): number[] | null {
 export const ADMINISTRATIVE_ROLES = ['membros.consultar', 'escalas.consultar', 'painel.consultar'];
 export const MEMBER_EDITOR_ROLES = ['membros.cadastrar', 'membros.editar'];
 export const MANAGER_ROLES = ['calendario.consultar', 'escalas.publicar'];
-export const PROFILE_MANAGER_ROLES = ['acessos.consultar', 'acessos.gerenciar'];
 export const ADMIN_ROLES = [
   'liturgia.consultar',
   'liturgia.consultar_anos',

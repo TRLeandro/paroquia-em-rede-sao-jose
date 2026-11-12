@@ -221,7 +221,6 @@ export class MockCalendarioApi implements CalendarioApi {
       publicar: 'escalas.publicar',
       'excluir-escala': 'escalas.excluir',
       'excluir-missas': 'missas.excluir_mes',
-      'aplicar-algoritmo': 'escalas.aplicar_algoritmo',
     }[acao];
     if (!pode(this.auth.currentUser(), capacidade)) return this.fail(403, 'sem_permissao');
 
@@ -274,29 +273,6 @@ export class MockCalendarioApi implements CalendarioApi {
     if (acao === 'gerar-escala-previa') m.status_escala = 'EM_MONTAGEM';
     if (acao === 'enviar-para-aprovacao') m.status_escala = 'AGUARDANDO_APROVACAO';
     if (acao === 'publicar') m.status_escala = 'PUBLICADA';
-    if (acao === 'aplicar-algoritmo') {
-      if (!['EM_COLETA', 'EM_MONTAGEM'].includes(m.status_escala))
-        return this.fail(400, 'escala_fora_da_montagem');
-      // Protótipo: escala, por ordem de cadastro, quem marcou disponibilidade (ímpares).
-      for (const x of this.masses.filter((x) => x.escala_mes === id && !x.ultima_hora)) {
-        const permitido = (pastoral: number) =>
-          (!body?.pastoral || body.pastoral === pastoral) &&
-          pode(this.auth.currentUser(), 'escalas.aplicar_algoritmo', pastoral);
-        const vagas = x.vagas
-          .filter((v) => permitido(v.pastoral_id))
-          .reduce((n, v) => n + v.vagas, 0);
-        this.assigned.set(x.id, [
-          ...(this.assigned.get(x.id) ?? []).filter((a) =>
-            this.people.some((p) => p.membro_id === a.membro_id && !permitido(p.pastoral_id)),
-          ),
-          ...this.people
-            .filter((p) => p.membro_id % 2 === 1 && permitido(p.pastoral_id))
-            .slice(0, vagas)
-            .map((p) => ({ membro_id: p.membro_id, nome: p.nome })),
-        ]);
-      }
-      m.status_escala = 'EM_MONTAGEM';
-    }
     if (acao === 'excluir-escala') {
       for (const x of this.masses.filter((x) => x.escala_mes === id && !x.ultima_hora))
         this.assigned.delete(x.id);

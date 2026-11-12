@@ -250,40 +250,12 @@ export abstract class MembroAcoes {
    * Mascaramento parcial de telefone para a listagem (LGPD / RNF-1.3)
    * Exemplo: (63) 98411-2233 -> (63) 9****-2233
    */
-  mascararTelefone(telefone: string): string {
-    if (!telefone) return 'Não informado';
-    let digits = telefone.replace(/\D/g, '');
-    if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55'))
-      digits = digits.slice(2);
-    if (digits.length === 10 || digits.length === 11) {
-      const ddd = digits.slice(0, 2);
-      const ultimos4 = digits.slice(-4);
-      return `(${ddd}) ${digits.length === 11 ? '9****' : '****'}-${ultimos4}`;
-    }
-    return 'Não informado';
-  }
-
   isMenor(idade: number | null): boolean {
     return idade !== null && idade < 18;
-  }
-
-  obterDestinatarioAviso(membro: MembroItem): string {
-    if (this.isMenor(membro.idade) && membro.responsavel) {
-      return `${membro.responsavel.nome} (Responsável de ${membro.nome})`;
-    }
-    return membro.nome;
   }
 
   obterTelefoneDestinoAviso(membro: MembroItem): string {
     if (this.isMenor(membro.idade)) return membro.responsavel?.telefone || '';
     return membro.telefone || '';
-  }
-  abreviarNome(nome: string): string {
-    const [primeiro = '', ...sobrenomes] = nome.trim().split(/\s+/);
-    return [primeiro, ...sobrenomes.map((n) => n[0] + '.')].join(' ');
-  }
-  abrirEditarMembro(membro: MembroItem): void {
-    if (this.authService.podeEditarMembro(membro))
-      void this.router.navigate(['/membros', membro.id, 'editar']);
   }
 }

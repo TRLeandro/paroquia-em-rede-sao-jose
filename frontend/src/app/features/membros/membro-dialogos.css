@@ -20,9 +20,6 @@
   display: flex;
   flex-direction: column;
 }
-.modal-dialog-sm {
-  max-width: 400px;
-}
 .modal-dialog-md {
   max-width: 560px;
 }
@@ -138,19 +135,6 @@
   font-size: 13.5px;
   color: var(--color-ink);
 }
-.profile-field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.profile-label {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--color-muted);
-}
-.profile-val {
-  color: var(--color-ink);
-}
 
 .btn-primary {
   display: inline-flex;
@@ -202,11 +186,6 @@
 }
 .btn-danger:hover:not(:disabled) {
   background: var(--color-red-50);
-}
-.btn-sm {
-  height: 30px;
-  padding: 0 10px;
-  font-size: 12px;
 }
 .sm-icon {
   width: 14px;

@@ -6,7 +6,6 @@
 }
 .perfil-grid {
   display: grid;
-  /* Só os dados cadastrais, abaixo das funções, na largura toda. */
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
@@ -14,60 +13,6 @@
 @media (max-width: 1000px) {
   .perfil-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-.fx-tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-.fx-tbl th {
-  padding: 10px 20px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-.fx-tbl td {
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink);
-}
-.fx-tbl tfoot td {
-  border-bottom: 0;
-  font-weight: 600;
-}
-.fx-n {
-  text-align: right !important;
-  white-space: nowrap;
-}
-.fx-forte {
-  font-weight: 600;
-}
-.fx-mut {
-  color: var(--muted) !important;
-}
-.fx-nome {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.fx-dot {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--gold);
-}
-.fx-dot.sem {
-  background: #c3c9d4;
-}
-@media (max-width: 600px) {
-  .fx-tbl th,
-  .fx-tbl td {
-    padding-left: 14px;
-    padding-right: 14px;
   }
 }
 
@@ -83,30 +28,6 @@
     padding-right: 0;
   }
 }
-
-/* Funções e habilidades: caixinha + nome + histórico, no padrão da lista de convocar. */
-.fh-lista {
-  display: grid;
-  gap: 6px;
-  padding: 14px 20px;
-}
-.fh-linha {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.fh-linha.on {
-  border-color: var(--navy);
-  background: #f5f8fc;
-}
-.fh-linha.fixa {
-  border-style: dashed;
-  background: var(--surface-2);
-}
 .fh-cb {
   width: 18px;
   height: 18px;
@@ -115,45 +36,7 @@
   flex: none;
   accent-color: var(--navy);
 }
-.fh-cb-vazio {
-  width: 18px;
-  flex: none;
-}
-.fh-nome {
-  flex: 1;
-  min-width: 0;
-  font-weight: 500;
-  color: var(--ink);
-}
-.fh-stat {
-  display: flex;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.fh-total {
-  display: flex;
-  justify-content: space-between;
-  padding: 12px 32px 16px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-@media (max-width: 520px) {
-  .fh-linha {
-    flex-wrap: wrap;
-  }
-  .fh-stat {
-    width: 100%;
-    padding-left: 30px;
-    white-space: normal;
-    flex-wrap: wrap;
-  }
-}
 
-/* Indicadores (vezes, agendadas, última) e tabela de funções. */
 .pf-ind {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -257,7 +140,6 @@
     padding: 10px 12px;
   }
 }
-/* Celular: a tabela de funções esconde "Agendadas" e encolhe o espaçamento. */
 @media (max-width: 520px) {
   .pf-tbl th:nth-child(6),
   .pf-tbl td:nth-child(6) {

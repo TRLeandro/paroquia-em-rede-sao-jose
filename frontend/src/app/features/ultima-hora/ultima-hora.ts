@@ -9,6 +9,8 @@ import {
   GrauLiturgico,
   Missa,
   TipoMissa,
+  CATEGORIA_DO_TIPO,
+  tipoDaCategoria,
 } from '../../core/models/calendario.model';
 import { firstValueFrom } from 'rxjs';
 
@@ -21,7 +23,6 @@ import { firstValueFrom } from 'rxjs';
 export class UltimaHoraComponent extends MonthlyPage {
   override readonly mode = signal<'missas' | 'escalas' | 'ultima'>('ultima');
   readonly filtroAberto = signal(false);
-  /** Aba do pop-up: dados da celebração ou escolha dos convocados. */
   readonly aba = signal<'celebracao' | 'convocar'>('celebracao');
   private readonly pane = viewChild<ElementRef<HTMLElement>>('pane');
   /** A aba Convocar usa a altura da Celebração: trocar de aba não muda o tamanho do pop-up. */
@@ -40,7 +41,7 @@ export class UltimaHoraComponent extends MonthlyPage {
   }
   /** Dia clicado no calendário de missas (abre já com a data e a celebração do dia). */
   readonly dataInicial = input<{ ano: number; mes: number; dia: number } | null>(null);
-  readonly categoriasUH = ['Missa Semanal', 'Missa Dominical', 'Solenidade', 'Outras missas'];
+  readonly categoriasUH = Object.values(CATEGORIA_DO_TIPO);
   readonly celebracoesMes = signal<CelebracaoLiturgica[]>([]);
   readonly funcoes = signal<FuncaoPastoral[]>([]);
   /** Função escolhida para cada convocado (null = sem função). */
@@ -86,14 +87,7 @@ export class UltimaHoraComponent extends MonthlyPage {
       minute: m.data.slice(14, 16),
       nome: m.nome,
       cor_liturgica: m.cor_liturgica,
-      categoria:
-        m.tipo_missa === 'SOLENE'
-          ? 'Solenidade'
-          : m.tipo_missa === 'DOMINICAL'
-            ? 'Missa Dominical'
-            : m.tipo_missa === 'OUTRA'
-              ? 'Outras missas'
-              : 'Missa Semanal',
+      categoria: CATEGORIA_DO_TIPO[m.tipo_missa] ?? CATEGORIA_DO_TIPO.COMUM,
       vagas: m.vagas.map((v) => ({ ...v })),
     });
     this.createdId = m.id;
@@ -115,16 +109,10 @@ export class UltimaHoraComponent extends MonthlyPage {
   cientes() {
     return this.sciences().filter((c) => c.confirmado_em).length;
   }
-  resumoCiencias() {
-    const total = this.sciences().length;
-    const ok = this.sciences().filter((c) => c.confirmado_em).length;
-    return `${ok} de ${total} com ciência`;
-  }
 
   get dataISO() {
     return `${this.year}-${String(this.month).padStart(2, '0')}-${String(this.form.day).padStart(2, '0')}`;
   }
-  /** Missa de última hora só a partir de hoje. */
   get hojeISO() {
     const h = new Date();
     return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
@@ -148,7 +136,6 @@ export class UltimaHoraComponent extends MonthlyPage {
     this.alterarDataHora();
   }
 
-  // ------------------------------------------------ celebração do dia (igual ao editor de missas)
   async carregarCelebracoes() {
     const [ano, mes] = [this.year, this.month];
     const proximo = new Date(ano, mes, 1);
@@ -214,19 +201,11 @@ export class UltimaHoraComponent extends MonthlyPage {
     return this.form.celebracao_id !== null;
   }
 
-  // ------------------------------------------------ convocados e funções
   pastoralId(m: MembroResumo) {
     return this.pastorals().find((p) => p.nome === m.pastoral)?.id;
   }
-  /** Tipo da missa pela categoria escolhida. */
   tipoMissa(): TipoMissa {
-    return this.form.categoria === 'Solenidade'
-      ? 'SOLENE'
-      : this.form.categoria === 'Missa Dominical'
-        ? 'DOMINICAL'
-        : this.form.categoria === 'Outras missas'
-          ? 'OUTRA'
-          : 'COMUM';
+    return tipoDaCategoria(this.form.categoria);
   }
   /** Funções da pastoral do membro que existem na categoria desta missa. */
   funcoesDe(m: MembroResumo) {
