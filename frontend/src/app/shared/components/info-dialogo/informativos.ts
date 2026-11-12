@@ -175,9 +175,9 @@ export const INFORMATIVOS = {
       },
       {
         icone: 'wand',
-        titulo: 'Prévia ou algoritmo',
+        titulo: 'Gerar escala prévia',
         texto:
-          'Gerar prévia preenche só as vagas que faltam. Aplicar algoritmo refaz tudo, inclusive ajustes manuais. O rodízio prioriza quem foi menos escalado.',
+          'Aparece quando ninguém está escalado. Você escolhe a prioridade: quem chegou primeiro ou quem serviu menos. Para gerar de novo, exclua a escala.',
       },
       {
         icone: 'file-text',
@@ -296,13 +296,14 @@ export const INFORMATIVOS = {
       {
         icone: 'hand-click',
         titulo: 'Disponíveis primeiro',
-        texto: 'São os que marcaram esta missa no link de disponibilidade.',
+        texto:
+          'Marque a caixinha de quem vai servir e clique em Salvar escala. Quem marcou esta missa no link de disponibilidade aparece primeiro.',
       },
       {
         icone: 'user-plus',
-        titulo: 'Outros membros',
+        titulo: 'Quem não marcou',
         texto:
-          'Também podem ser escalados, se estiverem aptos. Eles não marcaram a missa, então combine com eles pelo WhatsApp.',
+          'Aparece em cinza e também pode ser escalado. Use a busca ou "Mostrar mais" para achar. Combine com a pessoa pelo WhatsApp.',
       },
       {
         icone: 'users',
@@ -313,7 +314,7 @@ export const INFORMATIVOS = {
         icone: 'tag',
         titulo: 'Função',
         texto:
-          'Sem função definida, as mensagens mostram "a definir". Dá para ajustar mesmo depois de publicar.',
+          'Sem função definida, as mensagens mostram "a definir". Depois de publicar não muda mais: para alterar, exclua a escala e gere outra.',
       },
     ],
   },
@@ -336,6 +337,30 @@ export const INFORMATIVOS = {
         icone: 'edit',
         titulo: 'Alterar horários',
         texto: 'Mudar um horário semanal vale só para as próximas gerações.',
+      },
+    ],
+  },
+  habilidades: {
+    titulo: 'Funções e habilidades',
+    resumo: 'O que o membro sabe fazer e quanto já praticou.',
+    itens: [
+      {
+        icone: 'circle-check',
+        titulo: 'Sabe exercer',
+        texto:
+          'Marque as funções que o membro sabe fazer. Ao gerar a escala, a função de cada um é sorteada entre as marcadas, sem repetir na mesma missa.',
+      },
+      {
+        icone: 'repeat',
+        titulo: 'Barra de uso',
+        texto:
+          'Cada vez que ele serve na função, a barra avança um passo. Com 10 vezes ela fica completa e dourada: o membro está 100% apto naquela função.',
+      },
+      {
+        icone: 'tag',
+        titulo: 'Sem função',
+        texto:
+          'Mostra as vezes em que serviu sem função definida. Não conta para a barra de nenhuma função.',
       },
     ],
   },

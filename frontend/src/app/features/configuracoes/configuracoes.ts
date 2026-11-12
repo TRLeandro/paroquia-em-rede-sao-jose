@@ -6,6 +6,7 @@ import { pode } from '../../core/auth/permissions';
 import { firstValueFrom } from 'rxjs';
 import { PastoralItem } from '../../core/models/membro.model';
 import {
+  TipoMissa,
   AnoLiturgico,
   FuncaoPastoral,
   MensagemModelo,
@@ -209,11 +210,77 @@ export class ConfiguracoesComponent implements OnInit {
     });
   }
 
+  /** Categorias de missa de cada função (a escala só oferece a função nessas categorias). */
+  readonly categorias: { tipo: TipoMissa; nome: string }[] = [
+    { tipo: 'COMUM', nome: 'Semanal' },
+    { tipo: 'DOMINICAL', nome: 'Dominical' },
+    { tipo: 'SOLENE', nome: 'Solenidade' },
+    { tipo: 'OUTRA', nome: 'Outras missas' },
+  ];
+  private readonly todas: TipoMissa[] = ['COMUM', 'DOMINICAL', 'SOLENE', 'OUTRA'];
+  /** Funções expandidas (mostram o seletor de categorias), como nas permissões. */
+  readonly abertas = signal(new Set<number>());
+  expandir(id: number) {
+    const novo = new Set(this.abertas());
+    if (novo.has(id)) novo.delete(id);
+    else novo.add(id);
+    this.abertas.set(novo);
+  }
+  resumoCategorias(f: FuncaoPastoral) {
+    const tipos = this.tiposDe(f);
+    return tipos.length === this.todas.length
+      ? 'Todas as categorias'
+      : this.categorias
+          .filter((c) => tipos.includes(c.tipo))
+          .map((c) => c.nome)
+          .join(', ');
+  }
+  tiposDe(f: FuncaoPastoral) {
+    return f.tipos_missa ?? this.todas;
+  }
+  alternarCategoria(f: FuncaoPastoral, tipo: TipoMissa, caixa?: HTMLInputElement) {
+    const atual = this.tiposDe(f);
+    const tipos = atual.includes(tipo) ? atual.filter((t) => t !== tipo) : [...atual, tipo];
+    if (!tipos.length) {
+      if (caixa) caixa.checked = true;
+      this.toast.error('A função precisa valer para pelo menos uma categoria de missa.');
+      return;
+    }
+    this.gravarCategorias(f, tipos);
+  }
+  /**
+   * Muda na tela na hora e grava por trás, sem travar a tela (o "busy" fazia a caixinha
+   * e o botão Nova pastoral piscarem). Se o servidor recusar, volta ao que estava.
+   */
+  private gravarCategorias(f: FuncaoPastoral, tipos: TipoMissa[]) {
+    const ordem = this.todas.filter((t) => tipos.includes(t));
+    const antes = f.tipos_missa;
+    const trocar = (valor: Partial<FuncaoPastoral>) =>
+      this.funcoes.update((l) => l.map((x) => (x.id === f.id ? { ...x, ...valor } : x)));
+    trocar({ tipos_missa: ordem });
+    firstValueFrom(
+      this.api.salvarFuncao(
+        { pastoral_id: f.pastoral_id, nome: f.nome, version: f.version, tipos_missa: ordem },
+        f.id,
+      ),
+    )
+      .then((salva) => trocar({ version: salva.version, tipos_missa: salva.tipos_missa ?? ordem }))
+      .catch(() => {
+        trocar({ tipos_missa: antes });
+        this.toast.error('Não foi possível salvar as categorias.');
+      });
+  }
+
   adicionar(pastoral: PastoralItem) {
     const nome = (this.novas[pastoral.id] ?? '').trim();
     if (!nome) return;
     void this.executar(async () => {
-      await firstValueFrom(this.api.salvarFuncao({ pastoral_id: pastoral.id, nome }));
+      await firstValueFrom(
+        this.api.salvarFuncao({
+          pastoral_id: pastoral.id,
+          nome,
+        }),
+      );
       this.novas[pastoral.id] = '';
       this.toast.success('Função adicionada.');
     });

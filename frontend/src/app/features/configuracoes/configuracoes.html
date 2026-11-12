@@ -165,7 +165,42 @@
                         </div>
                       } @else {
                         <span class="cfg-dot" aria-hidden="true"></span>
-                        <div class="cfg-nome">{{ f.nome }}</div>
+                        <button
+                          type="button"
+                          class="cfg-nome cfg-expandir"
+                          [attr.aria-expanded]="abertas().has(f.id)"
+                          (click)="expandir(f.id)"
+                        >
+                          <span
+                            class="ic sm"
+                            [class.i-chevron-down]="abertas().has(f.id)"
+                            [class.i-chevron-right]="!abertas().has(f.id)"
+                            aria-hidden="true"
+                          ></span>
+                          <span>{{ f.nome }}</span>
+                          <span class="cfg-resumo">{{ resumoCategorias(f) }}</span>
+                        </button>
+                        @if (abertas().has(f.id)) {
+                          <div class="cfg-escopo">
+                            <details>
+                              <summary
+                                [attr.aria-label]="'Selecionar categorias de missa para ' + f.nome"
+                              >
+                                Selecionar categorias
+                              </summary>
+                              @for (c of categorias; track c.tipo) {
+                                <label class="option"
+                                  ><input
+                                    type="checkbox"
+                                    [checked]="tiposDe(f).includes(c.tipo)"
+                                    [disabled]="!can('funcoes.editar')"
+                                    (change)="alternarCategoria(f, c.tipo, $any($event.target))"
+                                  />{{ c.nome }}</label
+                                >
+                              }
+                            </details>
+                          </div>
+                        }
                         <div class="cfg-acoes">
                           <button
                             class="icon-btn"
@@ -214,7 +249,8 @@
                   </button>
                 </form>
                 <p class="xs cfg-funcoes-nota">
-                  As funções pertencem somente à pastoral selecionada.
+                  As funções pertencem somente à pastoral selecionada. Expanda a função para
+                  escolher em quais categorias de missa ela aparece.
                 </p>
               </section>
             } @else {
@@ -468,16 +504,13 @@
             <div class="lit-prev-ano num">{{ p.ano }}</div>
             <div class="lit-prev-n">
               <div>
-                <b class="num">{{ p.dias }}</b
-                ><span>dias</span>
+                <b class="num">{{ p.dias }}</b><span>dias</span>
               </div>
               <div>
-                <b class="num">{{ p.celebracoes }}</b
-                ><span>celebrações</span>
+                <b class="num">{{ p.celebracoes }}</b><span>celebrações</span>
               </div>
               <div>
-                <b class="num">{{ p.dias_com_opcoes }}</b
-                ><span>dias com opções</span>
+                <b class="num">{{ p.dias_com_opcoes }}</b><span>dias com opções</span>
               </div>
             </div>
             <div class="lit-cores">
