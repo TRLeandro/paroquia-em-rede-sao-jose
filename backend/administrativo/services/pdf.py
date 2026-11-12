@@ -1,4 +1,4 @@
-"""PDF da escala em memória, em tabela: Dia | dia da semana | Horário | Grupo | Missa.
+"""PDF da escala em memória, em tabela: Dia | dia da semana | Horário | Membros | Missa.
 
 Os nomes entram como texto puro (escapados), sem interpretar marcação.
 """
@@ -37,7 +37,7 @@ CABECALHO = ParagraphStyle("cab", fontName="Helvetica-Bold", fontSize=10, leadin
 CELULA = ParagraphStyle("cel", fontName="Helvetica", fontSize=10, leading=12.5, alignment=TA_CENTER)
 GRUPO = ParagraphStyle("grupo", fontName="Helvetica", fontSize=10, leading=12.5)
 MISSA = ParagraphStyle("missa", fontName="Helvetica-Bold", fontSize=10, leading=12.5,
-                       textColor=colors.HexColor("#9b0000"))
+                       textColor=colors.black)
 
 
 def _texto(valor, estilo):
@@ -49,7 +49,7 @@ def gerar_pdf(mes, pastoral_id=None, membro_id=None):
     doc = SimpleDocTemplate(saida, pagesize=A4, title=f"Escala {mes.mes:02d}/{mes.ano}",
                             leftMargin=12 * mm, rightMargin=12 * mm, topMargin=14 * mm, bottomMargin=14 * mm)
 
-    linhas = [[_texto(t, CABECALHO) for t in ("Dia", "", "Horário", "Grupo", "Missa")]]
+    linhas = [[_texto(t, CABECALHO) for t in ("Dia", "", "Horário", "Membros", "Missa")]]
     estilos = []
     for missa in mes.missas.all():
         if pastoral_id and not missa.vagas.filter(pastoral_id__in=[pastoral_id] if isinstance(pastoral_id, int) else pastoral_id).exists():

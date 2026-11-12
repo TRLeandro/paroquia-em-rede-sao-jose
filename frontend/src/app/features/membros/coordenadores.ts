@@ -128,8 +128,9 @@ import {
                 @for (n of nomeacoesFiltradas(); track n.id) {
                   <div class="person access-person">
                     <div class="identity">
-                      <span class="avatar" aria-hidden="true">{{ iniciais(n.nome) }}</span
-                      ><span>{{ n.nome }}</span>
+                      <span class="avatar" aria-hidden="true">{{ iniciais(n.nome) }}</span><span>{{
+                        n.nome
+                      }}</span>
                     </div>
                     <div class="model-name">
                       {{ n.modelo_nome }}
@@ -170,8 +171,9 @@ import {
                 @for (m of membrosFiltrados(); track m.id) {
                   <div class="person access-person">
                     <div class="identity">
-                      <span class="avatar" aria-hidden="true">{{ iniciais(m.nome) }}</span
-                      ><span>{{ m.nome }}</span>
+                      <span class="avatar" aria-hidden="true">{{ iniciais(m.nome) }}</span><span>{{
+                        m.nome
+                      }}</span>
                     </div>
                     <div>
                       {{
@@ -359,9 +361,8 @@ import {
         (closed)="!ocupado() && previa.set(null)"
       >
         <p>
-          Grupo: <b>{{ p.modelo_nome }}</b
-          >. Os acessos diretos serão preservados. Uma concessão anterior por esta tela será
-          substituída.
+          Grupo: <b>{{ p.modelo_nome }}</b>. Os acessos diretos serão preservados. Uma concessão
+          anterior por esta tela será substituída.
         </p>
         @if (p.cria_conta) {
           <p>Será criada uma conta e enviado o link para definir senha.</p>
