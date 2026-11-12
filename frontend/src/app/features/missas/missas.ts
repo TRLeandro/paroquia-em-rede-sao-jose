@@ -36,6 +36,7 @@ export class MissasComponent extends MonthlyPage {
   }
   async fecharUltima(criada: boolean) {
     this.ultimaAberta.set(false);
+    this.ultimaDia.set(null);
     this.ultimaMissa.set(null);
     if (criada) await this.run(() => this.refresh());
   }
@@ -164,7 +165,25 @@ export class MissasComponent extends MonthlyPage {
     this.categoriaManual = true;
     if (!this.weeklyEditor && !this.personalizadaManual) this.aplicarPadrao();
   }
+  /** Dia clicado com o calendário homologado: abre a missa de última hora já nesse dia. */
+  readonly ultimaDia = signal<{ ano: number; mes: number; dia: number } | null>(null);
+  /** Com o calendário homologado, só dá para criar missa de última hora de hoje em diante. */
+  podeUltimaNoDia(day: number) {
+    if (!this.locked() || !this.can('convocacoes.criar')) return false;
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    return new Date(this.year, this.month - 1, day) >= hoje;
+  }
+  diaClicavel(day: number) {
+    return !this.locked() || this.podeUltimaNoDia(day);
+  }
   override openDay(day: number) {
+    if (this.locked()) {
+      if (!this.podeUltimaNoDia(day)) return;
+      this.ultimaDia.set({ ano: this.year, mes: this.month, dia: day });
+      this.ultimaAberta.set(true);
+      return;
+    }
     super.openDay(day);
     if (this.editor) this.alterarDataHora();
   }

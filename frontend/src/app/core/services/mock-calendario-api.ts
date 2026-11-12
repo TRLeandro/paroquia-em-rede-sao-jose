@@ -504,7 +504,7 @@ export class MockCalendarioApi implements CalendarioApi {
       ),
     );
   }
-  salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version'>, id?: number) {
+  salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version' | 'tipos_missa'>, id?: number) {
     if (
       !pode(this.auth.currentUser(), id ? 'funcoes.editar' : 'funcoes.cadastrar', body.pastoral_id)
     )
@@ -663,7 +663,7 @@ export class MockCalendarioApi implements CalendarioApi {
       .join('\n')}\ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
     return of(new Blob([pdf], { type: 'application/pdf' }));
   }
-  ultimaHora(body: MissaPayload & { membros: number[] }) {
+  ultimaHora(body: MissaPayload & { membros: number[]; funcoes?: Record<number, number | null> }) {
     if (!pode(this.auth.currentUser(), 'convocacoes.criar')) return this.fail(403, 'sem_permissao');
     const { membros, ...fields } = body;
     const m = {

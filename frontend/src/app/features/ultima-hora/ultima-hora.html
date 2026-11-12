@@ -16,7 +16,7 @@
         <span class="ic lg i-x"></span>
       </button>
     </div>
-    <div class="uh-bd">
+    <div class="uh-bd" [class.uh-bd-abas]="!createdId">
       @if (error() && !confirmation) {
         <div class="note n-red" role="alert" style="margin-bottom: 16px; align-items: center">
           <span class="ic i-alert"></span>
@@ -26,73 +26,78 @@
       }
 
       @if (createdId) {
-        <div class="panel" style="margin-bottom: 16px">
-          <div class="panel-hd"><h2 class="h2">Celebração</h2></div>
-          <div class="panel-bd">
-            <fieldset class="uh-fs uh-ver" disabled>
-              <div>
-                <label class="label" for="uv-tit">Título litúrgico</label>
-                <input id="uv-tit" class="input" [ngModel]="form.nome" />
-              </div>
-              <div>
-                <label class="label" for="uv-data">Data</label>
-                <input id="uv-data" class="input num" type="date" [ngModel]="dataISO" />
-              </div>
-              <div>
-                <span class="label">Horário</span>
-                <div class="hm">
-                  <select class="input num" aria-label="Hora" [ngModel]="form.hour">
-                    <option>{{ form.hour }}</option>
-                  </select>
-                  <span class="hm-sep">:</span>
-                  <select class="input num" aria-label="Minutos" [ngModel]="form.minute">
-                    <option>{{ form.minute }}</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label class="label" for="uv-cat">Categoria</label>
-                <select id="uv-cat" class="input" [ngModel]="form.categoria">
-                  <option>{{ form.categoria }}</option>
-                </select>
-              </div>
-              @for (v of form.vagas; track v.pastoral_id) {
-                <div>
-                  <label class="label" [for]="'uv-v' + v.pastoral_id">{{ v.pastoral_nome }}</label>
-                  <input [id]="'uv-v' + v.pastoral_id" class="input num" [ngModel]="v.vagas" />
-                </div>
-              }
-            </fieldset>
+        <!-- Missa já criada: mesmos campos do formulário, só para consulta, e as ciências. -->
+        <fieldset class="grid-2 uh-fs" disabled>
+          <div>
+            <label class="label" for="uv-data">Data</label>
+            <input id="uv-data" class="input num" type="date" [ngModel]="dataISO" />
           </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-hd">
-            <h2 class="h2">Ciências da convocação</h2>
-            <div style="display: flex; gap: 8px; align-items: center">
-              <span
-                class="badge num"
-                [class.b-green]="cientes() === sciences().length && sciences().length > 0"
-                [class.b-gold]="cientes() < sciences().length"
-                >{{ cientes() }} de {{ sciences().length }}</span
-              >
-              <button
-                class="btn btn-secondary btn-sm"
-                [disabled]="busy()"
-                (click)="reloadSciences()"
-              >
-                Atualizar
-              </button>
+          <div>
+            <span class="label">Horário</span>
+            <div class="hm">
+              <input class="input num" aria-label="Hora" [ngModel]="form.hour" />
+              <span class="hm-sep">:</span>
+              <input class="input num" aria-label="Minutos" [ngModel]="form.minute" />
             </div>
           </div>
+          <div style="grid-column: 1 / -1">
+            <label class="label" for="uv-tit">Título litúrgico</label>
+            <input id="uv-tit" class="input" [ngModel]="form.nome" />
+          </div>
+          <div>
+            <label class="label" for="uv-cor">Cor litúrgica</label>
+            <input id="uv-cor" class="input" [ngModel]="form.cor_liturgica | titlecase" />
+          </div>
+          <div>
+            <label class="label" for="uv-cat">Categoria</label>
+            <input id="uv-cat" class="input" [ngModel]="form.categoria" />
+          </div>
+        </fieldset>
+
+        <div class="uh-ci-hd">
+          <span class="label" style="margin: 0">Ciências da convocação</span>
+          <span
+            class="badge num"
+            [class.b-green]="cientes() === sciences().length && sciences().length > 0"
+            [class.b-gold]="cientes() < sciences().length"
+            >{{ cientes() }} de {{ sciences().length }}</span
+          >
+          <button
+            class="icon-btn uh-ci-atualizar"
+            aria-label="Atualizar ciências"
+            title="Atualizar"
+            [disabled]="busy()"
+            (click)="reloadSciences()"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+        </div>
+        <div class="uh-ci-lista">
           @for (c of sciences(); track c.membro_id) {
-            <div class="uh-ci">
-              <div class="avatar">{{ ini(c.nome) }}</div>
-              <div class="uh-ci-n">{{ c.nome }}</div>
+            <div class="pick uh-ci-i">
+              <span class="uh-ci-quem">
+                <span class="avatar esc-av">{{ ini(c.nome) }}</span>
+                <span class="uh-ci-n">{{ c.nome }}</span>
+              </span>
+              <span class="uh-ci-fn" [class.vazia]="!c.funcao">{{ c.funcao || 'Sem função' }}</span>
               @if (c.confirmado_em) {
-                <span class="badge b-green"
-                  ><span class="dot"></span>Ciência em
-                  {{ c.confirmado_em | date: 'dd/MM HH:mm' : '-0300' }}</span
+                <span
+                  class="badge b-green"
+                  [title]="'Ciente em ' + (c.confirmado_em | date: 'dd/MM HH:mm' : '-0300')"
+                  ><span class="dot"></span>Ciente</span
                 >
               } @else {
                 <span class="badge b-gold"><span class="dot"></span>Aguardando ciência</span>
@@ -103,17 +108,21 @@
           }
         </div>
       } @else {
-        <div class="uh-grid">
-          <div class="panel">
-            <div class="panel-hd"><h2 class="h2">Celebração</h2></div>
-            <div class="panel-bd">
-              <fieldset class="grid-2 uh-fs" style="margin-bottom: 16px" [disabled]="!!createdId">
+        <div class="panel uh-painel">
+          <div
+            #pane
+            class="panel-bd uh-pane"
+            [style.height.px]="aba() === 'convocar' ? alturaCelebracao : null"
+          >
+            @if (aba() === 'celebracao') {
+              <fieldset class="grid-2 uh-fs" [disabled]="!!createdId">
                 <div>
                   <label class="label" for="uh-data">Data<span class="req">*</span></label>
                   <input
                     id="uh-data"
                     class="input num"
                     type="date"
+                    [min]="hojeISO"
                     (click)="abrirCalendario($event)"
                     [ngModel]="dataISO"
                     (ngModelChange)="setData($event)"
@@ -122,7 +131,12 @@
                 <div>
                   <span class="label">Horário<span class="req">*</span></span>
                   <div class="hm">
-                    <select class="input num" aria-label="Hora" [(ngModel)]="form.hour">
+                    <select
+                      class="input num"
+                      aria-label="Hora"
+                      [(ngModel)]="form.hour"
+                      (ngModelChange)="alterarDataHora()"
+                    >
                       @for (h of hours; track h) {
                         <option>{{ h }}</option>
                       }
@@ -135,67 +149,84 @@
                     </select>
                   </div>
                 </div>
+                @if (celebracoesDoDia().length) {
+                  <div style="grid-column: 1 / -1">
+                    <div class="label">Celebração do dia</div>
+                    <div class="cel-opcoes" role="radiogroup" aria-label="Celebração do dia">
+                      @for (c of celebracoesDoDia(); track c.id) {
+                        <button
+                          type="button"
+                          class="cel-op"
+                          role="radio"
+                          [attr.aria-checked]="form.celebracao_id === c.id"
+                          [class.on]="form.celebracao_id === c.id"
+                          (click)="escolherCelebracao(c)"
+                        >
+                          <span [class]="'lit-dot cor-' + c.cor_liturgica.toLowerCase()"></span>
+                          <span class="cel-op-n">{{ c.nome }}</span>
+                          @if (nomeGrau(c.grau)) {
+                            <span class="cel-op-g">{{ nomeGrau(c.grau) }}</span>
+                          }
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="cel-op"
+                        role="radio"
+                        [attr.aria-checked]="form.celebracao_id === null"
+                        [class.on]="form.celebracao_id === null"
+                        (click)="personalizar(titulo)"
+                      >
+                        <span class="ic sm i-pencil" aria-hidden="true"></span>
+                        <span class="cel-op-n">Personalizada</span>
+                        <span class="cel-op-g">Título e cor livres</span>
+                      </button>
+                    </div>
+                  </div>
+                }
                 <div style="grid-column: 1 / -1">
                   <label class="label" for="uh-tit"
                     >Título litúrgico<span class="req">*</span></label
                   >
                   <input
+                    #titulo
                     id="uh-tit"
                     class="input"
                     [(ngModel)]="form.nome"
+                    [disabled]="travadoPelaCelebracao()"
+                    [attr.tabindex]="travadoPelaCelebracao() ? -1 : null"
                     maxlength="200"
-                    placeholder="Ex.: Missa Exequial"
+                    placeholder="Ex.: Missa em ação de graças"
                   />
                 </div>
                 <div>
-                  <label class="label" for="uh-cat">Categoria</label>
-                  <select id="uh-cat" class="input" [(ngModel)]="form.categoria">
+                  <label class="label" for="uh-cor">Cor litúrgica<span class="req">*</span></label>
+                  <select
+                    id="uh-cor"
+                    class="input"
+                    [(ngModel)]="form.cor_liturgica"
+                    [disabled]="travadoPelaCelebracao()"
+                  >
+                    @for (c of colors; track c) {
+                      <option [ngValue]="c">{{ c | titlecase }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="uh-cat">Categoria<span class="req">*</span></label>
+                  <select
+                    id="uh-cat"
+                    class="input"
+                    [ngModel]="form.categoria"
+                    (ngModelChange)="alterarCategoria($event)"
+                  >
                     @for (c of categoriasUH; track c) {
                       <option>{{ c }}</option>
                     }
                   </select>
                 </div>
-                <div class="cf-vagas" [class.one]="form.vagas.length < 2">
-                  <div class="vg-hd">Vagas por pastoral</div>
-                  @for (v of form.vagas; track v.pastoral_id) {
-                    <div>
-                      <label class="label" [for]="'uh-v' + v.pastoral_id">{{
-                        v.pastoral_nome
-                      }}</label>
-                      <input
-                        [id]="'uh-v' + v.pastoral_id"
-                        class="input num"
-                        type="number"
-                        inputmode="numeric"
-                        min="0"
-                        step="1"
-                        [(ngModel)]="v.vagas"
-                      />
-                    </div>
-                  }
-                </div>
               </fieldset>
-            </div>
-          </div>
-
-          <div class="panel">
-            <div class="panel-hd">
-              <div>
-                <h2 class="h2">Convocar servidores</h2>
-                <div class="xs num" style="margin-top: 2px">{{ resumoVagas() }}</div>
-              </div>
-              <span
-                class="badge num"
-                [class]="
-                  'badge num ' +
-                  (convocados.length > 0 && convocados.length >= totalVagas()
-                    ? 'b-green'
-                    : 'b-neutral')
-                "
-                >{{ convocados.length }} de {{ totalVagas() }}</span
-              >
-            </div>
-            <div class="panel-bd" style="padding-bottom: 0">
+            } @else {
               <div class="lm-tools">
                 <div class="search">
                   <span class="ic i-search"></span
@@ -241,8 +272,9 @@
                           [attr.aria-checked]="pastoral === p.id"
                           (click)="pastoral = p.id; filtroAberto.set(false)"
                         >
-                          <span>{{ p.nome }}</span
-                          ><span class="num" style="opacity: 0.7">{{ contar(p.nome) }}</span>
+                          <span>{{ p.nome }}</span><span class="num" style="opacity: 0.7">{{
+                            contar(p.nome)
+                          }}</span>
                         </button>
                       }
                     </div>
@@ -263,37 +295,64 @@
                 @for (m of filteredMembers; track m.id) {
                   <div
                     class="pick"
-                    role="checkbox"
-                    tabindex="0"
-                    [class.on]="convocados.includes(m.id)"
+                    [class.on]="convocado(m.id)"
                     [class.off]="m.lgpd_aceito === false"
-                    [attr.aria-disabled]="m.lgpd_aceito === false"
-                    [attr.aria-checked]="convocados.includes(m.id)"
-                    (click)="m.lgpd_aceito !== false && toggleMember(m.id)"
-                    (keydown.space)="
-                      $event.preventDefault(); m.lgpd_aceito !== false && toggleMember(m.id)
-                    "
                   >
-                    <div class="box"><span class="ic sm i-check"></span></div>
-                    <div style="min-width: 0; flex: 1">
-                      <div style="font-weight: 500; color: var(--ink)">{{ m.nome }}</div>
-                      <div class="xs">{{ infoMembro(m) }}</div>
+                    <div
+                      class="pick-l"
+                      role="checkbox"
+                      tabindex="0"
+                      [attr.aria-disabled]="m.lgpd_aceito === false"
+                      [attr.aria-checked]="convocado(m.id)"
+                      (click)="m.lgpd_aceito !== false && toggleMember(m.id)"
+                      (keydown.space)="
+                        $event.preventDefault(); m.lgpd_aceito !== false && toggleMember(m.id)
+                      "
+                    >
+                      <div class="box"><span class="ic sm i-check"></span></div>
+                      <div style="min-width: 0; flex: 1">
+                        <div style="font-weight: 500; color: var(--ink)">{{ m.nome }}</div>
+                        <div class="xs">{{ infoMembro(m) }}</div>
+                      </div>
                     </div>
+                    @if (convocado(m.id) && funcoesDe(m).length) {
+                      <select
+                        class="input uh-fn"
+                        [attr.aria-label]="'Função de ' + m.nome"
+                        [ngModel]="funcoesConvocados[m.id] ?? null"
+                        (ngModelChange)="funcoesConvocados[m.id] = $event"
+                      >
+                        <option [ngValue]="null">Sem função</option>
+                        @for (f of funcoesDe(m); track f.id) {
+                          <option [ngValue]="f.id">{{ f.nome }}</option>
+                        }
+                      </select>
+                    }
                   </div>
                 } @empty {
                   <div class="list-empty">Nenhum membro encontrado.</div>
                 }
               </div>
-            </div>
-            <div class="panel-ft" style="display: block">
+            }
+          </div>
+          <div class="panel-ft uh-pft">
+            @if (aba() === 'celebracao') {
+              <button class="btn btn-secondary" (click)="fecharPopup()">Cancelar</button>
+              <button class="btn btn-primary" (click)="trocarAba('convocar')">
+                Convocar servidores<span class="ic sm i-chevron-right"></span>
+              </button>
+            } @else {
+              <button class="btn btn-secondary" (click)="trocarAba('celebracao')">
+                <span class="ic sm i-chevron-right" style="transform: rotate(180deg)"></span>Voltar
+              </button>
               <button
-                class="btn btn-primary btn-lg btn-block"
+                class="btn btn-primary"
                 [disabled]="busy() || convocados.length === 0"
                 (click)="summon()"
               >
-                <span class="ic i-send"></span>{{ textoBotao() }}
+                <span class="ic i-send"></span>Criar missa
               </button>
-            </div>
+            }
           </div>
         </div>
       }
@@ -338,9 +397,7 @@
         </div>
       }
       <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
-        <button class="btn btn-secondary" (click)="confirmation = null">
-          {{ c.perigo ? 'Cancelar' : 'Não' }}
-        </button>
+        <button class="btn btn-secondary" (click)="confirmation = null">Cancelar</button>
         <button
           class="btn"
           [class.btn-danger]="c.perigo"
@@ -351,7 +408,7 @@
           @if (c.perigo) {
             <span class="ic i-trash"></span>
           }
-          {{ c.botao || 'Sim, convocar' }}
+          {{ c.botao || 'Confirmar' }}
         </button>
       </div>
     </div>

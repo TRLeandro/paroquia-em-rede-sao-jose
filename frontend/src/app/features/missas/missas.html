@@ -90,15 +90,23 @@
               class="mcell"
               [class.quiet]="!slots(day).length"
               [class.today]="isToday(day)"
-              [class.addable]="!locked()"
-              [title]="locked() ? '' : 'Criar missa neste dia'"
+              [class.addable]="diaClicavel(day)"
+              [title]="
+                !locked()
+                  ? 'Criar missa neste dia'
+                  : diaClicavel(day)
+                    ? 'Criar missa de última hora neste dia'
+                    : ''
+              "
               (click)="openDay(day)"
             >
-              @if (!locked()) {
+              @if (diaClicavel(day)) {
                 <button
                   type="button"
                   class="mcell-d num day-btn"
-                  [attr.aria-label]="'Criar missa dia ' + day"
+                  [attr.aria-label]="
+                    (locked() ? 'Criar missa de última hora dia ' : 'Criar missa dia ') + day
+                  "
                   (click)="$event.stopPropagation(); openDay(day)"
                 >
                   {{ day }}
@@ -135,8 +143,9 @@
                   "
                   (click)="$event.stopPropagation(); open(m)"
                 >
-                  <span class="num">{{ time(m.data) }}</span
-                  >&ngsp;<span class="mslot-f num">{{ vacancy(m) }}</span>
+                  <span class="num">{{ time(m.data) }}</span>&ngsp;<span class="mslot-f num">{{
+                    vacancy(m)
+                  }}</span>
                 </button>
               }
             </div>
@@ -147,8 +156,7 @@
         @for (day of diasAgenda(); track day) {
           <div class="ag-day" [class.today]="isToday(day)">
             <div class="ag-d">
-              <b class="num">{{ day < 10 ? '0' + day : day }}</b
-              ><span>{{ diaCurto(day) }}</span>
+              <b class="num">{{ day < 10 ? '0' + day : day }}</b><span>{{ diaCurto(day) }}</span>
             </div>
             <div class="ag-slots">
               @if (celebracoes(day)[0]; as c) {
@@ -167,8 +175,7 @@
                   "
                   (click)="open(m)"
                 >
-                  <b class="num">{{ time(m.data) }}</b
-                  >&ngsp;<span class="ag-t">{{ m.nome }}</span
+                  <b class="num">{{ time(m.data) }}</b>&ngsp;<span class="ag-t">{{ m.nome }}</span
                   >&ngsp;<span class="ag-f num">{{ vacancy(m) }}</span
                   ><span class="ic sm i-chevron-right"></span>
                 </button>
@@ -675,7 +682,11 @@
 }
 
 @if (ultimaAberta() || ultimaMissa()) {
-  <app-ultima-hora [missa]="ultimaMissa()" (fechar)="fecharUltima($event)" />
+  <app-ultima-hora
+    [missa]="ultimaMissa()"
+    [dataInicial]="ultimaDia()"
+    (fechar)="fecharUltima($event)"
+  />
 }
 @if (infoGrade()) {
   <app-info-dialogo chave="gerarMissas" (closed)="infoGrade.set(false)" />

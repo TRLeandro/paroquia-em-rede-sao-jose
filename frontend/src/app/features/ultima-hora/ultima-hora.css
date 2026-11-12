@@ -5,7 +5,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 20px;
-  align-items: start;
+  /* Os dois blocos com a mesma altura. */
+  align-items: stretch;
+}
+.uh-grid > .panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.uh-grid > .panel > .panel-bd {
+  flex: 1;
 }
 .uh-fs {
   border: 0;
@@ -26,6 +35,7 @@
 @media (max-width: 1000px) {
   .uh-grid {
     grid-template-columns: minmax(0, 1fr);
+    align-items: start;
   }
 }
 
@@ -116,5 +126,163 @@
   .uh-ver > div:first-child,
   .uh-ver > div:nth-child(4) {
     grid-column: 1 / -1;
+  }
+}
+
+/* Linha do membro: a caixinha e o nome marcam; a função aparece ao lado quando convocado. */
+.pick {
+  height: 58px;
+  box-sizing: border-box;
+}
+.pick-l {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.pick.off .pick-l {
+  cursor: not-allowed;
+}
+.uh-fn {
+  width: auto;
+  min-width: 128px;
+  height: 32px;
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 13px;
+  flex: none;
+}
+
+/* Celebração do calendário escolhida: título e cor vêm dela, em cinza (igual ao editor de missas). */
+.uh-fs .input[readonly],
+.uh-fs .input:disabled,
+.uh-fs select.input:disabled {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+
+/* Abas Celebração / Convocar servidores (mesmo padrão de Usuários e grupos). */
+.dialog.uh-dlg {
+  max-width: 540px;
+}
+.uh-pane {
+  /* Altura do conteúdo da Celebração; a aba Convocar reaproveita essa altura e rola por dentro. */
+  overflow-y: auto;
+  max-height: calc(100vh - 260px);
+  max-height: calc(100dvh - 260px);
+}
+.uh-pane .scroll {
+  max-height: none !important;
+  overflow: visible !important;
+}
+.uh-pft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Com abas, o painel ocupa o pop-up inteiro: sem moldura e sem a margem cinza em volta. */
+.uh-bd.uh-bd-abas {
+  padding: 0;
+  overflow: visible;
+}
+.uh-bd-abas .uh-painel {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Missa já criada: consulta no mesmo padrão do formulário. */
+.uh-ci-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 8px;
+}
+.uh-ci-atualizar {
+  margin-left: auto;
+}
+.uh-ci-lista {
+  display: grid;
+  gap: 6px;
+}
+.pick.uh-ci-i {
+  height: auto;
+  min-height: 50px;
+  cursor: default;
+  flex-wrap: wrap;
+}
+.uh-ci-i .esc-av {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+  flex: none;
+}
+.uh-ci-i .uh-ci-n {
+  min-width: 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+/* Fundo branco também na consulta (antes eram cartões sobre fundo cinza). */
+.uh-bd {
+  background: var(--surface);
+}
+.uh-ci-fn {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.uh-ci-fn.vazia {
+  color: var(--muted);
+}
+/* Nome | ciência no meio | função no fim. */
+.pick.uh-ci-i {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+}
+.uh-ci-quem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+/* Ordem: nome | função no meio | ciência no fim. */
+.uh-ci-fn {
+  justify-self: center;
+  margin-left: 0;
+}
+.uh-ci-i > .badge {
+  justify-self: end;
+}
+/* Celular: linha do membro e das ciências cabem na tela. */
+@media (max-width: 520px) {
+  .pick {
+    height: auto;
+    min-height: 58px;
+  }
+  .pick-l .xs {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .uh-fn {
+    min-width: 116px;
+    max-width: 55%;
+  }
+  .pick.uh-ci-i {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pick.uh-ci-i .uh-ci-fn {
+    display: none;
+  }
+  .uh-pft {
+    gap: 8px;
   }
 }
