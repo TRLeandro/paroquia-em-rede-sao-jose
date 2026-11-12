@@ -123,6 +123,9 @@ async function backend(page: Page) {
         state.logged = false;
         return send(401, { detail: 'Refresh inválido.' });
       }
+      // Renovou: só as requisições concorrentes ao access vencido falham; as seguintes já
+      // usam o access novo (o pré-carregamento das telas não força outro refresh).
+      state.failProtectedOnce = false;
       state.expired = false;
       return send(200, { detail: 'Sessão renovada.' });
     }
@@ -420,6 +423,8 @@ test('refresh inválido encerra sessão e retorna ao login', async ({ page }) =>
   const state = await backend(page);
   await login(page);
   await expect(page.getByRole('button', { name: 'Menu do usuário' })).toBeVisible();
+  // Espera o pré-carregamento das telas terminar antes de vencer o access.
+  await page.waitForLoadState('networkidle');
   state.failProtectedOnce = true;
   state.refreshStatus = 401;
   await page.getByRole('link', { name: 'Usuários e grupos', exact: true }).first().click();
@@ -642,7 +647,8 @@ test('aviso no perfil HTTP preserva texto após 403 e confirma somente após suc
   await dialog.getByLabel('Mensagem:', { exact: true }).fill('Texto que deve ser preservado');
   state.avisoStatus = 403;
   await dialog.getByRole('button', { name: 'Enviar pelo WhatsApp', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('permissão');
+  // Falha de envio aparece no aviso do canto; o modal continua aberto com o texto.
+  await expect(page.locator('.toast-error')).toContainText('permissão');
   await expect(dialog.getByLabel('Mensagem:', { exact: true })).toHaveValue(
     'Texto que deve ser preservado',
   );

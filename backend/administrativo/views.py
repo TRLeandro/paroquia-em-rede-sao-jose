@@ -34,6 +34,7 @@ from .permissions import (
 from .serializers import (
     DefinirSenhaSerializer,
     EnviarAvisoSerializer,
+    HabilidadesSerializer,
     HomologarMembroSerializer,
     MembroListagemSerializer,
     MembroSerializer,
@@ -424,6 +425,23 @@ class EnviarAvisoMembroView(APIView):
         })
 
 
+class MembroHabilidadesView(APIView):
+    """PATCH /api/membros/<pk>/habilidades/: funções que o membro sabe exercer (usadas na geração da escala)."""
+
+    permission_classes = [PermissaoDaAcao]
+
+    @extend_schema(request=HabilidadesSerializer, responses={200: HabilidadesSerializer})
+    def patch(self, request, pk):
+        membro = get_object_or_404(Membro, pk=pk)
+        self.check_object_permissions(request, membro)
+        if membro.anonimizado:
+            raise ValidationError({"detail": "Os dados deste membro foram anonimizados e não podem ser editados."})
+        s = HabilidadesSerializer(data=request.data, context={"membro": membro})
+        s.is_valid(raise_exception=True)
+        membro.habilidades.set(s.validated_data["habilidades"])
+        return Response({"habilidades": sorted(f.pk for f in s.validated_data["habilidades"])})
+
+
 class MembroFuncoesView(APIView):
     """GET /api/membros/<pk>/funcoes/: quantas vezes o membro serviu em cada função.
 
@@ -441,7 +459,7 @@ class MembroFuncoesView(APIView):
         membro = get_object_or_404(Membro, pk=pk)
         self.check_object_permissions(request, membro)
         agora = timezone.now()
-        contagem = defaultdict(lambda: {"servidas": 0, "agendadas": 0, "ultima": None})
+        contagem = defaultdict(lambda: {"servidas": 0, "agendadas": 0, "ultima": None, "proxima": None})
         for funcao, data in Escalacao.objects.filter(membro=membro).values_list("funcao__nome", "missa__data"):
             item = contagem[funcao or "Sem função"]
             if data <= agora:
@@ -450,6 +468,8 @@ class MembroFuncoesView(APIView):
                     item["ultima"] = data
             else:
                 item["agendadas"] += 1
+                if item["proxima"] is None or data < item["proxima"]:
+                    item["proxima"] = data
         linhas = sorted(({"funcao": f, **v} for f, v in contagem.items()),
                         key=lambda x: (x["funcao"] == "Sem função", -x["servidas"], x["funcao"]))
         return Response(linhas)

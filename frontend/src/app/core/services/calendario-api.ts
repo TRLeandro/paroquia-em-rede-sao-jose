@@ -53,7 +53,7 @@ export interface CalendarioApi {
   remover(id: number, membro: number): Observable<unknown>;
   funcoes(pastoral?: number): Observable<FuncaoPastoral[]>;
   salvarFuncao(
-    body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version'>,
+    body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version' | 'tipos_missa'>,
     id?: number,
   ): Observable<FuncaoPastoral>;
   excluirFuncao(id: number): Observable<unknown>;
@@ -67,7 +67,9 @@ export interface CalendarioApi {
   salvarMensagem(chave: string, texto: string): Observable<MensagemModelo>;
   restaurarMensagem(chave: string): Observable<MensagemModelo>;
   pdf(id: number, pastoral?: number): Observable<Blob>;
-  ultimaHora(body: MissaPayload & { membros: number[] }): Observable<Missa>;
+  ultimaHora(
+    body: MissaPayload & { membros: number[]; funcoes?: Record<number, number | null> },
+  ): Observable<Missa>;
   ciencias(id: number): Observable<CienciaMembro[]>;
   disponibilidade(token: string): Observable<Disponibilidade>;
   responder(token: string, missas: number[]): Observable<Disponibilidade>;
@@ -169,7 +171,7 @@ export class HttpCalendarioApi implements CalendarioApi {
       params: pastoral ? new HttpParams().set('pastoral', pastoral) : undefined,
     });
   }
-  salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version'>, id?: number) {
+  salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version' | 'tipos_missa'>, id?: number) {
     return id
       ? this.http.patch<FuncaoPastoral>(`${this.base}funcoes/${id}/`, body)
       : this.http.post<FuncaoPastoral>(`${this.base}funcoes/`, body);
@@ -221,7 +223,7 @@ export class HttpCalendarioApi implements CalendarioApi {
       responseType: 'blob',
     });
   }
-  ultimaHora(body: MissaPayload & { membros: number[] }) {
+  ultimaHora(body: MissaPayload & { membros: number[]; funcoes?: Record<number, number | null> }) {
     return this.http.post<Missa>(`${this.base}missas/ultima-hora/`, body);
   }
   ciencias(id: number) {

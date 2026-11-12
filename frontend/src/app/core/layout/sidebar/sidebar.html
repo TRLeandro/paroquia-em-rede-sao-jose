@@ -32,10 +32,6 @@
     }
   </nav>
   <div class="side-ft">
-    @if (!manager()) {
-      <div class="side-l">Pastoral</div>
-      <div class="side-past"></div>
-    }
     <div class="side-acct">
       <button
         type="button"
@@ -45,8 +41,7 @@
         [attr.aria-label]="'Menu do usuário: ' + initials() + ' ' + userName() + ' ' + roleLabel()"
         (click)="account.set(!account()); avisosAbertos.set(false)"
       >
-        <span class="avatar">{{ initials() }}</span
-        >&ngsp;
+        <span class="avatar">{{ initials() }}</span>&ngsp;
         <span class="side-user-t"
           ><span class="side-user-n">{{ userName() }}</span
           >&ngsp;<span class="side-user-r user-role" [title]="roleLabel()">{{

@@ -245,6 +245,14 @@ export class MockMembroBackend implements MembroBackend {
       return of(structuredClone(m));
     });
   }
+  salvarHabilidades(id: number, habilidades: number[]) {
+    return defer(() => {
+      const m = this.find(id);
+      this.canWrite(m.pastoral_id);
+      (m as { habilidades?: number[] }).habilidades = [...habilidades];
+      return of({ habilidades: [...habilidades] });
+    });
+  }
   atualizar(id: number, d: MembroEscrita) {
     return defer(() => {
       if (d.pessoa_id !== undefined || d.pessoa_version !== undefined)

@@ -5,7 +5,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Membro, Pastoral, Pessoa, Responsavel, StatusAprovacao, Usuario
+from .models import FuncaoPastoral, Membro, Pastoral, Pessoa, Responsavel, StatusAprovacao, Usuario
 from .utils import calcular_idade
 
 
@@ -109,6 +109,8 @@ class MembroSerializer(serializers.ModelSerializer):
     responsavel = ResponsavelSerializer(required=False, allow_null=True)
     pessoa_id = serializers.IntegerField(required=False, min_value=1, write_only=True)
     pessoa_version = serializers.IntegerField(required=False, min_value=0, write_only=True)
+    # Funções que o membro sabe exercer; editadas no perfil (PATCH .../habilidades/).
+    habilidades = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -125,7 +127,7 @@ class MembroSerializer(serializers.ModelSerializer):
         fields = [
             "id", "nome", "data_nascimento", "telefone", "pastoral", "pastoral_id", "responsavel",
             "data_consentimento_lgpd", "status_aprovacao", "ativo", "anonimizar_em", "anonimizado",
-            "pessoa_id", "pessoa_version", "version",
+            "pessoa_id", "pessoa_version", "habilidades", "version",
         ]
         read_only_fields = ["data_consentimento_lgpd", "status_aprovacao", "ativo", "anonimizar_em", "anonimizado", "version"]
 
@@ -235,10 +237,24 @@ class MembroSerializer(serializers.ModelSerializer):
         dados_responsavel = validated_data.pop("responsavel", serializers.empty)
         if dados_responsavel is not serializers.empty:
             validated_data["responsavel"] = self._persistir_responsavel(instance, dados_responsavel)
+        mudou_pastoral = "pastoral" in validated_data and validated_data["pastoral"].pk != instance.pastoral_id
         for campo, valor in validated_data.items():
             setattr(instance, campo, valor)
         instance.save()
+        if mudou_pastoral:
+            # As funções são de cada pastoral: as habilidades da antiga deixam de valer.
+            instance.habilidades.clear()
         return instance
+
+
+class HabilidadesSerializer(serializers.Serializer):
+    habilidades = serializers.PrimaryKeyRelatedField(many=True, queryset=FuncaoPastoral.objects.filter(ativa=True))
+
+    def validate_habilidades(self, funcoes):
+        membro = self.context["membro"]
+        if any(f.pastoral_id != membro.pastoral_id for f in funcoes):
+            raise serializers.ValidationError("As funções devem ser da pastoral do membro.")
+        return funcoes
 
 
 class ResponsavelResumoSerializer(serializers.ModelSerializer):

@@ -53,12 +53,26 @@ async function setup(role: 'COORDENADOR' | 'PAROCO') {
   f.detectChanges();
   return f;
 }
+/** Missa com um servidor escalado: enviar e publicar só aparecem quando há alguém escalado. */
+const comEscalado = [
+  {
+    id: 1,
+    nome: 'Missa',
+    data: '2026-10-05T19:30:00-03:00',
+    tipo_missa: 'COMUM' as const,
+    vagas: [{ pastoral_id: 1, pastoral_nome: 'Coroinhas', vagas: 1 }],
+    escalados: [{ membro_id: 1, nome: 'Davi', pastoral_id: 1 }],
+    disponiveis: [],
+    outros: [],
+  },
+];
 describe('Permissões na montagem da escala', () => {
   it('Conta com montagem e envio não recebe publicação', async () => {
     const f = await setup('COORDENADOR');
     const el = f.nativeElement as HTMLElement;
     expect(el.textContent).not.toContain('Abrir coleta');
     expect(el.textContent).not.toContain('Aprovar e publicar');
+    f.componentInstance.schedule.set(comEscalado);
     f.componentInstance.monthState.set({ ...month, status_escala: 'EM_MONTAGEM' });
     f.detectChanges();
     expect(el.textContent).toContain('Enviar para aprovação');
@@ -69,9 +83,67 @@ describe('Permissões na montagem da escala', () => {
   });
   it('Pároco aprova escala enviada sem exibir envio ao próprio pároco', async () => {
     const f = await setup('PAROCO');
+    f.componentInstance.schedule.set(comEscalado);
     f.componentInstance.monthState.set({ ...month, status_escala: 'AGUARDANDO_APROVACAO' });
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Aprovar e publicar');
     expect(f.nativeElement.textContent).not.toContain('Enviar para aprovação');
+  });
+  it('Quem pode publicar não vê o envio para aprovação durante a montagem', async () => {
+    const f = await setup('PAROCO');
+    f.componentInstance.schedule.set(comEscalado);
+    f.componentInstance.monthState.set({ ...month, status_escala: 'EM_MONTAGEM' });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Aprovar e publicar');
+    expect(f.nativeElement.textContent).not.toContain('Enviar para aprovação');
+  });
+});
+describe('Pop-up da missa com caixinhas', () => {
+  const pessoa = (id: number, nome: string) => ({ membro_id: id, nome, pastoral_id: 1 });
+  const missa = {
+    id: 3,
+    nome: 'Missa',
+    data: '2026-10-05T19:30:00-03:00',
+    tipo_missa: 'COMUM' as const,
+    vagas: [{ pastoral_id: 1, pastoral_nome: 'Coroinhas', vagas: 4 }],
+    escalados: [{ ...pessoa(1, 'Davi'), funcao_id: null }],
+    disponiveis: [pessoa(2, 'Bia Lima')],
+    outros: [
+      pessoa(3, 'Carlos'),
+      pessoa(4, 'Eduardo'),
+      pessoa(5, 'Fábio'),
+      pessoa(6, 'Gil'),
+      pessoa(7, 'Hugo'),
+      pessoa(8, 'Íris'),
+    ],
+  };
+  it('mostra escalados e disponíveis primeiro e depois quem não marcou', async () => {
+    const c = (await setup('PAROCO')).componentInstance;
+    c.selected.set(missa);
+    expect(c.candidatosVisiveis().map((p) => p.membro_id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(c.ocultos()).toBe(0);
+  });
+  it('a busca ignora acento e procura também nos recolhidos', async () => {
+    const c = (await setup('PAROCO')).componentInstance;
+    c.selected.set(missa);
+    c.busca.set('iris');
+    expect(c.candidatosVisiveis().map((p) => p.nome)).toEqual(['Íris']);
+  });
+  it('marcar e desmarcar só muda o rascunho até salvar', async () => {
+    const c = (await setup('PAROCO')).componentInstance;
+    c.selected.set(missa);
+    TestBed.tick();
+    expect(c.alterado()).toBe(false);
+    c.marcados.set(
+      new Map([
+        [1, null],
+        [2, null],
+      ]),
+    );
+    expect(c.alterado()).toBe(true);
+    expect(c.totalMarcados()).toBe(2);
+    c.selected.set({ ...missa });
+    TestBed.tick();
+    expect(c.alterado()).toBe(false);
   });
 });

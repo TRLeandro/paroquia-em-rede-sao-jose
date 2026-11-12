@@ -22,6 +22,7 @@ export interface MembroBackend {
   obter(id: number): Observable<MembroDetalhe>;
   cadastrar(dados: MembroEscrita): Observable<MembroDetalhe>;
   atualizar(id: number, dados: MembroEscrita): Observable<MembroDetalhe>;
+  salvarHabilidades(id: number, habilidades: number[]): Observable<{ habilidades: number[] }>;
   decidir(id: number, acao: 'APROVAR' | 'RECUSAR'): Observable<DecisaoMembro>;
   desativar(id: number, modo?: 'TEMPORARIO' | 'DESLIGAR'): Observable<DesativacaoMembro>;
   reativar(id: number): Observable<DesativacaoMembro>;
@@ -59,6 +60,11 @@ export class HttpMembroBackend implements MembroBackend {
     return this.http
       .put<MembroDetalhe>(`${this.url}${id}/`, dados)
       .pipe(map((m) => this.detalhe(m)));
+  }
+  salvarHabilidades(id: number, habilidades: number[]) {
+    return this.http.patch<{ habilidades: number[] }>(`${this.url}${id}/habilidades/`, {
+      habilidades,
+    });
   }
   decidir(id: number, acao: 'APROVAR' | 'RECUSAR') {
     return this.http.patch<DecisaoMembro>(`${this.url}${id}/homologar/`, { acao });

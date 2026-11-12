@@ -19,31 +19,26 @@
           <span class="ic i-download"></span>Baixar PDF
         </button>
       }
-      @if (podeAplicarAlgoritmo()) {
-        <button
-          class="btn btn-secondary"
-          [disabled]="busy()"
-          title="Quem marcou disponibilidade primeiro é escalado primeiro"
-          (click)="escalarFifo()"
-        >
-          <span class="ic i-zap"></span>Escalar
-        </button>
-      }
       @if (can('coleta.abrir') && locked() && monthState()?.status_escala === 'RASCUNHO') {
         <button class="btn btn-primary esc-adv-btn" (click)="abrirPrazo()">
           <span class="ic i-send"></span>Abrir coleta
         </button>
       }
-      @if (collectionClosed() && monthState()?.status_escala === 'EM_COLETA') {
+      @if (podeGerarEscala()) {
         <button
           class="btn btn-primary esc-adv-btn"
-          (click)="action('gerar-escala-previa', 'Gerar a escala prévia deste mês?')"
-          [hidden]="!can('escalas.gerar_previa')"
+          [disabled]="busy()"
+          (click)="gerarDlg.set(true)"
         >
           <span class="ic i-list"></span>Gerar escala prévia
         </button>
       }
-      @if (can('escalas.enviar_aprovacao') && monthState()?.status_escala === 'EM_MONTAGEM') {
+      @if (
+        can('escalas.enviar_aprovacao') &&
+        !can('escalas.publicar') &&
+        !semEscalados() &&
+        monthState()?.status_escala === 'EM_MONTAGEM'
+      ) {
         <button
           class="btn btn-primary esc-adv-btn"
           [disabled]="vagasAbertas() > 0"
@@ -55,6 +50,7 @@
       }
       @if (
         can('escalas.publicar') &&
+        !semEscalados() &&
         (monthState()?.status_escala === 'AGUARDANDO_APROVACAO' ||
           monthState()?.status_escala === 'EM_MONTAGEM')
       ) {
@@ -154,8 +150,7 @@
                   [attr.aria-checked]="filtro() === f.id"
                   (click)="filtro.set(f.id); filtroAberto.set(false)"
                 >
-                  <span>{{ f.label }}</span
-                  ><span class="num" style="opacity: 0.7">{{ f.n }}</span>
+                  <span>{{ f.label }}</span><span class="num" style="opacity: 0.7">{{ f.n }}</span>
                 </button>
               }
             </div>
@@ -190,8 +185,9 @@
                 "
                 (click)="open(m)"
               >
-                <span class="num">{{ time(m.data) }}</span
-                >&ngsp;<span class="mslot-f num">{{ filled(m) }}/{{ vacancy(m) }}</span>
+                <span class="num">{{ time(m.data) }}</span>&ngsp;<span class="mslot-f num"
+                  >{{ filled(m) }}/{{ vacancy(m) }}</span
+                >
               </button>
             }
           </div>
@@ -202,8 +198,7 @@
       @for (day of diasAgenda(); track day) {
         <div class="ag-day" [class.today]="isToday(day)">
           <div class="ag-d">
-            <b class="num">{{ day < 10 ? '0' + day : day }}</b
-            ><span>{{ dow(day) }}</span>
+            <b class="num">{{ day < 10 ? '0' + day : day }}</b><span>{{ dow(day) }}</span>
           </div>
           <div class="ag-slots">
             @for (m of slots(day); track m.id) {
@@ -216,8 +211,7 @@
                   [class.uh]="m.ultima_hora"
                   (click)="open(m)"
                 >
-                  <b class="num">{{ time(m.data) }}</b
-                  ><span class="ag-t">{{ m.nome }}</span
+                  <b class="num">{{ time(m.data) }}</b><span class="ag-t">{{ m.nome }}</span
                   ><span class="ag-f num">{{ filled(m) }}/{{ vacancy(m) }}</span
                   ><span class="ic sm i-chevron-right"></span>
                 </button>
@@ -260,12 +254,6 @@
           <div class="xs num esc-date">{{ m.data | date: 'EEEE, dd/MM · HH:mm' : '-0300' }}</div>
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
             <h2 class="h2" id="esc-t" style="font-size: 18px">{{ m.nome }}</h2>
-            <span
-              class="badge num"
-              [class.b-green]="filled(m) >= vacancy(m)"
-              [class.b-gold]="filled(m) < vacancy(m)"
-              >{{ filled(m) }}/{{ vacancy(m) }}</span
-            >
             @if (m.ultima_hora) {
               <span class="badge b-gold"><span class="dot"></span>Última hora</span>
             }
@@ -286,127 +274,157 @@
         </div>
       </div>
       <div class="esc-bd">
-        <div class="hbar" style="margin-bottom: 16px">
-          <div [style.width.%]="vacancy(m) ? (100 * filled(m)) / vacancy(m) : 0"></div>
+        <div class="esc-vagas">
+          <span
+            class="badge num"
+            [class.b-green]="totalMarcados() >= vacancy(m)"
+            [class.b-gold]="totalMarcados() < vacancy(m)"
+            >{{ totalMarcados() }}/{{ vacancy(m) }} vagas</span
+          >
+          <div class="hbar">
+            <div
+              [style.width.%]="vacancy(m) ? Math.min(100, (100 * totalMarcados()) / vacancy(m)) : 0"
+            ></div>
+          </div>
         </div>
-        @if (!editableScale()) {
-          <div class="note n-navy" style="margin-bottom: 12px; font-size: 13px">
-            <span class="ic i-lock"></span>
-            <div>{{ notaBloqueio() }}</div>
+        @if (m.ultima_hora) {
+          <!-- Última hora: os convocados foram definidos em Missas; aqui só consulta. -->
+          <div class="search esc-busca">
+            <span class="ic i-search" aria-hidden="true"></span>
+            <input
+              class="input"
+              placeholder="Buscar membro"
+              aria-label="Buscar membro"
+              [ngModel]="busca()"
+              (ngModelChange)="busca.set($event)"
+            />
           </div>
-        }
-        <div class="xs" style="font-weight: 500; margin-bottom: 6px">Escalados</div>
-        @for (p of m.escalados; track p.membro_id) {
-          <div class="who esc-who" style="padding: 6px 0">
-            <div class="avatar" style="width: 26px; height: 26px; font-size: 11px">
-              {{ ini(p.nome) }}
-            </div>
-            <div class="who-n esc-nome" style="font-size: 13.5px">
-              <span>{{ p.nome }}</span>
-              @if (p.funcao) {
-                <span class="esc-fn">: {{ p.funcao }}</span>
-              }
-            </div>
-            @if (funcoesDe(p.pastoral_id).length > 0) {
-              <select
-                class="input esc-fn-sel"
-                [attr.aria-label]="'Função de ' + p.nome"
-                [disabled]="busy()"
-                [ngModel]="p.funcao_id ?? null"
-                (ngModelChange)="definirFuncao(p.membro_id, $event)"
-              >
-                <option [ngValue]="null">Sem função</option>
-                @if (p.funcao_id && !temFuncao(p.pastoral_id, p.funcao_id)) {
-                  <!-- Função excluída depois de atribuída: o histórico continua mostrando-a. -->
-                  <option [ngValue]="p.funcao_id" disabled>{{ p.funcao }} (excluída)</option>
-                }
-                @for (f of funcoesDe(p.pastoral_id); track f.id) {
-                  <option [ngValue]="f.id">{{ f.nome }}</option>
-                }
-              </select>
-            }
-            @if (m.ultima_hora) {
-              @if (p.confirmado_em) {
-                <span
-                  class="badge b-green"
-                  [title]="'Ciência em ' + (p.confirmado_em | date: 'dd/MM HH:mm' : '-0300')"
-                  ><span class="dot"></span>Ciente</span
-                >
-              } @else {
-                <span class="badge b-gold"><span class="dot"></span>Aguardando ciência</span>
-              }
-            }
-            @if (editableScale()) {
-              <button
-                class="btn btn-ghost btn-sm esc-rm"
-                [disabled]="busy()"
-                [attr.aria-label]="'Remover ' + p.nome + ' desta missa'"
-                (click)="assign(p.membro_id, true)"
-                [hidden]="!can('escalas.remover')"
-              >
-                <span class="ic sm i-x"></span>Remover
-              </button>
-            }
-          </div>
-        } @empty {
-          <div class="small" style="padding: 6px 0">Ninguém escalado ainda.</div>
-        }
-        @if (filled(m) < vacancy(m) || editableScale()) {
-          <div>
-            <div class="divider" style="margin: 14px 0"></div>
-            <div class="xs" style="font-weight: 500; margin-bottom: 6px">
-              Marcaram disponibilidade
-            </div>
-            @for (p of m.disponiveis; track p.membro_id) {
-              <div style="display: flex; gap: 10px; align-items: center; padding: 6px 0">
-                <div class="avatar gold" style="width: 26px; height: 26px; font-size: 11px">
-                  {{ ini(p.nome) }}
-                </div>
-                <div style="flex: 1; min-width: 0">
-                  <div class="who-n" style="font-size: 13.5px">{{ p.nome }}</div>
-                </div>
-                @if (editableScale()) {
-                  <button
-                    class="btn btn-primary btn-sm"
-                    [disabled]="busy()"
-                    (click)="assign(p.membro_id)"
-                    [hidden]="!can('escalas.adicionar')"
+          <div class="esc-lista esc-lista-fixa" role="list">
+            @for (p of convocadosFiltrados(); track p.membro_id) {
+              <div class="esc-pessoa esc-uh" role="listitem">
+                <span class="esc-uh-quem">
+                  <span class="avatar esc-av">{{ ini(p.nome) }}</span>
+                  <span class="esc-pessoa-n">{{ p.nome }}</span>
+                </span>
+                <span class="esc-uh-fn" [class.vazia]="!p.funcao">{{
+                  p.funcao || 'Sem função'
+                }}</span>
+                @if (p.confirmado_em) {
+                  <span
+                    class="badge b-green"
+                    [title]="'Ciência em ' + (p.confirmado_em | date: 'dd/MM HH:mm' : '-0300')"
+                    ><span class="dot"></span>Ciente</span
                   >
-                    Escalar
-                  </button>
+                } @else {
+                  <span class="badge b-gold"><span class="dot"></span>Aguardando ciência</span>
                 }
               </div>
             } @empty {
-              <div class="small" style="padding: 6px 0">Ninguém marcou disponibilidade.</div>
+              <div class="small" style="padding: 6px 2px">
+                {{ busca().trim() ? 'Nenhum membro encontrado.' : 'Ninguém convocado.' }}
+              </div>
             }
-            <div class="xs" style="font-weight: 500; margin: 12px 0 6px">Outros membros</div>
-            @for (p of m.outros; track p.membro_id) {
-              <div style="display: flex; gap: 10px; align-items: center; padding: 6px 0">
-                <div class="avatar" style="width: 26px; height: 26px; font-size: 11px">
-                  {{ ini(p.nome) }}
-                </div>
-                <div style="flex: 1; min-width: 0">
-                  <div class="who-n" style="font-size: 13.5px">{{ p.nome }}</div>
-                </div>
-                @if (editableScale()) {
-                  <button
-                    class="btn btn-secondary btn-sm"
+          </div>
+        } @else {
+          @if (!editableScale() && monthState()?.status_escala !== 'PUBLICADA') {
+            <div class="note n-navy" style="margin-bottom: 12px; font-size: 13px">
+              <span class="ic i-lock"></span>
+              <div>{{ notaBloqueio() }}</div>
+            </div>
+          }
+          <div class="search esc-busca">
+            <span class="ic i-search" aria-hidden="true"></span>
+            <input
+              class="input"
+              placeholder="Buscar membro"
+              aria-label="Buscar membro"
+              [ngModel]="busca()"
+              (ngModelChange)="busca.set($event)"
+            />
+          </div>
+          <div class="esc-lista esc-lista-fixa" role="list">
+            @for (p of candidatosVisiveis(); track p.membro_id) {
+              <div
+                class="esc-pessoa"
+                role="listitem"
+                [class.on]="marcado(p.membro_id)"
+                [class.off]="p.grupo === 'nao_marcou' && !marcado(p.membro_id)"
+              >
+                <label class="esc-pessoa-l">
+                  <input
+                    type="checkbox"
+                    [checked]="marcado(p.membro_id)"
+                    [disabled]="busy() || !podeAlternar(p)"
+                    [attr.aria-label]="(marcado(p.membro_id) ? 'Tirar ' : 'Escalar ') + p.nome"
+                    (change)="alternar(p)"
+                  />
+                  <span class="avatar esc-av">{{ ini(p.nome) }}</span>
+                  <span class="esc-pessoa-n">{{ p.nome }}</span>
+                </label>
+                @if (m.ultima_hora && p.grupo === 'escalado') {
+                  @if (p.confirmado_em) {
+                    <span
+                      class="badge b-green"
+                      [title]="'Ciência em ' + (p.confirmado_em | date: 'dd/MM HH:mm' : '-0300')"
+                      ><span class="dot"></span>Ciente</span
+                    >
+                  } @else {
+                    <span class="badge b-gold"><span class="dot"></span>Aguardando ciência</span>
+                  }
+                }
+                @if (marcado(p.membro_id) && monthState()?.status_escala === 'PUBLICADA') {
+                  <!-- Publicada: função só para consulta (para mudar, exclua a escala). -->
+                  <span class="esc-uh-fn esc-fn-fixa" [class.vazia]="!p.funcao">{{
+                    p.funcao || 'Sem função'
+                  }}</span>
+                } @else if (marcado(p.membro_id) && funcoesDe(p.pastoral_id).length > 0) {
+                  <select
+                    class="input esc-fn-sel"
+                    [attr.aria-label]="'Função de ' + p.nome"
                     [disabled]="busy()"
-                    (click)="assign(p.membro_id)"
-                    [hidden]="!can('escalas.adicionar')"
+                    [ngModel]="funcaoMarcada(p.membro_id)"
+                    (ngModelChange)="escolherFuncao(p.membro_id, $event)"
                   >
-                    Escalar
-                  </button>
+                    <option [ngValue]="null">Sem função</option>
+                    @if (p.funcao_id && !temFuncao(p.pastoral_id, p.funcao_id)) {
+                      <!-- Função excluída depois de atribuída: o histórico continua mostrando-a. -->
+                      <option [ngValue]="p.funcao_id" disabled>{{ p.funcao }} (excluída)</option>
+                    }
+                    @for (f of funcoesDe(p.pastoral_id); track f.id) {
+                      <option [ngValue]="f.id">{{ f.nome }}</option>
+                    }
+                  </select>
+                } @else if (!marcado(p.membro_id)) {
+                  @if (p.grupo === 'nao_marcou') {
+                    <span class="esc-tag">Não marcou</span>
+                  } @else if (p.grupo === 'disponivel') {
+                    <span class="esc-disp">Disponível</span>
+                  }
                 }
               </div>
             } @empty {
-              <div class="small" style="padding: 6px 0">Nenhum outro membro disponível.</div>
+              <div class="small" style="padding: 6px 2px">
+                {{ busca().trim() ? 'Nenhum membro encontrado.' : 'Nenhum membro nesta missa.' }}
+              </div>
             }
           </div>
         }
       </div>
-      <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
-        <button class="btn btn-secondary" (click)="selected.set(null)">Fechar</button>
+      <div class="panel-ft esc-ft">
+        @if (!m.ultima_hora && (editableScale() || alterado())) {
+          <button class="btn btn-secondary" [disabled]="busy()" (click)="selected.set(null)">
+            Cancelar
+          </button>
+          <button
+            class="btn btn-primary"
+            [disabled]="busy() || !alterado()"
+            (click)="salvarMissa()"
+          >
+            Salvar escala
+          </button>
+        } @else {
+          <button class="btn btn-secondary" (click)="selected.set(null)">Fechar</button>
+        }
       </div>
     </div>
   </div>
@@ -533,8 +551,7 @@
     ><p>{{ c.text }}</p>
     <footer>
       <button class="btn btn-secondary" (click)="confirmation = null">
-        {{ c.perigo ? 'Cancelar' : 'Não' }}</button
-      ><button
+        {{ c.perigo ? 'Cancelar' : 'Não' }}</button><button
         class="btn"
         [class.btn-danger]="c.perigo"
         [class.btn-primary]="!c.perigo"
@@ -548,6 +565,40 @@
       </button>
     </footer></app-dialogo
   >
+}
+@if (gerarDlg()) {
+  <div class="scrim" (click)="gerarDlg.set(false)">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gerar-t"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="dlg-hd">
+        <h2 class="h2" id="gerar-t" style="font-size: 18px">Gerar escala prévia</h2>
+        <button class="icon-btn" aria-label="Fechar" (click)="gerarDlg.set(false)">
+          <span class="ic lg i-x"></span>
+        </button>
+      </div>
+      <div class="choose">
+        <button type="button" class="choose-i" [disabled]="busy()" (click)="gerarEscala('FIFO')">
+          <span class="choose-ic"><span class="ic lg i-clock"></span></span
+          ><span
+            ><b>Quem chegou primeiro</b
+            ><span>Quem marcou disponibilidade antes é escalado primeiro.</span></span
+          ><span class="ic i-chevron-right"></span>
+        </button>
+        <button type="button" class="choose-i" [disabled]="busy()" (click)="gerarEscala('RODIZIO')">
+          <span class="choose-ic"><span class="ic lg i-users"></span></span
+          ><span
+            ><b>Quem serviu menos</b
+            ><span>Quem foi menos escalado até hoje é escalado primeiro.</span></span
+          ><span class="ic i-chevron-right"></span>
+        </button>
+      </div>
+    </div>
+  </div>
 }
 @if (infoAberta()) {
   <app-info-dialogo chave="escalarMissa" (closed)="infoAberta.set(false)" />

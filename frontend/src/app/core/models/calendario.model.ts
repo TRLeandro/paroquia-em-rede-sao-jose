@@ -1,5 +1,5 @@
 export type CorLiturgica = 'VERDE' | 'BRANCO' | 'VERMELHO' | 'ROXO' | 'ROSA';
-export type TipoMissa = 'DOMINICAL' | 'COMUM' | 'SOLENE';
+export type TipoMissa = 'DOMINICAL' | 'COMUM' | 'SOLENE' | 'OUTRA';
 export type StatusEscala =
   'RASCUNHO' | 'EM_COLETA' | 'EM_MONTAGEM' | 'AGUARDANDO_APROVACAO' | 'PUBLICADA';
 export interface Vaga {
@@ -55,6 +55,8 @@ export interface FuncaoExercida {
   servidas: number;
   agendadas: number;
   ultima: string | null;
+  /** Próxima missa agendada nessa função (null = nenhuma). */
+  proxima?: string | null;
 }
 /** Modelo de mensagem de WhatsApp editável pelo Administrador. */
 export interface MensagemModelo {
@@ -73,6 +75,8 @@ export interface FuncaoPastoral {
   pastoral_id: number;
   pastoral_nome?: string;
   nome: string;
+  /** Categorias de missa em que a função aparece (ex.: Naveta só em SOLENE). */
+  tipos_missa?: TipoMissa[];
   version?: number;
   /** Escalas em que a função já foi usada; com uso, excluir só arquiva. */
   total_escalacoes?: number;

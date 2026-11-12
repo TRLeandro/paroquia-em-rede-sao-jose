@@ -18,6 +18,7 @@ ACOES = {
     "DesativarMembroView": {"PATCH": "membros.desativar"},
     "EnviarAvisoMembroView": {"POST": "membros.enviar_aviso"},
     "MembroFuncoesView": {"GET": "membros.consultar"},
+    "MembroHabilidadesView": {"PATCH": "membros.editar"},
     "ReenviarLinkLgpdView": {"POST": "lgpd.reenviar"},
     "ReativarMembroView": {"PATCH": "membros.reativar"},
     "RevogarConsentimentoView": {"POST": "lgpd.revogar"},

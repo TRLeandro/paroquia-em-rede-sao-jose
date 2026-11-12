@@ -95,31 +95,6 @@ import { ordenarPermissoes, PermissaoCatalogo, telaPermissao } from './acessos.a
                   >
                 }
               </details>
-              <div class="tags">
-                @if (valor(p.codigo).todas_pastorais) {
-                  <span class="tag"
-                    >Todas as pastorais<button
-                      type="button"
-                      (click)="todas(p.codigo, false)"
-                      [attr.aria-label]="'Remover todas as pastorais de ' + p.nome"
-                    >
-                      ×
-                    </button></span
-                  >
-                }
-                @for (id of valor(p.codigo).pastorais; track id) {
-                  <span class="tag"
-                    >{{ nomePastoral(id)
-                    }}<button
-                      type="button"
-                      (click)="pastoral(p.codigo, id, false)"
-                      [attr.aria-label]="'Remover ' + nomePastoral(id) + ' de ' + p.nome"
-                    >
-                      ×
-                    </button></span
-                  >
-                }
-              </div>
             </div>
           }
         </div>

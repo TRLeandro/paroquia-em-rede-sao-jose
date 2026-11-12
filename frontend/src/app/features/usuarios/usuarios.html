@@ -333,8 +333,7 @@
           class="diff-row"
           [class.changed]="resumo(p.dados.antes, c.codigo) !== resumo(p.dados.depois, c.codigo)"
         >
-          <strong>{{ c.nome }}</strong
-          ><span>{{ resumo(p.dados.antes, c.codigo) }}</span
+          <strong>{{ c.nome }}</strong><span>{{ resumo(p.dados.antes, c.codigo) }}</span
           ><span>{{ resumo(p.dados.depois, c.codigo) }}</span>
         </div>
       }

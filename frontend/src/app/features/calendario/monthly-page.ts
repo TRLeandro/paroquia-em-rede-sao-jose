@@ -259,7 +259,9 @@ export class MonthlyPage implements OnInit {
       ? 'Solenidade'
       : m.tipo_missa === 'COMUM'
         ? 'Missa Semanal'
-        : 'Missa Dominical';
+        : m.tipo_missa === 'OUTRA'
+          ? 'Outras missas'
+          : 'Missa Dominical';
   }
   open(m?: Missa | MissaEscala) {
     if (this.mode() === 'escalas') {

@@ -85,7 +85,7 @@ class EscalarTest(BaseAPITest):
     def test_painel_grupos(self):
         f.disponibilidade(self.m, self.missa)
         r = self.c.get(f"/api/escalas-mes/{self.cal.pk}/escala/")
-        self.assertEqual(r.data["missas"][0]["disponiveis"], [{"membro_id": self.m.pk, "nome": "Ana"}])
+        self.assertEqual(r.data["missas"][0]["disponiveis"], [{"membro_id": self.m.pk, "nome": "Ana", "pastoral_id": self.m.pastoral_id}])
         f.escalacao(self.missa, self.m)
         r = self.c.get(f"/api/escalas-mes/{self.cal.pk}/escala/")
         self.assertEqual(r.data["missas"][0]["disponiveis"], [])

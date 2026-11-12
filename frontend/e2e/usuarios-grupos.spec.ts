@@ -201,11 +201,8 @@ test('gestão em celular permite selecionar e remover pastorais sem rolagem hori
   await row.getByLabel('Coroinhas', { exact: true }).check();
   await page.getByRole('radio', { name: 'Permitir Editar membros', exact: true }).check();
   await page.screenshot({ path: 'test-results/permissoes-cartoes-mobile.png' });
-  await page
-    .getByRole('button', { name: 'Remover Coroinhas de Editar membros', exact: true })
-    .click();
-  await expect(
-    page.getByRole('button', { name: 'Remover Coroinhas de Editar membros', exact: true }),
-  ).toHaveCount(0);
+  // Sem etiquetas: remover é desmarcar a pastoral no próprio seletor.
+  await row.getByLabel('Coroinhas', { exact: true }).uncheck();
+  await expect(row.getByLabel('Coroinhas', { exact: true })).not.toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -214,18 +214,23 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
         enfileirar("enviar_coleta", mes.pk)
         return Response(self.get_serializer(mes).data)
 
-    @extend_schema(request=None)
+    @extend_schema(request=inline_serializer(
+        "GerarPrevia", {"algoritmo": serializers.ChoiceField(choices=sorted(ALGORITMOS), required=False)}))
     @action(detail=True, methods=["post"], url_path="gerar-escala-previa")
     @transaction.atomic
     def previa(self, request, pk=None):
+        """Preenche as vagas vazias. ``algoritmo``: RODIZIO (padrão, quem serviu menos) ou FIFO (quem respondeu antes)."""
         pastoral = escopo(request)
         mes = self.mes_bloqueado()
         exigir_participacao(mes, pastoral)
+        algoritmo = str((request.data or {}).get("algoritmo") or "RODIZIO").upper()
+        if algoritmo not in ALGORITMOS:
+            erro("Algoritmo desconhecido.", "algoritmo_invalido")
         if mes.status_calendario != "HOMOLOGADO" or mes.status_escala not in ("EM_COLETA", "EM_MONTAGEM"):
             erro("Exige calendário homologado e coleta iniciada.")
         if mes.status_escala == "EM_COLETA" and (not mes.fim_coleta or timezone.now() < mes.fim_coleta):
             erro("Aguarde o fim da coleta para gerar a prévia.", "coleta_aberta")
-        gerar_previa(mes, pastoral)
+        gerar_previa(mes, pastoral, algoritmo)
         mes.status_escala = "EM_MONTAGEM"
         mes.save()
         return Response(self.get_serializer(mes).data)
@@ -387,9 +392,8 @@ def montar_escala(mes, pastoral, usuario=None):
                     continue
                 if grupo == "outros" and not usuario.pode("escalas.adicionar", pastoral_do_membro):
                     continue
-            membro = {"membro_id": pk, "nome": nome}
+            membro = {"membro_id": pk, "nome": nome, "pastoral_id": pastoral_do_membro}
             if grupo == "escalados":
-                membro["pastoral_id"] = pastoral_do_membro
                 membro["funcao_id"], membro["funcao"] = funcoes.get((missa.pk, pk), (None, None))
                 if missa.pk in ultima_hora and (usuario is None or usuario.pode("convocacoes.consultar_ciencias", pastoral_do_membro)):
                     membro["confirmado_em"] = respostas.get((missa.pk, pk))
@@ -498,6 +502,9 @@ class MissaViewSet(viewsets.GenericViewSet):
         escalacao = get_object_or_404(Escalacao.objects.select_related("membro"), missa=missa, membro_id=membro_id)
         if pastoral and escalacao.membro.pastoral_id not in pastoral:
             raise PermissionDenied("Membro fora da sua pastoral.")
+        if EscalaMes.objects.select_for_update().get(pk=missa.escala_mes_id).status_escala == "PUBLICADA":
+            # Publicada: os servidores já receberam a convocação. Para mudar, exclua a escala e gere outra.
+            erro("A escala já foi publicada: exclua a escala para alterar as funções.", "escala_publicada")
         s = DefinirFuncaoSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         funcao = None
@@ -507,6 +514,8 @@ class MissaViewSet(viewsets.GenericViewSet):
             ).first()
             if funcao is None:
                 erro("Função não pertence à pastoral do servidor.", "funcao_invalida")
+            if not funcao.vale_para(missa.tipo_missa):
+                erro("Essa função não é usada nessa categoria de missa.", "funcao_invalida")
         escalacao.funcao = funcao
         escalacao.save(update_fields=["funcao", "data_atualizacao"])
         return Response(status=204)
@@ -521,12 +530,22 @@ class MissaViewSet(viewsets.GenericViewSet):
         if mes.status_calendario != "HOMOLOGADO":
             erro("Homologue o calendário antes de convocar.")
         ids = s.validated_data.pop("membros")
+        funcoes = {int(k): v for k, v in (s.validated_data.pop("funcoes", None) or {}).items() if v}
         membros = [membro_ativo(pk) for pk in set(ids)]
         missa = s.save()
         for membro in membros:
             if not missa.vagas.filter(pastoral=membro.pastoral, vagas__gt=0).exists():
                 erro("Todos os convocados devem pertencer às pastorais com vagas.")
-            escalacao = Escalacao.objects.create(missa=missa, membro=membro, convocacao_direta=True)
+            funcao = None
+            if membro.pk in funcoes:
+                funcao = FuncaoPastoral.objects.filter(
+                    pk=funcoes[membro.pk], pastoral_id=membro.pastoral_id, ativa=True).first()
+                if funcao is None:
+                    erro("Função não pertence à pastoral do servidor.", "funcao_invalida")
+                if not funcao.vale_para(missa.tipo_missa):
+                    erro("Essa função não é usada nessa categoria de missa.", "funcao_invalida")
+            escalacao = Escalacao.objects.create(
+                missa=missa, membro=membro, convocacao_direta=True, funcao=funcao)
             enfileirar("enviar_ciencia", escalacao.pk)
         missa.ultima_hora = True
         return Response(MissaSerializer(missa).data, status=201)
@@ -536,14 +555,15 @@ class MissaViewSet(viewsets.GenericViewSet):
     def ciencias(self, request, pk=None):
         missa = self.get_object()
         pastoral = escopo(request)
-        escalacoes = missa.escalacoes.select_related("membro")
+        escalacoes = missa.escalacoes.select_related("membro", "funcao")
         if pastoral is not None:
             escalacoes = escalacoes.filter(membro__pastoral_id__in=pastoral)
         respostas = dict(missa.disponibilidades.values_list("membro_id", "data_resposta"))
         return Response(
             CienciaMembroSerializer(
                 [
-                    {"membro_id": e.membro_id, "nome": e.membro.nome_completo, "confirmado_em": respostas.get(e.membro_id)}
+                    {"membro_id": e.membro_id, "nome": e.membro.nome_completo, "confirmado_em": respostas.get(e.membro_id),
+                     "funcao": e.funcao.nome if e.funcao else None}
                     for e in escalacoes
                 ],
                 many=True,

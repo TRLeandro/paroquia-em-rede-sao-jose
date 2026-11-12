@@ -26,7 +26,8 @@ import { AuthService } from '../../../core/auth/auth.service';
     }
     .session-row {
       display: grid;
-      grid-template-columns: minmax(180px, 1fr) minmax(250px, 1fr) auto;
+      /* Coluna do botão com largura fixa: as datas ficam alinhadas entre as linhas. */
+      grid-template-columns: minmax(180px, 1fr) minmax(250px, 1fr) 150px;
       gap: 20px;
       align-items: center;
       padding: 20px;
@@ -49,12 +50,27 @@ import { AuthService } from '../../../core/auth/auth.service';
     .session-dates p {
       margin: 0;
     }
-    .session-footer {
-      padding: 14px 20px;
-      background: var(--surface-2);
-      color: var(--muted);
-      font-size: 13px;
-      border-top: 1px solid var(--line);
+    .session-row > .btn {
+      justify-self: end;
+    }
+    /* Título e Atualizar na mesma linha, com o Atualizar ao lado do (i) da página. */
+    .page-hd {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: nowrap;
+      gap: 12px;
+      padding-right: 44px;
+    }
+    .page-hd > .hd-actions {
+      flex: none;
+      margin: 0;
+    }
+    /* Mesmo tamanho do (i), para os dois ficarem na mesma linha. */
+    .page-hd .icon-btn {
+      width: 36px;
+      height: 36px;
     }
     .note {
       margin: 0 0 20px;
@@ -73,8 +89,28 @@ import { AuthService } from '../../../core/auth/auth.service';
   template: `<header class="page-hd">
       <h1 class="h1">Segurança da conta</h1>
       <div class="hd-actions">
-        <button type="button" class="btn btn-secondary" [disabled]="ocupado()" (click)="carregar()">
-          Atualizar
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label="Atualizar"
+          title="Atualizar"
+          [disabled]="ocupado()"
+          (click)="carregar()"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
         </button>
       </div>
     </header>
@@ -114,9 +150,6 @@ import { AuthService } from '../../../core/auth/auth.service';
         } @empty {
           <p class="session-heading">Nenhuma sessão aberta disponível.</p>
         }
-        <div class="session-footer">
-          {{ d.sessoes.length }} sessão(ões) aberta(s). Horários de Brasília.
-        </div>
       </section>
     } @else {
       <p role="status">

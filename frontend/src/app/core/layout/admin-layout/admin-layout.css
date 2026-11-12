@@ -47,3 +47,71 @@
   padding: 0;
   max-width: none;
 }
+/* Troca de tela: a tela nova monta escondida e aparece inteira, sem os botões pipocando. */
+.tela-carregando {
+  visibility: hidden;
+}
+/* Partes da tela que forçam "visibility: visible" (ex.: bloco do responsável no cadastro)
+   apareciam por cima do carregando: enquanto carrega, nada da tela nova é mostrado. */
+:host ::ng-deep .tela-carregando * {
+  visibility: hidden !important;
+}
+.tela:not(.tela-carregando) {
+  animation: tela-entra 0.15s ease-out;
+}
+/* Fixo na área de conteúdo (tela menos a barra lateral): fica sempre no meio, qualquer que seja
+   a altura da tela que está carregando por trás. */
+.tela-carregando + .tela-loader {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 240px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.tela-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--navy-100);
+  border-top-color: var(--navy);
+  border-radius: 50%;
+  animation: tela-gira 0.8s linear infinite;
+}
+@keyframes tela-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tela-entra {
+  from {
+    opacity: 0;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .tela-carregando + .tela-loader {
+    left: 72px;
+  }
+}
+@media (max-width: 760px) {
+  .tela-carregando + .tela-loader {
+    left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tela:not(.tela-carregando) {
+    animation: none;
+  }
+  /* O giro é o que mostra que está carregando: continua mesmo com animações reduzidas
+     (a regra global do styles.css zera a duração de todas as animações). */
+  .tela-spinner {
+    animation: tela-gira 0.8s linear infinite !important;
+    animation-duration: 0.8s !important;
+  }
+}

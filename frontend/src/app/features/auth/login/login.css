@@ -133,7 +133,8 @@
   position: relative;
 }
 .code-form > .lembrar {
-  margin: 8px 0 16px;
+  /* 20px do .field menos 6px: metade do espaço anterior (28px) */
+  margin: -6px 0 16px;
 }
 .code-form > .button-primary {
   margin-top: 0;

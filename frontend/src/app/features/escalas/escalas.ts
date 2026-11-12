@@ -1,11 +1,26 @@
 import { InfoDialogoComponent } from '../../shared/components/info-dialogo/info-dialogo';
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MonthlyPage } from '../calendario/monthly-page';
 import { DialogoComponent } from '../../shared/components/dialogo/dialogo';
-import { FuncaoPastoral, MissaEscala, StatusEscala } from '../../core/models/calendario.model';
+import {
+  Escalado,
+  FuncaoPastoral,
+  MissaEscala,
+  StatusEscala,
+} from '../../core/models/calendario.model';
+
+/** Pessoa na lista do pop-up da missa: escalada, disponível ou que não marcou. */
+type Candidato = Escalado & { grupo: 'escalado' | 'disponivel' | 'nao_marcou' };
+
+function semAcento(texto: string) {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
 
 type Filtro = 'all' | 'vaga' | 'fds' | 'solene';
 
@@ -61,7 +76,6 @@ export class EscalasComponent extends MonthlyPage {
   readonly filtroAtual = computed(() => this.filtros().find((f) => f.id === this.filtro())!);
   readonly notaBloqueio = computed(() => {
     const st = this.monthState()?.status_escala;
-    if (st === 'PUBLICADA') return 'Escala publicada: os servidores já receberam a convocação.';
     if (st === 'AGUARDANDO_APROVACAO')
       return 'Escala enviada para aprovação; aguardando aprovação.';
     return 'A escala só pode ser editada depois de gerada a escala prévia.';
@@ -125,48 +139,180 @@ export class EscalasComponent extends MonthlyPage {
     const s = this.monthState()?.status_escala;
     return s === 'EM_MONTAGEM' || s === 'AGUARDANDO_APROVACAO' || s === 'PUBLICADA';
   }
-  /** Pode escalar automaticamente: coleta encerrada ou escala em montagem. */
-  podeAplicarAlgoritmo() {
+  readonly gerarDlg = signal(false);
+  /** Nenhum servidor escalado no mês (na pastoral filtrada). */
+  // Missa de última hora já vem montada da tela de Missas: não conta aqui.
+  readonly semEscalados = computed(() =>
+    this.schedule().every((m) => m.ultima_hora || m.escalados.length === 0),
+  );
+  /** Mostra "Gerar escala prévia": coleta encerrada ou montagem, e ninguém escalado ainda. */
+  podeGerarEscala() {
     const s = this.monthState()?.status_escala;
     return (
-      this.can('escalas.aplicar_algoritmo') &&
+      this.can('escalas.gerar_previa') &&
+      this.semEscalados() &&
       (s === 'EM_MONTAGEM' || (s === 'EM_COLETA' && this.collectionClosed()))
     );
   }
-  /** Monta a escala direto (quem marcou disponibilidade primeiro entra primeiro), sem pop-up. */
-  async escalarFifo() {
+  async gerarEscala(algoritmo: 'FIFO' | 'RODIZIO') {
     await this.run(async () => {
       const m = await this.ensureMonth();
       const r = await firstValueFrom(
-        this.api.acaoMes(m.id, 'aplicar-algoritmo', { algoritmo: 'FIFO', pastoral: this.scope() }),
+        this.api.acaoMes(m.id, 'gerar-escala-previa', { algoritmo, pastoral: this.scope() }),
       );
       if (!('criadas' in r)) this.monthState.set(r);
+      this.gerarDlg.set(false);
       await this.refresh();
-      this.toast.success('Escala montada por ordem de disponibilidade.');
+      this.toast.success(
+        algoritmo === 'FIFO'
+          ? 'Escala gerada: quem marcou disponibilidade primeiro foi escalado primeiro.'
+          : 'Escala gerada: quem serviu menos foi escalado primeiro.',
+      );
     });
   }
   readonly funcoes = signal<FuncaoPastoral[]>([]);
   override async ngOnInit() {
+    // As funções não dependem do mês: busca junto com o resto da tela, não depois.
+    const funcoes = (async () => {
+      try {
+        return await firstValueFrom(this.api.funcoesEscolha());
+      } catch {
+        return [];
+      }
+    })();
     await super.ngOnInit();
-    try {
-      this.funcoes.set(await firstValueFrom(this.api.funcoesEscolha()));
-    } catch {
-      this.funcoes.set([]);
-    }
+    this.funcoes.set(await funcoes);
   }
+  /** Funções da pastoral que existem na categoria da missa aberta (ex.: Naveta só em solenidade). */
   funcoesDe(pastoral?: number) {
-    return pastoral ? this.funcoes().filter((f) => f.pastoral_id === pastoral) : [];
+    const tipo = this.selected()?.tipo_missa;
+    return pastoral
+      ? this.funcoes().filter(
+          (f) =>
+            f.pastoral_id === pastoral && (!tipo || !f.tipos_missa || f.tipos_missa.includes(tipo)),
+        )
+      : [];
   }
   temFuncao(pastoral: number | undefined, funcao: number) {
     return this.funcoesDe(pastoral).some((f) => f.id === funcao);
   }
-  async definirFuncao(membro: number, funcao: number | null) {
-    const missa = this.selected();
-    if (!missa) return;
-    await this.run(async () => {
-      await firstValueFrom(this.api.definirFuncao(missa.id, membro, funcao));
-      await this.refresh();
-      this.selected.set(this.schedule().find((m) => m.id === missa.id) ?? null);
+  // ---------------------------------------------------- pop-up da missa (caixinhas)
+  /** Rascunho do pop-up: membro marcado e a função escolhida (null = sem função). */
+  protected readonly Math = Math;
+  readonly marcados = signal(new Map<number, number | null>());
+  readonly busca = signal('');
+  readonly mostrarTodos = signal(false);
+
+  constructor() {
+    super();
+    // Toda vez que abre (ou recarrega) uma missa, o rascunho volta ao que está salvo.
+    effect(() => {
+      const m = this.selected();
+      untracked(() => {
+        this.marcados.set(
+          new Map((m?.escalados ?? []).map((p) => [p.membro_id, p.funcao_id ?? null])),
+        );
+        this.busca.set('');
+        this.mostrarTodos.set(false);
+      });
     });
+  }
+
+  readonly candidatos = computed<Candidato[]>(() => {
+    const m = this.selected();
+    if (!m) return [];
+    return [
+      ...m.escalados.map((p) => ({ ...p, grupo: 'escalado' as const })),
+      ...m.disponiveis.map((p) => ({ ...p, grupo: 'disponivel' as const })),
+      ...m.outros.map((p) => ({ ...p, grupo: 'nao_marcou' as const })),
+    ];
+  });
+  /** Escalados e disponíveis sempre aparecem; quem não marcou completa até o limite. */
+  readonly candidatosVisiveis = computed(() => {
+    const termo = semAcento(this.busca().trim());
+    const todos = this.candidatos();
+    if (termo) return todos.filter((p) => semAcento(p.nome).includes(termo));
+    // Lista inteira: o pop-up tem altura fixa e quem não cabe aparece rolando.
+    return todos;
+  });
+  /** Missa de última hora: só os convocados, filtrados pela busca. */
+  readonly convocadosFiltrados = computed(() => {
+    const termo = semAcento(this.busca().trim());
+    const escalados = this.selected()?.escalados ?? [];
+    return termo ? escalados.filter((p) => semAcento(p.nome).includes(termo)) : escalados;
+  });
+  readonly ocultos = computed(() =>
+    this.busca().trim() ? 0 : this.candidatos().length - this.candidatosVisiveis().length,
+  );
+  readonly totalMarcados = computed(() => this.marcados().size);
+  readonly alterado = computed(() => {
+    const m = this.selected();
+    const atual = this.marcados();
+    if (!m) return false;
+    if (m.escalados.length !== atual.size) return true;
+    return m.escalados.some(
+      (p) => !atual.has(p.membro_id) || atual.get(p.membro_id) !== (p.funcao_id ?? null),
+    );
+  });
+
+  marcado(id: number) {
+    return this.marcados().has(id);
+  }
+  /** Pode marcar quem não está escalado (adicionar) e desmarcar quem está (remover). */
+  podeAlternar(p: Candidato) {
+    if (!this.editableScale()) return false;
+    return p.grupo === 'escalado' ? this.can('escalas.remover') : this.can('escalas.adicionar');
+  }
+  alternar(p: Candidato) {
+    if (!this.podeAlternar(p)) return;
+    const novo = new Map(this.marcados());
+    if (novo.has(p.membro_id)) novo.delete(p.membro_id);
+    else novo.set(p.membro_id, p.grupo === 'escalado' ? (p.funcao_id ?? null) : null);
+    this.marcados.set(novo);
+  }
+  escolherFuncao(id: number, funcao: number | null) {
+    this.marcados.set(new Map(this.marcados()).set(id, funcao));
+  }
+  funcaoMarcada(id: number) {
+    return this.marcados().get(id) ?? null;
+  }
+
+  /** Grava a diferença entre o rascunho e o que está salvo: remove, adiciona e ajusta funções. */
+  async salvarMissa() {
+    const missa = this.selected();
+    if (!missa || !this.alterado()) return;
+    const atual = this.marcados();
+    const salvos = new Map(missa.escalados.map((p) => [p.membro_id, p.funcao_id ?? null]));
+    await this.run(async () => {
+      try {
+        await this.gravarDiferenca(missa.id, salvos, atual);
+      } catch (erro) {
+        // Parte pode ter sido gravada: recarrega a missa para o pop-up mostrar o estado real.
+        await this.refresh();
+        this.selected.set(this.schedule().find((m) => m.id === missa.id) ?? null);
+        throw erro;
+      }
+      this.selected.set(null);
+      await this.refresh();
+      this.toast.success('Escala da missa salva.');
+    });
+  }
+  private async gravarDiferenca(
+    missa: number,
+    salvos: Map<number, number | null>,
+    atual: Map<number, number | null>,
+  ) {
+    {
+      for (const id of salvos.keys())
+        if (!atual.has(id)) await firstValueFrom(this.api.remover(missa, id));
+      for (const [id, funcao] of atual) {
+        if (!salvos.has(id)) {
+          await firstValueFrom(this.api.escalar(missa, id));
+          if (funcao !== null) await firstValueFrom(this.api.definirFuncao(missa, id, funcao));
+        } else if (salvos.get(id) !== funcao) {
+          await firstValueFrom(this.api.definirFuncao(missa, id, funcao));
+        }
+      }
+    }
   }
 }

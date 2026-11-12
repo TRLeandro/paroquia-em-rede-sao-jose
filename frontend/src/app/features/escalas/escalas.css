@@ -47,3 +47,221 @@
 .esc-fn {
   white-space: pre;
 }
+
+/* Mesmo cabeçalho do pop-up "Nova missa" (missas.css). */
+.dlg-hd {
+  padding: 20px 20px 4px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+/* Pop-up da missa: caixinhas, busca e quem não marcou em cinza. */
+.esc-vagas {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.esc-vagas .hbar {
+  flex: 1;
+}
+.esc-busca {
+  margin-bottom: 10px;
+}
+.esc-lista {
+  display: grid;
+  gap: 6px;
+}
+.esc-pessoa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.esc-pessoa.on {
+  border-color: var(--navy);
+  background: #f5f8fc;
+}
+.esc-pessoa.off {
+  border-style: dashed;
+  background: var(--surface-2);
+}
+.esc-pessoa.off .esc-pessoa-n,
+.esc-pessoa.off .esc-av {
+  color: #7a8496;
+}
+.esc-pessoa-l {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.esc-pessoa-l input {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--navy);
+}
+.esc-av {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+  flex: none;
+}
+.esc-pessoa-n {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.esc-disp {
+  font-size: 12px;
+  color: var(--muted);
+}
+.esc-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eceef2;
+  color: #7a8496;
+  white-space: nowrap;
+}
+.esc-mais {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 9px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: none;
+  color: var(--navy);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Metade do espaço entre o título da missa e a linha de vagas (era 16px). */
+.esc-dlg .esc-bd {
+  padding-top: 4px;
+}
+/* Linha com altura fixa: marcar alguém (e aparecer a função) não muda o tamanho do pop-up. */
+.esc-pessoa {
+  box-sizing: border-box;
+  height: 50px;
+  min-height: 50px;
+}
+.esc-pessoa .esc-fn-sel {
+  height: 32px;
+  min-height: 32px;
+}
+/* Missa de última hora (só consulta): nome | função no meio | ciência no fim. */
+.esc-pessoa.esc-uh {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+}
+.esc-uh-quem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.esc-pessoa.esc-uh > .badge {
+  justify-self: end;
+}
+.esc-uh-fn {
+  justify-self: center;
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.esc-uh-fn.vazia {
+  color: var(--muted);
+}
+/* Lista com altura fixa: o pop-up não muda de tamanho; quem não cabe aparece rolando. */
+.esc-lista-fixa {
+  height: 300px;
+  overflow-y: auto;
+  align-content: start;
+  padding: 2px;
+  margin: -2px;
+}
+@media (max-height: 700px) {
+  .esc-lista-fixa {
+    height: calc(100vh - 380px);
+    height: calc(100dvh - 380px);
+    min-height: 160px;
+  }
+}
+/* Rodapé: Cancelar à esquerda, Salvar escala à direita. Só "Fechar" fica à direita. */
+.esc-ft {
+  justify-content: space-between;
+  border-radius: 0;
+  gap: 8px;
+}
+.esc-ft > .btn:only-child {
+  margin-left: auto;
+}
+/* Função só para consulta (escala publicada): longe da borda direita. */
+.esc-fn-fixa {
+  margin-left: auto;
+  padding-right: 14px;
+}
+/* Selos da lista: mesmo formato e alinhados pela borda direita. */
+.esc-disp,
+.esc-tag {
+  margin-left: auto;
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Disponível em verde (marcou a missa no link de disponibilidade). */
+.esc-disp {
+  background: #e8f5ee;
+  color: #1e7a46;
+}
+/* Celular: linha da pessoa não estoura (nome encolhe, selos e função cabem). */
+@media (max-width: 520px) {
+  .esc-pessoa {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .esc-fn-sel {
+    min-width: 116px;
+    max-width: 55%;
+  }
+  .esc-disp,
+  .esc-tag {
+    margin-right: 2px;
+  }
+  .esc-pessoa.esc-uh {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .esc-pessoa.esc-uh .esc-uh-fn {
+    display: none;
+  }
+  .esc-vagas {
+    gap: 8px;
+  }
+  .esc-ft {
+    flex-wrap: wrap;
+  }
+}

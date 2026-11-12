@@ -43,6 +43,10 @@ describe('AdminLayoutComponent', () => {
     expect(el.querySelector('[aria-label="Como funciona esta tela"]')).toBeNull();
     component.helpChave.set('escalas');
     fixture.detectChanges();
+    // Enquanto a tela carrega, a ajuda fica escondida.
+    expect(el.querySelector('[aria-label="Como funciona esta tela"]')).toBeNull();
+    component.carregandoTela.set(false);
+    fixture.detectChanges();
     const botao = el.querySelector<HTMLButtonElement>('[aria-label="Como funciona esta tela"]');
     expect(botao).toBeTruthy();
     botao!.click();

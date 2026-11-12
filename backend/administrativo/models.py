@@ -129,6 +129,13 @@ class Membro(Pessoa):
         null=True,
         blank=True,
     )
+    # Funções que o membro sabe exercer: a geração da escala sorteia entre elas.
+    habilidades = models.ManyToManyField(
+        "FuncaoPastoral",
+        verbose_name="habilidades",
+        related_name="habilitados",
+        blank=True,
+    )
 
     class Meta:
         verbose_name = "membro"
@@ -302,6 +309,8 @@ class TipoMissa(models.TextChoices):
     DOMINICAL = "DOMINICAL", "Dominical"
     COMUM = "COMUM", "Comum"
     SOLENE = "SOLENE", "Solene"
+    # Missas fora das categorias acima (ex.: exequial, votiva), criadas como última hora.
+    OUTRA = "OUTRA", "Outras missas"
 
 
 class CorLiturgica(models.TextChoices):
@@ -423,6 +432,10 @@ class Disponibilidade(DefaultEntity):
         constraints = [models.UniqueConstraint(fields=["membro", "missa"], name="uniq_disponibilidade_membro_missa")]
 
 
+def todos_tipos_missa():
+    return ["COMUM", "DOMINICAL", "SOLENE", "OUTRA"]
+
+
 class FuncaoPastoral(DefaultEntity):
     """Função que um servidor exerce na missa (ex.: Turíbulo, Naveta), cadastrada por pastoral.
 
@@ -433,6 +446,11 @@ class FuncaoPastoral(DefaultEntity):
     pastoral = models.ForeignKey(Pastoral, on_delete=models.CASCADE, related_name="funcoes")
     nome = models.CharField("nome", max_length=60)
     ativa = models.BooleanField("ativa", default=True)
+    # Categorias de missa em que a função existe (ex.: Naveta só em solenidades).
+    tipos_missa = models.JSONField("categorias de missa", default=todos_tipos_missa)
+
+    def vale_para(self, tipo_missa):
+        return tipo_missa in (self.tipos_missa or [])
 
     class Meta:
         verbose_name = "função da pastoral"

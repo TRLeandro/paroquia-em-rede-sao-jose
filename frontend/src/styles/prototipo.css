@@ -881,13 +881,6 @@ select.input {
   padding: 12px 10px 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
-.side-l {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  color: #8093b3;
-  padding: 2px 6px 6px;
-}
 .side-sel.input {
   height: 34px;
   font-size: 13.5px;
@@ -1181,20 +1174,11 @@ select.input {
 .esc-dot.d-green {
   background: var(--green);
 }
-.side-past {
-  padding: 0 6px 2px;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: #fff;
-}
 .side-acct {
   position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 .side-user {
   flex: 1;
@@ -1511,8 +1495,6 @@ select.input {
     width: 18px;
     height: 18px;
   }
-  .side .side-l,
-  .side .side-past,
   .side .side-user-t,
   .side .side-user > .i-chevron-down {
     display: none;
