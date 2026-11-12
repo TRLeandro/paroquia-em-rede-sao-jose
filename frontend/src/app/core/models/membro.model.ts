@@ -18,6 +18,8 @@ export interface MembroDTO {
   ativo?: boolean;
   anonimizar_em?: string | null;
   anonimizado?: boolean;
+  /** Funções que o membro sabe exercer (ids de FuncaoPastoral da pastoral dele). */
+  habilidades?: number[];
 }
 
 // A API retorna a pastoral aninhada no detalhe, mas recebe pastoral_id na escrita.

@@ -40,7 +40,7 @@
             }
           </div>
           <p class="sub" style="margin-top: 2px">
-            {{ funcao(membro.pastoral.nome) }} · {{ membro.pastoral.nome }}
+            {{ membro.pastoral.nome }}
           </p>
         </div>
       </div>
@@ -92,6 +92,127 @@
       }
     </div>
 
+    <div class="pf-ind">
+      <div class="panel pf-tile">
+        <span class="pf-ic"><span class="ic i-check" aria-hidden="true"></span></span>
+        <div>
+          <div class="xs">Vezes que serviu</div>
+          <div class="pf-num num">{{ totalServidas() }}</div>
+          <div class="xs">
+            @if (maisUsada(); as f) {
+              {{ f.servidas }} como {{ f.funcao }}
+            } @else {
+              Ainda não serviu
+            }
+          </div>
+        </div>
+      </div>
+      <div class="panel pf-tile">
+        <span class="pf-ic"><span class="ic i-clock" aria-hidden="true"></span></span>
+        <div>
+          <div class="xs">Agendadas</div>
+          <div class="pf-num num">{{ totalAgendadas() }}</div>
+          <div class="xs">
+            @if (proxima(); as p) {
+              Próxima em {{ p | date: 'dd/MM' : '-0300' }}
+            } @else {
+              Nenhuma agendada
+            }
+          </div>
+        </div>
+      </div>
+      <div class="panel pf-tile">
+        <span class="pf-ic"><span class="ic i-star" aria-hidden="true"></span></span>
+        <div>
+          <div class="xs">Última vez</div>
+          <div class="pf-num num">
+            {{ ultimaVez() ? (ultimaVez() | date: 'dd/MM' : '-0300') : '-' }}
+          </div>
+          <div class="xs">{{ haQuanto() }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel pf-funcoes" aria-labelledby="funcoes-title">
+      <div class="panel-hd">
+        <div>
+          <h2 class="h2" id="funcoes-title">Funções e habilidades</h2>
+          <div class="xs" style="margin-top: 2px">
+            Marque as funções que o membro sabe exercer. A escala sorteia entre elas.
+          </div>
+        </div>
+        <button
+          type="button"
+          class="icon-btn dlg-info"
+          aria-label="Como funcionam as funções e habilidades"
+          title="Como funciona"
+          (click)="infoHabilidades.set(true)"
+        >
+          <span class="ic lg i-info"></span>
+        </button>
+      </div>
+      @if (funcoes() !== null) {
+        <table class="pf-tbl">
+          <thead>
+            <tr>
+              <th class="pf-cbc"><span class="sr-only">Sabe exercer</span></th>
+              <th>Função</th>
+              <th class="pf-uso">Uso</th>
+              <th class="pf-n">Vezes</th>
+              <th class="pf-n">Última</th>
+              <th class="pf-n">Agendadas</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of linhasFuncoes(); track l.chave) {
+              <tr [class.on]="l.habil" [class.fixa]="l.id === null">
+                <td class="pf-cbc">
+                  @if (l.id !== null) {
+                    <input
+                      type="checkbox"
+                      class="fh-cb"
+                      [checked]="l.habil"
+                      [disabled]="!podeEditarHabilidades()"
+                      [attr.aria-label]="'Sabe exercer ' + l.nome"
+                      (change)="alternarHabilidade(l.id)"
+                    />
+                  }
+                </td>
+                <td class="pf-nome">{{ l.nome }}</td>
+                <td class="pf-uso">
+                  @if (l.id !== null) {
+                    <div
+                      class="pf-barra"
+                      [class.apto]="apto(l.servidas)"
+                      [title]="
+                        apto(l.servidas)
+                          ? '100% apto'
+                          : l.servidas + ' de ' + limiteApto + ' para ficar 100% apto'
+                      "
+                    >
+                      <div [style.width.%]="usoPct(l.servidas)"></div>
+                    </div>
+                  }
+                </td>
+                <td class="pf-n num" [class.mut]="!l.servidas">{{ l.servidas }}</td>
+                <td class="pf-n num" [class.mut]="!l.ultima">
+                  {{ l.ultima ? (l.ultima | date: 'dd/MM' : '-0300') : '-' }}
+                </td>
+                <td class="pf-n num" [class.mut]="!l.agendadas">{{ l.agendadas || '-' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="list-empty">
+                  A pastoral ainda não tem funções cadastradas.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <div class="list-empty" role="status">Carregando…</div>
+      }
+    </div>
     <div class="perfil-grid">
       <div class="panel" aria-labelledby="dados-title">
         <div class="panel-hd"><h2 class="h2" id="dados-title">Dados cadastrais</h2></div>
@@ -154,58 +275,10 @@
           </div>
         </div>
       </div>
-      <div class="panel" aria-labelledby="funcoes-title">
-        <div class="panel-hd">
-          <div>
-            <h2 class="h2" id="funcoes-title">Funções exercidas</h2>
-            <div class="xs" style="margin-top: 2px">Quantas vezes serviu em cada função</div>
-          </div>
-        </div>
-        @if (funcoes(); as lista) {
-          @if (lista.length > 0) {
-            <table class="fx-tbl">
-              <thead>
-                <tr>
-                  <th>Função</th>
-                  <th class="fx-n">Vezes</th>
-                  <th class="fx-n">Última</th>
-                  <th class="fx-n">Próximas</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (f of lista; track f.funcao) {
-                  <tr>
-                    <td>
-                      <span class="fx-nome"
-                        ><span class="fx-dot" [class.sem]="f.funcao === 'Sem função'"></span
-                        >{{ f.funcao }}</span
-                      >
-                    </td>
-                    <td class="fx-n num fx-forte">{{ f.servidas }}</td>
-                    <td class="fx-n num fx-mut">
-                      {{ f.ultima ? (f.ultima | date: 'dd/MM' : '-0300') : '-' }}
-                    </td>
-                    <td class="fx-n num">{{ f.agendadas || '-' }}</td>
-                  </tr>
-                }
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td>Total</td>
-                  <td class="fx-n num">{{ totalServidas() }}</td>
-                  <td></td>
-                  <td class="fx-n num">{{ totalAgendadas() || '-' }}</td>
-                </tr>
-              </tfoot>
-            </table>
-          } @else {
-            <div class="list-empty">Ainda não serviu em nenhuma missa.</div>
-          }
-        } @else {
-          <div class="list-empty" role="status">Carregando…</div>
-        }
-      </div>
     </div>
   }
 </div>
 <app-membro-dialogos [acoes]="this" />
+@if (infoHabilidades()) {
+  <app-info-dialogo chave="habilidades" (closed)="infoHabilidades.set(false)" />
+}

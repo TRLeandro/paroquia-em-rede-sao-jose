@@ -6,13 +6,14 @@ import { BehaviorSubject, catchError, combineLatest, defer, finalize, of, switch
 import { MembroDetalhe, MembroItem } from '../../../core/models/membro.model';
 import { MembroAcoes } from '../membro-acoes';
 import { MembroDialogosComponent } from '../membro-dialogos';
+import { InfoDialogoComponent } from '../../../shared/components/info-dialogo/info-dialogo';
 import { telefoneFormatado } from '../../../core/services/membro-data';
-import { FuncaoExercida } from '../../../core/models/calendario.model';
+import { FuncaoExercida, FuncaoPastoral } from '../../../core/models/calendario.model';
 import { CALENDARIO_API } from '../../../core/services/calendario-api';
 @Component({
   selector: 'app-perfil-membro',
   standalone: true,
-  imports: [CommonModule, RouterLink, MembroDialogosComponent],
+  imports: [CommonModule, RouterLink, MembroDialogosComponent, InfoDialogoComponent],
   templateUrl: './perfil-membro.html',
   styleUrl: './perfil-membro.css',
 })
@@ -22,6 +23,111 @@ export class PerfilMembroComponent extends MembroAcoes implements OnInit {
   private readonly mvpApi = inject(CALENDARIO_API);
   /** Vezes que serviu em cada função; null enquanto carrega ou se falhar. */
   readonly funcoes = signal<FuncaoExercida[] | null>(null);
+  /** Funções de todas as pastorais, para mostrar o nome das habilidades. */
+  private readonly todasFuncoes = signal<FuncaoPastoral[]>([]);
+  /** Funções da pastoral do membro: as opções ao editar as habilidades. */
+  readonly funcoesDaPastoral = computed(() =>
+    this.todasFuncoes().filter((f) => f.pastoral_id === this.perfil()?.pastoral.id),
+  );
+  podeEditarHabilidades() {
+    const m = this.perfil();
+    return !!m && !m.anonimizado && this.pode('membros.editar', m.pastoral.id);
+  }
+  /**
+   * Uma linha por função da pastoral (caixinha de habilidade + histórico) e, no fim,
+   * o que ele serviu fora delas: "Sem função" e funções arquivadas.
+   */
+  readonly linhasFuncoes = computed(() => {
+    const stats = this.funcoes() ?? [];
+    const ids = this.perfil()?.habilidades ?? [];
+    const daPastoral = this.funcoesDaPastoral().map((f) => {
+      const st = stats.find((x) => x.funcao === f.nome);
+      return {
+        chave: 'f' + f.id,
+        id: f.id as number | null,
+        nome: f.nome,
+        habil: ids.includes(f.id),
+        servidas: st?.servidas ?? 0,
+        agendadas: st?.agendadas ?? 0,
+        ultima: st?.ultima ?? null,
+      };
+    });
+    const nomes = new Set(daPastoral.map((l) => l.nome));
+    const outras = stats
+      .filter((x) => !nomes.has(x.funcao))
+      .map((x) => ({
+        chave: 'x' + x.funcao,
+        id: null as number | null,
+        nome: x.funcao,
+        habil: false,
+        servidas: x.servidas,
+        agendadas: x.agendadas,
+        ultima: x.ultima,
+      }));
+    return [...daPastoral, ...outras];
+  });
+  /** Função em que mais serviu (fora "Sem função"). */
+  readonly maisUsada = computed(
+    () =>
+      (this.funcoes() ?? [])
+        .filter((f) => f.funcao !== 'Sem função' && f.servidas > 0)
+        .sort((a, b) => b.servidas - a.servidas)[0] ?? null,
+  );
+  readonly proxima = computed(
+    () =>
+      (this.funcoes() ?? [])
+        .map((f) => f.proxima)
+        .filter((d): d is string => !!d)
+        .sort()[0] ?? null,
+  );
+  readonly ultimaVez = computed(
+    () =>
+      (this.funcoes() ?? [])
+        .map((f) => f.ultima)
+        .filter((d): d is string => !!d)
+        .sort()
+        .at(-1) ?? null,
+  );
+  haQuanto() {
+    const u = this.ultimaVez();
+    if (!u) return 'Nunca serviu';
+    const dias = Math.floor((Date.now() - new Date(u).getTime()) / 86400000);
+    return dias <= 0 ? 'Hoje' : dias === 1 ? 'Há 1 dia' : `Há ${dias} dias`;
+  }
+  /** Vezes servindo na função para ficar 100% apto (barra completa e dourada). */
+  readonly limiteApto = 10;
+  readonly infoHabilidades = signal(false);
+  usoPct(servidas: number) {
+    return Math.min(100, Math.round((100 * servidas) / this.limiteApto));
+  }
+  apto(servidas: number) {
+    return servidas >= this.limiteApto;
+  }
+  /** Marcar ou desmarcar salva na hora. */
+  alternarHabilidade(id: number) {
+    const atual = this.perfil()?.habilidades ?? [];
+    this.salvarHabilidades(atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]);
+  }
+  /**
+   * Atualiza a tela na hora (sem travar a caixinha, que fazia piscar) e grava por trás.
+   * Se o servidor recusar, volta ao que estava.
+   */
+  salvarHabilidades(habilidades: number[]) {
+    const m = this.perfil();
+    if (!m) return;
+    const antes = m.habilidades ?? [];
+    this.perfil.set({ ...m, habilidades });
+    this.membroService
+      .salvarHabilidades(m.id, habilidades)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        error: () => {
+          const atual = this.perfil();
+          if (atual) this.perfil.set({ ...atual, habilidades: antes });
+          this.toastService.error('Não foi possível salvar as habilidades.');
+        },
+      });
+  }
   readonly totalServidas = computed(() =>
     (this.funcoes() ?? []).reduce((n, f) => n + f.servidas, 0),
   );
@@ -54,6 +160,10 @@ export class PerfilMembroComponent extends MembroAcoes implements OnInit {
     };
   });
   ngOnInit(): void {
+    this.mvpApi
+      .funcoesEscolha?.()
+      ?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (f) => this.todasFuncoes.set(f), error: () => undefined });
     combineLatest([this.route.paramMap, this.recarregar])
       .pipe(
         switchMap(([params]) =>

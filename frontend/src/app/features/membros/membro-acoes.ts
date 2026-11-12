@@ -136,7 +136,7 @@ export abstract class MembroAcoes {
             404: 'Membro não encontrado. Volte à lista e atualize os dados.',
             429: 'Muitas tentativas de envio. Aguarde um pouco e tente novamente.',
           };
-          this.avisoErro.set(
+          this.toastService.error(
             mensagens[error.status] ??
               'Serviço de avisos indisponível. Tente novamente mais tarde.',
           );

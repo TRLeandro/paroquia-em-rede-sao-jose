@@ -193,16 +193,15 @@ describe('MembrosComponent integrado', () => {
     [403, 'permissão'],
     [0, 'conexão'],
     [500, 'indisponível'],
-  ])('explica falha %s dentro do modal sem perder a mensagem', (status, texto) => {
+  ])('mostra a falha %s no aviso do canto sem perder a mensagem', (status, texto) => {
     vi.spyOn(service, 'enviarAviso').mockReturnValue(throwError(() => ({ status })));
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'error');
     component.abrirModalAviso(component.todosMembros()[0]);
     component.avisoTexto.set('Mensagem preservada');
     component.enviarAviso();
     fixture.detectChanges();
-    expect(component.avisoErro()).toContain(texto);
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining(texto));
     expect(component.avisoTexto()).toBe('Mensagem preservada');
-    expect(fixture.nativeElement.querySelector('.modal-body [role="alert"]').textContent).toContain(
-      texto,
-    );
+    expect(fixture.nativeElement.querySelector('.modal-body [role="alert"]')).toBeNull();
   });
 });

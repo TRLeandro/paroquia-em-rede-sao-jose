@@ -70,6 +70,10 @@ export class MembroService {
     const version = this.auth.sessionVersion;
     return this.backend.atualizar(id, dados).pipe(tap(() => this.check(version)));
   }
+  salvarHabilidades(id: number, habilidades: number[]) {
+    const version = this.auth.sessionVersion;
+    return this.backend.salvarHabilidades(id, habilidades).pipe(tap(() => this.check(version)));
+  }
   homologar(id: number) {
     return this.decidir(id, 'APROVAR');
   }

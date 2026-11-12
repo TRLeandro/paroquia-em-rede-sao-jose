@@ -6,7 +6,8 @@
 }
 .perfil-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  /* Só os dados cadastrais, abaixo das funções, na largura toda. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -80,5 +81,212 @@
   /* No celular a ajuda fica na linha do caminho, acima do título: as ações usam a largura toda. */
   .page-hd {
     padding-right: 0;
+  }
+}
+
+/* Funções e habilidades: caixinha + nome + histórico, no padrão da lista de convocar. */
+.fh-lista {
+  display: grid;
+  gap: 6px;
+  padding: 14px 20px;
+}
+.fh-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.fh-linha.on {
+  border-color: var(--navy);
+  background: #f5f8fc;
+}
+.fh-linha.fixa {
+  border-style: dashed;
+  background: var(--surface-2);
+}
+.fh-cb {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--navy);
+}
+.fh-cb-vazio {
+  width: 18px;
+  flex: none;
+}
+.fh-nome {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+.fh-stat {
+  display: flex;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.fh-total {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 32px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+@media (max-width: 520px) {
+  .fh-linha {
+    flex-wrap: wrap;
+  }
+  .fh-stat {
+    width: 100%;
+    padding-left: 30px;
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+}
+
+/* Indicadores (vezes, agendadas, última) e tabela de funções. */
+.pf-ind {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.pf-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+}
+.pf-ic {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--navy-50);
+  color: var(--navy);
+}
+.pf-num {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.pf-funcoes {
+  margin-bottom: 16px;
+}
+.pf-tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+.pf-tbl th {
+  padding: 10px 20px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+}
+.pf-tbl td {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.pf-tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+.pf-tbl tr.on td {
+  background: #f5f8fc;
+}
+.pf-tbl tr.fixa .pf-nome,
+.pf-tbl tr.fixa .pf-n {
+  color: var(--muted);
+}
+.pf-cbc {
+  width: 52px;
+}
+.pf-nome {
+  font-weight: 600;
+  color: var(--ink);
+}
+.pf-n {
+  text-align: right !important;
+  white-space: nowrap;
+}
+.pf-n.mut {
+  color: var(--muted);
+}
+.pf-uso {
+  width: 30%;
+}
+.pf-barra {
+  height: 6px;
+  max-width: 200px;
+  border-radius: 999px;
+  background: #eef0f3;
+  overflow: hidden;
+}
+.pf-barra > div {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--navy);
+}
+/* 10 vezes ou mais: barra completa e dourada (100% apto). */
+.pf-barra.apto > div {
+  background: var(--gold);
+}
+@media (max-width: 760px) {
+  .pf-ind {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pf-uso {
+    display: none;
+  }
+  .pf-tbl th,
+  .pf-tbl td {
+    padding: 10px 12px;
+  }
+}
+/* Celular: a tabela de funções esconde "Agendadas" e encolhe o espaçamento. */
+@media (max-width: 520px) {
+  .pf-tbl th:nth-child(6),
+  .pf-tbl td:nth-child(6) {
+    display: none;
+  }
+  .pf-tbl th,
+  .pf-tbl td {
+    padding: 10px 8px;
+  }
+  .pf-cbc {
+    width: 34px;
+  }
+  /* Indicadores lado a lado e compactos: sem ícone, número em cima, legenda embaixo. */
+  .pf-ind {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pf-tile {
+    padding: 10px 8px;
+    text-align: center;
+    justify-content: center;
+  }
+  .pf-ic {
+    display: none;
+  }
+  .pf-num {
+    font-size: 20px;
+  }
+  .pf-tile .xs {
+    font-size: 11px;
   }
 }
