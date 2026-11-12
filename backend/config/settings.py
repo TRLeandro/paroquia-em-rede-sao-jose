@@ -225,11 +225,20 @@ SIMPLE_JWT = {
 
 # ------------------------------------------------------------------ e-mail (recuperação de senha)
 # Em DEBUG todo e-mail vai para o terminal (salvo EMAIL_REAL_EM_DEV=true); fora do DEBUG o console é proibido.
+# Espelho no terminal (só com DJANGO_DEBUG=true): mostra no terminal o que sai de verdade.
+# Em produção fica sempre desligado, independente do .env.
+EMAIL_NO_TERMINAL = DEBUG and env_bool("EMAIL_NO_TERMINAL", True)
+WHATSAPP_NO_TERMINAL = DEBUG and env_bool("WHATSAPP_NO_TERMINAL", True)
+
 _EMAIL_CONSOLE = "django.core.mail.backends.console.EmailBackend"
 if DEBUG and not env_bool("EMAIL_REAL_EM_DEV", False):
-    EMAIL_BACKEND = _EMAIL_CONSOLE
+    EMAIL_BACKEND = _EMAIL_CONSOLE if EMAIL_NO_TERMINAL else "django.core.mail.backends.dummy.EmailBackend"
 else:
     EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+    if EMAIL_NO_TERMINAL and EMAIL_BACKEND != _EMAIL_CONSOLE:
+        # Envia de verdade pelo backend real e também imprime no terminal.
+        EMAIL_BACKEND_REAL = EMAIL_BACKEND
+        EMAIL_BACKEND = "administrativo.email_backends.EspelhoTerminalEmailBackend"
 if not DEBUG and EMAIL_BACKEND == _EMAIL_CONSOLE:
     raise ImproperlyConfigured("EMAIL_BACKEND de console só é permitido com DJANGO_DEBUG=true.")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")

@@ -156,9 +156,34 @@ class EvolutionApiWhatsAppClient(WhatsAppService):
                                         "media": base64.b64encode(arquivo).decode(), "fileName": nome, "caption": legenda})
 
 
+class EspelhoTerminalWhatsAppClient(WhatsAppService):
+    """Envia pelo cliente real e também mostra a mensagem no terminal (só em DEBUG)."""
+
+    def __init__(self, real):
+        self.real = real
+        self.console = ConsoleWhatsAppClient()
+
+    def enviar(self, telefone, texto):
+        self.console.enviar(telefone, texto)
+        return self.real.enviar(telefone, texto)
+
+    def enviar_documento(self, telefone, arquivo, nome, legenda):
+        self.console.enviar_documento(telefone, arquivo, nome, legenda)
+        return self.real.enviar_documento(telefone, arquivo, nome, legenda)
+
+    def estado(self):
+        return self.real.estado()
+
+    def conectar(self):
+        return self.real.conectar()
+
+
 def get_cliente():
     if settings.WHATSAPP_BACKEND == "evolution":
-        return EvolutionApiWhatsAppClient()
+        cliente = EvolutionApiWhatsAppClient()
+        if getattr(settings, "WHATSAPP_NO_TERMINAL", False) and settings.DEBUG:
+            return EspelhoTerminalWhatsAppClient(cliente)
+        return cliente
     if settings.WHATSAPP_BACKEND != "console":
         raise RuntimeError("WHATSAPP_BACKEND inválido.")
     return ConsoleWhatsAppClient()
