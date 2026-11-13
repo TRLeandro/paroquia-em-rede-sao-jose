@@ -11,6 +11,7 @@ const types = {
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
   '.jpg': 'image/jpeg',
+  '.pdf': 'application/pdf',
 };
 createServer(async (request, response) => {
   const url = new URL(request.url, `http://127.0.0.1:${httpPort}`);
