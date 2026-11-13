@@ -20,6 +20,9 @@ describe('Sidebar MVP', () => {
     expect(el.textContent).not.toContain('Trocar perfil');
     expect(el.textContent).toContain('Sair');
     expect(el.querySelector('.account-exit-icon')).not.toBeNull();
+    const manual = el.querySelector('a[download]') as HTMLAnchorElement;
+    expect(manual.textContent).toContain('Manual do usuário');
+    expect(manual.getAttribute('href')).toBe('/manual/Manual-do-Usuario-Paroquia-em-Rede.pdf');
     TestBed.inject(AuthService).navegadorEsquecido.set(true);
     f.detectChanges();
     expect(el.textContent).not.toContain('Sair e remover acesso');

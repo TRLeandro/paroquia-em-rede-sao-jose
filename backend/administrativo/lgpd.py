@@ -5,7 +5,6 @@ Pároco e Coordenador aceitam no primeiro acesso. O Administrador é isento.
 Sem aceite, o membro não entra em coleta, escala nem convocação.
 """
 
-from django.conf import settings
 from django.core.cache import caches
 from django.db import DatabaseError, transaction
 from django.shortcuts import get_object_or_404
@@ -138,10 +137,6 @@ class ReenviarLinkLgpdView(APIView):
             raise ValidationError({"detail": "Somente membros aprovados e ativos recebem o link."})
         agendar_link(membro)
         return Response({"status": "agendado"})
-
-
-def link_publico(token):
-    return f"{settings.FRONTEND_URL.rstrip('/')}/l/{token}"
 
 
 class ReativarMembroView(APIView):

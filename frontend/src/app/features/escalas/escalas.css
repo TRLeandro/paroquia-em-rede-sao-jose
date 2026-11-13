@@ -27,11 +27,6 @@
 .prazo {
   gap: 12px;
 }
-
-.esc-fn {
-  font-weight: 400;
-  color: var(--ink-2);
-}
 .esc-fn-sel {
   width: auto;
   min-width: 128px;
@@ -39,13 +34,6 @@
   padding-top: 0;
   padding-bottom: 0;
   font-size: 13px;
-}
-.esc-nome {
-  display: flex;
-  flex-wrap: wrap;
-}
-.esc-fn {
-  white-space: pre;
 }
 
 /* Mesmo cabeçalho do pop-up "Nova missa" (missas.css). */
@@ -57,7 +45,6 @@
   gap: 12px;
 }
 
-/* Pop-up da missa: caixinhas, busca e quem não marcou em cinza. */
 .esc-vagas {
   display: flex;
   align-items: center;
@@ -137,22 +124,6 @@
   color: #7a8496;
   white-space: nowrap;
 }
-.esc-mais {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 9px;
-  border: 1px dashed var(--line);
-  border-radius: 12px;
-  background: none;
-  color: var(--navy);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-/* Metade do espaço entre o título da missa e a linha de vagas (era 16px). */
 .esc-dlg .esc-bd {
   padding-top: 4px;
 }
@@ -208,7 +179,6 @@
     min-height: 160px;
   }
 }
-/* Rodapé: Cancelar à esquerda, Salvar escala à direita. Só "Fechar" fica à direita. */
 .esc-ft {
   justify-content: space-between;
   border-radius: 0;
@@ -217,12 +187,10 @@
 .esc-ft > .btn:only-child {
   margin-left: auto;
 }
-/* Função só para consulta (escala publicada): longe da borda direita. */
 .esc-fn-fixa {
   margin-left: auto;
   padding-right: 14px;
 }
-/* Selos da lista: mesmo formato e alinhados pela borda direita. */
 .esc-disp,
 .esc-tag {
   margin-left: auto;
@@ -233,12 +201,10 @@
   font-weight: 600;
   white-space: nowrap;
 }
-/* Disponível em verde (marcou a missa no link de disponibilidade). */
 .esc-disp {
   background: #e8f5ee;
   color: #1e7a46;
 }
-/* Celular: linha da pessoa não estoura (nome encolhe, selos e função cabem). */
 @media (max-width: 520px) {
   .esc-pessoa {
     gap: 8px;

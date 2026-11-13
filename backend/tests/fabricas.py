@@ -64,7 +64,6 @@ def usuario(email, perfil, pastoral=None, nome=None):
                 "disponibilidades.consultar",
                 "escalas.consultar",
                 "escalas.gerar_previa",
-                "escalas.aplicar_algoritmo",
                 "escalas.adicionar",
                 "escalas.remover",
                 "escalas.definir_funcao",

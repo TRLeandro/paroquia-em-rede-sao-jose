@@ -12,6 +12,7 @@ não crie outro modelo de dados ou outra lista de regras para representar o mesm
 | Quais entidades e relações estão previstas? | [Diagrama de classes](diagramas/administrativo.plantuml) | Modelo implementado, incluindo acessos e sessões |
 | O que cada ator faz? | [Casos de uso](casos-de-uso/) e [diagramas por RF](casos-de-uso/diagramas/) | Pré-condições, passos e exceções; RN/RNF devem ser citadas com o UC, pois seus números se repetem entre arquivos |
 | Como consumir a API? | [Contratos](contracts/) | Métodos, rotas, entradas, respostas, erros e permissões |
+| Como usar o sistema no dia a dia? | [Manual do usuário (PDF)](manual/Manual-do-Usuario-Paroquia-em-Rede.pdf) | Passo a passo com imagens do protótipo; refazer quando telas ou fluxos mudarem |
 | Como são as telas? | [Design](design/README.md), [DESIGN.md](design/DESIGN.md) e [PRODUCT.md](design/PRODUCT.md) | Aparência, navegação e acessibilidade |
 | Como executar e testar? | [Notas backend](../backend/NOTAS-DESENVOLVIMENTO.md), [notas frontend](../frontend/NOTAS-DESENVOLVIMENTO.md) e [testes backend](../backend/tests/README.md) | Instruções operacionais e registros datados de validação |
 | Quais são os limites de segurança? | [SECURITY.md](../SECURITY.md) | Controles e limites conhecidos |

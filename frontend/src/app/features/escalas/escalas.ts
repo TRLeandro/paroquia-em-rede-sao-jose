@@ -196,12 +196,10 @@ export class EscalasComponent extends MonthlyPage {
   temFuncao(pastoral: number | undefined, funcao: number) {
     return this.funcoesDe(pastoral).some((f) => f.id === funcao);
   }
-  // ---------------------------------------------------- pop-up da missa (caixinhas)
   /** Rascunho do pop-up: membro marcado e a função escolhida (null = sem função). */
   protected readonly Math = Math;
   readonly marcados = signal(new Map<number, number | null>());
   readonly busca = signal('');
-  readonly mostrarTodos = signal(false);
 
   constructor() {
     super();
@@ -213,7 +211,6 @@ export class EscalasComponent extends MonthlyPage {
           new Map((m?.escalados ?? []).map((p) => [p.membro_id, p.funcao_id ?? null])),
         );
         this.busca.set('');
-        this.mostrarTodos.set(false);
       });
     });
   }
@@ -227,12 +224,10 @@ export class EscalasComponent extends MonthlyPage {
       ...m.outros.map((p) => ({ ...p, grupo: 'nao_marcou' as const })),
     ];
   });
-  /** Escalados e disponíveis sempre aparecem; quem não marcou completa até o limite. */
   readonly candidatosVisiveis = computed(() => {
     const termo = semAcento(this.busca().trim());
     const todos = this.candidatos();
     if (termo) return todos.filter((p) => semAcento(p.nome).includes(termo));
-    // Lista inteira: o pop-up tem altura fixa e quem não cabe aparece rolando.
     return todos;
   });
   /** Missa de última hora: só os convocados, filtrados pela busca. */
@@ -241,9 +236,6 @@ export class EscalasComponent extends MonthlyPage {
     const escalados = this.selected()?.escalados ?? [];
     return termo ? escalados.filter((p) => semAcento(p.nome).includes(termo)) : escalados;
   });
-  readonly ocultos = computed(() =>
-    this.busca().trim() ? 0 : this.candidatos().length - this.candidatosVisiveis().length,
-  );
   readonly totalMarcados = computed(() => this.marcados().size);
   readonly alterado = computed(() => {
     const m = this.selected();
@@ -258,7 +250,6 @@ export class EscalasComponent extends MonthlyPage {
   marcado(id: number) {
     return this.marcados().has(id);
   }
-  /** Pode marcar quem não está escalado (adicionar) e desmarcar quem está (remover). */
   podeAlternar(p: Candidato) {
     if (!this.editableScale()) return false;
     return p.grupo === 'escalado' ? this.can('escalas.remover') : this.can('escalas.adicionar');

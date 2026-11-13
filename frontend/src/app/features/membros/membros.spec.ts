@@ -1,6 +1,6 @@
 import { usuarioTeste } from '../../../testing/auth-stub';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, throwError } from 'rxjs';
 import { authMembros, providersMembros } from '../../../testing/membros';
 import { MembroService } from '../../core/services/membro.service';
@@ -43,9 +43,9 @@ describe('MembrosComponent integrado', () => {
     component.selecionarPastoral(42);
     expect(component.membrosFiltrados()).toHaveLength(4);
     expect(component.membrosFiltrados().every((m) => m.pastoral === 'Coroinhas')).toBe(true);
-    component.filtrarStatusAprovacao('PENDENTE');
+    component.statusAprovacaoFilter.set('PENDENTE');
     expect(component.membrosFiltrados()).toHaveLength(2);
-    component.filtrarAtivo(false);
+    component.ativoFilter.set(false);
     expect(component.membrosFiltrados()).toHaveLength(0);
   });
   it('restaura e limpa os filtros ao navegar pelo histórico da URL', () => {
@@ -81,11 +81,6 @@ describe('MembrosComponent integrado', () => {
     expect(fixture.nativeElement.querySelectorAll('[aria-label="Desativar membro"]')).toHaveLength(
       0,
     );
-  });
-  it('encaminha edição ao formulário existente', () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    component.abrirEditarMembro(component.todosMembros()[0]);
-    expect(navigate).toHaveBeenCalledWith(['/membros', 1, 'editar']);
   });
   it('lista todos os membros e mantém o contador de caracteres do aviso', () => {
     expect(fixture.nativeElement.querySelectorAll('.tr-membro')).toHaveLength(5);
@@ -164,12 +159,7 @@ describe('MembrosComponent integrado', () => {
     expect(component.isAvisoOpen()).toBe(false);
     expect(send).toHaveBeenCalled();
   });
-  it('abre perfil dedicado e abrevia nomes sem alterar busca por nome completo', () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    component.abrirVisualizarPerfil(component.todosMembros()[0]);
-    expect(navigate).toHaveBeenCalledWith(['/membros', 1]);
-    expect(component.abreviarNome('Lucas Oliveira Prado')).toBe('Lucas O. P.');
-    expect(component.abreviarNome('Ana')).toBe('Ana');
+  it('não mostra dados do responsável na lista', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Responsável Teste');
     expect(fixture.nativeElement.textContent).not.toContain('Não informado Não informado');
   });

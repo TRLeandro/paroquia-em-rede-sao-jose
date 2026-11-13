@@ -204,8 +204,7 @@ import { ordenarPermissoes, PermissaoCatalogo, telaPermissao } from './acessos.a
       min-width: 0;
     }
     .permission-title:focus-visible,
-    summary:focus-visible,
-    .tag button:focus-visible {
+    summary:focus-visible {
       outline: 2px solid var(--navy);
       outline-offset: 3px;
     }
@@ -233,28 +232,6 @@ import { ordenarPermissoes, PermissaoCatalogo, telaPermissao } from './acessos.a
       display: flex;
       gap: 10px;
       margin-left: auto;
-    }
-    .tags {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-top: 6px;
-    }
-    .tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 2px 8px;
-      background: #eef2f8;
-      border-radius: 6px;
-      font-size: 12px;
-    }
-    .tag button {
-      border: 0;
-      background: transparent;
-      cursor: pointer;
-      font-size: 18px;
-      color: #16305a;
     }
     .muted {
       color: #5b6576;
@@ -371,9 +348,6 @@ export class EditorPermissoesComponent {
         pastorais: [],
       }
     );
-  }
-  nomePastoral(id: number) {
-    return this.pastorais().find((p) => p.id === id)?.nome ?? String(id);
   }
   private gravar(item: Concessao) {
     this.value.update((v) => [...v.filter((p) => p.codigo !== item.codigo), item]);

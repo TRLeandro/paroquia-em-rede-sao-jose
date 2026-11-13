@@ -36,10 +36,6 @@ CAMINHOS = {
     # ---------------------------------------------------------------- idade (S1-BE-03 / S1-BE-04)
     # calcular_idade(data_nascimento, hoje=None) -> int
     "calcular_idade": ("administrativo.utils.calcular_idade", "S1-BE-04", "PROPOSTA"),
-    # ---------------------------------------------------------------- grade (S2-BE-02)
-    # expandir_grade(ano, mes, regras) -> list[datetime] ordenada
-    #   regras = [{"dia_semana": 0..6 (0 = domingo), "horario": time}]
-    "expandir_grade": ("administrativo.services.grade.expandir_grade", "S2-BE-02", "PROPOSTA"),
     # ---------------------------------------------------------------- magic link (S3-BE-01)
     # gerar_token(membro, escala) -> str
     # validar_token(token) -> (membro_id, escala_id); levanta TokenInvalido / TokenExpirado

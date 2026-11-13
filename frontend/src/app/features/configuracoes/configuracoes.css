@@ -545,18 +545,12 @@
   color: var(--navy);
   font-size: 13px;
 }
-.cfg-escopo summary:focus-visible,
-.cfg-escopo .tag button:focus-visible {
-  outline: 2px solid var(--navy);
-  outline-offset: 3px;
-}
 .cfg-escopo .option {
   display: flex;
   gap: 8px;
   padding: 6px 8px;
   font-size: 13px;
 }
-/* Mesma caixinha das permissões (sem piscar ao marcar). */
 .cfg-escopo input[type='checkbox'] {
   accent-color: var(--navy);
   width: 18px;
@@ -586,7 +580,6 @@
 .cfg-funcoes-scroll .cfg-row {
   flex-shrink: 0;
 }
-/* Celular: nome da função e resumo das categorias quebram linha sem empurrar os ícones. */
 @media (max-width: 520px) {
   .cfg-expandir {
     flex-wrap: wrap;

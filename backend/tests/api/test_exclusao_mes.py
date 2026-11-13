@@ -41,37 +41,3 @@ class ExclusaoMesTest(BaseAPITest):
         for acao in ("excluir-escala/", "excluir-missas/"):
             self.assertStatus(self.cliente(self.coord).post(self.base + acao), 403)
         self.assertTrue(Escalacao.objects.filter(convocacao_direta=False).exists())
-
-
-@issue("api")
-class AplicarAlgoritmoTest(BaseAPITest):
-    def setUp(self):
-        super().setUp()
-        from datetime import timedelta
-
-        from django.utils import timezone
-        self.cal = f.calendario(status="HOMOLOGADO")
-        self.cal.status_escala = "EM_MONTAGEM"
-        self.cal.save()
-        self.missa = f.missa(self.cal, f.quando(2026, 11, 5), vagas_coroinhas=1, vagas_acolitos=0)
-        agora = timezone.now()
-        self.primeiro = f.membro("Primeiro", self.cor)
-        self.segundo = f.membro("Segundo", self.cor)
-        f.disponibilidade(self.segundo, self.missa, agora)
-        f.disponibilidade(self.primeiro, self.missa, agora - timedelta(hours=1))
-        # Segundo já estava escalado (montagem anterior); o FIFO refaz a escala.
-        f.escalacao(self.missa, self.segundo)
-        self.url = f"/api/escalas-mes/{self.cal.pk}/aplicar-algoritmo/"
-
-    def test_fifo_escala_quem_respondeu_primeiro(self):
-        self.assertStatus(self.cliente(self.padre).post(self.url, {"algoritmo": "FIFO"}, format="json"), 200)
-        escalados = list(Escalacao.objects.filter(missa=self.missa).values_list("membro_id", flat=True))
-        self.assertEqual(escalados, [self.primeiro.pk])
-
-    def test_algoritmo_desconhecido(self):
-        self.assertStatus(self.cliente(self.padre).post(self.url, {"algoritmo": "XYZ"}, format="json"), 400)
-
-    def test_publicada_nao_aceita(self):
-        self.cal.status_escala = "PUBLICADA"
-        self.cal.save()
-        self.assertStatus(self.cliente(self.padre).post(self.url, {"algoritmo": "FIFO"}, format="json"), 400)

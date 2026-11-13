@@ -28,7 +28,7 @@ consumidor, contrato, testes e deste documento.
 | `GrupoModelo` | Modelo de configuração | Copia permissões e alcances, sem herança |
 | `PermissaoUsuario` / `PermissaoGrupo` | Configuração de uma ação | Permitir/negar e alcance individual por ação |
 | `Pastoral` | Grupo de servidores | Nome único; catálogo cadastrável |
-| `FuncaoPastoral` | Função exercida na missa, como Turíbulo | Nome único por pastoral |
+| `FuncaoPastoral` | Função exercida na missa, como Turíbulo | Nome único por pastoral; `tipos_missa` define em que missas vale; membros a têm como habilidade |
 | `EscalaMes` | Ciclo de um mês | Único por ano e mês; compartilhado pelas pastorais |
 | `HorarioSemanal` | Grade fixa da paróquia | Origem da geração de missas; domingo é 0 |
 | `Missa` | Celebração de um mês | Sempre dentro do mês do seu `EscalaMes` |
@@ -42,7 +42,7 @@ consumidor, contrato, testes e deste documento.
 | `NavegadorConfiavel` | Reconhecimento opcional do navegador | Segredo em cookie HttpOnly; somente o hash persiste no banco |
 | `LimiteAutenticacao` | Contagem compartilhada de falhas | Chaves HMAC por conta/IP e espera progressiva |
 
-Enumerações: `TipoMissa` (`DOMINICAL`, `COMUM`, `SOLENE`), `CorLiturgica` (`VERDE`,
+Enumerações: `TipoMissa` (`DOMINICAL`, `COMUM`, `SOLENE`, `OUTRA` "Outras missas"), `CorLiturgica` (`VERDE`,
 `BRANCO`, `VERMELHO`, `ROXO`, `ROSA`) e `StatusAprovacao` (`PENDENTE`, `APROVADO`,
 `RECUSADO`). Os status do ciclo estão na [seção 5](#5-ciclo-mensal).
 
@@ -181,7 +181,6 @@ Códigos abaixo compõem o catálogo implementado em `administrativo/catalogo_ac
 | `disponibilidades.consultar` | Consultar disponibilidades | `POR_PASTORAL` | Consulta da escala no alcance necessário |
 | `escalas.consultar` | Consultar escala | `POR_PASTORAL` | Escalados e disponíveis limitados ao alcance |
 | `escalas.gerar_previa` | Gerar escala prévia | `POR_PASTORAL` | Consulta da escala e disponibilidades no mesmo alcance |
-| `escalas.aplicar_algoritmo` | Aplicar algoritmo | `POR_PASTORAL` | Consulta da escala e disponibilidades no mesmo alcance |
 | `escalas.adicionar` | Adicionar membro à escala | `POR_PASTORAL` | Consulta da escala e seleção mínima de membros aptos |
 | `escalas.remover` | Remover membro da escala | `POR_PASTORAL` | Consulta da escala; pastoral do membro |
 | `escalas.definir_funcao` | Definir função do escalado | `POR_PASTORAL` | Consulta da escala e funções no mesmo alcance |
@@ -240,6 +239,7 @@ Decisão do mantenedor em 08/11/2026. `membros.ocultar` (Ocultar no sistema) é 
 - O cadastro administrativo não registra consentimento: `data_consentimento_lgpd` é
   somente leitura. Para Pessoa nova nasce vazia; reutilizar Pessoa existente preserva o aceite anterior.
 - Membro anonimizado não pode ser editado.
+- Habilidades (funções que o membro sabe exercer) são editadas no perfil, em `PATCH /api/membros/{id}/habilidades/`, com `membros.editar`. Só aceitam funções ativas da pastoral do membro; trocar a pastoral limpa as habilidades.
 
 ### Filiação de Pessoa existente como Membro
 
@@ -420,11 +420,10 @@ O contrato completo está em [calendario-liturgico.md](contracts/calendario-litu
 - Só entram membros aptos que responderam disponibilidade para a missa.
 - As missas são percorridas por data, e o acumulado inclui todo o histórico e o que acabou
   de ser atribuído.
-- `gerar-escala-previa` preenche só as vagas restantes e preserva o que já existe. Repeti-la
-  não duplica escalações.
-- `aplicar-algoritmo` refaz a escala no escopo, removendo escalações automáticas e manuais.
-  Convocações de última hora ficam intactas.
-- Ambas exigem calendário homologado e coleta encerrada; antes do prazo, retornam 400
+- `gerar-escala-previa` recebe `algoritmo` (`RODIZIO` ou `FIFO`) e preenche só as vagas restantes e preserva o que já existe. Repeti-la
+  não duplica escalações. Missas de última hora (`convocacao_direta`) são ignoradas.
+- Cada escalado recebe uma função sorteada entre suas habilidades, sem repetir função na mesma missa e só entre funções válidas para o tipo da missa. Sem habilidade disponível, fica sem função.
+- Exige calendário homologado e coleta encerrada; antes do prazo, retorna 400
   `coleta_aberta`.
 
 ### Ajuste manual
@@ -437,8 +436,9 @@ O contrato completo está em [calendario-liturgico.md](contracts/calendario-litu
 ### Funções
 
 - Cadastrar funções exige `funcoes.cadastrar` no alcance da pastoral, com nome único por pastoral, sem diferenciar maiúsculas.
-- A função escolhida deve ser da pastoral do membro: caso contrário, 400 `funcao_invalida`.
-- Quem possui `escalas.definir_funcao` na pastoral do membro define a função, em qualquer status da escala.
+- Cada função tem `tipos_missa` (categorias `COMUM`, `DOMINICAL`, `SOLENE`, `OUTRA`), editadas em Configurações; o padrão é todas.
+- A função escolhida deve ser da pastoral do membro e valer para o tipo da missa: caso contrário, 400 `funcao_invalida`.
+- Quem possui `escalas.definir_funcao` na pastoral do membro define a função enquanto a escala não estiver `PUBLICADA`.
 - Mensagens sem função definida mostram "a definir".
 - Excluir uma função sem uso apaga o cadastro; se já usada em escala, arquiva (`ativa=false`), preservando o vínculo histórico. Funções arquivadas ficam fora das listas e da edição.
 
@@ -454,6 +454,7 @@ participações dele. Repetir a publicação é rejeitado.
 - Missa e escalações são criadas na mesma transação, com `convocacao_direta` verdadeiro.
 - A convocação vale na hora, mesmo com a escala do mês ainda não publicada.
 - A missa de última hora não entra no formulário de coleta.
+- Só aceita datas futuras. Cada convocado pode receber uma função (`funcoes`), validada como no ajuste manual.
 
 ### Ciência
 

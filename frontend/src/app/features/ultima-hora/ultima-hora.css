@@ -1,21 +1,6 @@
 :host {
   display: block;
 }
-.uh-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 20px;
-  /* Os dois blocos com a mesma altura. */
-  align-items: stretch;
-}
-.uh-grid > .panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.uh-grid > .panel > .panel-bd {
-  flex: 1;
-}
 .uh-fs {
   border: 0;
   padding: 0;
@@ -31,12 +16,6 @@
 }
 .pick:focus-visible {
   box-shadow: 0 0 0 3px rgba(22, 48, 90, 0.28);
-}
-@media (max-width: 1000px) {
-  .uh-grid {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
 }
 
 .dialog.uh-dlg {
@@ -58,25 +37,12 @@
   padding: 20px 24px 24px;
   overflow-y: auto;
 }
-
-.uh-ci {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--line);
-}
 .uh-ci-n {
   flex: 1 1 140px;
   min-width: 0;
   font-weight: 500;
   color: var(--ink);
   overflow-wrap: anywhere;
-}
-.uh-ci .badge {
-  margin-left: auto;
-  white-space: nowrap;
 }
 @media (max-width: 600px) {
   .uh-hd {
@@ -85,19 +51,10 @@
   .uh-bd {
     padding: 14px 12px 16px;
   }
-  .uh-grid {
-    gap: 14px;
-  }
-  .uh-ci {
-    padding: 12px 16px;
-  }
 }
 .pick.off {
   opacity: 0.55;
   cursor: not-allowed;
-}
-.panel-hd + .uh-ci {
-  border-top: 0;
 }
 .uh-ft {
   display: flex;
@@ -114,22 +71,7 @@
   gap: 12px;
   padding: 18px 16px 8px 24px;
 }
-.uh-ver {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-}
-@media (max-width: 600px) {
-  .uh-ver {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .uh-ver > div:first-child,
-  .uh-ver > div:nth-child(4) {
-    grid-column: 1 / -1;
-  }
-}
 
-/* Linha do membro: a caixinha e o nome marcam; a função aparece ao lado quando convocado. */
 .pick {
   height: 58px;
   box-sizing: border-box;
@@ -197,7 +139,6 @@
   box-shadow: none;
 }
 
-/* Missa já criada: consulta no mesmo padrão do formulário. */
 .uh-ci-hd {
   display: flex;
   align-items: center;
@@ -228,7 +169,6 @@
   font-weight: 500;
   color: var(--ink);
 }
-/* Fundo branco também na consulta (antes eram cartões sobre fundo cinza). */
 .uh-bd {
   background: var(--surface);
 }
@@ -241,7 +181,6 @@
 .uh-ci-fn.vazia {
   color: var(--muted);
 }
-/* Nome | ciência no meio | função no fim. */
 .pick.uh-ci-i {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -253,7 +192,6 @@
   gap: 10px;
   min-width: 0;
 }
-/* Ordem: nome | função no meio | ciência no fim. */
 .uh-ci-fn {
   justify-self: center;
   margin-left: 0;
@@ -261,7 +199,6 @@
 .uh-ci-i > .badge {
   justify-self: end;
 }
-/* Celular: linha do membro e das ciências cabem na tela. */
 @media (max-width: 520px) {
   .pick {
     height: auto;

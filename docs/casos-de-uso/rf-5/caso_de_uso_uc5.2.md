@@ -22,8 +22,8 @@
 
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
-| **1** | Em Escalas, clica em Gerar escala prévia. | Aloca os disponíveis de cada missa até completar as vagas. |
-| **2** | Se quiser, aplica outro algoritmo (Rodízio ou FIFO). | Refaz a alocação com o algoritmo escolhido. |
+| **1** | Em Escalas, clica em Gerar escala prévia. | Abre o pop-up com os algoritmos (Rodízio ou FIFO). |
+| **2** | Escolhe o algoritmo e confirma. | Aloca os disponíveis de cada missa até completar as vagas e sorteia a função de cada escalado entre suas habilidades, sem repetir na missa. Missas de última hora são ignoradas. |
 
 ---
 
@@ -50,7 +50,7 @@
 | **RN-10** | Regra de Negócio | Rodízio: prioriza quem serviu menos vezes (todas as escalações acumuladas). |
 | **RN-11** | Regra de Negócio | Desempate pela ordem de resposta (FIFO) e depois pelo identificador do membro. |
 | **RN-12** | Regra de Negócio | Nunca escala o mesmo membro duas vezes na mesma missa. |
-| **RN-63** | Regra de Negócio | Gerar prévia preserva escalações existentes. Aplicar algoritmo refaz as automáticas e manuais no escopo; convocações diretas são preservadas nas duas operações. |
+| **RN-63** | Regra de Negócio | Gerar prévia preserva escalações existentes e convocações diretas. |
 
 ---
 

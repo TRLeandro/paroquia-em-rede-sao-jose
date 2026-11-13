@@ -103,7 +103,6 @@ export class PerfilMembroComponent extends MembroAcoes implements OnInit {
   apto(servidas: number) {
     return servidas >= this.limiteApto;
   }
-  /** Marcar ou desmarcar salva na hora. */
   alternarHabilidade(id: number) {
     const atual = this.perfil()?.habilidades ?? [];
     this.salvarHabilidades(atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]);

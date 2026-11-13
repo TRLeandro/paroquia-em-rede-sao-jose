@@ -23,11 +23,6 @@ export class DashboardComponent implements OnInit {
   readonly pastorals = signal<PastoralItem[]>([]);
   readonly pastoral = signal(0);
   readonly global = computed(() => pode(this.auth.currentUser(), 'painel.consultar'));
-  async filterPastoral(id: number) {
-    if (this.loading()) return;
-    this.pastoral.set(id);
-    await this.load();
-  }
   readonly name = computed(() => this.auth.currentUser()?.nome_completo);
   readonly upcoming = signal<MissaEscala[]>([]);
   readonly upcomingError = signal('');

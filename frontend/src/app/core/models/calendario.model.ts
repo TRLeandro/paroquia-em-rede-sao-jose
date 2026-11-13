@@ -1,5 +1,17 @@
 export type CorLiturgica = 'VERDE' | 'BRANCO' | 'VERMELHO' | 'ROXO' | 'ROSA';
 export type TipoMissa = 'DOMINICAL' | 'COMUM' | 'SOLENE' | 'OUTRA';
+export const CATEGORIA_DO_TIPO: Record<TipoMissa, string> = {
+  COMUM: 'Missa Semanal',
+  DOMINICAL: 'Missa Dominical',
+  SOLENE: 'Solenidade',
+  OUTRA: 'Outras missas',
+};
+export function tipoDaCategoria(categoria: string): TipoMissa {
+  const tipo = (Object.keys(CATEGORIA_DO_TIPO) as TipoMissa[]).find(
+    (t) => CATEGORIA_DO_TIPO[t] === categoria,
+  );
+  return tipo ?? 'COMUM';
+}
 export type StatusEscala =
   'RASCUNHO' | 'EM_COLETA' | 'EM_MONTAGEM' | 'AGUARDANDO_APROVACAO' | 'PUBLICADA';
 export interface Vaga {

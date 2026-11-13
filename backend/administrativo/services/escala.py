@@ -77,15 +77,3 @@ def gerar_previa(mes, pastoral_id=None, algoritmo="RODIZIO"):
             Escalacao.objects.bulk_create(
                 [Escalacao(missa=missa, membro_id=m, funcao_id=funcoes.get(m)) for m in novos])
 
-
-def aplicar_algoritmo(mes, algoritmo, pastoral_id=None):
-    """Refaz a escala do mês com o algoritmo escolhido.
-
-    Remove as escalações montadas (automáticas e manuais) do escopo e preenche de novo.
-    Convocações de última hora ficam como estão.
-    """
-    antigas = Escalacao.objects.filter(missa__escala_mes=mes, convocacao_direta=False)
-    if pastoral_id:
-        antigas = antigas.filter(membro__pastoral_id__in=[pastoral_id] if isinstance(pastoral_id, int) else pastoral_id)
-    antigas.delete()
-    gerar_previa(mes, pastoral_id, algoritmo)

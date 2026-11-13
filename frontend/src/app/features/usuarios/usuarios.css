@@ -33,9 +33,6 @@
   font-size: 13px;
   border-bottom: 1px solid var(--line);
 }
-.actions-heading {
-  text-align: right;
-}
 .identity {
   min-width: 0;
 }
@@ -45,9 +42,6 @@
 }
 .avatar {
   flex-shrink: 0;
-}
-.record .actions {
-  margin: 0;
 }
 .access-panel .records {
   border: 0;
@@ -67,9 +61,6 @@
   .record {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .record > .actions {
-    grid-column: 1 / -1;
-  }
   .record-heading {
     display: none;
   }
@@ -88,16 +79,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .record .actions {
-    justify-content: flex-start;
-  }
-}
-.actions {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  margin: 24px 0 0;
 }
 .records,
 .editor {
@@ -115,11 +96,6 @@
 }
 .editor {
   padding: 24px;
-}
-.muted {
-  color: #5b6576;
-  font-size: 13px;
-  margin-top: 5px;
 }
 .danger {
   color: #b42318;
@@ -159,11 +135,6 @@ fieldset {
   padding: 0;
   min-width: 0;
 }
-.help {
-  background: #eef2f8;
-  padding: 16px;
-  border-radius: 8px;
-}
 .error {
   background: #fef1ef;
   padding: 16px;
@@ -175,32 +146,6 @@ fieldset {
   color: #16794a;
   padding: 16px;
   border-radius: 8px;
-}
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(14, 26, 46, 0.48);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  z-index: 100;
-}
-.confirm {
-  z-index: 110;
-}
-.dialog {
-  background: white;
-  border-radius: 14px;
-  padding: 24px;
-  max-width: 520px;
-  width: 100%;
-  max-height: 90dvh;
-  overflow: auto;
-  box-shadow: 0 20px 60px #0e1a2e33;
-}
-.preview {
-  max-width: 1050px;
 }
 .diff-row {
   display: grid;
@@ -224,18 +169,12 @@ fieldset {
     align-items: start;
     flex-direction: column;
   }
-  .record .actions {
-    margin-bottom: 0;
-  }
   .fields {
     display: grid;
     grid-template-columns: 1fr;
   }
   .fields label {
     min-width: 0;
-  }
-  .dialog {
-    padding: 16px;
   }
   .diff-row {
     grid-template-columns: 1fr;
@@ -344,12 +283,6 @@ fieldset {
 }
 .editor .fields:has(label, button) {
   margin-bottom: 24px;
-}
-.dialog > .h3 {
-  margin: 0 0 20px;
-}
-.dialog .actions {
-  margin: 24px 0 0;
 }
 @media (max-width: 760px) {
   .record {

@@ -170,6 +170,7 @@ class Pastoral {
 class FuncaoPastoral {
     nome: Char(60)
     ativa: Boolean = true
+    tipos_missa: JSON<TipoMissa[]> = todos
     --
     unique (pastoral, nome)
 }
@@ -284,6 +285,7 @@ enum TipoMissa {
     DOMINICAL
     COMUM
     SOLENE
+    OUTRA
 }
 
 enum CorLiturgica {
@@ -349,6 +351,7 @@ Missa "1" -- "*" Disponibilidade : missa, CASCADE
 Membro "1" -- "*" Escalacao : membro, CASCADE
 Missa "1" -- "*" Escalacao : missa, CASCADE
 FuncaoPastoral "0..1" -- "*" Escalacao : funcao, SET_NULL
+Membro "*" -- "*" FuncaoPastoral : habilidades
 
 GrupoModelo "0..1" -- "*" Usuario : ultimo_modelo, SET_NULL (historico)
 

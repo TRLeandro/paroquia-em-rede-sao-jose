@@ -10,7 +10,6 @@ import {
   withPreloading,
 } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { jwtInterceptor } from './core/auth/jwt.interceptor';
 import { carregamentoInterceptor, memoriaTelasInterceptor } from './core/carregamento/carregamento';
 import { authBackendProviders } from './core/auth/auth-backend';
@@ -26,6 +25,5 @@ export const appConfig: ApplicationConfig = {
       withFetch(),
       withInterceptors([carregamentoInterceptor, memoriaTelasInterceptor, jwtInterceptor]),
     ),
-    provideAnimationsAsync(),
   ],
 };

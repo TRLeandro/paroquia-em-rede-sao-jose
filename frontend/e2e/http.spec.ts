@@ -1271,3 +1271,12 @@ for (const width of [390, 1440]) {
     expect(state.membros.some((m) => m.id === 904)).toBe(true);
   });
 }
+
+test('menu da conta baixa o manual do usuário', async ({ page }) => {
+  await backend(page);
+  await login(page);
+  await page.getByRole('button', { name: 'Menu do usuário' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Manual do usuário', exact: true }).click();
+  expect((await download).suggestedFilename()).toBe('Manual-do-Usuario-Paroquia-em-Rede.pdf');
+});

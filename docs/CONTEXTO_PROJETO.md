@@ -134,9 +134,9 @@ só as etiquetas de `backend/tests/issues-entregues.txt` bloqueiam o merge.
 | Calendário | Mês, grade semanal, geração de missas, missas manuais e homologação | RF 3, RF 4 |
 | Calendário litúrgico | Importação anual `.ics` com permissão específica, prévia, reimportação e seleção de celebrações nas missas | RF 9, UC 9.3 |
 | Coleta | Abertura, link público, edição até o prazo e encerramento automático | RF 6 |
-| Escala | Prévia por rodízio, algoritmo FIFO, ajuste manual, funções, envio para aprovação e publicação | RF 5, RF 6 |
+| Escala | Prévia por rodízio ou FIFO com sorteio de funções pelas habilidades, ajuste manual, funções por tipo de missa, envio para aprovação e publicação | RF 5, RF 6 |
 | Exclusões do mês | `excluir-escala` e `excluir-missas` | RF 5 |
-| Última hora | Missa, convocação direta e ciência por link | RF 4, RF 7 |
+| Última hora | Missa em data futura, convocação direta com função por convocado e ciência por link | RF 4, RF 7 |
 | Notificações | Coleta, convocação, PDF da escala, lembrete da véspera e LGPD | RF 7 |
 | Painel e PDF | Indicadores operacionais e PDF geral, por pastoral e individual | RF 8 e UC 5.5 |
 | Configurações | Tela filtrada por permissões para pastorais, calendário litúrgico, funções e mensagens | RF 9 |
@@ -222,3 +222,9 @@ O menu da conta abre /seguranca para listar e encerrar sessões individualmente.
 Membros > Novo membro permite escolher Pessoa elegível com membros.cadastrar no destino e acessos.gerenciar. Reutiliza o ID, preserva conta, dados pessoais e consentimento já registrado; confere versão e bloqueia a Pessoa antes de criar somente a filiação. Não foi adicionada interface para exclusão ou anonimização direta de Pessoa. Contrato em [membros](contracts/frontend-membros.md#cadastro-a-partir-de-pessoa-existente).
 
 Ocultar no sistema é a capacidade membros.ocultar, sem campo separado em Pessoa. Quando permitida direta ou por nomeação, retira a Pessoa das escolhas operacionais e impede sua filiação como Membro; quem já é Membro não pode receber essa permissão. A Pessoa continua na gestão completa. As migrations 0026 e 0027 foram etapas intermediárias; a 0028 remove os campos e converte registros para permissões. Ver [regras 2.9](REGRAS_NEGOCIO.md#29-ocultar-no-sistema).
+
+### Habilidades, funções por tipo de missa e carregamento
+
+As migrations 0030 a 0032 criam `Membro.habilidades` (funções que o membro sabe exercer, editadas no perfil), `FuncaoPastoral.tipos_missa` (padrão: todos os tipos) e o tipo `OUTRA` ("Outras missas"). A 0032 inclui `OUTRA` nas funções que já tinham os outros três tipos. Gerar escala prévia abre um pop-up com o algoritmo e sorteia a função de cada escalado entre suas habilidades, sem repetir na missa. Definir função é bloqueado com escala publicada.
+
+No frontend, o interceptor `memoriaTelasInterceptor` guarda GETs (stale-while-revalidate), limpa o cache em qualquer gravação e na troca de usuário, e nunca guarda rotas de autenticação, segurança, WhatsApp, notificações e públicas. `PreCarregamentoService` aquece o cache após o login. Em DEBUG, `EMAIL_NO_TERMINAL` e `WHATSAPP_NO_TERMINAL` espelham e-mails e mensagens no terminal.

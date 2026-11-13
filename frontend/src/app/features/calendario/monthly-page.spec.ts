@@ -121,7 +121,6 @@ describe('Pop-up da missa com caixinhas', () => {
     const c = (await setup('PAROCO')).componentInstance;
     c.selected.set(missa);
     expect(c.candidatosVisiveis().map((p) => p.membro_id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(c.ocultos()).toBe(0);
   });
   it('a busca ignora acento e procura também nos recolhidos', async () => {
     const c = (await setup('PAROCO')).componentInstance;

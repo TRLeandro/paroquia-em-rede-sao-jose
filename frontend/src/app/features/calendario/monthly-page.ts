@@ -17,6 +17,8 @@ import {
   Vaga,
   CorLiturgica,
   TipoMissa,
+  CATEGORIA_DO_TIPO,
+  tipoDaCategoria,
 } from '../../core/models/calendario.model';
 import { ToastService } from '../../shared/services/toast.service';
 @Directive()
@@ -255,13 +257,7 @@ export class MonthlyPage implements OnInit {
     return 'cor_liturgica' in m ? m.cor_liturgica.toLowerCase() : 'branco';
   }
   category(m: { tipo_missa: TipoMissa; data?: string }) {
-    return m.tipo_missa === 'SOLENE'
-      ? 'Solenidade'
-      : m.tipo_missa === 'COMUM'
-        ? 'Missa Semanal'
-        : m.tipo_missa === 'OUTRA'
-          ? 'Outras missas'
-          : 'Missa Dominical';
+    return CATEGORIA_DO_TIPO[m.tipo_missa] ?? CATEGORIA_DO_TIPO.DOMINICAL;
   }
   open(m?: Missa | MissaEscala) {
     if (this.mode() === 'escalas') {
@@ -321,11 +317,7 @@ export class MonthlyPage implements OnInit {
     return {
       nome: this.form.nome.trim(),
       cor_liturgica: this.form.cor_liturgica,
-      tipo_missa: (this.form.categoria === 'Missa Semanal'
-        ? 'COMUM'
-        : this.form.categoria === 'Solenidade'
-          ? 'SOLENE'
-          : 'DOMINICAL') as TipoMissa,
+      tipo_missa: tipoDaCategoria(this.form.categoria),
       vagas: this.form.vagas.map((v) => ({ pastoral_id: v.pastoral_id, vagas: Number(v.vagas) })),
     };
   }
@@ -446,18 +438,6 @@ export class MonthlyPage implements OnInit {
       opcoes,
     );
   }
-  async assign(member: number, remove = false) {
-    const missa = this.selected();
-    if (!missa) return;
-    await this.run(async () => {
-      await firstValueFrom(
-        remove ? this.api.remover(missa.id, member) : this.api.escalar(missa.id, member),
-      );
-      this.selected.set(null);
-      await this.refresh();
-      this.selected.set(this.schedule().find((m) => m.id === missa.id) ?? null);
-    });
-  }
   async download() {
     await this.run(async () => {
       const blob = await firstValueFrom(this.api.pdf(this.monthState()!.id, this.scope()));
@@ -473,10 +453,6 @@ export class MonthlyPage implements OnInit {
     this.convocados = this.convocados.includes(id)
       ? this.convocados.filter((x) => x !== id)
       : [...this.convocados, id];
-  }
-  prepareEmergency() {
-    this.openEditor();
-    this.editor = false;
   }
   summon() {
     if (

@@ -3,7 +3,6 @@ import { AuthService } from '../../auth/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdminLayoutComponent } from './admin-layout';
 import { provideRouter } from '@angular/router';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
 describe('AdminLayoutComponent', () => {
   let component: AdminLayoutComponent;
@@ -15,7 +14,6 @@ describe('AdminLayoutComponent', () => {
       providers: [
         { provide: AuthService, useValue: authStub() },
         provideRouter([]),
-        provideAnimationsAsync(),
       ],
     }).compileComponents();
 

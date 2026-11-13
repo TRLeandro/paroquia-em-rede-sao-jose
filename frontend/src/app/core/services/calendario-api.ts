@@ -38,8 +38,7 @@ export interface CalendarioApi {
       | 'enviar-para-aprovacao'
       | 'publicar'
       | 'excluir-escala'
-      | 'excluir-missas'
-      | 'aplicar-algoritmo',
+      | 'excluir-missas',
     body?: { fim_coleta?: string; algoritmo?: string; pastoral?: number },
   ): Observable<EscalaMes | { criadas: number; mantidas: string[] }>;
   missas(mes: number, pastoral?: number): Observable<Missa[]>;

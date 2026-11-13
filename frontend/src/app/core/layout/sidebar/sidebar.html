@@ -106,6 +106,15 @@
           <a class="menu-i" role="menuitem" routerLink="/seguranca" (click)="account.set(false)">
             <span class="ic i-shield" aria-hidden="true"></span>Segurança da conta
           </a>
+          <a
+            class="menu-i"
+            role="menuitem"
+            href="/manual/Manual-do-Usuario-Paroquia-em-Rede.pdf"
+            download="Manual-do-Usuario-Paroquia-em-Rede.pdf"
+            (click)="account.set(false)"
+          >
+            <span class="ic i-download" aria-hidden="true"></span>Manual do usuário
+          </a>
           @if (!auth.navegadorEsquecido()) {
             <button
               type="button"

@@ -49,10 +49,6 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
   readonly searchQuery = signal('');
   readonly statusAprovacaoFilter = signal<StatusAprovacao | ''>('');
   readonly ativoFilter = signal<boolean | null>(null);
-  readonly pendentesHomologacaoCount = computed(() => {
-    return this.todosMembros().filter((m) => m.status_aprovacao === 'PENDENTE').length;
-  });
-
   readonly pastoralMenu = signal(false);
   readonly situacaoMenu = signal(false);
   readonly situacaoAtualNome = computed(
@@ -111,10 +107,6 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
     this.ativoFilter.set(id === 'ATIVOS' ? true : id === 'INATIVOS' ? false : null);
     this.atualizarQueryParams();
   }
-  irHomologar(): void {
-    void this.router.navigate(['/homologacao']);
-  }
-
   readonly totalFiltradoCount = computed(() => {
     return this.membrosFiltrados().length;
   });
@@ -205,16 +197,6 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
     this.atualizarQueryParams();
   }
 
-  filtrarStatusAprovacao(status: StatusAprovacao | ''): void {
-    this.statusAprovacaoFilter.set(status);
-    this.atualizarQueryParams();
-  }
-
-  filtrarAtivo(ativo: boolean | null): void {
-    this.ativoFilter.set(ativo);
-    this.atualizarQueryParams();
-  }
-
   onSearchInput(term: string): void {
     this.pagina.set(0);
     this.searchQuery.set(term);
@@ -264,9 +246,5 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
       queryParams: qp,
       queryParamsHandling: 'merge',
     });
-  }
-
-  abrirVisualizarPerfil(membro: MembroItem): void {
-    void this.router.navigate(['/membros', membro.id]);
   }
 }

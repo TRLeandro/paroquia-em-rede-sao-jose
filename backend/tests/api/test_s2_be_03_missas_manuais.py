@@ -156,6 +156,13 @@ class MissaTest(ComWhatsAppFalso, BaseAPITest):
         self.assertStatus(r, 400)
         self.assertFalse(Missa.objects.filter(nome="Missa avulsa").exists())
 
+    def test_ultima_hora_recusa_chave_de_funcao_invalida(self):
+        self.homologar()
+        membro = f.membro("Ana", self.cor)
+        r = self.c.post("/api/missas/ultima-hora/",
+                        {**self.dados, "membros": [membro.pk], "funcoes": {"abc": 1}}, format="json")
+        self.assertStatus(r, 400)
+
     def test_ultima_hora_coordenador_proibido(self):
         self.assertStatus(self.cliente(self.coord).post("/api/missas/ultima-hora/", self.dados, format="json"), 403)
 
