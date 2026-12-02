@@ -6,6 +6,369 @@
   </div>
 
   <div class="cfg-pilha">
+    @if (verInstituicao()) {
+      <div class="panel" data-section="identidade-institucional">
+        <div class="panel-hd">
+          <div>
+            <h2 class="h2">Identidade da paróquia e escala</h2>
+            <div class="xs" style="margin-top: 2px">
+              Nome do sistema, atendimento, textos da tela LGPD, cores, logotipo e modelo de PDF.
+            </div>
+          </div>
+        </div>
+        <div class="panel-bd cfg-inst-bd">
+          <div class="grid-2">
+            <div>
+              <label class="label" for="inst-sistema-nome"
+                >Nome do sistema<span class="req">*</span></label
+              >
+              <input
+                id="inst-sistema-nome"
+                class="input"
+                name="sistema_nome"
+                maxlength="100"
+                [readonly]="!can('instituicao.editar')"
+                [ngModel]="formInst().sistema_nome"
+                (ngModelChange)="atualizarCampoInst('sistema_nome', $event)"
+              />
+            </div>
+            <div>
+              <label class="label" for="inst-nome-curto"
+                >Nome curto<span class="req">*</span></label
+              >
+              <input
+                id="inst-nome-curto"
+                class="input"
+                name="nome_curto"
+                maxlength="100"
+                [readonly]="!can('instituicao.editar')"
+                [ngModel]="formInst().nome_curto"
+                (ngModelChange)="atualizarCampoInst('nome_curto', $event)"
+              />
+            </div>
+            <div style="grid-column: 1 / -1">
+              <label class="label" for="inst-nome-completo"
+                >Nome completo<span class="req">*</span></label
+              >
+              <input
+                id="inst-nome-completo"
+                class="input"
+                name="nome_completo"
+                maxlength="200"
+                [readonly]="!can('instituicao.editar')"
+                [ngModel]="formInst().nome_completo"
+                (ngModelChange)="atualizarCampoInst('nome_completo', $event)"
+              />
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="grid-2">
+            <div>
+              <label class="label" for="inst-sec-label"
+                >Nome do atendimento ou secretaria<span class="req">*</span></label
+              >
+              <input
+                id="inst-sec-label"
+                class="input"
+                name="secretaria_label"
+                maxlength="120"
+                [readonly]="!can('instituicao.editar')"
+                [ngModel]="formInst().secretaria_label"
+                (ngModelChange)="atualizarCampoInst('secretaria_label', $event)"
+              />
+            </div>
+            <div>
+              <label class="label" for="inst-sec-contato"
+                >Contato da secretaria<span class="req">*</span></label
+              >
+              <input
+                id="inst-sec-contato"
+                class="input"
+                name="secretaria_contato"
+                maxlength="120"
+                [readonly]="!can('instituicao.editar')"
+                [ngModel]="formInst().secretaria_contato"
+                (ngModelChange)="atualizarCampoInst('secretaria_contato', $event)"
+              />
+            </div>
+            <div style="grid-column: 1 / -1">
+              <label class="label" for="inst-lgpd-texto"
+                >Texto de armazenamento LGPD<span class="req">*</span></label
+              >
+              <textarea
+                id="inst-lgpd-texto"
+                class="input"
+                name="lgpd_armazenamento_texto"
+                rows="3"
+                [readonly]="!can('instituicao.editar')"
+                [ngModel]="formInst().lgpd_armazenamento_texto"
+                (ngModelChange)="atualizarCampoInst('lgpd_armazenamento_texto', $event)"
+              ></textarea>
+              <div class="hint">O termo completo em /termos/termo-lgpd-v2.pdf permanece fixo.</div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div>
+            <span class="label" id="inst-cor-lbl">Cor primária</span>
+            <div class="cfg-swatches" role="radiogroup" aria-labelledby="inst-cor-lbl">
+              @for (p of paletas; track p.cor) {
+                <button
+                  type="button"
+                  class="cfg-swatch"
+                  role="radio"
+                  [style.background]="p.cor"
+                  [class.on]="formInst().cor_primaria.toUpperCase() === p.cor"
+                  [attr.aria-checked]="formInst().cor_primaria.toUpperCase() === p.cor"
+                  [attr.aria-label]="p.nome + ' (' + p.cor + ')'"
+                  [title]="p.nome"
+                  [disabled]="!can('instituicao.editar')"
+                  (click)="selecionarCor(p.cor)"
+                ></button>
+              }
+            </div>
+            <div class="cfg-cor-inputs">
+              <input
+                type="color"
+                class="cfg-cor-picker"
+                aria-label="Selecionar cor primária"
+                [disabled]="!can('instituicao.editar')"
+                [ngModel]="corInputSeletor()"
+                (ngModelChange)="selecionarCor($event)"
+              />
+              <input
+                class="input mono cfg-cor-hex"
+                aria-label="Código hexadecimal da cor primária"
+                maxlength="7"
+                placeholder="#16305A"
+                [readonly]="!can('instituicao.editar')"
+                [ngModel]="formInst().cor_primaria"
+                (ngModelChange)="atualizarCampoInst('cor_primaria', $event)"
+              />
+              <span
+                class="badge num"
+                [class.b-green]="contrasteInfo().passa"
+                [class.b-red]="!contrasteInfo().passa"
+                role="status"
+              >
+                @if (contrasteInfo().passa) {
+                  Contraste {{ contrasteInfo().texto }} · AA
+                } @else if (contrasteInfo().valida) {
+                  Contraste {{ contrasteInfo().texto }} · mínimo 4,5:1
+                } @else {
+                  Formato inválido (#RRGGBB)
+                }
+              </span>
+            </div>
+            @if (!contrasteInfo().passa) {
+              <div class="field-err" role="alert">
+                <span class="ic sm i-alert" aria-hidden="true"></span>
+                <span
+                  >Escolha uma cor com contraste de pelo menos 4,5:1 contra fundo branco para manter
+                  a leitura acessível.</span
+                >
+              </div>
+            }
+          </div>
+
+          <div class="divider"></div>
+
+          <div>
+            <span class="label">Logotipo</span>
+            @if (instituicaoSalva().tem_logo && instituicaoSalva().logo_url) {
+              <div class="cfg-logo-amostras">
+                <div class="cfg-logo-box clara">
+                  <span class="xs">Fundo claro</span>
+                  <img
+                    class="cfg-logo-img"
+                    [src]="instituicaoSalva().logo_url"
+                    [alt]="'Logotipo de ' + instituicaoSalva().nome_curto"
+                  />
+                </div>
+                <div class="cfg-logo-box escura">
+                  <span class="xs">Barra lateral</span>
+                  <img
+                    class="cfg-logo-img"
+                    [src]="instituicaoSalva().logo_url"
+                    [alt]="'Logotipo de ' + instituicaoSalva().nome_curto"
+                  />
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-danger-soft btn-sm"
+                  [disabled]="busy()"
+                  [hidden]="!can('instituicao.editar')"
+                  (click)="removerLogoAberto.set(true)"
+                >
+                  Remover logo
+                </button>
+              </div>
+            } @else {
+              <div class="xs" style="margin-bottom: 10px">
+                Nenhum logo enviado (o sistema usa apenas o nome em texto).
+              </div>
+            }
+            @if (can('instituicao.editar')) {
+              <label class="lit-file cfg-logo-upload">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  [disabled]="busy()"
+                  (change)="escolherLogo($event)"
+                />
+                <span class="ic lg i-upload" aria-hidden="true"></span>
+                <span>
+                  <b>{{ instituicaoSalva().tem_logo ? 'Trocar logotipo' : 'Enviar logotipo' }}</b>
+                  <span class="xs">PNG, JPG ou WebP até 256 KB</span>
+                </span>
+              </label>
+            }
+            @if (erroLogo()) {
+              <div class="field-err" role="alert">
+                <span class="ic sm i-alert" aria-hidden="true"></span>
+                <span>{{ erroLogo() }}</span>
+              </div>
+            }
+          </div>
+
+          <div class="divider"></div>
+
+          <div>
+            <span class="label" id="inst-pdf-lbl">Modelo de PDF da escala</span>
+            <div class="grid-2" role="radiogroup" aria-labelledby="inst-pdf-lbl">
+              <button
+                type="button"
+                class="cfg-pdf-card"
+                role="radio"
+                [class.on]="formInst().pdf_modelo === 'padrao'"
+                [attr.aria-checked]="formInst().pdf_modelo === 'padrao'"
+                [disabled]="!can('instituicao.editar')"
+                (click)="atualizarCampoInst('pdf_modelo', 'padrao')"
+              >
+                <div class="cfg-pdf-mini padrao" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </div>
+                <div>
+                  <div class="h3">Padrão (lista por celebração)</div>
+                  <div class="xs">Agrupa vagas e escalados por missa em sequência mensal.</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                class="cfg-pdf-card"
+                role="radio"
+                [class.on]="formInst().pdf_modelo === 'grade_pastorais'"
+                [attr.aria-checked]="formInst().pdf_modelo === 'grade_pastorais'"
+                [disabled]="!can('instituicao.editar')"
+                (click)="atualizarCampoInst('pdf_modelo', 'grade_pastorais')"
+              >
+                <div class="cfg-pdf-mini grade" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+                <div>
+                  <div class="h3">Grade por pastoral</div>
+                  <div class="xs">
+                    Exibe data, horário/local e colunas isoladas por pastoral autorizada, com lista
+                    de presença.
+                  </div>
+                </div>
+              </button>
+            </div>
+            <div class="hint">O PDF individual enviado no WhatsApp mantém o formato compacto.</div>
+          </div>
+        </div>
+        @if (can('instituicao.editar')) {
+          <div class="panel-ft">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="busy()"
+              (click)="restaurarAberto.set(true)"
+            >
+              Restaurar padrão
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="busy() || !identidadeValida() || !identidadeAlterada()"
+              (click)="salvarIdentidade()"
+            >
+              Salvar
+            </button>
+          </div>
+        }
+      </div>
+    }
+
+    @if (verComunidades()) {
+      <div class="panel" data-section="comunidades-capelas">
+        <div class="panel-hd cfg-lit-hd">
+          <div>
+            <h2 class="h2">Comunidades e capelas</h2>
+            <div class="xs" style="margin-top: 2px">
+              Capelas ou igrejas onde as celebrações acontecem.
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="carregando() || busy()"
+            (click)="abrirNovaComunidade()"
+            [hidden]="!can('comunidades.cadastrar')"
+          >
+            <span class="ic i-plus" aria-hidden="true"></span>Nova comunidade
+          </button>
+        </div>
+        <div class="panel-bd cfg-com-bd">
+          @if (carregando()) {
+            <div class="cfg-vazio" role="status">Carregando…</div>
+          } @else {
+            @for (c of comunidades(); track c.id) {
+              <div class="cfg-row">
+                <span class="cfg-nome cfg-com-nome">
+                  <strong>{{ c.nome }}</strong>
+                  <span class="badge b-neutral mono">{{ c.sigla }}</span>
+                </span>
+                <span class="badge" [class.b-green]="c.ativa" [class.b-muted]="!c.ativa">
+                  {{ c.ativa ? 'Ativa' : 'Inativa' }}
+                </span>
+                <div class="cfg-acoes">
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    [attr.aria-label]="'Editar comunidade ' + c.nome"
+                    title="Editar comunidade"
+                    (click)="editarComunidade(c)"
+                    [hidden]="!can('comunidades.editar')"
+                  >
+                    <span class="ic i-pencil" aria-hidden="true"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn cfg-del"
+                    [attr.aria-label]="'Excluir comunidade ' + c.nome"
+                    title="Excluir comunidade"
+                    (click)="excluindoComunidade.set(c)"
+                    [hidden]="!can('comunidades.excluir')"
+                  >
+                    <span class="ic i-trash" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            } @empty {
+              <div class="list-empty">
+                Nenhuma comunidade cadastrada. Enquanto não houver comunidade ativa, a seleção de
+                comunidade fica oculta nas telas.
+              </div>
+            }
+          }
+        </div>
+      </div>
+    }
+
     @if (verLiturgia()) {
       <div class="panel">
         <div class="panel-hd cfg-lit-hd">
@@ -603,4 +966,146 @@
       </div>
     </form>
   </div>
+}
+
+@if (dialogComunidade()) {
+  <div class="scrim scrim-2" (click)="fecharComunidade()">
+    <form
+      class="dialog cfg-dialog"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cfg-comunidade-dialog-t"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="fecharComunidade()"
+      (ngSubmit)="salvarComunidade()"
+    >
+      <div class="cfg-dlg-hd">
+        <h2 class="h2" id="cfg-comunidade-dialog-t">
+          {{ dialogComunidade() === 'nova' ? 'Nova comunidade' : 'Editar comunidade' }}
+        </h2>
+        <button type="button" class="icon-btn" aria-label="Fechar" (click)="fecharComunidade()">
+          <span class="ic lg i-x"></span>
+        </button>
+      </div>
+      <div class="cfg-dialog-bd">
+        <label class="cfg-field-label" for="cfg-com-nome">Nome<span class="req">*</span></label>
+        <input
+          class="input"
+          cdkFocusInitial
+          id="cfg-com-nome"
+          name="comunidade_nome"
+          maxlength="120"
+          placeholder="Ex.: Igreja Matriz São José"
+          [(ngModel)]="comunidadeNome"
+        />
+        <label class="cfg-field-label" for="cfg-com-sigla">Sigla<span class="req">*</span></label>
+        <input
+          class="input mono"
+          id="cfg-com-sigla"
+          name="comunidade_sigla"
+          maxlength="16"
+          placeholder="Ex.: PSJ"
+          [ngModel]="comunidadeSigla"
+          (ngModelChange)="comunidadeSigla = ($event || '').toUpperCase()"
+        />
+        <label class="cfg-com-ativa">
+          <input
+            type="checkbox"
+            class="checkbox"
+            name="comunidade_ativa"
+            [(ngModel)]="comunidadeAtiva"
+          />
+          <span>Comunidade ativa</span>
+        </label>
+      </div>
+      <div class="panel-ft cfg-dialog-ft">
+        <button type="button" class="btn btn-secondary" (click)="fecharComunidade()">
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="busy() || !comunidadeNome.trim() || !comunidadeSigla.trim()"
+        >
+          {{ dialogComunidade() === 'nova' ? 'Cadastrar' : 'Salvar' }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (excluindoComunidade(); as c) {
+  <div class="scrim scrim-2" (click)="excluindoComunidade.set(null)">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cfg-xc"
+      style="max-width: 440px"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="cfg-dlg-hd">
+        <h2 class="h2" id="cfg-xc" style="font-size: 18px">Excluir esta comunidade?</h2>
+        <button class="icon-btn" aria-label="Fechar" (click)="excluindoComunidade.set(null)">
+          <span class="ic lg i-x"></span>
+        </button>
+      </div>
+      <p
+        class="small"
+        style="margin: 0; padding: 0 24px 20px; line-height: 1.6; color: var(--ink-2)"
+      >
+        "{{ c.nome }}" ({{ c.sigla }}) será removida. Se ela já estiver vinculada a horários
+        semanais ou missas, a exclusão será recusada; nesse caso, desative a comunidade.
+      </p>
+      <div class="panel-ft" style="justify-content: flex-end; border-radius: 0">
+        <button class="btn btn-secondary" (click)="excluindoComunidade.set(null)">Cancelar</button>
+        <button class="btn btn-danger" [disabled]="busy()" (click)="confirmarExclusaoComunidade()">
+          <span class="ic i-trash"></span>Excluir comunidade
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (restaurarAberto()) {
+  <app-dialogo title="Restaurar identidade padrão?" (closed)="restaurarAberto.set(false)">
+    <p>
+      Os nomes, textos da secretaria e LGPD, cor primária e modelo de PDF voltam ao padrão
+      configurado no servidor.
+    </p>
+    <footer>
+      <button type="button" class="btn btn-secondary" (click)="restaurarAberto.set(false)">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="busy()"
+        (click)="confirmarRestauracao()"
+      >
+        Restaurar padrão
+      </button>
+    </footer>
+  </app-dialogo>
+}
+
+@if (removerLogoAberto()) {
+  <app-dialogo title="Remover logotipo?" (closed)="removerLogoAberto.set(false)">
+    <p>O sistema voltará a exibir apenas o nome da paróquia em texto no cabeçalho e no PDF.</p>
+    <footer>
+      <button type="button" class="btn btn-secondary" (click)="removerLogoAberto.set(false)">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="btn btn-danger"
+        [disabled]="busy()"
+        (click)="confirmarRemocaoLogo()"
+      >
+        Remover logo
+      </button>
+    </footer>
+  </app-dialogo>
 }

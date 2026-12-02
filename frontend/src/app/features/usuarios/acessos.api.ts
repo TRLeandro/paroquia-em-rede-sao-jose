@@ -16,6 +16,8 @@ export const TELAS_PERMISSOES: readonly { nome: string; prefixos: readonly strin
   { nome: 'Escalas', prefixos: ['escalas', 'disponibilidades'] },
   { nome: 'Última hora', prefixos: ['convocacoes'] },
   { nome: 'Usuários e grupos', prefixos: ['acessos'] },
+  { nome: 'Configurações, identidade da paróquia e escala', prefixos: ['instituicao'] },
+  { nome: 'Configurações, comunidades e capelas', prefixos: ['comunidades'] },
   { nome: 'Configurações, calendário litúrgico', prefixos: ['liturgia'] },
   { nome: 'Configurações, pastorais e funções', prefixos: ['pastorais', 'funcoes'] },
   { nome: 'Configurações, mensagens do WhatsApp', prefixos: ['mensagens'] },

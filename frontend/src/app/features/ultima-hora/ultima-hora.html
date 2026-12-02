@@ -52,6 +52,21 @@
             <label class="label" for="uv-cat">Categoria</label>
             <input id="uv-cat" class="input" [ngModel]="form.categoria" />
           </div>
+          @if (instituicao.usaComunidades()) {
+            <div style="grid-column: 1 / -1">
+              <label class="label" for="uv-comunidade">Comunidade</label>
+              <input
+                id="uv-comunidade"
+                class="input"
+                [ngModel]="
+                  form.comunidade_nome
+                    ? form.comunidade_nome +
+                      (form.comunidade_sigla ? ' (' + form.comunidade_sigla + ')' : '')
+                    : 'Sem comunidade específica'
+                "
+              />
+            </div>
+          }
         </fieldset>
 
         <div class="uh-ci-hd">
@@ -225,6 +240,17 @@
                     }
                   </select>
                 </div>
+                @if (instituicao.usaComunidades()) {
+                  <div style="grid-column: 1 / -1">
+                    <label class="label" for="uh-comunidade">Comunidade</label>
+                    <select id="uh-comunidade" class="input" [(ngModel)]="form.comunidade_id">
+                      <option [ngValue]="null">Sem comunidade específica</option>
+                      @for (c of communities(); track c.id) {
+                        <option [ngValue]="c.id">{{ c.nome }} ({{ c.sigla }})</option>
+                      }
+                    </select>
+                  </div>
+                }
               </fieldset>
             } @else {
               <div class="lm-tools">

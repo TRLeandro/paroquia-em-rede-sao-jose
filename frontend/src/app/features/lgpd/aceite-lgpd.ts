@@ -1,10 +1,11 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
+import { InstituicaoService } from '../../core/instituicao/instituicao.service';
 
 interface TermoPublico {
   membro_nome: string;
@@ -27,6 +28,7 @@ export class AceiteLgpdComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private auth = inject(AuthService);
+  readonly instituicao = inject(InstituicaoService);
 
   readonly publico = this.route.snapshot.data['modo'] === 'publico';
   private token = this.route.snapshot.paramMap.get('token') ?? '';
@@ -39,7 +41,7 @@ export class AceiteLgpdComponent implements OnInit {
   readonly error = signal('');
   readonly termoUrl = signal(TERMO_LGPD_URL);
 
-  readonly itens = [
+  readonly itens = computed(() => [
     {
       icone: 'i-users',
       titulo: 'Dados coletados',
@@ -60,16 +62,14 @@ export class AceiteLgpdComponent implements OnInit {
     {
       icone: 'i-lock',
       titulo: 'Onde ficam guardados',
-      texto:
-        'Em servidores da Microsoft nos Estados Unidos. São apagados em até 90 dias depois que você sai da pastoral ou revoga o aceite.',
+      texto: this.instituicao.lgpdArmazenamentoTexto(),
     },
     {
       icone: 'i-shield',
       titulo: 'Seus direitos',
-      texto:
-        'Ver, corrigir ou apagar seus dados e revogar o aceite quando quiser, pela secretaria do Santuário: (63) 3218-8500.',
+      texto: `Ver, corrigir ou apagar seus dados e revogar o aceite quando quiser, pela ${this.instituicao.secretariaLabel()}: ${this.instituicao.secretariaContato()}.`,
     },
-  ];
+  ]);
 
   get nome() {
     return this.publico

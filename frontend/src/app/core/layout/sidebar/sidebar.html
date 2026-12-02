@@ -1,12 +1,13 @@
 <aside class="side" [class.open]="mobileOpen()" aria-label="Navegação principal">
-  <div class="brand">
-    <a
-      routerLink="/dashboard"
-      style="min-width: 0; text-decoration: none"
-      (click)="mobileOpen.set(false)"
-    >
-      <div class="brand-name">Paróquia em Rede</div>
-      <div class="brand-sub">Santuário N. Sra. de Fátima</div>
+  <div class="brand" [attr.data-iniciais]="brandInitials()">
+    <a class="brand-link" routerLink="/dashboard" (click)="mobileOpen.set(false)">
+      @if (instituicao.temLogo() && instituicao.logoUrl()) {
+        <img class="brand-logo" [src]="instituicao.logoUrl()" alt="" />
+      }
+      <span>
+        <div class="brand-name">{{ instituicao.sistemaNome() }}</div>
+        <div class="brand-sub">{{ instituicao.nomeCurto() }}</div>
+      </span>
     </a>
     <button
       type="button"

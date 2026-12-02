@@ -4,6 +4,21 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { AuthService } from '../../core/auth/auth.service';
 import { pode } from '../../core/auth/permissions';
 import { firstValueFrom } from 'rxjs';
+import {
+  Comunidade,
+  COR_PRIMARIA_PADRAO,
+  InstituicaoConfig,
+  INSTITUICAO_PADRAO,
+  PALETAS_INSTITUCIONAIS,
+  PdfModelo,
+} from '../../core/instituicao/instituicao.model';
+import { InstituicaoService } from '../../core/instituicao/instituicao.service';
+import {
+  contrasteContraBranco,
+  formatarContraste,
+  normalizarCorHex,
+  passaWcagAA,
+} from '../../core/instituicao/tema-instituicao';
 import { PastoralItem } from '../../core/models/membro.model';
 import {
   TipoMissa,
@@ -13,12 +28,13 @@ import {
   PreviaCalendario,
 } from '../../core/models/calendario.model';
 import { CALENDARIO_API } from '../../core/services/calendario-api';
+import { DialogoComponent } from '../../shared/components/dialogo/dialogo';
 import { ToastService } from '../../shared/services/toast.service';
 
 @Component({
   selector: 'app-configuracoes',
   standalone: true,
-  imports: [FormsModule, A11yModule],
+  imports: [FormsModule, A11yModule, DialogoComponent],
   templateUrl: './configuracoes.html',
   styleUrl: './configuracoes.css',
 })
@@ -26,6 +42,8 @@ export class ConfiguracoesComponent implements OnInit {
   can(codigo: string, pastoral?: number) {
     return pode(this.auth.currentUser(), codigo, pastoral);
   }
+  readonly verInstituicao = computed(() => this.can('instituicao.consultar'));
+  readonly verComunidades = computed(() => this.can('comunidades.consultar'));
   readonly verLiturgia = computed(
     () => this.can('liturgia.consultar') || this.can('liturgia.consultar_anos'),
   );
@@ -37,6 +55,68 @@ export class ConfiguracoesComponent implements OnInit {
   private readonly api = inject(CALENDARIO_API);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
+  readonly instituicao = inject(InstituicaoService);
+
+  readonly paletas = PALETAS_INSTITUCIONAIS;
+  readonly instituicaoSalva = signal<InstituicaoConfig>(structuredClone(INSTITUICAO_PADRAO));
+  readonly formInst = signal({
+    sistema_nome: INSTITUICAO_PADRAO.sistema_nome,
+    nome_curto: INSTITUICAO_PADRAO.nome_curto,
+    nome_completo: INSTITUICAO_PADRAO.nome_completo,
+    secretaria_label: INSTITUICAO_PADRAO.secretaria_label,
+    secretaria_contato: INSTITUICAO_PADRAO.secretaria_contato,
+    lgpd_armazenamento_texto: INSTITUICAO_PADRAO.lgpd_armazenamento_texto,
+    cor_primaria: COR_PRIMARIA_PADRAO,
+    pdf_modelo: 'padrao' as PdfModelo,
+  });
+  readonly restaurarAberto = signal(false);
+  readonly removerLogoAberto = signal(false);
+  readonly erroLogo = signal('');
+  readonly contrasteInfo = computed(() => {
+    const cor = this.formInst().cor_primaria;
+    const razao = contrasteContraBranco(cor);
+    const normalizada = normalizarCorHex(cor);
+    return {
+      valida: !!normalizada,
+      passa: !!normalizada && passaWcagAA(normalizada),
+      texto: normalizada ? formatarContraste(razao) : 'Inválida',
+    };
+  });
+  readonly identidadeValida = computed(() => {
+    const f = this.formInst();
+    return (
+      !!f.sistema_nome.trim() &&
+      !!f.nome_curto.trim() &&
+      !!f.nome_completo.trim() &&
+      !!f.secretaria_label.trim() &&
+      !!f.secretaria_contato.trim() &&
+      !!f.lgpd_armazenamento_texto.trim() &&
+      this.contrasteInfo().passa
+    );
+  });
+  readonly identidadeAlterada = computed(() => {
+    const f = this.formInst();
+    const s = this.instituicaoSalva();
+    return (
+      f.sistema_nome.trim() !== s.sistema_nome ||
+      f.nome_curto.trim() !== s.nome_curto ||
+      f.nome_completo.trim() !== s.nome_completo ||
+      f.secretaria_label.trim() !== s.secretaria_label ||
+      f.secretaria_contato.trim() !== s.secretaria_contato ||
+      f.lgpd_armazenamento_texto.trim() !== s.lgpd_armazenamento_texto ||
+      (normalizarCorHex(f.cor_primaria) ?? f.cor_primaria.trim().toUpperCase()) !==
+        s.cor_primaria.toUpperCase() ||
+      f.pdf_modelo !== s.pdf_modelo
+    );
+  });
+
+  readonly comunidades = signal<Comunidade[]>([]);
+  readonly dialogComunidade = signal<'nova' | 'editar' | null>(null);
+  readonly comunidadeEmEdicao = signal<Comunidade | null>(null);
+  readonly excluindoComunidade = signal<Comunidade | null>(null);
+  comunidadeNome = '';
+  comunidadeSigla = '';
+  comunidadeAtiva = true;
 
   readonly anosLiturgicos = signal<AnoLiturgico[]>([]);
   readonly importarAberto = signal(false);
@@ -110,31 +190,271 @@ export class ConfiguracoesComponent implements OnInit {
   }
 
   async ngOnInit() {
-    const [pastorais, funcoes, mensagens, anos] = await Promise.allSettled([
-      this.can('pastorais.consultar') ? firstValueFrom(this.api.pastorais()) : Promise.resolve([]),
-      this.can('funcoes.consultar') ? firstValueFrom(this.api.funcoes()) : Promise.resolve([]),
-      this.can('mensagens.consultar') ? firstValueFrom(this.api.mensagens()) : Promise.resolve([]),
-      this.can('liturgia.consultar_anos')
-        ? firstValueFrom(this.api.anosLiturgicos())
-        : Promise.resolve([]),
-    ]);
+    const temComunidades =
+      typeof (this.api as { comunidades?: unknown }).comunidades === 'function';
+    const [instituicao, comunidades, pastorais, funcoes, mensagens, anos] =
+      await Promise.allSettled([
+        this.can('instituicao.consultar')
+          ? firstValueFrom(this.instituicao.obterAdmin())
+          : Promise.resolve(null),
+        this.can('comunidades.consultar') && temComunidades
+          ? firstValueFrom(this.api.comunidades())
+          : Promise.resolve([]),
+        this.can('pastorais.consultar')
+          ? firstValueFrom(this.api.pastorais())
+          : Promise.resolve([]),
+        this.can('funcoes.consultar') ? firstValueFrom(this.api.funcoes()) : Promise.resolve([]),
+        this.can('mensagens.consultar')
+          ? firstValueFrom(this.api.mensagens())
+          : Promise.resolve([]),
+        this.can('liturgia.consultar_anos')
+          ? firstValueFrom(this.api.anosLiturgicos())
+          : Promise.resolve([]),
+      ]);
+    if (instituicao.status === 'fulfilled' && instituicao.value) {
+      this.preencherInstituicao(instituicao.value);
+    }
+    if (comunidades.status === 'fulfilled') this.comunidades.set(comunidades.value);
     if (pastorais.status === 'fulfilled') this.pastorais.set(pastorais.value);
     if (funcoes.status === 'fulfilled') this.funcoes.set(funcoes.value);
     if (mensagens.status === 'fulfilled') this.definirMensagens(mensagens.value);
     if (anos.status === 'fulfilled') this.anosLiturgicos.set(anos.value);
-    if ([pastorais, funcoes, mensagens, anos].some((r) => r.status === 'rejected'))
+    if (
+      [instituicao, comunidades, pastorais, funcoes, mensagens, anos].some(
+        (r) => r.status === 'rejected',
+      )
+    )
       this.toast.error('Parte das configurações não carregou. Tente recarregar a página.');
     this.carregando.set(false);
   }
 
-  /** Recarrega pastorais e funções: contagens e versões mudam a cada gravação. */
+  private preencherInstituicao(cfg: InstituicaoConfig) {
+    this.instituicaoSalva.set(cfg);
+    this.formInst.set({
+      sistema_nome: cfg.sistema_nome,
+      nome_curto: cfg.nome_curto,
+      nome_completo: cfg.nome_completo,
+      secretaria_label: cfg.secretaria_label,
+      secretaria_contato: cfg.secretaria_contato,
+      lgpd_armazenamento_texto: cfg.lgpd_armazenamento_texto,
+      cor_primaria: cfg.cor_primaria,
+      pdf_modelo: cfg.pdf_modelo,
+    });
+  }
+
+  atualizarCampoInst<K extends keyof ReturnType<typeof this.formInst>>(
+    campo: K,
+    valor: ReturnType<typeof this.formInst>[K],
+  ) {
+    this.formInst.update((atual) => ({ ...atual, [campo]: valor }));
+  }
+
+  selecionarCor(cor: string) {
+    this.atualizarCampoInst('cor_primaria', cor.toUpperCase());
+  }
+
+  corInputSeletor() {
+    return normalizarCorHex(this.formInst().cor_primaria) ?? COR_PRIMARIA_PADRAO;
+  }
+
+  private extrairErroApi(e: unknown, fallback: string): string {
+    const err = e as {
+      error?: {
+        detail?: string;
+        arquivo?: string[];
+        cor_primaria?: string[];
+        nome?: string[];
+        sigla?: string[];
+      };
+    };
+    return (
+      err.error?.cor_primaria?.[0] ??
+      err.error?.arquivo?.[0] ??
+      err.error?.nome?.[0] ??
+      err.error?.sigla?.[0] ??
+      err.error?.detail ??
+      fallback
+    );
+  }
+
+  async salvarIdentidade() {
+    if (!this.can('instituicao.editar') || !this.identidadeValida() || this.busy()) return;
+    const f = this.formInst();
+    const cor = normalizarCorHex(f.cor_primaria);
+    if (!cor) return;
+    this.busy.set(true);
+    try {
+      const salva = await firstValueFrom(
+        this.instituicao.salvarAdmin({
+          sistema_nome: f.sistema_nome.trim(),
+          nome_curto: f.nome_curto.trim(),
+          nome_completo: f.nome_completo.trim(),
+          secretaria_label: f.secretaria_label.trim(),
+          secretaria_contato: f.secretaria_contato.trim(),
+          lgpd_armazenamento_texto: f.lgpd_armazenamento_texto.trim(),
+          cor_primaria: cor,
+          pdf_modelo: f.pdf_modelo,
+          version: this.instituicaoSalva().version,
+        }),
+      );
+      this.preencherInstituicao(salva);
+      this.toast.success('Identidade institucional salva.');
+    } catch (e) {
+      const err = e as { status?: number };
+      this.toast.error(this.extrairErroApi(e, 'Não foi possível salvar a identidade.'));
+      if (err.status === 409) {
+        try {
+          this.preencherInstituicao(await firstValueFrom(this.instituicao.obterAdmin()));
+        } catch {
+          /* mantém erro já exibido */
+        }
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async confirmarRestauracao() {
+    if (!this.can('instituicao.editar') || this.busy()) return;
+    this.busy.set(true);
+    try {
+      const restaurada = await firstValueFrom(this.instituicao.restaurarPadrao());
+      this.preencherInstituicao(restaurada);
+      this.restaurarAberto.set(false);
+      this.toast.success('Identidade restaurada para o padrão.');
+    } catch (e) {
+      this.toast.error(this.extrairErroApi(e, 'Não foi possível restaurar o padrão.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async escolherLogo(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const arq = input.files?.[0];
+    input.value = '';
+    if (!arq || !this.can('instituicao.editar') || this.busy()) return;
+    this.erroLogo.set('');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(arq.type)) {
+      this.erroLogo.set('Formato não suportado. Envie PNG, JPG ou WebP.');
+      return;
+    }
+    if (arq.size > 256 * 1024) {
+      this.erroLogo.set('A imagem deve ter no máximo 256 KB.');
+      return;
+    }
+    this.busy.set(true);
+    try {
+      const atualizada = await firstValueFrom(this.instituicao.enviarLogo(arq));
+      this.preencherInstituicao(atualizada);
+      this.toast.success('Logotipo atualizado.');
+    } catch (e) {
+      const msg = this.extrairErroApi(e, 'Não foi possível enviar o logotipo.');
+      this.erroLogo.set(msg);
+      this.toast.error(msg);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async confirmarRemocaoLogo() {
+    if (!this.can('instituicao.editar') || this.busy()) return;
+    this.busy.set(true);
+    try {
+      const atualizada = await firstValueFrom(this.instituicao.removerLogo());
+      this.preencherInstituicao(atualizada);
+      this.removerLogoAberto.set(false);
+      this.toast.success('Logotipo removido.');
+    } catch (e) {
+      this.toast.error(this.extrairErroApi(e, 'Não foi possível remover o logotipo.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  abrirNovaComunidade() {
+    this.comunidadeEmEdicao.set(null);
+    this.comunidadeNome = '';
+    this.comunidadeSigla = '';
+    this.comunidadeAtiva = true;
+    this.dialogComunidade.set('nova');
+  }
+
+  editarComunidade(c: Comunidade) {
+    this.comunidadeEmEdicao.set(c);
+    this.comunidadeNome = c.nome;
+    this.comunidadeSigla = c.sigla;
+    this.comunidadeAtiva = c.ativa;
+    this.dialogComunidade.set('editar');
+  }
+
+  fecharComunidade() {
+    this.dialogComunidade.set(null);
+    this.comunidadeEmEdicao.set(null);
+  }
+
+  salvarComunidade() {
+    const nome = this.comunidadeNome.trim();
+    const sigla = this.comunidadeSigla.trim().toUpperCase();
+    if (!nome || !sigla) return;
+    const alvo = this.comunidadeEmEdicao();
+    void this.executar(async () => {
+      await firstValueFrom(
+        this.api.salvarComunidade(
+          {
+            nome,
+            sigla,
+            ativa: this.comunidadeAtiva,
+            ...(alvo?.version !== undefined ? { version: alvo.version } : {}),
+          },
+          alvo?.id,
+        ),
+      );
+      this.fecharComunidade();
+      this.toast.success(alvo ? 'Comunidade atualizada.' : 'Comunidade cadastrada.');
+    });
+  }
+
+  confirmarExclusaoComunidade() {
+    const c = this.excluindoComunidade();
+    if (!c) return;
+    void this.executar(async () => {
+      try {
+        await firstValueFrom(this.api.excluirComunidade(c.id));
+        this.toast.success('Comunidade excluída.');
+      } catch (e) {
+        const err = e as { error?: { code?: string; detail?: string } };
+        if (err.error?.code === 'comunidade_em_uso') {
+          this.toast.error(
+            err.error.detail ??
+              'Esta comunidade já foi usada em missas ou horários. Desative-a em vez de excluir.',
+          );
+          return;
+        }
+        throw e;
+      } finally {
+        this.excluindoComunidade.set(null);
+      }
+    });
+  }
+
+  /** Recarrega pastorais, funções e comunidades: contagens e versões mudam a cada gravação. */
   private async recarregar() {
-    const [pastorais, funcoes] = await Promise.all([
+    const temComunidades =
+      typeof (this.api as { comunidades?: unknown }).comunidades === 'function';
+    const [pastorais, funcoes, comunidades] = await Promise.all([
       this.can('pastorais.consultar') ? firstValueFrom(this.api.pastorais()) : Promise.resolve([]),
       this.can('funcoes.consultar') ? firstValueFrom(this.api.funcoes()) : Promise.resolve([]),
+      this.can('comunidades.consultar') && temComunidades
+        ? firstValueFrom(this.api.comunidades())
+        : Promise.resolve([]),
     ]);
     this.pastorais.set(pastorais);
     this.funcoes.set(funcoes);
+    if (this.can('comunidades.consultar') && temComunidades) {
+      this.comunidades.set(comunidades);
+      this.instituicao.atualizarUsaComunidades(comunidades.some((c) => c.ativa));
+    }
   }
 
   private async executar(acao: () => Promise<void>) {
@@ -149,6 +469,7 @@ export class ConfiguracoesComponent implements OnInit {
       if (err.status === 409) {
         this.editandoId = null;
         this.editandoPastoralId.set(null);
+        this.fecharComunidade();
       }
     } finally {
       try {

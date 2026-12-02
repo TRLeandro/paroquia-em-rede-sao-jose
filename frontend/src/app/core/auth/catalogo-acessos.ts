@@ -341,4 +341,40 @@ export const CATALOGO_ACESSOS = [
     alcance: 'SEM_PASTORAL',
     dependencias: ['whatsapp.consultar'],
   },
+  {
+    codigo: 'instituicao.consultar',
+    nome: 'Consultar identidade da paróquia e escala',
+    alcance: 'SEM_PASTORAL',
+    dependencias: [],
+  },
+  {
+    codigo: 'instituicao.editar',
+    nome: 'Editar identidade da paróquia e escala',
+    alcance: 'SEM_PASTORAL',
+    dependencias: ['instituicao.consultar'],
+  },
+  {
+    codigo: 'comunidades.consultar',
+    nome: 'Consultar comunidades e capelas',
+    alcance: 'GLOBAL',
+    dependencias: [],
+  },
+  {
+    codigo: 'comunidades.cadastrar',
+    nome: 'Cadastrar comunidades e capelas',
+    alcance: 'GLOBAL',
+    dependencias: ['comunidades.consultar'],
+  },
+  {
+    codigo: 'comunidades.editar',
+    nome: 'Editar comunidades e capelas',
+    alcance: 'GLOBAL',
+    dependencias: ['comunidades.consultar'],
+  },
+  {
+    codigo: 'comunidades.excluir',
+    nome: 'Excluir comunidades e capelas',
+    alcance: 'GLOBAL',
+    dependencias: ['comunidades.consultar'],
+  },
 ] as const;

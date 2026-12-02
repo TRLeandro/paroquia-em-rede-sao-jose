@@ -6,6 +6,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { CALENDARIO_API, CalendarioApi } from '../../core/services/calendario-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { hasRole, MANAGER_ROLES, pode } from '../../core/auth/permissions';
+import { ComunidadeEscolha } from '../../core/instituicao/instituicao.model';
+import { InstituicaoService } from '../../core/instituicao/instituicao.service';
 import { MembroService } from '../../core/services/membro.service';
 import { PastoralItem } from '../../core/models/membro.model';
 import {
@@ -29,6 +31,7 @@ export class MonthlyPage implements OnInit {
   readonly id = input<string>();
   private router = inject(Router);
   readonly auth = inject(AuthService);
+  readonly instituicao = inject(InstituicaoService);
   readonly members = inject(MembroService);
   readonly toast = inject(ToastService);
   can(codigo: string, pastoral?: number) {
@@ -49,6 +52,7 @@ export class MonthlyPage implements OnInit {
   readonly hasMasses = signal(false);
   readonly schedule = signal<MissaEscala[]>([]);
   readonly pastorals = signal<PastoralItem[]>([]);
+  readonly communities = signal<ComunidadeEscolha[]>([]);
   readonly weekly = signal<HorarioSemanal[]>([]);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -132,6 +136,9 @@ export class MonthlyPage implements OnInit {
       categoria: 'Missa Semanal',
       dia_semana: 0,
       vagas: [] as Vaga[],
+      comunidade_id: null as number | null,
+      comunidade_nome: null as string | null,
+      comunidade_sigla: null as string | null,
       /** Celebração do calendário litúrgico escolhida (só Missas). */
       celebracao_id: null as number | null,
     };
@@ -164,11 +171,17 @@ export class MonthlyPage implements OnInit {
       this.masses.set([]);
       this.schedule.set([]);
       // Pastorais, mês e (na última hora) membros não dependem um do outro: busca em paralelo.
-      const [pastorais, ms] = await Promise.all([
+      const temComunidadesEscolha =
+        typeof (this.api as { comunidadesEscolha?: unknown }).comunidadesEscolha === 'function';
+      const [pastorais, ms, , comunidades] = await Promise.all([
         firstValueFrom(this.api.pastoraisEscolha()),
         firstValueFrom(this.api.meses(this.year, this.month)),
         this.mode() === 'ultima' ? firstValueFrom(this.members.listar()) : Promise.resolve(null),
+        this.instituicao.usaComunidades() && temComunidadesEscolha
+          ? firstValueFrom(this.api.comunidadesEscolha()).catch(() => [])
+          : Promise.resolve([]),
       ]);
+      this.communities.set(comunidades);
       this.pastorals.set(
         this.mode() === 'escalas'
           ? pastorais.filter((p) => pode(this.auth.currentUser(), 'escalas.consultar', p.id))
@@ -286,6 +299,9 @@ export class MonthlyPage implements OnInit {
         cor_liturgica: m.cor_liturgica,
         tipo_missa: m.tipo_missa,
         categoria: this.category(m),
+        comunidade_id: m.comunidade_id ?? null,
+        comunidade_nome: m.comunidade_nome ?? null,
+        comunidade_sigla: m.comunidade_sigla ?? null,
       });
     this.editor = true;
   }
@@ -306,6 +322,9 @@ export class MonthlyPage implements OnInit {
         categoria: this.category(h),
         hour: h.hora.slice(0, 2),
         minute: h.hora.slice(3, 5),
+        comunidade_id: h.comunidade_id ?? null,
+        comunidade_nome: h.comunidade_nome ?? null,
+        comunidade_sigla: h.comunidade_sigla ?? null,
         vagas: this.pastorals().map((p) => ({
           pastoral_id: p.id,
           pastoral_nome: p.nome,
@@ -313,12 +332,18 @@ export class MonthlyPage implements OnInit {
         })),
       });
   }
+  temComunidadeNaLista(id: number | null) {
+    return id != null && this.communities().some((c) => c.id === id);
+  }
   payload() {
     return {
       nome: this.form.nome.trim(),
       cor_liturgica: this.form.cor_liturgica,
       tipo_missa: tipoDaCategoria(this.form.categoria),
       vagas: this.form.vagas.map((v) => ({ pastoral_id: v.pastoral_id, vagas: Number(v.vagas) })),
+      ...(this.instituicao.usaComunidades() || this.form.comunidade_id !== null
+        ? { comunidade_id: this.form.comunidade_id }
+        : {}),
     };
   }
   async save() {
@@ -438,9 +463,11 @@ export class MonthlyPage implements OnInit {
       opcoes,
     );
   }
-  async download() {
+  async download(comunidadeId?: number) {
     await this.run(async () => {
-      const blob = await firstValueFrom(this.api.pdf(this.monthState()!.id, this.scope()));
+      const blob = await firstValueFrom(
+        this.api.pdf(this.monthState()!.id, this.scope(), comunidadeId),
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

@@ -1,12 +1,17 @@
 <div class="auth-layout">
-  <aside class="institution" aria-label="Paróquia em Rede">
-    <div class="inst-brand">
-      <span>Paróquia em Rede</span><small>Santuário N. Sra. de Fátima</small>
+  <aside class="institution" [attr.aria-label]="instituicao.sistemaNome()">
+    <div class="inst-brand-row">
+      @if (instituicao.temLogo() && instituicao.logoUrl()) {
+        <img [src]="instituicao.logoUrl()" alt="" />
+      }
+      <div class="inst-brand">
+        <span>{{ instituicao.sistemaNome() }}</span><small>{{ instituicao.nomeCurto() }}</small>
+      </div>
     </div>
     <div class="intro">
       <h2>As escalas do altar, do formulário à convocação.</h2>
       <p>
-        A equipe monta e aprova a escala conforme os acessos concedidos e cada coroinha e acólito
+        A equipe monta e aprova a escala conforme os acessos concedidos e cada membro da pastoral
         recebe a convocação no WhatsApp.
       </p>
     </div>

@@ -137,15 +137,31 @@
                   [class]="'mslot cor-' + color(m)"
                   [class.solene]="m.tipo_missa === 'SOLENE'"
                   [class.uh]="m.ultima_hora"
-                  [title]="m.ultima_hora ? m.nome + ' (última hora)' : m.nome"
+                  [title]="
+                    (m.ultima_hora ? m.nome + ' (última hora)' : m.nome) +
+                    (instituicao.usaComunidades() && m.comunidade_nome
+                      ? ' · ' + m.comunidade_nome
+                      : '')
+                  "
                   [attr.aria-label]="
-                    time(m.data) + ' ' + vacancy(m) + ' · ' + m.nome + ' dia ' + day
+                    time(m.data) +
+                    (instituicao.usaComunidades() && m.comunidade_nome
+                      ? ' ' + m.comunidade_nome
+                      : '') +
+                    ' ' +
+                    vacancy(m) +
+                    ' · ' +
+                    m.nome +
+                    ' dia ' +
+                    day
                   "
                   (click)="$event.stopPropagation(); open(m)"
                 >
-                  <span class="num">{{ time(m.data) }}</span>&ngsp;<span class="mslot-f num">{{
-                    vacancy(m)
-                  }}</span>
+                  <span class="num">{{ time(m.data) }}</span>
+                  @if (instituicao.usaComunidades() && m.comunidade_sigla) {
+                    &ngsp;<span class="mslot-com">{{ m.comunidade_sigla }}</span>
+                  }
+                  &ngsp;<span class="mslot-f num">{{ vacancy(m) }}</span>
                 </button>
               }
             </div>
@@ -171,11 +187,24 @@
                   [class.solene]="m.tipo_missa === 'SOLENE'"
                   [class.uh]="m.ultima_hora"
                   [attr.aria-label]="
-                    time(m.data) + ' ' + m.nome + ' ' + vacancy(m) + ' vagas, dia ' + day
+                    time(m.data) +
+                    (instituicao.usaComunidades() && m.comunidade_nome
+                      ? ' ' + m.comunidade_nome
+                      : '') +
+                    ' ' +
+                    m.nome +
+                    ' ' +
+                    vacancy(m) +
+                    ' vagas, dia ' +
+                    day
                   "
                   (click)="open(m)"
                 >
-                  <b class="num">{{ time(m.data) }}</b>&ngsp;<span class="ag-t">{{ m.nome }}</span
+                  <b class="num">{{ time(m.data) }}</b>&ngsp;<span class="ag-t"
+                    >{{ m.nome }}
+                    @if (instituicao.usaComunidades() && m.comunidade_sigla) {
+                      · {{ m.comunidade_sigla }}
+                    }</span
                   >&ngsp;<span class="ag-f num">{{ vacancy(m) }}</span
                   ><span class="ic sm i-chevron-right"></span>
                 </button>
@@ -303,7 +332,11 @@
             aria-hidden="true"
             [style.grid-template-columns]="gradeCols()"
           >
-            <span>Dia</span><span>Horário</span><span>Título</span>
+            <span>Dia</span><span>Horário</span>
+            @if (instituicao.usaComunidades()) {
+              <span>Comunidade</span>
+            }
+            <span>Título</span>
             @for (p of pastorals(); track p.id) {
               <span>{{ p.nome }}</span>
             }
@@ -313,8 +346,22 @@
             <div class="grade-row" [style.grid-template-columns]="gradeCols()">
               <span class="grade-dia">{{ diaSemana(h.dia_semana) }}</span>
               <span class="num grade-hora">{{ h.hora.slice(0, 5) }}</span>
+              @if (instituicao.usaComunidades()) {
+                <span class="grade-com">
+                  @if (h.comunidade_sigla) {
+                    <span class="badge b-neutral mono" [title]="h.comunidade_nome ?? ''">{{
+                      h.comunidade_sigla
+                    }}</span>
+                  } @else {
+                    <span class="xs">Geral</span>
+                  }
+                </span>
+              }
               <span class="grade-tit"
                 >{{ h.nome }}
+                @if (instituicao.usaComunidades() && h.comunidade_sigla) {
+                  <span class="badge b-neutral mono grade-com-mob">{{ h.comunidade_sigla }}</span>
+                }
                 @if (h.tipo_missa === 'SOLENE') {
                   <span
                     class="ic sm i-star"
@@ -553,6 +600,27 @@
               }
             </select>
           </div>
+          @if (instituicao.usaComunidades()) {
+            <div style="grid-column: 1 / -1">
+              <label class="label" for="cf-comunidade">Comunidade</label>
+              <select
+                id="cf-comunidade"
+                class="input"
+                name="comunidade_id"
+                [(ngModel)]="form.comunidade_id"
+              >
+                <option [ngValue]="null">Sem comunidade específica</option>
+                @if (form.comunidade_id && !temComunidadeNaLista(form.comunidade_id)) {
+                  <option [ngValue]="form.comunidade_id">
+                    {{ form.comunidade_nome }} ({{ form.comunidade_sigla }} · inativa)
+                  </option>
+                }
+                @for (c of communities(); track c.id) {
+                  <option [ngValue]="c.id">{{ c.nome }} ({{ c.sigla }})</option>
+                }
+              </select>
+            </div>
+          }
           <div class="cf-vagas" [class.one]="form.vagas.length < 2">
             <div class="vg-hd">Vagas por pastoral</div>
             @for (v of form.vagas; track v.pastoral_id) {

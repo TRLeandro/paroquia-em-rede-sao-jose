@@ -2,8 +2,15 @@
   @if (state() === 'loading' || state() === 'ready') {
     <header class="dp-hd">
       <div class="dp-in">
-        <div class="dp-brand-n">Paróquia em Rede</div>
-        <div class="dp-brand-s">Santuário N. Sra. de Fátima</div>
+        <div class="dp-brand-row">
+          @if (instituicao.temLogo() && instituicao.logoUrl()) {
+            <img class="brand-logo" [src]="instituicao.logoUrl()" alt="" />
+          }
+          <div>
+            <div class="dp-brand-n">{{ instituicao.sistemaNome() }}</div>
+            <div class="dp-brand-s">{{ instituicao.nomeCurto() }}</div>
+          </div>
+        </div>
         @if (state() === 'loading') {
           <div class="dp-hero" aria-hidden="true">
             <div class="dp-sk" style="height: 26px; width: min(420px, 88%)"></div>
@@ -13,8 +20,8 @@
           <div class="dp-hero">
             <h1 class="dp-title">Quando você pode servir em {{ monthName }}?</h1>
             <p class="dp-lead">
-              Olá, <strong>{{ primeiroNome(data()?.membro_nome) }}</strong
-              >. Marque as missas em que pode estar. Dá para mudar até o fim do prazo.
+              Olá, <strong>{{ primeiroNome(data()?.membro_nome) }}</strong>. Marque as missas em que
+              pode estar. Dá para mudar até o fim do prazo.
             </p>
           </div>
         }
@@ -140,7 +147,14 @@
                   role="checkbox"
                   [class.on]="selected().includes(m.id)"
                   [attr.aria-checked]="selected().includes(m.id)"
-                  [attr.aria-label]="(m.data | date: 'dd/MM HH:mm' : '-0300') + ' ' + m.nome"
+                  [attr.aria-label]="
+                    (m.data | date: 'dd/MM HH:mm' : '-0300') +
+                    ' ' +
+                    m.nome +
+                    (instituicao.usaComunidades() && m.comunidade_nome
+                      ? ' · ' + m.comunidade_nome
+                      : '')
+                  "
                   [disabled]="busy()"
                   (click)="toggle(m.id)"
                 >
@@ -150,7 +164,12 @@
                   >
                   <span class="m-what"
                     ><b class="num">{{ m.data | date: 'HH:mm' : '-0300' }}</b
-                    ><span class="dp-row-sub">{{ m.nome }}</span></span
+                    ><span class="dp-row-sub"
+                      >{{ m.nome }}
+                      @if (instituicao.usaComunidades() && m.comunidade_nome) {
+                        · {{ m.comunidade_nome }}
+                      }
+                    </span></span
                   >
                   <span class="box"><span class="ic i-check"></span></span>
                 </button>
@@ -165,9 +184,14 @@
   @if (state() === 'invalid' || state() === 'expired' || state() === 'unavailable') {
     <header class="dp-hd slim">
       <div class="dp-in">
-        <div>
-          <div class="dp-brand-n">Paróquia em Rede</div>
-          <div class="dp-brand-s">Santuário N. Sra. de Fátima</div>
+        <div class="dp-brand-row">
+          @if (instituicao.temLogo() && instituicao.logoUrl()) {
+            <img class="brand-logo" [src]="instituicao.logoUrl()" alt="" />
+          }
+          <div>
+            <div class="dp-brand-n">{{ instituicao.sistemaNome() }}</div>
+            <div class="dp-brand-s">{{ instituicao.nomeCurto() }}</div>
+          </div>
         </div>
       </div>
     </header>

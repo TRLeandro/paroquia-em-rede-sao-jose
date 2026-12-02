@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
 import { canSeeNavigation } from '../../auth/permissions';
+import { InstituicaoService } from '../../instituicao/instituicao.service';
 import { NAV_ITEMS } from '../../navigation/nav-items';
 import { ToastService } from '../../../shared/services/toast.service';
 import { NotificacoesService } from '../../notificacoes/notificacoes.service';
@@ -14,6 +15,7 @@ import { WhatsappReconectarComponent } from '../../../shared/components/whatsapp
 })
 export class SidebarComponent {
   readonly auth = inject(AuthService);
+  readonly instituicao = inject(InstituicaoService);
   readonly toast = inject(ToastService);
   readonly mobileOpen = signal(false);
   readonly avisos = inject(NotificacoesService);
@@ -51,6 +53,14 @@ export class SidebarComponent {
         ? partes[0][0] + partes[partes.length - 1][0]
         : (partes[0] ?? '').slice(0, 2);
     return ini.toUpperCase();
+  });
+  readonly brandInitials = computed(() => {
+    const partes = this.instituicao
+      .sistemaNome()
+      .split(/\s+/)
+      .filter((p) => p.length > 2 || p === p.toUpperCase());
+    if (partes.length >= 2) return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+    return this.instituicao.sistemaNome().slice(0, 2).toUpperCase() || 'PR';
   });
   readonly navItems = computed(() =>
     NAV_ITEMS.filter(

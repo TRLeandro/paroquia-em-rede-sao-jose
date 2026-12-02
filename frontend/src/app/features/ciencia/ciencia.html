@@ -2,14 +2,21 @@
   @if (state() === 'loading' || state() === 'ready') {
     <header class="dp-hd">
       <div class="dp-in">
-        <div class="dp-brand-n">Paróquia em Rede</div>
-        <div class="dp-brand-s">Santuário N. Sra. de Fátima · Convocação oficial</div>
+        <div class="dp-brand-row">
+          @if (instituicao.temLogo() && instituicao.logoUrl()) {
+            <img class="brand-logo" [src]="instituicao.logoUrl()" alt="" />
+          }
+          <div>
+            <div class="dp-brand-n">{{ instituicao.sistemaNome() }}</div>
+            <div class="dp-brand-s">{{ instituicao.nomeCurto() }} · Convocação oficial</div>
+          </div>
+        </div>
         @if (state() === 'ready') {
           <div class="dp-hero">
             <h1 class="dp-title">Você foi escalado para servir no altar</h1>
             <p class="dp-lead">
-              Olá, <strong>{{ primeiroNome(science()?.membro_nome) }}</strong
-              >. Confira os detalhes da celebração e confirme que recebeu.
+              Olá, <strong>{{ primeiroNome(science()?.membro_nome) }}</strong>. Confira os detalhes
+              da celebração e confirme que recebeu.
             </p>
           </div>
         } @else {
@@ -33,7 +40,7 @@
     <main class="dp-in ci-grid">
       <section class="dp-card ci-ticket" aria-label="Detalhes da celebração">
         <div class="ticket-hd">
-          <div class="ci-dia" style="font-size: 13px; font-weight: 500; color: #233b63">
+          <div class="ci-dia" style="font-size: 13px; font-weight: 500; color: var(--navy-h)">
             {{ science()?.missa?.data | date: 'EEEE' : '-0300' }}
           </div>
           <div class="ticket-big num">
@@ -48,6 +55,20 @@
               <div style="font-weight: 600">{{ science()?.missa?.nome }}</div>
             </div>
           </div>
+          @if (instituicao.usaComunidades() && science()?.missa?.comunidade_nome) {
+            <div class="ticket-r">
+              <span class="ic i-map-pin"></span>
+              <div>
+                <div class="xs">Comunidade</div>
+                <div style="font-weight: 600">
+                  {{ science()?.missa?.comunidade_nome }}
+                  @if (science()?.missa?.comunidade_sigla) {
+                    ({{ science()?.missa?.comunidade_sigla }})
+                  }
+                </div>
+              </div>
+            </div>
+          }
           <div class="ticket-r">
             <span class="ic i-map-pin"></span>
             <div>
@@ -98,9 +119,14 @@
   @if (state() === 'invalid' || state() === 'expired' || state() === 'unavailable') {
     <header class="dp-hd slim">
       <div class="dp-in">
-        <div>
-          <div class="dp-brand-n">Paróquia em Rede</div>
-          <div class="dp-brand-s">Santuário N. Sra. de Fátima · Convocação oficial</div>
+        <div class="dp-brand-row">
+          @if (instituicao.temLogo() && instituicao.logoUrl()) {
+            <img class="brand-logo" [src]="instituicao.logoUrl()" alt="" />
+          }
+          <div>
+            <div class="dp-brand-n">{{ instituicao.sistemaNome() }}</div>
+            <div class="dp-brand-s">{{ instituicao.nomeCurto() }} · Convocação oficial</div>
+          </div>
         </div>
       </div>
     </header>

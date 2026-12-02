@@ -36,6 +36,8 @@ export const ADMINISTRATIVE_ROLES = ['membros.consultar', 'escalas.consultar', '
 export const MEMBER_EDITOR_ROLES = ['membros.cadastrar', 'membros.editar'];
 export const MANAGER_ROLES = ['calendario.consultar', 'escalas.publicar'];
 export const ADMIN_ROLES = [
+  'instituicao.consultar',
+  'comunidades.consultar',
   'liturgia.consultar',
   'liturgia.consultar_anos',
   'pastorais.consultar',

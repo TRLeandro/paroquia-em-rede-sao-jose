@@ -62,7 +62,8 @@ export class MissasComponent extends MonthlyPage {
   }
   gradeCols() {
     const n = this.pastorals().length;
-    return `90px 64px minmax(140px,1fr) ${'84px '.repeat(n)}176px`;
+    const com = this.instituicao.usaComunidades() ? '88px ' : '';
+    return `90px 64px ${com}minmax(140px,1fr) ${'84px '.repeat(n)}176px`;
   }
   async homologar() {
     // A confirmação é o próprio pop-up "Homologar o calendário?"; executa a ação sem um segundo pop-up.

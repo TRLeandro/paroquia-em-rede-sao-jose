@@ -2,7 +2,12 @@ import { registerLocaleData } from '@angular/common';
 import pt from '@angular/common/locales/pt';
 import { LOCALE_ID } from '@angular/core';
 registerLocaleData(pt);
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import {
+  ApplicationConfig,
+  inject,
+  provideAppInitializer,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
 import {
   PreloadAllModules,
   provideRouter,
@@ -13,6 +18,7 @@ import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/
 import { jwtInterceptor } from './core/auth/jwt.interceptor';
 import { carregamentoInterceptor, memoriaTelasInterceptor } from './core/carregamento/carregamento';
 import { authBackendProviders } from './core/auth/auth-backend';
+import { InstituicaoService } from './core/instituicao/instituicao.service';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
@@ -20,6 +26,7 @@ export const appConfig: ApplicationConfig = {
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     ...authBackendProviders,
     provideBrowserGlobalErrorListeners(),
+    provideAppInitializer(() => inject(InstituicaoService).carregar()),
     provideRouter(routes, withComponentInputBinding(), withPreloading(PreloadAllModules)),
     provideHttpClient(
       withFetch(),

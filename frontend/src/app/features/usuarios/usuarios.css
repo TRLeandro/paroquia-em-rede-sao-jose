@@ -127,7 +127,7 @@
 .fields input:not(.input):focus-visible,
 .fields select:not(.input):focus-visible,
 button:focus-visible {
-  outline: 2px solid #16305a;
+  outline: 2px solid var(--navy);
   outline-offset: 3px;
 }
 fieldset {

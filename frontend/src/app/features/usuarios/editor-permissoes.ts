@@ -238,7 +238,7 @@ import { ordenarPermissoes, PermissaoCatalogo, telaPermissao } from './acessos.a
       font-size: 12px;
     }
     .dependency-note {
-      background: #eef2f8;
+      background: var(--navy-50);
       padding: 12px;
       border-radius: 8px;
     }
@@ -247,11 +247,11 @@ import { ordenarPermissoes, PermissaoCatalogo, telaPermissao } from './acessos.a
     }
     summary {
       cursor: pointer;
-      color: #16305a;
+      color: var(--navy);
     }
     input[type='radio'],
     input[type='checkbox'] {
-      accent-color: #16305a;
+      accent-color: var(--navy);
       width: 18px;
       height: 18px;
     }

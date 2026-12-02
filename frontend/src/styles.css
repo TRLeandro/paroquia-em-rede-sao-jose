@@ -121,7 +121,7 @@
     opacity: 1;
   }
   :focus-visible {
-    outline: 3px solid rgb(22 48 90 / 0.28);
+    outline: 3px solid color-mix(in srgb, var(--color-navy) 28%, transparent);
     outline-offset: 2px;
   }
 }
@@ -268,11 +268,11 @@ progress::-webkit-progress-bar {
   border-radius: 99px;
 }
 progress::-webkit-progress-value {
-  background: #16305a;
+  background: var(--color-navy);
   border-radius: 99px;
 }
 progress::-moz-progress-bar {
-  background: #16305a;
+  background: var(--color-navy);
   border-radius: 99px;
 }
 

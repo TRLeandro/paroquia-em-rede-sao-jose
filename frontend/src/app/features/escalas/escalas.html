@@ -13,7 +13,7 @@
         <button
           class="btn btn-secondary"
           [disabled]="busy()"
-          (click)="download()"
+          (click)="abrirDownloadPdf()"
           [hidden]="!can('escalas.exportar_pdf')"
         >
           <span class="ic i-download"></span>Baixar PDF
@@ -179,15 +179,33 @@
                 [class.uh]="m.ultima_hora"
                 [class.sel]="selected()?.id === m.id"
                 [class.dim]="!combina(m)"
-                [title]="m.nome"
+                [title]="
+                  m.nome +
+                  (instituicao.usaComunidades() && m.comunidade_nome
+                    ? ' · ' + m.comunidade_nome
+                    : '')
+                "
                 [attr.aria-label]="
-                  time(m.data) + ' ' + filled(m) + '/' + vacancy(m) + ' · ' + m.nome + ' dia ' + day
+                  time(m.data) +
+                  (instituicao.usaComunidades() && m.comunidade_nome
+                    ? ' ' + m.comunidade_nome
+                    : '') +
+                  ' ' +
+                  filled(m) +
+                  '/' +
+                  vacancy(m) +
+                  ' · ' +
+                  m.nome +
+                  ' dia ' +
+                  day
                 "
                 (click)="open(m)"
               >
-                <span class="num">{{ time(m.data) }}</span>&ngsp;<span class="mslot-f num"
-                  >{{ filled(m) }}/{{ vacancy(m) }}</span
-                >
+                <span class="num">{{ time(m.data) }}</span>
+                @if (instituicao.usaComunidades() && m.comunidade_sigla) {
+                  &ngsp;<span class="mslot-com">{{ m.comunidade_sigla }}</span>
+                }
+                &ngsp;<span class="mslot-f num">{{ filled(m) }}/{{ vacancy(m) }}</span>
               </button>
             }
           </div>
@@ -211,7 +229,11 @@
                   [class.uh]="m.ultima_hora"
                   (click)="open(m)"
                 >
-                  <b class="num">{{ time(m.data) }}</b><span class="ag-t">{{ m.nome }}</span
+                  <b class="num">{{ time(m.data) }}</b><span class="ag-t"
+                    >{{ m.nome }}
+                    @if (instituicao.usaComunidades() && m.comunidade_sigla) {
+                      · {{ m.comunidade_sigla }}
+                    }</span
                   ><span class="ag-f num">{{ filled(m) }}/{{ vacancy(m) }}</span
                   ><span class="ic sm i-chevron-right"></span>
                 </button>
@@ -254,6 +276,14 @@
           <div class="xs num esc-date">{{ m.data | date: 'EEEE, dd/MM · HH:mm' : '-0300' }}</div>
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
             <h2 class="h2" id="esc-t" style="font-size: 18px">{{ m.nome }}</h2>
+            @if (instituicao.usaComunidades() && m.comunidade_nome) {
+              <span class="badge b-neutral">
+                {{ m.comunidade_nome }}
+                @if (m.comunidade_sigla) {
+                  ({{ m.comunidade_sigla }})
+                }
+              </span>
+            }
             @if (m.ultima_hora) {
               <span class="badge b-gold"><span class="dot"></span>Última hora</span>
             }
@@ -599,6 +629,30 @@
       </div>
     </div>
   </div>
+}
+@if (pdfDlg()) {
+  <app-dialogo title="Baixar PDF da escala" (closed)="pdfDlg.set(false)">
+    <div>
+      <label class="label" for="pdf-comunidade">Comunidade</label>
+      <select id="pdf-comunidade" class="input" [(ngModel)]="pdfComunidadeId">
+        <option [ngValue]="null">Todas as comunidades</option>
+        @for (c of communities(); track c.id) {
+          <option [ngValue]="c.id">{{ c.nome }} ({{ c.sigla }})</option>
+        }
+      </select>
+    </div>
+    <footer>
+      <button type="button" class="btn btn-secondary" (click)="pdfDlg.set(false)">Cancelar</button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="busy()"
+        (click)="confirmarDownloadPdf()"
+      >
+        <span class="ic i-download"></span>Baixar PDF
+      </button>
+    </footer>
+  </app-dialogo>
 }
 @if (infoAberta()) {
   <app-info-dialogo chave="escalarMissa" (closed)="infoAberta.set(false)" />

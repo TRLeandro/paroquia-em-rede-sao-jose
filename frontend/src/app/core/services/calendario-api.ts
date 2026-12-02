@@ -2,6 +2,7 @@ import { inject, Injectable, InjectionToken } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { Comunidade, ComunidadeEscolha, ComunidadePayload } from '../instituicao/instituicao.model';
 import { PastoralItem } from '../models/membro.model';
 import {
   AnoLiturgico,
@@ -45,8 +46,15 @@ export interface CalendarioApi {
   salvarMissa(body: MissaPayload, id?: number): Observable<Missa>;
   excluirMissa(id: number): Observable<unknown>;
   horarios(): Observable<HorarioSemanal[]>;
-  salvarHorario(body: Omit<HorarioSemanal, 'id'>, id?: number): Observable<HorarioSemanal>;
+  salvarHorario(
+    body: Omit<HorarioSemanal, 'id' | 'comunidade_nome' | 'comunidade_sigla'>,
+    id?: number,
+  ): Observable<HorarioSemanal>;
   excluirHorario(id: number): Observable<unknown>;
+  comunidades(): Observable<Comunidade[]>;
+  comunidadesEscolha(): Observable<ComunidadeEscolha[]>;
+  salvarComunidade(body: ComunidadePayload, id?: number): Observable<Comunidade>;
+  excluirComunidade(id: number): Observable<unknown>;
   escala(id: number, pastoral?: number): Observable<Escala>;
   escalar(id: number, membro_id: number): Observable<unknown>;
   remover(id: number, membro: number): Observable<unknown>;
@@ -65,7 +73,7 @@ export interface CalendarioApi {
   funcoesMembro(id: number): Observable<FuncaoExercida[]>;
   salvarMensagem(chave: string, texto: string): Observable<MensagemModelo>;
   restaurarMensagem(chave: string): Observable<MensagemModelo>;
-  pdf(id: number, pastoral?: number): Observable<Blob>;
+  pdf(id: number, pastoral?: number, comunidade?: number): Observable<Blob>;
   ultimaHora(
     body: MissaPayload & { membros: number[]; funcoes?: Record<number, number | null> },
   ): Observable<Missa>;
@@ -146,13 +154,30 @@ export class HttpCalendarioApi implements CalendarioApi {
   horarios() {
     return this.http.get<HorarioSemanal[]>(`${this.base}horarios-semanais/`);
   }
-  salvarHorario(body: Omit<HorarioSemanal, 'id'>, id?: number) {
+  salvarHorario(
+    body: Omit<HorarioSemanal, 'id' | 'comunidade_nome' | 'comunidade_sigla'>,
+    id?: number,
+  ) {
     return id
       ? this.http.patch<HorarioSemanal>(`${this.base}horarios-semanais/${id}/`, body)
       : this.http.post<HorarioSemanal>(`${this.base}horarios-semanais/`, body);
   }
   excluirHorario(id: number) {
     return this.http.delete(`${this.base}horarios-semanais/${id}/`);
+  }
+  comunidades() {
+    return this.http.get<Comunidade[]>(`${this.base}comunidades/`);
+  }
+  comunidadesEscolha() {
+    return this.http.get<ComunidadeEscolha[]>(`${this.base}comunidades/escolha/`);
+  }
+  salvarComunidade(body: ComunidadePayload, id?: number) {
+    return id
+      ? this.http.patch<Comunidade>(`${this.base}comunidades/${id}/`, body)
+      : this.http.post<Comunidade>(`${this.base}comunidades/`, body);
+  }
+  excluirComunidade(id: number) {
+    return this.http.delete(`${this.base}comunidades/${id}/`);
   }
   escala(id: number, pastoral?: number) {
     return this.http.get<Escala>(`${this.base}escalas-mes/${id}/escala/`, {
@@ -170,7 +195,10 @@ export class HttpCalendarioApi implements CalendarioApi {
       params: pastoral ? new HttpParams().set('pastoral', pastoral) : undefined,
     });
   }
-  salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version' | 'tipos_missa'>, id?: number) {
+  salvarFuncao(
+    body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version' | 'tipos_missa'>,
+    id?: number,
+  ) {
     return id
       ? this.http.patch<FuncaoPastoral>(`${this.base}funcoes/${id}/`, body)
       : this.http.post<FuncaoPastoral>(`${this.base}funcoes/`, body);
@@ -216,9 +244,11 @@ export class HttpCalendarioApi implements CalendarioApi {
     return this.http.delete<MensagemModelo>(`${this.base}mensagens/${chave}/`);
   }
 
-  pdf(id: number, pastoral?: number) {
+  pdf(id: number, pastoral?: number, comunidade?: number) {
+    let params = this.params(pastoral);
+    if (comunidade) params = params.set('comunidade', comunidade);
     return this.http.get(`${this.base}escalas-mes/${id}/pdf/`, {
-      params: this.params(pastoral),
+      params,
       responseType: 'blob',
     });
   }

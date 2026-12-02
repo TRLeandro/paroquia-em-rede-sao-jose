@@ -88,6 +88,9 @@ export class UltimaHoraComponent extends MonthlyPage {
       nome: m.nome,
       cor_liturgica: m.cor_liturgica,
       categoria: CATEGORIA_DO_TIPO[m.tipo_missa] ?? CATEGORIA_DO_TIPO.COMUM,
+      comunidade_id: m.comunidade_id ?? null,
+      comunidade_nome: m.comunidade_nome ?? null,
+      comunidade_sigla: m.comunidade_sigla ?? null,
       vagas: m.vagas.map((v) => ({ ...v })),
     });
     this.createdId = m.id;

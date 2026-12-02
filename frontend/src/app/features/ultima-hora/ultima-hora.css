@@ -15,7 +15,7 @@
   font: inherit;
 }
 .pick:focus-visible {
-  box-shadow: 0 0 0 3px rgba(22, 48, 90, 0.28);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--navy) 28%, transparent);
 }
 
 .dialog.uh-dlg {

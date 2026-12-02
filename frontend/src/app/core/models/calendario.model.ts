@@ -36,12 +36,18 @@ export interface Missa {
   cor_liturgica: CorLiturgica;
   tipo_missa: TipoMissa;
   vagas: Vaga[];
+  comunidade_id?: number | null;
+  comunidade_nome?: string | null;
+  comunidade_sigla?: string | null;
   /** Criada pela convocação de última hora (fora do calendário). Só leitura. */
   ultima_hora?: boolean;
   /** Celebração do calendário litúrgico escolhida para a missa. */
   celebracao_id?: number | null;
 }
-export type MissaPayload = Omit<Missa, 'id' | 'ultima_hora'>;
+export type MissaPayload = Omit<
+  Missa,
+  'id' | 'ultima_hora' | 'comunidade_nome' | 'comunidade_sigla'
+>;
 export interface HorarioSemanal {
   id: number;
   dia_semana: number;
@@ -50,6 +56,9 @@ export interface HorarioSemanal {
   cor_liturgica: CorLiturgica;
   tipo_missa: TipoMissa;
   vagas: Vaga[];
+  comunidade_id?: number | null;
+  comunidade_nome?: string | null;
+  comunidade_sigla?: string | null;
 }
 export interface Escalado {
   membro_id: number;
@@ -93,7 +102,17 @@ export interface FuncaoPastoral {
   /** Escalas em que a função já foi usada; com uso, excluir só arquiva. */
   total_escalacoes?: number;
 }
-export interface MissaEscala extends Pick<Missa, 'id' | 'nome' | 'data' | 'tipo_missa' | 'vagas'> {
+export interface MissaEscala extends Pick<
+  Missa,
+  | 'id'
+  | 'nome'
+  | 'data'
+  | 'tipo_missa'
+  | 'vagas'
+  | 'comunidade_id'
+  | 'comunidade_nome'
+  | 'comunidade_sigla'
+> {
   ultima_hora?: boolean;
   escalados: Escalado[];
   disponiveis: Escalado[];
@@ -109,12 +128,21 @@ export interface Disponibilidade {
   mes: number;
   ano: number;
   fim_coleta: string;
-  missas: Pick<Missa, 'id' | 'nome' | 'data' | 'tipo_missa'>[];
+  missas: Pick<
+    Missa,
+    'id' | 'nome' | 'data' | 'tipo_missa' | 'comunidade_id' | 'comunidade_nome' | 'comunidade_sigla'
+  >[];
   selecionadas: number[];
 }
 export interface Ciencia {
   membro_nome: string;
-  missa: { nome: string; data: string };
+  missa: {
+    nome: string;
+    data: string;
+    comunidade_id?: number | null;
+    comunidade_nome?: string | null;
+    comunidade_sigla?: string | null;
+  };
   confirmado_em: string | null;
 }
 export interface CienciaMembro extends Escalado {

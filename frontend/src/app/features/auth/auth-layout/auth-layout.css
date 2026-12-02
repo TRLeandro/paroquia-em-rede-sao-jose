@@ -18,13 +18,26 @@
   flex-direction: column;
   gap: 2px;
 }
+.inst-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.inst-brand-row img {
+  height: 28px;
+  width: auto;
+  max-width: 44px;
+  object-fit: contain;
+  border-radius: 6px;
+  flex: 0 0 auto;
+}
 .inst-brand span {
   font-weight: 600;
   font-size: 14px;
 }
 .inst-brand small {
   font-size: 12px;
-  color: #93a3bf;
+  color: rgba(255, 255, 255, 0.78);
 }
 .intro {
   max-width: 420px;
@@ -36,14 +49,14 @@
   letter-spacing: -0.02em;
 }
 .intro p {
-  color: #b4c1d8;
+  color: rgba(255, 255, 255, 0.84);
   font-size: 15px;
   line-height: 1.6;
   margin-top: 12px;
 }
 .public-note {
   font-size: 13px;
-  color: #a8b7d0;
+  color: rgba(255, 255, 255, 0.78);
 }
 .auth-main {
   display: flex;

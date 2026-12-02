@@ -35,7 +35,9 @@ export class EscalasComponent extends MonthlyPage {
   readonly filtro = signal<Filtro>('all');
   readonly filtroAberto = signal(false);
   readonly pastoralDlg = signal(false);
+  readonly pdfDlg = signal(false);
   readonly infoAberta = signal(false);
+  pdfComunidadeId: number | null = null;
   private readonly pastoralSel = signal(0);
 
   readonly statusBadge = computed(() => {
@@ -133,6 +135,18 @@ export class EscalasComponent extends MonthlyPage {
     this.pastoralDlg.set(false);
     this.pastoralSel.set(id);
     await this.filter(id);
+  }
+  abrirDownloadPdf() {
+    if (!this.instituicao.usaComunidades()) {
+      void this.download();
+      return;
+    }
+    this.pdfComunidadeId = null;
+    this.pdfDlg.set(true);
+  }
+  async confirmarDownloadPdf() {
+    await this.download(this.pdfComunidadeId ?? undefined);
+    this.pdfDlg.set(false);
   }
   /** A escala já foi gerada (prévia, aguardando aprovação ou publicada). */
   temEscala() {

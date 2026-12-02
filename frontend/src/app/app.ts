@@ -1,7 +1,8 @@
 import { InatividadeService } from './core/auth/inatividade.service';
+import { InstituicaoService } from './core/instituicao/instituicao.service';
 import { DialogoComponent } from './shared/components/dialogo/dialogo';
 import { ConfirmacaoIdentidadeComponent } from './features/auth/seguranca/confirmacao-identidade';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 @Component({
@@ -13,5 +14,6 @@ import { RouterOutlet } from '@angular/router';
 })
 export class App {
   readonly inatividade = inject(InatividadeService);
-  readonly title = signal('Paróquia em Rede');
+  private readonly instituicao = inject(InstituicaoService);
+  readonly title = computed(() => this.instituicao.sistemaNome() || 'Paróquia em Rede');
 }

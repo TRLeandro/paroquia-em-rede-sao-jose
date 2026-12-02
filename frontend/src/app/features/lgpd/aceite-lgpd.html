@@ -2,14 +2,20 @@
   @if (state() === 'loading' || state() === 'ready') {
     <header class="dp-hd">
       <div class="dp-in">
-        <div class="dp-brand-n">Paróquia em Rede</div>
-        <div class="dp-brand-s">Santuário N. Sra. de Fátima · Proteção de dados</div>
+        <div class="dp-brand-row">
+          @if (instituicao.temLogo() && instituicao.logoUrl()) {
+            <img class="brand-logo" [src]="instituicao.logoUrl()" alt="" />
+          }
+          <div>
+            <div class="dp-brand-n">{{ instituicao.sistemaNome() }}</div>
+            <div class="dp-brand-s">{{ instituicao.nomeCurto() }} · Proteção de dados</div>
+          </div>
+        </div>
         @if (state() === 'ready') {
           <div class="dp-hero">
             <h1 class="dp-title">Termo de consentimento de dados</h1>
             <p class="dp-lead">
-              Olá, <strong>{{ primeiroNome }}</strong
-              >.
+              Olá, <strong>{{ primeiroNome }}</strong>.
               @if (publico && dados()?.menor) {
                 Antes de <strong>{{ dados()?.membro_nome }}</strong> participar das escalas, leia
                 como os dados serão usados e dê o seu aceite como responsável.
@@ -45,7 +51,7 @@
           <div class="lg-tit">O que fazemos com seus dados</div>
         </div>
         <div class="ticket-bd">
-          @for (item of itens; track item.titulo) {
+          @for (item of itens(); track item.titulo) {
             <div class="ticket-r">
               <span class="ic {{ item.icone }}"></span>
               <div>
@@ -123,9 +129,14 @@
   @if (state() === 'invalid' || state() === 'unavailable') {
     <header class="dp-hd slim">
       <div class="dp-in">
-        <div>
-          <div class="dp-brand-n">Paróquia em Rede</div>
-          <div class="dp-brand-s">Santuário N. Sra. de Fátima · Proteção de dados</div>
+        <div class="dp-brand-row">
+          @if (instituicao.temLogo() && instituicao.logoUrl()) {
+            <img class="brand-logo" [src]="instituicao.logoUrl()" alt="" />
+          }
+          <div>
+            <div class="dp-brand-n">{{ instituicao.sistemaNome() }}</div>
+            <div class="dp-brand-s">{{ instituicao.nomeCurto() }} · Proteção de dados</div>
+          </div>
         </div>
       </div>
     </header>

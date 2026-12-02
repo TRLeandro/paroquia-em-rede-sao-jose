@@ -1,10 +1,13 @@
 import { pode, pastoraisParaEscolha, pastoraisPermitidas } from '../auth/permissions';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defer, map, of, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { lerIcs, MockCalendarioLiturgico } from '../liturgia/mock-calendario-liturgico';
 import { CalendarioApi, WhatsAppPareamento, WhatsAppStatus } from './calendario-api';
+import { InstituicaoService } from '../instituicao/instituicao.service';
+import { gerarPdfMock, MockPdfMissa, MockPdfPastoral } from './mock-pdf';
+import { Comunidade, ComunidadePayload } from '../instituicao/instituicao.model';
 import {
   Ciencia,
   CienciaMembro,
@@ -23,6 +26,7 @@ import {
 export class MockCalendarioApi implements CalendarioApi {
   private auth = inject(AuthService);
   private liturgia = inject(MockCalendarioLiturgico);
+  private injector = inject(Injector);
 
   private next = 100;
   private months: EscalaMes[] = [];
@@ -53,6 +57,7 @@ export class MockCalendarioApi implements CalendarioApi {
     { id: 1, nome: 'Coroinhas', version: 0 },
     { id: 2, nome: 'Acólitos', version: 0 },
   ];
+  private communities: Comunidade[] = [];
   private people = [
     { membro_id: 1, nome: 'Lucas Oliveira', pastoral_id: 1 },
     { membro_id: 2, nome: 'Ana Santos', pastoral_id: 1 },
@@ -235,8 +240,13 @@ export class MockCalendarioApi implements CalendarioApi {
           (h) => h.dia_semana === new Date(m.ano, m.mes - 1, d).getDay(),
         )) {
           const data = `${m.ano}-${String(m.mes).padStart(2, '0')}-${String(d).padStart(2, '0')}T${h.hora}:00-03:00`;
-          if (this.masses.some((x) => x.escala_mes === id && x.data === data)) {
-            mantidas.push(`${d} ${h.hora}`);
+          const comId = h.comunidade_id ?? null;
+          if (
+            this.masses.some(
+              (x) => x.escala_mes === id && x.data === data && (x.comunidade_id ?? null) === comId,
+            )
+          ) {
+            mantidas.push(`${d} ${h.hora}${h.comunidade_sigla ? ' ' + h.comunidade_sigla : ''}`);
             continue;
           }
           // Celebração padrão do dia (calendário importado) define nome e cor; sem ela, vale o horário.
@@ -253,6 +263,7 @@ export class MockCalendarioApi implements CalendarioApi {
             tipo_missa: cel?.tipo_missa === 'SOLENE' ? 'SOLENE' : h.tipo_missa,
             cor_liturgica: cel?.cor_liturgica ?? h.cor_liturgica,
             celebracao_id: cel?.id ?? null,
+            ...this.comunidadeCampos(comId),
             vagas: structuredClone(h.vagas),
           });
           criadas++;
@@ -304,6 +315,108 @@ export class MockCalendarioApi implements CalendarioApi {
       ),
     );
   }
+  private comunidadeCampos(comunidadeId?: number | null) {
+    if (!comunidadeId) {
+      return { comunidade_id: null, comunidade_nome: null, comunidade_sigla: null };
+    }
+    const c = this.communities.find((x) => x.id === comunidadeId);
+    return {
+      comunidade_id: c ? c.id : comunidadeId,
+      comunidade_nome: c?.nome ?? null,
+      comunidade_sigla: c?.sigla ?? null,
+    };
+  }
+  temComunidadesAtivas() {
+    return this.communities.some((c) => c.ativa);
+  }
+  comunidades() {
+    if (!pode(this.auth.currentUser(), 'comunidades.consultar'))
+      return this.fail(403, 'sem_permissao');
+    return this.copy([...this.communities].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
+  }
+  comunidadesEscolha() {
+    if (!this.auth.currentUser()) return this.fail(401, 'nao_autenticado');
+    return this.copy(
+      this.communities
+        .filter((c) => c.ativa)
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .map((c) => ({ id: c.id, nome: c.nome, sigla: c.sigla })),
+    );
+  }
+  salvarComunidade(body: ComunidadePayload, id?: number) {
+    if (!pode(this.auth.currentUser(), id ? 'comunidades.editar' : 'comunidades.cadastrar'))
+      return this.fail(403, 'sem_permissao');
+    const nome = body.nome.trim();
+    const sigla = body.sigla.trim().toUpperCase();
+    if (!nome || !sigla) return this.fail(400, 'dados_invalidos');
+    if (
+      this.communities.some(
+        (c) => c.id !== id && c.nome.toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR'),
+      )
+    )
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { detail: 'Já existe uma comunidade com esse nome.', code: 'invalid' },
+          }),
+      );
+    if (this.communities.some((c) => c.id !== id && c.sigla.toUpperCase() === sigla))
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { detail: 'Já existe uma comunidade com essa sigla.', code: 'invalid' },
+          }),
+      );
+    if (id) {
+      const c = this.communities.find((x) => x.id === id);
+      if (!c) return this.fail(404, 'nao_encontrado');
+      if (body.version !== undefined && body.version !== (c.version ?? 0))
+        return this.fail(409, 'conflito_versao');
+      Object.assign(c, { nome, sigla, ativa: body.ativa, version: (c.version ?? 0) + 1 });
+      for (const h of this.weekly) {
+        if (h.comunidade_id === id)
+          Object.assign(h, { comunidade_nome: nome, comunidade_sigla: sigla });
+      }
+      for (const m of this.masses) {
+        if (m.comunidade_id === id)
+          Object.assign(m, { comunidade_nome: nome, comunidade_sigla: sigla });
+      }
+      return this.copy(c);
+    }
+    const c: Comunidade = {
+      id: this.next++,
+      nome,
+      sigla,
+      ativa: body.ativa,
+      version: 0,
+    };
+    this.communities.push(c);
+    return this.copy(c);
+  }
+  excluirComunidade(id: number) {
+    if (!pode(this.auth.currentUser(), 'comunidades.excluir'))
+      return this.fail(403, 'sem_permissao');
+    if (
+      this.weekly.some((h) => h.comunidade_id === id) ||
+      this.masses.some((m) => m.comunidade_id === id)
+    ) {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              code: 'comunidade_em_uso',
+              detail:
+                'Esta comunidade está vinculada a missas ou horários. Desative-a em vez de excluir.',
+            },
+          }),
+      );
+    }
+    this.communities = this.communities.filter((c) => c.id !== id);
+    return of(null);
+  }
   private namedVagas(vagas: Vaga[]) {
     return vagas.map((v) => ({
       ...v,
@@ -344,6 +457,7 @@ export class MockCalendarioApi implements CalendarioApi {
     }
     const m = {
       ...structuredClone(body),
+      ...this.comunidadeCampos(body.comunidade_id ?? anterior?.comunidade_id ?? null),
       celebracao_id: celebracaoId ?? null,
       ...(cel && celebracaoId != null ? { nome: cel.nome, cor_liturgica: cel.cor_liturgica } : {}),
       vagas: this.namedVagas(body.vagas),
@@ -364,11 +478,15 @@ export class MockCalendarioApi implements CalendarioApi {
       return this.fail(403, 'sem_permissao');
     return this.copy(this.weekly);
   }
-  salvarHorario(body: Omit<HorarioSemanal, 'id'>, id?: number) {
+  salvarHorario(
+    body: Omit<HorarioSemanal, 'id' | 'comunidade_nome' | 'comunidade_sigla'>,
+    id?: number,
+  ) {
     if (!pode(this.auth.currentUser(), id ? 'horarios.editar' : 'horarios.cadastrar'))
       return this.fail(403, 'sem_permissao');
     const h = {
       ...structuredClone(body),
+      ...this.comunidadeCampos(body.comunidade_id ?? null),
       vagas: this.namedVagas(body.vagas),
       id: id ?? this.next++,
     };
@@ -480,7 +598,10 @@ export class MockCalendarioApi implements CalendarioApi {
       ),
     );
   }
-  salvarFuncao(body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version' | 'tipos_missa'>, id?: number) {
+  salvarFuncao(
+    body: Pick<FuncaoPastoral, 'pastoral_id' | 'nome' | 'version' | 'tipos_missa'>,
+    id?: number,
+  ) {
     if (
       !pode(this.auth.currentUser(), id ? 'funcoes.editar' : 'funcoes.cadastrar', body.pastoral_id)
     )
@@ -615,35 +736,96 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.copy(m);
   }
 
-  pdf() {
-    if (!pode(this.auth.currentUser(), 'escalas.exportar_pdf'))
+  pdf(id: number, pastoral?: number, comunidade?: number) {
+    if (!pode(this.auth.currentUser(), 'escalas.exportar_pdf', pastoral))
       return this.fail(403, 'sem_permissao');
-    const stream = 'BT /F1 18 Tf 50 780 Td (Paroquia em Rede - Dados simulados) Tj ET';
-    const objects = [
-      '<< /Type /Catalog /Pages 2 0 R >>',
-      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    ];
-    let pdf = '%PDF-1.4\n';
-    const offsets = [0];
-    objects.forEach((o, i) => {
-      offsets.push(pdf.length);
-      pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return defer(() => {
+      const usuario = this.auth.currentUser();
+      const permitidas = pastoraisPermitidas(usuario, 'escalas.exportar_pdf');
+      if (pastoral !== undefined && permitidas !== null && !permitidas.includes(pastoral)) {
+        return this.fail(403, 'sem_permissao');
+      }
+      const escopo = pastoral !== undefined ? [pastoral] : permitidas;
+      const mes = this.month(id);
+      const agora = new Date();
+      const ano = mes?.ano ?? agora.getFullYear();
+      const numeroMes = mes?.mes ?? agora.getMonth() + 1;
+
+      const missasFiltradas = this.masses
+        .filter(
+          (m) =>
+            m.escala_mes === id &&
+            (!comunidade || m.comunidade_id === comunidade) &&
+            (escopo === null || m.vagas.some((v) => escopo.includes(v.pastoral_id) && v.vagas > 0)),
+        )
+        .sort(
+          (a, b) =>
+            a.data.localeCompare(b.data) ||
+            (a.comunidade_sigla ?? '').localeCompare(b.comunidade_sigla ?? '', 'pt-BR') ||
+            a.id - b.id,
+        );
+
+      const missas: MockPdfMissa[] = missasFiltradas.map((m) => {
+        const escalados = (this.assigned.get(m.id) ?? [])
+          .map((e) => {
+            const pastoralId =
+              e.pastoral_id ??
+              this.people.find((p) => p.membro_id === e.membro_id)?.pastoral_id ??
+              -1;
+            return {
+              nome: e.nome,
+              pastoralId,
+              funcao: e.funcao ?? null,
+            };
+          })
+          .filter((e) => escopo === null || escopo.includes(e.pastoralId))
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+        return {
+          id: m.id,
+          nome: m.nome,
+          data: m.data,
+          corLiturgica: m.cor_liturgica,
+          comunidadeSigla: m.comunidade_sigla ?? null,
+          escalados,
+        };
+      });
+
+      const pastorais: MockPdfPastoral[] = [...this.catalog]
+        .filter((p) =>
+          escopo !== null
+            ? escopo.includes(p.id)
+            : missasFiltradas.some((m) =>
+                m.vagas.some((v) => v.pastoral_id === p.id && v.vagas > 0),
+              ),
+        )
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .map((p) => ({ id: p.id, nome: p.nome }));
+
+      const com = comunidade ? this.communities.find((c) => c.id === comunidade) : undefined;
+      const instituicao = this.injector.get(InstituicaoService).config();
+
+      return of(
+        gerarPdfMock({
+          modelo: instituicao.pdf_modelo,
+          ano,
+          mes: numeroMes,
+          sistemaNome: instituicao.sistema_nome,
+          nomeCurto: instituicao.nome_curto,
+          corPrimaria: instituicao.cor_primaria || '#16305a',
+          comunidadeTitulo: com ? `${com.nome} (${com.sigla})` : null,
+          pastorais,
+          missas,
+        }),
+      );
     });
-    const xref = pdf.length;
-    pdf += `xref\n0 6\n0000000000 65535 f \n${offsets
-      .slice(1)
-      .map((o) => String(o).padStart(10, '0') + ' 00000 n ')
-      .join('\n')}\ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-    return of(new Blob([pdf], { type: 'application/pdf' }));
   }
   ultimaHora(body: MissaPayload & { membros: number[]; funcoes?: Record<number, number | null> }) {
     if (!pode(this.auth.currentUser(), 'convocacoes.criar')) return this.fail(403, 'sem_permissao');
     const { membros, ...fields } = body;
     const m = {
       ...fields,
+      ...this.comunidadeCampos(fields.comunidade_id ?? null),
       vagas: this.namedVagas(fields.vagas),
       id: this.next++,
       ultima_hora: true,
@@ -683,6 +865,7 @@ export class MockCalendarioApi implements CalendarioApi {
           : null;
   }
   disponibilidade(token: string) {
+    const com = this.communities.find((c) => c.ativa);
     return (
       this.publicError(token) ??
       this.copy<Disponibilidade>({
@@ -696,6 +879,9 @@ export class MockCalendarioApi implements CalendarioApi {
           nome: 'Missa Dominical',
           data: `2026-10-${String(id).padStart(2, '0')}T08:00:00-03:00`,
           tipo_missa: 'DOMINICAL',
+          comunidade_id: com?.id ?? null,
+          comunidade_nome: com?.nome ?? null,
+          comunidade_sigla: com?.sigla ?? null,
         })),
         selecionadas: this.selected,
       })
@@ -707,11 +893,18 @@ export class MockCalendarioApi implements CalendarioApi {
     return this.disponibilidade(token);
   }
   ciencia(token: string) {
+    const com = this.communities.find((c) => c.ativa);
     return (
       this.publicError(token) ??
       this.copy<Ciencia>({
         membro_nome: 'Lucas Oliveira',
-        missa: { nome: 'Missa de última hora', data: '2026-10-30T19:00:00-03:00' },
+        missa: {
+          nome: 'Missa de última hora',
+          data: '2026-10-30T19:00:00-03:00',
+          comunidade_id: com?.id ?? null,
+          comunidade_nome: com?.nome ?? null,
+          comunidade_sigla: com?.sigla ?? null,
+        },
         confirmado_em: this.confirmed,
       })
     );
