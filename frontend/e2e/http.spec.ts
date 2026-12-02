@@ -1,5 +1,6 @@
 import type { MembroDetalhe } from '../src/app/core/models/membro.model';
 import { expect, test, Page } from '@playwright/test';
+import { INSTITUICAO_PADRAO } from '../src/app/core/instituicao/instituicao.model';
 import { usuarios, pastorais } from '../src/app/core/auth/mock-data';
 import { CATALOGO_ACESSOS } from '../src/app/core/auth/catalogo-acessos';
 function jwt(seconds: number, id = 1) {
@@ -82,10 +83,11 @@ async function backend(page: Page) {
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    const send = (status: number, json: unknown) => route.fulfill({ status, json });
+    if (path === '/api/publico/instituicao/') return send(200, INSTITUICAO_PADRAO);
     const body = request.postDataJSON();
     const authorization = request.headers()['authorization'];
     state.requests.push({ path, method: request.method(), body, authorization });
-    const send = (status: number, json: unknown) => route.fulfill({ status, json });
     if (path === '/api/auth/csrf/') return send(200, { csrfToken: 'csrf-http-ficticio' });
     if (path === '/api/auth/login/' && state.mfa && !state.trusted)
       return send(200, {
@@ -1279,4 +1281,92 @@ test('menu da conta baixa o manual do usuário', async ({ page }) => {
   const download = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: 'Manual do usuário', exact: true }).click();
   expect((await download).suggestedFilename()).toBe('Manual-do-Usuario-Paroquia-em-Rede.pdf');
+});
+
+test('boot carrega identidade pública e configurações salva identidade/comunidade via HTTP', async ({
+  page,
+}) => {
+  let instituicao = {
+    sistema_nome: 'Escala Catedral',
+    nome_curto: 'Catedral Matriz',
+    nome_completo: 'Catedral Matriz do Divino',
+    secretaria_label: 'secretaria da Catedral',
+    secretaria_contato: '(63) 3218-8500',
+    lgpd_armazenamento_texto: 'Em servidor próprio.',
+    cor_primaria: '#1B4332',
+    pdf_modelo: 'padrao',
+    tem_logo: false,
+    logo_url: '',
+    usa_comunidades: false,
+    version: 1,
+  };
+  const comunidades = [{ id: 1, nome: 'Matriz Central', sigla: 'MTZ', ativa: true, version: 0 }];
+  let logged = false;
+
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const body = req.postDataJSON();
+    const send = (status: number, json: unknown) => route.fulfill({ status, json });
+
+    if (path === '/api/publico/instituicao/') return send(200, instituicao);
+    if (path === '/api/auth/csrf/') return send(200, { csrfToken: 'csrf-inst' });
+    if (path === '/api/auth/login/') {
+      logged = true;
+      return send(200, { user: usuarios[1] }); // raiz: true
+    }
+    if (!logged) return send(401, { detail: 'Não autenticado.' });
+    if (path === '/api/auth/me/') return send(200, usuarios[1]);
+    if (path === '/api/auth/atividade/') {
+      return send(200, {
+        agora: new Date().toISOString(),
+        inativa_em: new Date(Date.now() + 1800000).toISOString(),
+        expira_em: new Date(Date.now() + 43200000).toISOString(),
+      });
+    }
+    if (path === '/api/configuracoes/instituicao/') {
+      if (req.method() === 'GET') return send(200, instituicao);
+      if (req.method() === 'PATCH') {
+        instituicao = { ...instituicao, ...body, version: instituicao.version + 1 };
+        return send(200, instituicao);
+      }
+    }
+    if (path === '/api/comunidades/') {
+      if (req.method() === 'GET') return send(200, comunidades);
+      if (req.method() === 'POST') {
+        const nova = { id: 2, ...body, version: 0 };
+        comunidades.push(nova);
+        instituicao.usa_comunidades = true;
+        return send(201, nova);
+      }
+    }
+    if (
+      path === '/api/pastorais/' ||
+      path === '/api/funcoes/' ||
+      path === '/api/mensagens/' ||
+      path === '/api/calendario-liturgico/anos/'
+    ) {
+      return send(200, []);
+    }
+    return send(200, []);
+  });
+
+  await page.goto('/login');
+  await expect(page.locator('.inst-brand')).toContainText('Escala Catedral');
+  await expect(page.locator('.inst-brand')).toContainText('Catedral Matriz');
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--navy'))).toBe(
+    '#1B4332',
+  );
+
+  await page.getByLabel('E-mail', { exact: true }).fill('admin@paroquia.org');
+  await page.getByLabel('Senha', { exact: true }).fill('Senha-Forte-2026');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  await page.goto('/configuracoes');
+  const secaoInst = page.locator('[data-section="identidade-institucional"]');
+  await secaoInst.locator('#inst-sistema-nome').fill('Escala Nova');
+  await secaoInst.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.locator('.brand-name')).toContainText('Escala Nova');
+  expect(instituicao.version).toBe(2);
 });
