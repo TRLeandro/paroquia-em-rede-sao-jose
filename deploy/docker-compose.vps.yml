@@ -1,0 +1,151 @@
+# Stack completa self-hosted em VPS (PostgreSQL + Redis + API + Worker + Frontend + Caddy + Evolution).
+# Uso (multi-instância com arquivo .env dedicado por paróquia):
+#   docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env up -d --build
+#
+# Só o Caddy expõe portas públicas (80/443). PostgreSQL, Redis, API e Frontend ficam na rede interna.
+
+x-backend: &backend
+  build: ../backend
+  image: ${COMPOSE_PROJECT_NAME:-paroquia}-backend
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    DB_SSLMODE: disable
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CACHE_REDIS_URL: redis://redis:6379/1
+    EVOLUTION_API_URL: http://evolution-api:8080
+    DJANGO_DEBUG: "false"
+    CELERY_TASK_ALWAYS_EAGER: "false"
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  logging: &logs
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Defina APP_DOMAIN no deploy/.env}
+      DJANGO_ADMIN_URL: ${DJANGO_ADMIN_URL:?Defina DJANGO_ADMIN_URL no deploy/.env}
+      ADMIN_BASIC_USER: ${ADMIN_BASIC_USER:?Defina ADMIN_BASIC_USER no deploy/.env}
+      ADMIN_BASIC_HASH: ${ADMIN_BASIC_HASH:?Defina ADMIN_BASIC_HASH no deploy/.env}
+      HEALTH_BASIC_USER: ${HEALTH_BASIC_USER:?Defina HEALTH_BASIC_USER no deploy/.env}
+      HEALTH_BASIC_HASH: ${HEALTH_BASIC_HASH:?Defina HEALTH_BASIC_HASH no deploy/.env}
+      HEALTH_ALLOWED_IPS: ${HEALTH_ALLOWED_IPS:?Defina HEALTH_ALLOWED_IPS no deploy/.env}
+    volumes:
+      - ./Caddyfile.vps:/etc/caddy/Caddyfile:ro
+      - ./health.caddy:/etc/caddy/health.caddy:ro
+      - ./certs:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    logging: *logs
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+    image: ${COMPOSE_PROJECT_NAME:-paroquia}-frontend
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *logs
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-paroquia}
+      POSTGRES_USER: ${DB_USER:-paroquia_app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no deploy/.env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-paroquia_app} -d ${DB_NAME:-paroquia}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+    logging: *logs
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 96mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 128m
+    logging: *logs
+
+  api:
+    <<: *backend
+    command: sh -c "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 60 --access-logfile -"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    mem_limit: 450m
+
+  worker:
+    <<: *backend
+    command: celery -A config worker -B --loglevel=INFO --concurrency=1 --schedule /tmp/celerybeat-schedule
+    mem_limit: 300m
+
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.3.7
+    restart: unless-stopped
+    environment:
+      SERVER_URL: http://localhost:${EVOLUTION_PORT:-8080}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?Defina EVOLUTION_API_KEY no deploy/.env}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://${EVOLUTION_DB_USER:-${DB_USER:-paroquia_app}}:${EVOLUTION_DB_PASSWORD:-${DB_PASSWORD}}@postgres:5432/${EVOLUTION_DB_NAME:-${DB_NAME:-paroquia}}?schema=evolution_api
+      DATABASE_CONNECTION_CLIENT_NAME: ${COMPOSE_PROJECT_NAME:-paroquia}
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: redis://redis:6379/6
+      CACHE_REDIS_PREFIX_KEY: evolution
+      CACHE_REDIS_SAVE_INSTANCES: "false"
+      CACHE_LOCAL_ENABLED: "false"
+      CONFIG_SESSION_PHONE_CLIENT: ${PAROQUIA_SISTEMA_NOME:-Paroquia em Rede}
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      LANGUAGE: pt-BR
+      LOG_LEVEL: ERROR,WARN
+    ports:
+      - "127.0.0.1:${EVOLUTION_PORT:-8080}:8080"
+    volumes:
+      - evolution_instances:/evolution/instances
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 350m
+    logging: *logs
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  evolution_instances:

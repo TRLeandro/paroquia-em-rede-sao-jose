@@ -1,0 +1,19 @@
+# Imagem de produção do frontend Angular para deploy same-origin na VPS (docker-compose.vps.yml).
+# Build usa environment.ts padrão (apiUrl: '/api') sem expor domínio separado.
+FROM node:24-alpine AS builder
+
+WORKDIR /app
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
+FROM caddy:2-alpine
+
+# Serve os arquivos estáticos e aplica fallback SPA para rotas do Angular Router.
+COPY --from=builder /app/dist/frontend/browser /srv/frontend
+RUN printf ':80 {\n\troot * /srv/frontend\n\tencode zstd gzip\n\ttry_files {path} /index.html\n\tfile_server\n}\n' > /etc/caddy/Caddyfile
+
+EXPOSE 80

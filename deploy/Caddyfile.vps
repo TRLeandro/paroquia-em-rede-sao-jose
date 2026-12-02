@@ -1,0 +1,60 @@
+# Caddy para VPS self-hosted same-origin (frontend Angular + API Django no mesmo domínio).
+# Fica atrás do proxy do Cloudflare (nuvem laranja) com Origin Certificate em deploy/certs/.
+{
+	servers {
+		# IPs oficiais do Cloudflare (https://www.cloudflare.com/ips/). Atualize se a lista mudar.
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		trusted_proxies_strict
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+import /etc/caddy/health.caddy
+
+{$APP_DOMAIN} {
+	tls /certs/origin.pem /certs/origin-key.pem
+
+	encode zstd gzip
+	import proteger_health
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	# Admin do Django: além do caminho secreto e da senha do Django, pede senha do Caddy.
+	@admin path /{$DJANGO_ADMIN_URL}*
+	handle @admin {
+		basic_auth {
+			{$ADMIN_BASIC_USER} {$ADMIN_BASIC_HASH}
+		}
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	# API same-origin: preserva headers de cache (no-store/no-cache/ETag) definidos pelo Django.
+	@api path /api/*
+	handle @api {
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	# Assets hashados do Angular: cache longo imutável.
+	@assets path *.js *.css *.woff2 *.woff *.svg *.png *.webp *.ico
+	handle @assets {
+		header Cache-Control "public, max-age=31536000, immutable"
+		reverse_proxy frontend:80
+	}
+
+	# Demais rotas SPA e documentos estáticos (inclui index.html e /termos/termo-lgpd-v2.pdf): revalidação obrigatória.
+	handle {
+		header Cache-Control "no-cache"
+		reverse_proxy frontend:80
+	}
+}
