@@ -4,7 +4,7 @@ Comportamento implementado: entidades, fluxos, validações e regras de domínio
 geral e o progresso estão em [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md), e os atributos
 de cada entidade, no [diagrama de classes](diagramas/administrativo.plantuml).
 
-**Última revisão:** 09/11/2026. Conferência documental do código local, incluindo alterações ainda não commitadas; não comprova implantação.
+**Última revisão:** 02/12/2026. Conferência documental do código local (branch `feat/white-label-configuravel`), incluindo alterações ainda não commitadas; não comprova implantação.
 
 Este é o índice consolidado das regras implementadas no repositório. A autorização usa permissões por ação e alcance. Os contratos detalham HTTP e os casos de uso detalham as ações
 na interface; os documentos históricos não substituem essas referências.
@@ -38,13 +38,15 @@ consumidor, contrato, testes e deste documento.
 | `Disponibilidade` | Resposta do membro para uma missa | Na última hora, registra a ciência |
 | `Escalacao` | Membro escalado em uma missa | Única por membro e missa |
 | `ModeloMensagem` | Texto de WhatsApp alterado | Sem registro, vale o texto padrão |
+| `ConfiguracaoInstituicao` | Identidade White-Label e modelo de PDF (singleton) | Fallback banco → `.env` (`PAROQUIA_*`) → padrão Santuário de Fátima; logo re-encodado |
+| `Comunidade` | Comunidade ou capela onde as missas ocorrem | `nome` e `sigla` únicos sem caixa; opcional e protegido contra exclusão em uso |
 | `SessaoUsuario` | Sessão revogável de uma conta | Prazo absoluto, inatividade, confirmação recente e refresh rotativo |
 | `NavegadorConfiavel` | Reconhecimento opcional do navegador | Segredo em cookie HttpOnly; somente o hash persiste no banco |
 | `LimiteAutenticacao` | Contagem compartilhada de falhas | Chaves HMAC por conta/IP e espera progressiva |
 
 Enumerações: `TipoMissa` (`DOMINICAL`, `COMUM`, `SOLENE`, `OUTRA` "Outras missas"), `CorLiturgica` (`VERDE`,
-`BRANCO`, `VERMELHO`, `ROXO`, `ROSA`) e `StatusAprovacao` (`PENDENTE`, `APROVADO`,
-`RECUSADO`). Os status do ciclo estão na [seção 5](#5-ciclo-mensal).
+`BRANCO`, `VERMELHO`, `ROXO`, `ROSA`), `StatusAprovacao` (`PENDENTE`, `APROVADO`,
+`RECUSADO`) e `ModeloPdf` (`padrao`, `grade_pastorais`). Os status do ciclo estão na [seção 5](#5-ciclo-mensal).
 
 ## 2. Usuários, permissões e modelos de grupo
 
@@ -198,6 +200,12 @@ Códigos abaixo compõem o catálogo implementado em `administrativo/catalogo_ac
 | `mensagens.restaurar` | Restaurar mensagem padrão | `SEM_PASTORAL` | Consulta; não altera permissões de envio |
 | `whatsapp.consultar` | Consultar conexão do WhatsApp | `SEM_PASTORAL` | Estado operacional do gateway |
 | `whatsapp.reconectar` | Reconectar WhatsApp | `SEM_PASTORAL` | Consulta; QR Code restrito a quem pode reconectar |
+| `instituicao.consultar` | Consultar identidade da paróquia e escala | `SEM_PASTORAL` | Identidade institucional, modelo de PDF e textos LGPD parametrizáveis |
+| `instituicao.editar` | Editar identidade da paróquia e escala | `SEM_PASTORAL` | Consulta da instituição; controle de `version`, contraste WCAG AA >= 4,5:1 e logotipo |
+| `comunidades.consultar` | Consultar comunidades e capelas | `GLOBAL` | Catálogo administrativo de comunidades e capelas (inclusive inativas) |
+| `comunidades.cadastrar` | Cadastrar comunidades e capelas | `GLOBAL` | Consulta de comunidades; nome e sigla únicos sem diferenciar maiúsculas |
+| `comunidades.editar` | Editar comunidades e capelas | `GLOBAL` | Consulta de comunidades; controle de `version` |
+| `comunidades.excluir` | Excluir comunidades e capelas | `GLOBAL` | Consulta de comunidades; bloqueada com 409 `comunidade_em_uso` quando vinculada a horários ou missas |
 
 <a id="28-gestão-simplificada-de-coordenadores"></a>
 
@@ -285,6 +293,7 @@ antecede o consentimento e tem as condições próprias da seção 4.
 - O link vale 30 dias e só funciona para membro ativo e aprovado.
 - O reenvio exige membro ativo, aprovado e ainda sem aceite.
 - O termo vigente é um PDF fixo, `/termos/termo-lgpd-v2.pdf`. Não há versionamento nem reaceite.
+- Os textos explicativos exibidos na tela de aceite e nos avisos (nome do sistema, rótulo e contato da secretaria, texto de armazenamento LGPD) são parametrizáveis em `ConfiguracaoInstituicao`, mantendo fallback para as variáveis `PAROQUIA_*` e os valores padrão do Santuário Nossa Senhora de Fátima sem alterar o PDF estático.
 
 ### Anonimização
 
@@ -362,14 +371,11 @@ status único por mês. `AGUARDANDO_APROVACAO` e `enviar-para-aprovacao` são os
 - Vagas omitidas na criação copiam `ConfiguracaoTipoMissa`; `vagas: []` significa nenhuma
   pastoral; PATCH sem `vagas` preserva as existentes.
 - `HorarioSemanal.dia_semana` vai de 0 (domingo) a 6, e `hora` usa `HH:MM`.
+- `HorarioSemanal` e `Missa` (via `CelebracaoBase`) possuem vínculo opcional com `Comunidade` (`on_delete=PROTECT`). Não é permitido associar uma comunidade inativa na criação ou troca; vínculos históricos permanecem preservados. Quando há ao menos uma comunidade ativa (`usa_comunidades=true`), os seletores operacionais usam `GET /api/comunidades/escolha/` e os links públicos exibem a comunidade da missa.
 
 ### Geração pela grade
 
-`gerar-missas` percorre os dias do mês e cria uma missa por horário, copiando as vagas
-e usando o tipo salvo na grade. Havendo celebração padrão importada para o dia litúrgico,
-ela fornece nome, cor e vínculo; se for solenidade, o tipo passa a `SOLENE`. Sem ela,
-valem nome e cor do horário. Uma missa no mesmo instante é mantida e informada em
-`mantidas`. A geração ocorre antes da homologação e nunca é implícita.
+`gerar-missas` percorre os dias do mês e cria uma missa por horário semanal ativo (horários vinculados a comunidade inativa são ignorados), copiando as vagas, o tipo salvo na grade e `comunidade_id`. Havendo celebração padrão importada para o dia litúrgico, ela fornece nome, cor e vínculo; se for solenidade, o tipo passa a `SOLENE`. Sem ela, valem nome e cor do horário. A verificação de duplicidade considera o par `(data, comunidade_id)` — permitindo missas no mesmo instante em comunidades distintas — e ocorrências já existentes são mantidas e informadas em `mantidas` (com a sigla da comunidade, quando houver). A geração ocorre antes da homologação e nunca é implícita.
 
 ### Calendário litúrgico importado
 
@@ -442,10 +448,17 @@ O contrato completo está em [calendario-liturgico.md](contracts/calendario-litu
 - Mensagens sem função definida mostram "a definir".
 - Excluir uma função sem uso apaga o cadastro; se já usada em escala, arquiva (`ativa=false`), preservando o vínculo histórico. Funções arquivadas ficam fora das listas e da edição.
 
-### Publicação
+### Publicação e modelos de PDF
 
-Publicar envia a cada membro apto escalado um PDF individual, só com o nome e as
-participações dele. Repetir a publicação é rejeitado.
+Publicar envia a cada membro apto escalado um PDF individual compacto, só com o nome e as
+participações dele (incluindo a sigla da comunidade no horário quando houver), sem expor dados de terceiros, independentemente do modelo institucional escolhido. Repetir a publicação é rejeitado.
+
+Na exportação administrativa (`GET /api/escalas-mes/{id}/pdf/?pastoral=&comunidade=`), o layout segue `pdf_modelo` da configuração institucional (com cabeçalho dinâmico e logotipo opcional):
+
+- `padrao`: tabela A4 retrato em sequência cronológica por missa (com sigla da comunidade no horário quando houver).
+- `grade_pastorais`: tabela A4 paisagem com colunas `DATA`, `DIA DA SEMANA`, `PROGRAMAÇÃO`, `HORÁRIO/LOCAL` (`HH:MM SIGLA` ou `HH:MM`), uma coluna por pastoral **restrita estritamente ao alcance autorizado** em `escalas.exportar_pdf` / `?pastoral=` (coordenador restrito a uma pastoral nunca vê colunas, missas exclusivas ou escalações de outras pastorais), nomes separados por vírgula e `"x"` quando vazio, e coluna `LISTA DE PRESENÇA` em branco, com agrupamento visual por dia.
+
+Ambos os modelos aceitam filtro opcional `?comunidade={id}` na exportação administrativa; detalhamento HTTP em [instituicao-comunidades.md](contracts/instituicao-comunidades.md) e [missas-manuais.md](contracts/missas-manuais.md).
 
 ## 9. Convocação de última hora
 

@@ -162,3 +162,69 @@ Implantar API e frontend coordenadamente e executar `python manage.py migrate`. 
 Preferências de entrada: configurar MFA_DISPOSITIVO_HORAS=720 para dispensar apenas o código por 30 dias, sem mudar JWT_REFRESH_HORAS=12. Variável existente no ambiente prevalece sobre o novo padrão; revisar exemplos ao atualizar. Não há migration adicional. Reconhecimentos previamente emitidos mantêm sua expiração original e novos logins não prolongam o prazo. O e-mail lembrado é preferência local opt-in, independente da sessão e do reconhecimento.
 
 Reforço de autenticação (migration 0025): CACHE_REDIS_URL é obrigatório com DJANGO_DEBUG=false, sem fallback para cache local. Aplicar as migrations pelo procedimento de deploy existente; sessões antigas conservam expiração absoluta e precisam confirmar identidade para gestão sensível. Inatividade de 30 minutos e confirmação recente de cinco minutos são políticas do código. Manter Beat/worker ativos para expirar contadores de falhas após um dia. Endpoints de sessão e saída têm limites próprios; não desabilitar CSRF nem enfraquecer os cookies para habilitar essas rotas.
+
+## 5. Provisionamento White-Label na VPS (same-origin e multi-instância)
+
+Para hospedar paróquias independentes em VPS (sem Cloudflare Pages separado), o repositório inclui a stack completa `deploy/docker-compose.vps.yml`, o proxy `deploy/Caddyfile.vps`, o build do frontend `deploy/Dockerfile.frontend` e o script de backup `deploy/scripts/backup-postgres.sh`.
+
+### Arquitetura same-origin (`Caddyfile.vps`)
+
+- Apenas o serviço `caddy` expõe as portas `80` e `443`. PostgreSQL, Redis, API Django, worker Celery, Evolution API e o servidor estático do frontend permanecem na rede interna Docker.
+- O `deploy/Dockerfile.frontend` compila o Angular com `environment.ts` padrão (`apiUrl: '/api'`), mantendo frontend e API no mesmo domínio (`APP_DOMAIN`). Isso preserva cookies `HttpOnly`, `SameSite=Lax`, `Secure` e proteção CSRF sem dependência de CORS cross-site.
+- O `deploy/Caddyfile.vps` preserva `deploy/health.caddy` (`proteger_health`), `trusted_proxies` da Cloudflare (`CF-Connecting-IP`), cabeçalhos de segurança (`Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `X-Robots-Tag: noindex, nofollow`), Basic Auth em `/{$DJANGO_ADMIN_URL}*`, cache imutável para assets hashados (`*.js`, `*.css`, fontes e imagens) e `Cache-Control: no-cache` para rotas SPA e `/termos/termo-lgpd-v2.pdf`, preservando os cabeçalhos `ETag`/`Cache-Control` emitidos pela API em `/api/*`.
+
+### Provisionar uma nova paróquia
+
+Se várias instâncias compartilharem o mesmo servidor, use um diretório e `COMPOSE_PROJECT_NAME` distintos por paróquia e exponha apenas um Caddy frontal nas portas 80/443 (ou uma VPS dedicada por paróquia, alterando `EVOLUTION_PORT` em loopback quando coexistirem no mesmo host):
+
+1. **DNS e certificado na Cloudflare:**
+   - Crie o registro `A` de `APP_DOMAIN` (ex.: `escalas.suaparoquia.org.br`) apontando para o IP da VPS com nuvem laranja (**Proxied**) e SSL **Full (strict)**.
+   - Restrinja no firewall/NSG as portas `80`/`443` aos IPs da Cloudflare e a porta `22` ao IP administrativo.
+   - Gere um Cloudflare Origin Certificate e salve em `deploy/certs/origin.pem` e `deploy/certs/origin-key.pem` com permissão `600`.
+2. **Clonar e configurar variáveis (`deploy/.env`):**
+   ```bash
+   sudo mkdir -p /opt/paroquia-matriz && sudo chown "$USER": /opt/paroquia-matriz
+   git clone <URL_DO_REPOSITORIO> /opt/paroquia-matriz
+   cd /opt/paroquia-matriz
+   cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
+   ```
+   Preencha no `deploy/.env` (nunca commitar):
+   - `COMPOSE_PROJECT_NAME` único (ex.: `paroquia_matriz`) e `EVOLUTION_PORT` único em loopback (ex.: `8080`, `8081`...).
+   - `APP_DOMAIN`, `DJANGO_ALLOWED_HOSTS` (igual a `APP_DOMAIN`), `FRONTEND_URL=https://<APP_DOMAIN>`, `CSRF_TRUSTED_ORIGINS=https://<APP_DOMAIN>` e `CORS_ALLOWED_ORIGINS=https://<APP_DOMAIN>`.
+   - `DJANGO_SECRET_KEY`, `DJANGO_ADMIN_URL`, `ADMIN_BASIC_USER`/`ADMIN_BASIC_HASH`, `HEALTH_BASIC_USER`/`HEALTH_BASIC_HASH`/`HEALTH_ALLOWED_IPS` (hashes gerados com `caddy hash-password` e cada `$` escapado como `$$` no `.env`).
+   - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `EVOLUTION_API_KEY`, credenciais SMTP (`EMAIL_*`) e fallbacks iniciais `PAROQUIA_SISTEMA_NOME`, `PAROQUIA_NOME_CURTO`, `PAROQUIA_NOME_COMPLETO`, `PAROQUIA_SECRETARIA_LABEL`, `PAROQUIA_SECRETARIA_CONTATO`, `PAROQUIA_LGPD_ARMAZENAMENTO`, `PAROQUIA_COR_PRIMARIA` e `PAROQUIA_PDF_MODELO` (depois ajustáveis pela interface em Configurações).
+3. **Subir os containers e criar a conta raiz:**
+   ```bash
+   docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env up -d --build
+   docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env exec api python manage.py criar_pastorais
+   docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env exec api python manage.py criar_administrador
+   docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env exec api python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/health/').read())"
+   ```
+   A migration inicial aplicada pelo entrypoint já registra as permissões de instituição e comunidades no catálogo.
+4. **Parear o WhatsApp da instância:**
+   Com túnel SSH na porta configurada em `EVOLUTION_PORT`:
+   ```bash
+   ssh -L 8080:localhost:8080 usuario@IP_DA_VPS
+   ```
+   Acesse `http://localhost:8080/manager`, informe `EVOLUTION_API_KEY`, crie a instância definida em `EVOLUTION_API_INSTANCE` e leia o QR Code no celular da paróquia.
+
+### Backup automatizado e off-site (`deploy/scripts/backup-postgres.sh`)
+
+O script `deploy/scripts/backup-postgres.sh` executa `pg_dump -Fc --no-owner --no-privileges` no container `postgres`, compacta com `gzip -9`, aplica criptografia opcional AES-256-CBC (`-pbkdf2`) se `BACKUP_ENCRYPTION_KEY` estiver definida, envia para destino remoto (`BACKUP_RCLONE_REMOTE` via `rclone` e/ou `BACKUP_RSYNC_TARGET` via `rsync`) e remove arquivos locais mais antigos que `BACKUP_RETENCAO_DIAS` (padrão 14 dias).
+
+1. Torne o script executável e teste manualmente uma execução:
+   ```bash
+   chmod +x /opt/paroquia-matriz/deploy/scripts/backup-postgres.sh
+   /opt/paroquia-matriz/deploy/scripts/backup-postgres.sh /opt/paroquia-matriz/deploy/.env
+   ```
+2. Agende no `cron` (ex.: todo dia às 03:15):
+   ```cron
+   15 3 * * * /opt/paroquia-matriz/deploy/scripts/backup-postgres.sh /opt/paroquia-matriz/deploy/.env >> /var/log/paroquia-backup.log 2>&1
+   ```
+3. Para restaurar um backup criptografado em uma instância limpa (validando previamente em ambiente de teste):
+   ```bash
+   openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ENCRYPTION_KEY -in arquivo.dump.gz.enc \
+     | gunzip -c \
+     | docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env exec -T postgres \
+       pg_restore -U "$DB_USER" -d "$DB_NAME" --clean --if-exists
+   ```

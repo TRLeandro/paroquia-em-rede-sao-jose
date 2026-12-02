@@ -106,6 +106,7 @@ Permitir tudo/Negar tudo só editam o formulário. Permitir tudo marca Todas as 
 - A rota antiga `PATCH /api/pessoas/{pessoa_id}/alterar-perfil/` e o pop-up Perfis de acesso foram removidos; não reintroduzir promoção/rebaixamento ou associação permanente a grupo.
 - GET `/api/pessoas/` foi removido (migration 0023 / revisão de segurança). Pessoas sem conta aparecem só no catálogo da gestão.
 - As rotas de pastorais continuam sendo catálogo de domínio; acesso passa a depender das permissões específicas, sem inferência de grupo ou conta administrativa.
+- As permissões White-Label e de comunidades (`instituicao.consultar`, `instituicao.editar`, ambas `SEM_PASTORAL`, e `comunidades.consultar`, `comunidades.cadastrar`, `comunidades.editar`, `comunidades.excluir`, todas `GLOBAL`) seguem o mesmo princípio de negar por padrão para contas comuns e `GrupoModelo`, liberando automaticamente apenas para a conta raiz; ver [instituicao-comunidades.md](instituicao-comunidades.md).
 - API, consumidor HTTP, mock, testes e documentação foram atualizados juntos. Falha HTTP não ativa mock nem simula sucesso.
 - Não há exigência de preservar acessos antigos nos dados de teste; não executar limpeza como efeito de consultar a gestão ou iniciar sessão.
 

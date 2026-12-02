@@ -17,7 +17,7 @@ pronto e o que falta. Regras de domínio ficam em [REGRAS_NEGOCIO.md](REGRAS_NEG
 e o modelo de dados, no [diagrama de classes](diagramas/administrativo.plantuml).
 O [índice da documentação](README.md) explica o papel de cada fonte.
 
-**Última revisão documental:** 09/11/2026, com base no código local e nas alterações ainda não commitadas. Não comprova implantação em produção.
+**Última revisão documental:** 02/12/2026, com base no código local da branch `feat/white-label-configuravel` e nas alterações ainda não commitadas. Não comprova implantação em produção.
 
 > Gestão de usuários, permissões e modelos de grupo implementada localmente em 06/11/2026. A aplicação das migrations depende do ambiente; esta revisão não consultou nem alterou bancos ou produção.
 
@@ -107,7 +107,7 @@ Párocos e coordenadores continuam sendo pessoas da organização, mas seus tít
 - Modelos sem herança, cópia integral com prévia assinada e validação de versões.
 - Navegação com Usuários e grupos entre Missas e Configurações.
 - Membro nasce aprovado quando o autor pode homologar naquela pastoral; alertas de WhatsApp usam a permissão de reconectar.
-- Catálogo de 58 capacidades e dependências no backend; autorização definitiva na API.
+- Catálogo de 63 capacidades e dependências no backend; autorização definitiva na API.
 
 ### Ambientes e publicação
 
@@ -138,16 +138,21 @@ só as etiquetas de `backend/tests/issues-entregues.txt` bloqueiam o merge.
 | Exclusões do mês | `excluir-escala` e `excluir-missas` | RF 5 |
 | Última hora | Missa em data futura, convocação direta com função por convocado e ciência por link | RF 4, RF 7 |
 | Notificações | Coleta, convocação, PDF da escala, lembrete da véspera e LGPD | RF 7 |
-| Painel e PDF | Indicadores operacionais e PDF geral, por pastoral e individual | RF 8 e UC 5.5 |
-| Configurações | Tela filtrada por permissões para pastorais, calendário litúrgico, funções e mensagens | RF 9 |
+| Painel e PDF | Indicadores operacionais e PDF em modelo configurável (`padrao` ou `grade_pastorais` em paisagem com isolamento por pastoral e filtro opcional por comunidade) e individual compacto no WhatsApp | RF 8 e UC 5.5 |
+| Configurações | Tela filtrada por permissões para identidade institucional (textos, cor WCAG AA, logotipo, modelo de PDF), comunidades/capelas, pastorais, calendário litúrgico, funções e mensagens | RF 9 |
+| Comunidades e capelas | Cadastro de capelas/igrejas (`Comunidade`), vínculo opcional em horários/missas, geração por `(data, comunidade_id)` e exibição condicional quando ativa | RF 3, RF 4, RF 6 |
 | WhatsApp | Vigia de conexão, aviso por e-mail e reconexão por QR Code | RF 9, UC 9.4 |
-| Deploy | Compose de produção, Caddy e workflow de deploy | RNF |
+| Deploy | Compose de produção (VM Azure + Cloudflare Pages) e stack VPS self-hosted same-origin (`docker-compose.vps.yml`, `Caddyfile.vps`, `Dockerfile.frontend`, `backup-postgres.sh`) | RNF |
 
 ### Evidência de validação
 
 Na refatoração local anterior a esta revisão, passaram 225 testes do frontend, dez testes da grade, 18 cenários de membros (um após repetição por timeout) e 41 cenários HTTP; 11 cenários E2E estavam desabilitados. Build, lint e diff check passaram. A ampliação dos testes backend foi limitada pelo acesso ao PostgreSQL. Não houve homologação integral.
 
-Esta revisão documental de 09/11/2026 confere código, contratos, permissões, links locais e fontes/renderizações dos diagramas. Não executa novamente a aplicação nem testes funcionais.
+Validação local em 02/12/2026 (branch `feat/white-label-configuravel`, após os ajustes finais do código):
+- **Backend:** `ruff check .`, `python manage.py makemigrations --check --dry-run` (`No changes detected`) e `python manage.py spectacular --validate --fail-on-warn` aprovados; `python manage.py test tests` (PostgreSQL 16 local descartável, `MFA_EMAIL=false`, `WHATSAPP_BACKEND=console`, `CELERY_TASK_ALWAYS_EAGER=true`) aprovou **516/516 testes**; execução filtrada pelas 19 etiquetas bloqueantes de `backend/tests/issues-entregues.txt` (incluindo `instituicao` e `comunidades`) aprovou **415/415 testes**.
+- **Frontend:** `npm test -- --watch=false` aprovou **32 arquivos / 245 testes** (0 falhas); `npm run build` (`autoCsp: true`) e `npx ng build --configuration mock` concluídos sem erros; `npm run test:e2e:mock` aprovou **59 cenários** (4 pulados pré-existentes em `calendario.spec.ts`, 0 falhas); `npm run test:e2e:http` aprovou **43 cenários** (7 pulados pré-existentes em `http.spec.ts`, 0 falhas); `prettier --check` passou nos arquivos novos e editados (`npm run lint` global mantém `[warn]` em 5 arquivos pré-existentes intocados). `test:e2e:real` não foi executado.
+- **Infra VPS:** `bash -n deploy/scripts/backup-postgres.sh` aprovado (sem implantação em VPS real nesta entrega).
+- **Diagrama:** `docs/diagramas/administrativo.plantuml` atualizado; `docs/diagramas/administrativo.svg` pendente de renderização por ausência do executável `plantuml` no ambiente local.
 
 Validação desta implementação em 06/11/2026: 371 testes backend aprovados; esquema OpenAPI validado sem avisos e nenhuma migration pendente de geração. E2E de usuários e grupos: dois cenários mock (desktop/celular) e um cenário com API real aprovados. As suítes legadas completas de E2E não foram reexecutadas. Resultados unitários frontend e build são registrados nas notas da área.
 
@@ -228,3 +233,7 @@ Ocultar no sistema é a capacidade membros.ocultar, sem campo separado em Pessoa
 As migrations 0030 a 0032 criam `Membro.habilidades` (funções que o membro sabe exercer, editadas no perfil), `FuncaoPastoral.tipos_missa` (padrão: todos os tipos) e o tipo `OUTRA` ("Outras missas"). A 0032 inclui `OUTRA` nas funções que já tinham os outros três tipos. Gerar escala prévia abre um pop-up com o algoritmo e sorteia a função de cada escalado entre suas habilidades, sem repetir na missa. Definir função é bloqueado com escala publicada.
 
 No frontend, o interceptor `memoriaTelasInterceptor` guarda GETs (stale-while-revalidate), limpa o cache em qualquer gravação e na troca de usuário, e nunca guarda rotas de autenticação, segurança, WhatsApp, notificações e públicas. `PreCarregamentoService` aquece o cache após o login. Em DEBUG, `EMAIL_NO_TERMINAL` e `WHATSAPP_NO_TERMINAL` espelham e-mails e mensagens no terminal.
+
+### Identidade White-Label, comunidades e deploy VPS
+
+As migrations `0034_instituicao_e_comunidades` e `0035_permissoes_instituicao_comunidades` criam o singleton `ConfiguracaoInstituicao`, a entidade `Comunidade`, a FK opcional `CelebracaoBase.comunidade` (`PROTECT`) e registram as 6 novas permissões (`instituicao.consultar`, `instituicao.editar`, `comunidades.consultar`, `comunidades.cadastrar`, `comunidades.editar`, `comunidades.excluir`), negadas por padrão para contas comuns e modelos. A identidade consolida banco → variáveis `PAROQUIA_*` → padrão do Santuário de Fátima, mantendo `/termos/termo-lgpd-v2.pdf` estático, validação WCAG AA `>= 4,5:1` contra branco e upload de logotipo sanitizado via `Pillow` (PNG/JPEG/WEBP até 256 KB, re-encode sem EXIF e `X-Content-Type-Options: nosniff`). `gerar_missas` checa duplicidade por `(data, comunidade_id)` e o PDF suporta estratégia `padrao` ou `grade_pastorais` (paisagem com isolamento estrito por pastoral e filtro `?comunidade=`), preservando o formato compacto individual no WhatsApp. No frontend, `InstituicaoService` carrega no boot via `provideAppInitializer` e `tema-instituicao.ts` aplica os tokens dinâmicos nas três camadas CSS. Para operação self-hosted em VPS, foram adicionados `deploy/docker-compose.vps.yml`, `deploy/Caddyfile.vps` (same-origin), `deploy/Dockerfile.frontend` e `deploy/scripts/backup-postgres.sh`. Contrato completo em [instituicao-comunidades.md](contracts/instituicao-comunidades.md).

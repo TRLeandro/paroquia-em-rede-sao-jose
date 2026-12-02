@@ -19,7 +19,7 @@ Um registro por `(ano, mes)`, compartilhado por todas as pastorais. Tem dois sta
 | --- | --- | --- |
 | `GET escalas-mes/?ano=&mes=` | `calendario.consultar` | Calendário compartilhado; dados de membros/escala exigem permissões próprias |
 | `POST escalas-mes/` `{ano, mes}` | Permissão específica global da operação | `409 mes_existente` se já existir |
-| `POST escalas-mes/{id}/gerar-missas/` | Permissão específica global da operação | Só com calendário em elaboração. Cria uma missa por ocorrência dos horários semanais; instantes já existentes são mantidos. Resposta `{criadas, mantidas}` |
+| `POST escalas-mes/{id}/gerar-missas/` | Permissão específica global da operação | Só com calendário em elaboração. Cria uma missa por ocorrência dos horários semanais ativos (pulando horários com comunidade inativa), copiando `comunidade_id`; pares `(data, comunidade_id)` já existentes são mantidos e listados em `mantidas` (com sigla quando houver). Resposta `{criadas, mantidas}` |
 | `POST escalas-mes/{id}/homologar-calendario/` | Permissão específica global da operação | Exige ao menos uma missa (`400 sem_missas`). Depois disso, criar, editar e gerar missas retorna `409 calendario_homologado` |
 | `POST escalas-mes/{id}/excluir-missas/` | Permissão específica global da operação | Apaga as missas do mês (com escalas, disponibilidades e convocações) e volta o mês para `EM_ELABORACAO`/`RASCUNHO` |
 
@@ -27,12 +27,13 @@ Um registro por `(ano, mes)`, compartilhado por todas as pastorais. Tem dois sta
 
 | Método e rota | Quem | Regra |
 | --- | --- | --- |
-| `GET missas/?escala_mes=&pastoral=` | Permissão específica global da operação | |
+| `GET missas/?escala_mes=&pastoral=&comunidade=` | Permissão específica global da operação | Filtro opcional por mês, pastoral e comunidade |
 | `POST missas/`, `PATCH/DELETE missas/{id}/` | Permissão específica global da operação | Criar e editar só com calendário em elaboração. Excluir vale mesmo homologado (cancelamento) |
-| `GET/POST horarios-semanais/`, `PATCH/DELETE horarios-semanais/{id}/` | Permissão específica global da operação | Grade fixa usada por "Gerar missas do mês" |
+| `GET/POST horarios-semanais/`, `PATCH/DELETE horarios-semanais/{id}/` | Permissão específica global da operação | Grade fixa usada por "Gerar missas do mês"; aceita `comunidade_id` opcional e retorna `comunidade_nome` e `comunidade_sigla` |
 
-Missa: `{id, escala_mes, nome, data, cor_liturgica, tipo_missa, vagas[{pastoral_id, pastoral_nome, vagas}], ultima_hora, celebracao_id}`.
+Missa: `{id, escala_mes, nome, data, cor_liturgica, tipo_missa, comunidade_id, comunidade_nome, comunidade_sigla, vagas[{pastoral_id, pastoral_nome, vagas}], ultima_hora, celebracao_id}`.
 
+- `comunidade_id`: opcional (`null` quando sem comunidade). Associação inicial ou alteração para uma comunidade com `ativa=false` retorna `400`.
 - `tipo_missa`: `COMUM` (Missa Semanal), `DOMINICAL` (Missa Dominical) e `SOLENE` (Solenidade).
 - Padrão de cadastro: domingo é `DOMINICAL`; sábado antes das 17h é `COMUM` e a partir das
   17h, inclusive, é `DOMINICAL`; demais dias são `COMUM`. O horário é o de São Paulo.

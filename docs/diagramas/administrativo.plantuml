@@ -245,6 +245,32 @@ class Escalacao {
     unique (membro, missa)
 }
 
+' ---------- Identidade institucional e comunidades ----------
+
+class ConfiguracaoInstituicao {
+    singleton: Boolean = true <<unique where singleton=true>>
+    sistema_nome: Char(100) [blank]
+    nome_curto: Char(100) [blank]
+    nome_completo: Char(200) [blank]
+    secretaria_label: Char(120) [blank]
+    secretaria_contato: Char(120) [blank]
+    lgpd_armazenamento_texto: Text [blank]
+    cor_primaria: Char(7) [blank]
+    pdf_modelo: ModeloPdf [blank]
+    logo_bytes: Binary [0..1]
+    logo_content_type: Char(32) [blank]
+    logo_etag: Char(64) [blank]
+}
+
+class Comunidade {
+    nome: Char(120) <<unique>>
+    sigla: Char(16) <<unique>>
+    ativa: Boolean = true
+    --
+    unique Lower(nome)
+    unique Lower(sigla)
+}
+
 ' ---------- Mensagens ----------
 
 class ModeloMensagem {
@@ -296,6 +322,11 @@ enum CorLiturgica {
     ROSA
 }
 
+enum ModeloPdf {
+    PADRAO = "padrao"
+    GRADE_PASTORAIS = "grade_pastorais"
+}
+
 ' ---------- Herança ----------
 
 DefaultEntity <|-- Pessoa
@@ -314,6 +345,8 @@ DefaultEntity <|-- VagasPastoral
 DefaultEntity <|-- Disponibilidade
 DefaultEntity <|-- Escalacao
 DefaultEntity <|-- ModeloMensagem
+DefaultEntity <|-- ConfiguracaoInstituicao
+DefaultEntity <|-- Comunidade
 
 CelebracaoBase <|-- Missa
 CelebracaoBase <|-- HorarioSemanal
@@ -342,6 +375,7 @@ Pastoral "1" -- "*" VagasPastoral : pastoral, PROTECT
 
 EscalaMes "1" -- "*" Missa : escala_mes, CASCADE
 CelebracaoLiturgica "0..1" -- "*" Missa : celebracao, SET_NULL
+Comunidade "0..1" -- "*" CelebracaoBase : comunidade, PROTECT
 Missa "0..1" -- "*" VagasPastoral : missa, CASCADE
 HorarioSemanal "0..1" -- "*" VagasPastoral : horario, CASCADE
 

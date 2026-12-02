@@ -13,16 +13,16 @@ Escopo significa as pastorais concedidas para a permissão daquela ação. Consu
 | Método e rota | Quem | Regra |
 | --- | --- | --- |
 | `POST escalas-mes/{id}/abrir-coleta/` `{fim_coleta}` | `coleta.abrir` | Exige calendário homologado e escala em `RASCUNHO`; prazo futuro. Envia o link de disponibilidade a cada membro apto |
-| `GET/PUT publico/disponibilidade/{token}/` | Membro ou responsável, sem login | PUT `{missas: [...]}` substitui a seleção inteira. O link deixa de valer no fim do prazo ou fora de `EM_COLETA` |
+| `GET/PUT publico/disponibilidade/{token}/` | Membro ou responsável, sem login | PUT `{missas: [...]}` substitui a seleção inteira. Cada missa inclui `comunidade_id`, `comunidade_nome` e `comunidade_sigla` (nulos quando sem comunidade). O link deixa de valer no fim do prazo ou fora de `EM_COLETA` |
 | `POST escalas-mes/{id}/gerar-escala-previa/` `{algoritmo}` | `escalas.gerar_previa` | Depois do prazo da coleta. `algoritmo` é `RODIZIO` (padrão) ou `FIFO`. Preenche as vagas restantes, sorteia a função de cada escalado entre suas habilidades (sem repetir na missa, filtrando pelo tipo da missa), ignora missas de última hora e passa para `EM_MONTAGEM` (o Beat também faz essa transição no fim do prazo) |
-| `GET escalas-mes/{id}/escala/` | `escalas.consultar` | `{status_escala, missas[{..., escalados, disponiveis}]}`; cada membro traz `pastoral_id` |
+| `GET escalas-mes/{id}/escala/` | `escalas.consultar` | `{status_escala, missas[{..., comunidade_id, comunidade_nome, comunidade_sigla, escalados, disponiveis}]}`; cada membro traz `pastoral_id` |
 | `POST missas/{id}/escalacoes/` `{membro_id}` | `escalas.adicionar` | Escalar manualmente; pode passar das vagas, mas exige membro ativo, aprovado e com o termo LGPD aceito |
 | `DELETE missas/{id}/escalacoes/{membro_id}/` | `escalas.remover`, em `EM_MONTAGEM` | Pastoral do membro |
 | `PATCH missas/{id}/escalacoes/{membro_id}/funcao/` `{funcao_id}` | `escalas.definir_funcao` | Função do servidor na missa (`null` limpa). A função precisa ser da pastoral do membro e valer para o tipo da missa. Bloqueado com escala `PUBLICADA` |
 | `POST escalas-mes/{id}/enviar-para-aprovacao/` | `escalas.enviar_aprovacao` | Usuário com permissão global envia; passa para `AGUARDANDO_APROVACAO` |
-| `POST escalas-mes/{id}/publicar/` | `escalas.publicar` | De `EM_MONTAGEM` ou `AGUARDANDO_APROVACAO` (exige permissão global própria). Envia a cada escalado o PDF individual pelo WhatsApp |
+| `POST escalas-mes/{id}/publicar/` | `escalas.publicar` | De `EM_MONTAGEM` ou `AGUARDANDO_APROVACAO` (exige permissão global própria). Envia a cada escalado o PDF individual compacto pelo WhatsApp (com sigla da comunidade no horário, se houver) |
 | `POST escalas-mes/{id}/excluir-escala/` | `escalas.excluir` | Remove só as escalações comuns; preserva missas, disponibilidades e convocações diretas. De `PUBLICADA` ou `AGUARDANDO_APROVACAO`, volta a `EM_MONTAGEM`; nos outros estados, mantém o status |
-| `GET escalas-mes/{id}/pdf/?pastoral=` | `escalas.exportar_pdf` | PDF no formato da escala impressa: dia, dia da semana, horário, grupo e nome da missa, com o fundo na cor litúrgica |
+| `GET escalas-mes/{id}/pdf/?pastoral=&comunidade=` | `escalas.exportar_pdf` | PDF conforme `pdf_modelo` da instituição: `padrao` (A4 retrato por missa) ou `grade_pastorais` (A4 paisagem com `DATA`, `DIA DA SEMANA`, `PROGRAMAÇÃO`, `HORÁRIO/LOCAL`, colunas restritas às pastorais do alcance autorizado, `"x"` quando vazio e `LISTA DE PRESENÇA`), ambos com cabeçalho/logo configuráveis e filtro opcional `?comunidade={id}` |
 
 Lembrete da véspera: tarefa a cada 10 minutos para missas futuras nas próximas
 24 horas, de meses publicados ou com convocação direta. É um aviso por escalação
@@ -35,9 +35,9 @@ Na interface é a terceira opção de "Nova missa", em Missas (pop-up). Não exi
 
 | Método e rota | Quem | Regra |
 | --- | --- | --- |
-| `POST missas/ultima-hora/` | `convocacoes.criar` | Corpo da missa + `membros: [ids]` + `funcoes: {membro_id: funcao_id}` opcional. Data no passado é rejeitada. Exige calendário do mês homologado. Cria a missa e as escalações (`convocacao_direta=true`) na mesma transação e envia o link de ciência |
+| `POST missas/ultima-hora/` | `convocacoes.criar` | Corpo da missa (aceita `comunidade_id` opcional ativo) + `membros: [ids]` + `funcoes: {membro_id: funcao_id}` opcional. Data no passado é rejeitada. Exige calendário do mês homologado. Cria a missa e as escalações (`convocacao_direta=true`) na mesma transação e envia o link de ciência |
 | `GET missas/{id}/ciencias/` | `convocacoes.consultar_ciencias` | `[{membro_id, nome, funcao, confirmado_em}]` |
-| `GET/POST publico/ciencia/{token}/` | Convocado, sem login | Confirmação idempotente; o link expira no início da missa |
+| `GET/POST publico/ciencia/{token}/` | Convocado, sem login | Confirmação idempotente; `missa` inclui `comunidade_id`, `comunidade_nome` e `comunidade_sigla`. O link expira no início da missa |
 
 - A ciência fica em `Disponibilidade.data_resposta` daquela missa, nunca em `Escalacao`.
 - Só existe ciência na última hora; missas comuns não pedem confirmação.
