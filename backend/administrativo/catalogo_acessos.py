@@ -58,6 +58,12 @@ CATALOGO = {
     "mensagens.restaurar": {"nome": "Restaurar mensagem padrão", "alcance": "SEM_PASTORAL"},
     "whatsapp.consultar": {"nome": "Consultar conexão do WhatsApp", "alcance": "SEM_PASTORAL"},
     "whatsapp.reconectar": {"nome": "Reconectar WhatsApp", "alcance": "SEM_PASTORAL"},
+    "instituicao.consultar": {"nome": "Consultar identidade da paróquia e escala", "alcance": "SEM_PASTORAL"},
+    "instituicao.editar": {"nome": "Editar identidade da paróquia e escala", "alcance": "SEM_PASTORAL"},
+    "comunidades.consultar": {"nome": "Consultar comunidades e capelas", "alcance": "GLOBAL"},
+    "comunidades.cadastrar": {"nome": "Cadastrar comunidades e capelas", "alcance": "GLOBAL"},
+    "comunidades.editar": {"nome": "Editar comunidades e capelas", "alcance": "GLOBAL"},
+    "comunidades.excluir": {"nome": "Excluir comunidades e capelas", "alcance": "GLOBAL"},
 }
 
 DEPENDENCIAS = {
@@ -104,6 +110,10 @@ DEPENDENCIAS = {
     "mensagens.editar": ["mensagens.consultar"],
     "mensagens.restaurar": ["mensagens.consultar"],
     "whatsapp.reconectar": ["whatsapp.consultar"],
+    "instituicao.editar": ["instituicao.consultar"],
+    "comunidades.cadastrar": ["comunidades.consultar"],
+    "comunidades.editar": ["comunidades.consultar"],
+    "comunidades.excluir": ["comunidades.consultar"],
 }
 
 # pastorais.consultar e funcoes.consultar valem só para a gestão em Configurações; as demais

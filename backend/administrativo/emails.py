@@ -13,6 +13,8 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework.throttling import BaseThrottle
 
+from .services.instituicao import obter_configuracao
+
 
 def link_definir_senha(usuario):
     uid = urlsafe_base64_encode(force_bytes(usuario.pk))
@@ -21,8 +23,9 @@ def link_definir_senha(usuario):
 
 
 def enviar_recuperacao_de_senha(usuario):
+    cfg = obter_configuracao()
     send_mail(
-        subject="Paróquia em Rede: recuperação de senha",
+        subject=f"{cfg['sistema_nome']}: recuperação de senha",
         message=(
             f"Olá, {usuario.pessoa.nome_completo}.\n\n"
             "Recebemos um pedido para redefinir a sua senha. Para criar uma nova senha, acesse:\n"
@@ -35,8 +38,9 @@ def enviar_recuperacao_de_senha(usuario):
 
 
 def enviar_boas_vindas_usuario(usuario):
+    cfg = obter_configuracao()
     send_mail(
-        subject="Paróquia em Rede: você agora é usuário",
+        subject=f"{cfg['sistema_nome']}: você agora é usuário",
         message=(
             f"Olá, {usuario.pessoa.nome_completo}.\n\n"
             "Sua conta de acesso foi criada. "
@@ -49,13 +53,14 @@ def enviar_boas_vindas_usuario(usuario):
 
 
 def enviar_aviso_troca_email(nome, email_anterior):
+    cfg = obter_configuracao()
     send_mail(
-        subject="Paróquia em Rede: e-mail de acesso alterado",
+        subject=f"{cfg['sistema_nome']}: e-mail de acesso alterado",
         message=(
             f"Olá, {nome}.\n\n"
-            "O e-mail de acesso da sua conta no Paróquia em Rede foi alterado pela gestão de usuários. "
+            f"O e-mail de acesso da sua conta no {cfg['sistema_nome']} foi alterado pela gestão de usuários. "
             "Este endereço não recebe mais os códigos de acesso, e as sessões abertas foram encerradas.\n\n"
-            "Se você não reconhece essa alteração, procure a secretaria do Santuário."
+            f"Se você não reconhece essa alteração, procure a {cfg['secretaria_label']}."
         ),
         from_email=None,
         recipient_list=[email_anterior],
@@ -103,16 +108,17 @@ def notificar_login(usuario, request):
 
 
 def enviar_email_aviso_login(email, ip, navegador, horario):
+    cfg = obter_configuracao()
     send_mail(
-        subject="Paróquia em Rede: novo acesso à sua conta",
+        subject=f"{cfg['sistema_nome']}: novo acesso à sua conta",
         message=(
-            "Um novo acesso à sua conta no Paróquia em Rede foi concluído.\n\n"
+            f"Um novo acesso à sua conta no {cfg['sistema_nome']} foi concluído.\n\n"
             f"Data e hora: {horario} (horário de Brasília).\n"
             f"Endereço IP: {ip}\n"
             f"Navegador informado: {navegador}\n\n"
             "Se foi você, nenhuma ação é necessária.\n"
-            "Se não reconhece este acesso, abra o Paróquia em Rede pelo endereço que você já conhece, "
-            "use Esqueci a senha para trocar sua senha e avise a secretaria do Santuário.\n\n"
+            f"Se não reconhece este acesso, abra o {cfg['sistema_nome']} pelo endereço que você já conhece, "
+            f"use Esqueci a senha para trocar sua senha e avise a {cfg['secretaria_label']}.\n\n"
             "O navegador é informado pelo dispositivo e pode ser imitado. "
             "O IP pode pertencer a uma rede compartilhada ou VPN; não indica a localização exata.\n"
             "Nunca compartilhe sua senha nem códigos de acesso."

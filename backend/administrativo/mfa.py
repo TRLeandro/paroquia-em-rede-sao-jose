@@ -15,6 +15,7 @@ from rest_framework.exceptions import AuthenticationFailed, Throttled
 
 from .models import Usuario
 from .protecao_login import exclusivo
+from .services.instituicao import configuracao_padrao, obter_configuracao
 
 VALIDADE_SEGUNDOS = 600
 MAX_TENTATIVAS = 5
@@ -36,14 +37,15 @@ def mascarar(email):
     return f"{nome[:1]}***@{dominio}"
 
 
-def _enviar_codigo(usuario, codigo):
+def _enviar_codigo(usuario, codigo, cfg=None):
+    cfg = cfg or configuracao_padrao()
     send_mail(
-        subject="Paróquia em Rede: código de acesso",
+        subject=f"{cfg['sistema_nome']}: código de acesso",
         message=(
-            f"Seu código de acesso ao Paróquia em Rede:\n\n{codigo}\n\n"
+            f"Seu código de acesso ao {cfg['sistema_nome']}:\n\n{codigo}\n\n"
             f"Olá, {usuario.pessoa.nome_completo}.\n\n"
             "Ele vale por 10 minutos. Se não foi você que tentou entrar, troque sua senha "
-            "e avise a secretaria do Santuário."
+            f"e avise a {cfg['secretaria_label']}."
         ),
         from_email=None,
         recipient_list=[usuario.email],
@@ -63,7 +65,7 @@ def iniciar(usuario, contexto="login"):
          "tentativas": 0, "enviado_em": _agora(), "expira_em": _agora() + VALIDADE_SEGUNDOS, "reenvios": 0},
         VALIDADE_SEGUNDOS,
     )
-    _enviar_codigo(usuario, codigo)
+    _enviar_codigo(usuario, codigo, cfg=obter_configuracao())
     return {
         "mfa_required": True,
         "desafio": desafio,
@@ -102,7 +104,7 @@ def reenviar(desafio):
     dados.update(hash=_hash(codigo), tentativas=0, enviado_em=_agora(), expira_em=_agora() + VALIDADE_SEGUNDOS,
                  reenvios=dados.get("reenvios", 0) + 1)
     cache.set(_chave(desafio), dados, VALIDADE_SEGUNDOS)
-    _enviar_codigo(usuario, codigo)
+    _enviar_codigo(usuario, codigo, cfg=obter_configuracao())
     return {
         "detail": "Enviamos um novo código.",
         "email": mascarar(usuario.email),

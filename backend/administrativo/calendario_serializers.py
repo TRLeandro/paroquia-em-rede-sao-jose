@@ -9,6 +9,7 @@ from rest_framework import serializers
 
 from .models import (
     CelebracaoLiturgica,
+    Comunidade,
     ConfiguracaoTipoMissa,
     EscalaMes,
     FuncaoPastoral,
@@ -39,6 +40,7 @@ class FiltroSerializer(serializers.Serializer):
     mes = serializers.IntegerField(min_value=1, max_value=12, required=False)
     escala_mes = serializers.IntegerField(min_value=1, required=False)
     pastoral = serializers.IntegerField(min_value=1, required=False)
+    comunidade = serializers.IntegerField(min_value=1, required=False)
 
 
 class VagaSerializer(serializers.ModelSerializer):
@@ -53,6 +55,18 @@ class VagaSerializer(serializers.ModelSerializer):
 
 class CelebracaoSerializer(serializers.ModelSerializer):
     vagas = VagaSerializer(many=True, required=False)
+    comunidade_id = serializers.PrimaryKeyRelatedField(
+        source="comunidade", queryset=Comunidade.objects.all(), allow_null=True, required=False
+    )
+    comunidade_nome = serializers.CharField(source="comunidade.nome", read_only=True, allow_null=True)
+    comunidade_sigla = serializers.CharField(source="comunidade.sigla", read_only=True, allow_null=True)
+
+    def validate(self, attrs):
+        comunidade = attrs.get("comunidade")
+        if comunidade is not None and not comunidade.ativa:
+            if self.instance is None or self.instance.comunidade_id != comunidade.pk:
+                raise serializers.ValidationError({"comunidade_id": "Não é possível vincular uma comunidade inativa."})
+        return super().validate(attrs)
 
     def validate_vagas(self, vagas):
         ids = [v["pastoral"].pk for v in vagas]
@@ -94,8 +108,20 @@ class MissaSerializer(CelebracaoSerializer):
 
     class Meta:
         model = Missa
-        fields = ["id", "escala_mes", "nome", "data", "cor_liturgica", "tipo_missa", "vagas", "ultima_hora",
-                  "celebracao_id"]
+        fields = [
+            "id",
+            "escala_mes",
+            "nome",
+            "data",
+            "cor_liturgica",
+            "tipo_missa",
+            "comunidade_id",
+            "comunidade_nome",
+            "comunidade_sigla",
+            "vagas",
+            "ultima_hora",
+            "celebracao_id",
+        ]
 
     def get_ultima_hora(self, obj) -> bool:
         valor = getattr(obj, "ultima_hora", None)
@@ -104,6 +130,7 @@ class MissaSerializer(CelebracaoSerializer):
         return bool(valor)
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         mes = attrs.get("escala_mes", getattr(self.instance, "escala_mes", None))
         data = attrs.get("data", getattr(self.instance, "data", None))
         if self.instance is None and data and "tipo_missa" not in attrs:
@@ -135,13 +162,25 @@ class HorarioSerializer(CelebracaoSerializer):
     hora = serializers.TimeField(format="%H:%M", input_formats=["%H:%M"])
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         if self.instance is None and "tipo_missa" not in attrs:
             attrs["tipo_missa"] = tipo_padrao(attrs["dia_semana"], attrs["hora"])
         return attrs
 
     class Meta:
         model = HorarioSemanal
-        fields = ["id", "dia_semana", "hora", "nome", "cor_liturgica", "tipo_missa", "vagas"]
+        fields = [
+            "id",
+            "dia_semana",
+            "hora",
+            "nome",
+            "cor_liturgica",
+            "tipo_missa",
+            "comunidade_id",
+            "comunidade_nome",
+            "comunidade_sigla",
+            "vagas",
+        ]
 
 
 class ColetaSerializer(serializers.Serializer):
@@ -187,6 +226,9 @@ class MissaPublicaSerializer(serializers.Serializer):
     nome = serializers.CharField()
     data = serializers.DateTimeField()
     tipo_missa = serializers.CharField()
+    comunidade_id = serializers.IntegerField(allow_null=True, required=False)
+    comunidade_nome = serializers.CharField(allow_null=True, required=False)
+    comunidade_sigla = serializers.CharField(allow_null=True, required=False)
 
 
 class DisponibilidadeRespostaSerializer(serializers.Serializer):
@@ -202,6 +244,9 @@ class DisponibilidadeRespostaSerializer(serializers.Serializer):
 class MissaCienciaSerializer(serializers.Serializer):
     nome = serializers.CharField()
     data = serializers.DateTimeField()
+    comunidade_id = serializers.IntegerField(allow_null=True, required=False)
+    comunidade_nome = serializers.CharField(allow_null=True, required=False)
+    comunidade_sigla = serializers.CharField(allow_null=True, required=False)
 
 
 class CienciaRespostaSerializer(serializers.Serializer):

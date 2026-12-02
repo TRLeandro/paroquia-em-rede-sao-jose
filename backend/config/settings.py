@@ -247,7 +247,21 @@ EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Paróquia em Rede <nao-responda@paroquiaemrede.local>")
+# ------------------------------------------------------------------ identidade institucional (White-Label)
+# Fallbacks do ambiente; quando houver registro no banco (ConfiguracaoInstituicao), o banco prevalece.
+PAROQUIA_SISTEMA_NOME = os.getenv("PAROQUIA_SISTEMA_NOME", "Paróquia em Rede")
+PAROQUIA_NOME_CURTO = os.getenv("PAROQUIA_NOME_CURTO", "Santuário N. Sra. de Fátima")
+PAROQUIA_NOME_COMPLETO = os.getenv("PAROQUIA_NOME_COMPLETO", "Santuário Nossa Senhora de Fátima")
+PAROQUIA_SECRETARIA_LABEL = os.getenv("PAROQUIA_SECRETARIA_LABEL", "secretaria do Santuário")
+PAROQUIA_SECRETARIA_CONTATO = os.getenv("PAROQUIA_SECRETARIA_CONTATO", "(63) 3218-8500")
+PAROQUIA_LGPD_ARMAZENAMENTO = os.getenv(
+    "PAROQUIA_LGPD_ARMAZENAMENTO",
+    "Em servidores da Microsoft nos Estados Unidos. São apagados em até 90 dias depois que você sai da pastoral ou revoga o aceite.",
+)
+PAROQUIA_COR_PRIMARIA = os.getenv("PAROQUIA_COR_PRIMARIA", "#16305A")
+PAROQUIA_PDF_MODELO = os.getenv("PAROQUIA_PDF_MODELO", "padrao")
+
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", f"{PAROQUIA_SISTEMA_NOME} <nao-responda@paroquiaemrede.local>")
 
 # Segundo fator por e-mail no login: ligado em produção (desligue só em teste/CI).
 MFA_EMAIL = env_bool("MFA_EMAIL", not DEBUG)
@@ -259,8 +273,8 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:4200")
 
 # ------------------------------------------------------------------ OpenAPI (drf-spectacular)
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Paróquia em Rede API",
-    "DESCRIPTION": "API do sistema de escalas litúrgicas do Santuário Nossa Senhora de Fátima.",
+    "TITLE": f"{PAROQUIA_SISTEMA_NOME} API",
+    "DESCRIPTION": f"API do sistema de escalas litúrgicas — {PAROQUIA_NOME_COMPLETO}.",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }

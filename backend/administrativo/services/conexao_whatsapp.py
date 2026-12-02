@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from ..models import Usuario
 from . import whatsapp
+from .instituicao import obter_configuracao
 
 logger = logging.getLogger(__name__)
 CHAVE = "whatsapp:conexao"
@@ -28,11 +29,12 @@ def _avisar_admins(conectado):
     if not emails:
         return
     painel = settings.FRONTEND_URL.rstrip("/")
+    sistema = obter_configuracao()["sistema_nome"]
     if conectado:
-        assunto = "Paróquia em Rede: WhatsApp reconectado"
+        assunto = f"{sistema}: WhatsApp reconectado"
         texto = "O WhatsApp do sistema voltou a funcionar. Os avisos voltaram a ser enviados normalmente."
     else:
-        assunto = "Paróquia em Rede: WhatsApp desconectado"
+        assunto = f"{sistema}: WhatsApp desconectado"
         texto = ("O WhatsApp do sistema está desconectado e os avisos (coleta, escala, convocações e lembretes) "
                  "não estão sendo enviados.\n\n"
                  f"Para reconectar: entre em {painel} como Administrador, abra o sino de notificações, "

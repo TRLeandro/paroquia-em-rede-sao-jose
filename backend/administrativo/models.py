@@ -6,6 +6,7 @@ Fonte de verdade: docs/diagramas/administrativo.plantuml.
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models, transaction
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 
@@ -373,6 +374,14 @@ class CelebracaoBase(DefaultEntity):
     nome = models.CharField(max_length=150, default="Missa")
     cor_liturgica = models.CharField(max_length=8, choices=CorLiturgica.choices, default=CorLiturgica.VERDE)
     tipo_missa = models.CharField(max_length=10, choices=TipoMissa.choices, default=TipoMissa.COMUM)
+    comunidade = models.ForeignKey(
+        "Comunidade",
+        verbose_name="comunidade",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="%(class)ss",
+    )
 
     class Meta:
         abstract = True
@@ -387,7 +396,7 @@ class Missa(CelebracaoBase):
                                    related_name="missas", verbose_name="celebração")
 
     class Meta:
-        ordering = ["data", "pk"]
+        ordering = ["data", "comunidade__sigla", "pk"]
 
 
 class HorarioSemanal(CelebracaoBase):
@@ -395,7 +404,7 @@ class HorarioSemanal(CelebracaoBase):
     hora = models.TimeField()
 
     class Meta:
-        ordering = ["dia_semana", "hora", "pk"]
+        ordering = ["dia_semana", "hora", "comunidade__sigla", "pk"]
         constraints = [models.CheckConstraint(condition=Q(dia_semana__lte=6), name="dia_semana_valido")]
 
 
@@ -519,3 +528,59 @@ class NavegadorConfiavel(DefaultEntity):
     vinculo = models.CharField(max_length=64)
     expira_em = models.DateTimeField()
     revogado_em = models.DateTimeField(null=True, blank=True)
+
+
+class ModeloPdf(models.TextChoices):
+    PADRAO = "padrao", "Padrão (lista por missa)"
+    GRADE_PASTORAIS = "grade_pastorais", "Grade por pastorais (paisagem)"
+
+
+class ConfiguracaoInstituicao(DefaultEntity):
+    """Identidade institucional e preferências globais da paróquia (registro único)."""
+
+    singleton = models.BooleanField(default=True, editable=False)
+    sistema_nome = models.CharField("nome do sistema", max_length=100, blank=True, default="")
+    nome_curto = models.CharField("nome curto da paróquia", max_length=100, blank=True, default="")
+    nome_completo = models.CharField("nome completo da paróquia", max_length=200, blank=True, default="")
+    secretaria_label = models.CharField("rótulo da secretaria", max_length=120, blank=True, default="")
+    secretaria_contato = models.CharField("contato da secretaria", max_length=120, blank=True, default="")
+    lgpd_armazenamento_texto = models.TextField("texto de armazenamento LGPD", blank=True, default="")
+    cor_primaria = models.CharField("cor primária", max_length=7, blank=True, default="")
+    pdf_modelo = models.CharField("modelo do PDF", max_length=20, choices=ModeloPdf.choices, blank=True, default="")
+    logo_bytes = models.BinaryField("arquivo da logo", null=True, blank=True)
+    logo_content_type = models.CharField("tipo da logo", max_length=32, blank=True, default="")
+    logo_etag = models.CharField("ETag da logo", max_length=64, blank=True, default="")
+
+    class Meta:
+        verbose_name = "configuração da instituição"
+        verbose_name_plural = "configurações da instituição"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["singleton"],
+                condition=Q(singleton=True),
+                name="uniq_config_instituicao_singleton",
+            ),
+        ]
+
+    def __str__(self):
+        return self.nome_curto or "Configuração da instituição"
+
+
+class Comunidade(DefaultEntity):
+    """Comunidade ou capela onde as celebrações acontecem (opcional)."""
+
+    nome = models.CharField("nome", max_length=120, unique=True)
+    sigla = models.CharField("sigla", max_length=16, unique=True)
+    ativa = models.BooleanField("ativa", default=True)
+
+    class Meta:
+        verbose_name = "comunidade"
+        verbose_name_plural = "comunidades"
+        ordering = ["nome"]
+        constraints = [
+            models.UniqueConstraint(Lower("nome"), name="uniq_comunidade_nome_ci"),
+            models.UniqueConstraint(Lower("sigla"), name="uniq_comunidade_sigla_ci"),
+        ]
+
+    def __str__(self):
+        return f"{self.nome} ({self.sigla})"

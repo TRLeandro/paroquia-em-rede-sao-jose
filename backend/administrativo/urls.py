@@ -25,6 +25,15 @@ from .coordenacoes_views import (
     PreviaCoordenacaoView,
     RetirarCoordenacaoView,
 )
+from .instituicao_views import (
+    ComunidadesEscolhaView,
+    ComunidadeViewSet,
+    ConfiguracaoInstituicaoLogoView,
+    ConfiguracaoInstituicaoRestaurarView,
+    ConfiguracaoInstituicaoView,
+    InstituicaoLogoPublicaView,
+    InstituicaoPublicaView,
+)
 from .lgpd import (
     AceiteUsuarioView,
     HealthView,
@@ -91,6 +100,7 @@ urlpatterns += [
     path("auth/atividade/", AtividadeView.as_view()),
     path("auth/confirmar/", ConfirmarIdentidadeView.as_view()),
     path("auth/seguranca/", SegurancaContaView.as_view()),
+    path("comunidades/escolha/", ComunidadesEscolhaView.as_view(), name="comunidade-escolha"),
 ]
 router.register("usuarios", UsuarioViewSet, basename="usuario")
 router.register("grupos", GrupoViewSet, basename="grupo")
@@ -98,7 +108,17 @@ router.register("escalas-mes", EscalaMesViewSet, basename="escala-mes")
 router.register("missas", MissaViewSet, basename="missa")
 router.register("horarios-semanais", HorarioViewSet, basename="horario-semanal")
 router.register("funcoes", FuncaoPastoralViewSet, basename="funcao")
+router.register("comunidades", ComunidadeViewSet, basename="comunidade")
 urlpatterns += router.urls + [
+    path("publico/instituicao/", InstituicaoPublicaView.as_view(), name="instituicao-publica"),
+    path("publico/instituicao/logo/", InstituicaoLogoPublicaView.as_view(), name="instituicao-logo-publica"),
+    path("configuracoes/instituicao/", ConfiguracaoInstituicaoView.as_view(), name="configuracao-instituicao"),
+    path(
+        "configuracoes/instituicao/restaurar/",
+        ConfiguracaoInstituicaoRestaurarView.as_view(),
+        name="configuracao-instituicao-restaurar",
+    ),
+    path("configuracoes/instituicao/logo/", ConfiguracaoInstituicaoLogoView.as_view(), name="configuracao-instituicao-logo"),
     path("publico/disponibilidade/<str:token>/", DisponibilidadePublicaView.as_view()),
     path("publico/ciencia/<str:token>/", CienciaPublicaView.as_view()),
     path("publico/lgpd/<str:token>/", LgpdPublicaView.as_view(), name="lgpd-publico"),

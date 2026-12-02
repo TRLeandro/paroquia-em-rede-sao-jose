@@ -64,7 +64,7 @@ from .services.calendario_liturgico import (
 )
 from .services.escala import ALGORITMOS, gerar_previa
 from .services.magic_link import TokenExpirado, TokenInvalido, ler_token, validar_token
-from .services.mensagens import MENSAGENS, VARIAVEL, renderizar
+from .services.mensagens import MENSAGENS, VARIAVEL, padrao_mensagem, renderizar
 from .services.pdf import gerar_pdf
 
 
@@ -161,10 +161,20 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
         padroes = padroes_do_periodo(date(mes.ano, mes.mes, 1), date(mes.ano, mes.mes, ultimo) + timedelta(days=1))
         for dia in range(1, ultimo + 1):
             data = date(mes.ano, mes.mes, dia)
-            for horario in HorarioSemanal.objects.filter(dia_semana=(data.weekday() + 1) % 7):
+            horarios = (
+                HorarioSemanal.objects.select_related("comunidade")
+                .prefetch_related("vagas")
+                .filter(dia_semana=(data.weekday() + 1) % 7)
+            )
+            for horario in horarios:
+                if horario.comunidade_id and not horario.comunidade.ativa:
+                    continue
                 instante = timezone.make_aware(datetime.combine(data, horario.hora))
-                if mes.missas.filter(data=instante).exists():
-                    mantidas.append(f"{dias[horario.dia_semana]} {horario.hora:%H:%M}")
+                if mes.missas.filter(data=instante, comunidade_id=horario.comunidade_id).exists():
+                    rotulo = f"{dias[horario.dia_semana]} {horario.hora:%H:%M}"
+                    if horario.comunidade_id:
+                        rotulo = f"{rotulo} {horario.comunidade.sigla}"
+                    mantidas.append(rotulo)
                     continue
                 dia_liturgico = data + timedelta(days=1) if data.weekday() == 5 and horario.tipo_missa == "DOMINICAL" else data
                 cel = padroes.get(dia_liturgico)
@@ -176,6 +186,7 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
                         "tipo_missa": "SOLENE" if cel and cel.tipo_missa == "SOLENE" else horario.tipo_missa,
                         "cor_liturgica": cel.cor_liturgica if cel else horario.cor_liturgica,
                         "celebracao_id": cel.pk if cel else None,
+                        "comunidade_id": horario.comunidade_id,
                         "vagas": [{"pastoral_id": v.pastoral_id, "vagas": v.vagas} for v in horario.vagas.all()],
                     }
                 )
@@ -308,9 +319,10 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=["get"], url_path="pdf")
     def pdf(self, request, pk=None):
         pastoral = escopo(request)
+        comunidade_id = filtros(request).get("comunidade")
         mes = self.get_object()
         exigir_participacao(mes, pastoral)
-        response = HttpResponse(gerar_pdf(mes, pastoral), content_type="application/pdf")
+        response = HttpResponse(gerar_pdf(mes, pastoral, comunidade_id=comunidade_id), content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="escala-{mes.ano}-{mes.mes:02d}.pdf"'
         return response
 
@@ -318,7 +330,7 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
 def montar_escala(mes, pastoral, usuario=None):
     """Escala do mês com número fixo de consultas (antes eram ~6 por missa)."""
     missas = list(
-        mes.missas.prefetch_related(
+        mes.missas.select_related("comunidade").prefetch_related(
             Prefetch("vagas", queryset=VagasPastoral.objects.select_related("pastoral").order_by("pk")),
         )
     )
@@ -360,6 +372,9 @@ def montar_escala(mes, pastoral, usuario=None):
             "nome": missa.nome,
             "data": missa.data,
             "tipo_missa": missa.tipo_missa,
+            "comunidade_id": missa.comunidade_id,
+            "comunidade_nome": missa.comunidade.nome if missa.comunidade_id else None,
+            "comunidade_sigla": missa.comunidade.sigla if missa.comunidade_id else None,
             "vagas": [{"pastoral_id": v.pastoral_id, "pastoral_nome": v.pastoral.nome, "vagas": v.vagas} for v in vagas],
             "ultima_hora": missa.pk in ultima_hora,
             "escalados": [],
@@ -385,7 +400,7 @@ def montar_escala(mes, pastoral, usuario=None):
 
 class HorarioViewSet(viewsets.ModelViewSet):
     permission_classes = [PermissaoDaAcao]
-    queryset = HorarioSemanal.objects.all()
+    queryset = HorarioSemanal.objects.select_related("comunidade").all()
     serializer_class = HorarioSerializer
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
@@ -395,7 +410,7 @@ class HorarioViewSet(viewsets.ModelViewSet):
 
 class MissaViewSet(viewsets.GenericViewSet):
     permission_classes = [PermissaoDaAcao]
-    queryset = Missa.objects.annotate(
+    queryset = Missa.objects.select_related("comunidade").annotate(
         ultima_hora=Exists(Escalacao.objects.filter(missa=OuterRef("pk"), convocacao_direta=True)),
     )
     serializer_class = MissaSerializer
@@ -408,6 +423,8 @@ class MissaViewSet(viewsets.GenericViewSet):
             qs = qs.filter(escala_mes_id=f["escala_mes"])
         if "pastoral" in f:
             qs = qs.filter(vagas__pastoral_id=f["pastoral"])
+        if "comunidade" in f:
+            qs = qs.filter(comunidade_id=f["comunidade"])
         return Response(self.get_serializer(qs, many=True).data)
 
     @transaction.atomic
@@ -574,7 +591,7 @@ class DisponibilidadePublicaView(APIView):
         mes = EscalaMes.objects.select_for_update().get(pk=mes_id)
         if mes.status_escala != "EM_COLETA" or timezone.now() >= mes.fim_coleta:
             erro("Prazo encerrado.", "prazo_encerrado", 410)
-        missas = mes.missas.filter(vagas__pastoral_id=membro.pastoral_id, vagas__vagas__gt=0)
+        missas = mes.missas.select_related("comunidade").filter(vagas__pastoral_id=membro.pastoral_id, vagas__vagas__gt=0)
         # Convocação direta não participa da coleta; durante EM_COLETA não existe prévia.
         missas = missas.filter(escalacoes__isnull=True)
         return membro, mes, missas
@@ -588,7 +605,18 @@ class DisponibilidadePublicaView(APIView):
                     "mes": mes.mes,
                     "ano": mes.ano,
                     "fim_coleta": mes.fim_coleta,
-                    "missas": [{"id": m.pk, "nome": m.nome, "data": m.data, "tipo_missa": m.tipo_missa} for m in missas],
+                    "missas": [
+                        {
+                            "id": m.pk,
+                            "nome": m.nome,
+                            "data": m.data,
+                            "tipo_missa": m.tipo_missa,
+                            "comunidade_id": m.comunidade_id,
+                            "comunidade_nome": m.comunidade.nome if m.comunidade_id else None,
+                            "comunidade_sigla": m.comunidade.sigla if m.comunidade_id else None,
+                        }
+                        for m in missas
+                    ],
                     "selecionadas": list(
                         Disponibilidade.objects.filter(membro=membro, missa__in=missas).values_list("missa_id", flat=True)
                     ),
@@ -631,7 +659,7 @@ class CienciaPublicaView(APIView):
         try:
             dados = ler_token(token, "ciencia")
             e = (
-                Escalacao.objects.select_related("membro", "missa")
+                Escalacao.objects.select_related("membro", "missa", "missa__comunidade")
                 .filter(
                     pk=dados["escalacao"],
                     membro_id=dados["membro"],
@@ -656,7 +684,13 @@ class CienciaPublicaView(APIView):
             CienciaRespostaSerializer(
                 {
                     "membro_nome": e.membro.nome_completo,
-                    "missa": {"nome": e.missa.nome, "data": e.missa.data},
+                    "missa": {
+                        "nome": e.missa.nome,
+                        "data": e.missa.data,
+                        "comunidade_id": e.missa.comunidade_id,
+                        "comunidade_nome": e.missa.comunidade.nome if e.missa.comunidade_id else None,
+                        "comunidade_sigla": e.missa.comunidade.sigla if e.missa.comunidade_id else None,
+                    },
                     "confirmado_em": d.data_resposta if d else None,
                 }
             ).data
@@ -807,14 +841,15 @@ EXEMPLO_MENSAGEM = {
 
 def _mensagem(chave):
     info = MENSAGENS[chave]
+    padrao = padrao_mensagem(chave)
     salvo = ModeloMensagem.objects.filter(chave=chave).values_list("texto", flat=True).first()
     return {
         "chave": chave,
         "titulo": info["titulo"],
         "descricao": info["descricao"],
         "variaveis": [{"nome": k, "descricao": v} for k, v in info["variaveis"].items()],
-        "padrao": info["padrao"],
-        "texto": salvo or info["padrao"],
+        "padrao": padrao,
+        "texto": salvo or padrao,
         "alterada": bool(salvo),
         "exemplo": renderizar(chave, **EXEMPLO_MENSAGEM),
     }
@@ -847,12 +882,13 @@ class MensagemView(APIView):
             erro("Escreva o texto da mensagem.", "texto_vazio")
         if len(texto) > 1000:
             erro("A mensagem pode ter no máximo 1000 caracteres.", "texto_longo")
-        if "{link}" in MENSAGENS[chave]["padrao"] and "{link}" not in texto:
+        padrao = padrao_mensagem(chave)
+        if "{link}" in padrao and "{link}" not in texto:
             erro("Mantenha {link} no texto: sem ele a pessoa não consegue responder.", "sem_link")
         desconhecidas = sorted({v for v in VARIAVEL.findall(texto)} - set(MENSAGENS[chave]["variaveis"]))
         if desconhecidas:
             erro("Variável desconhecida: " + ", ".join("{" + v + "}" for v in desconhecidas) + ".", "variavel_desconhecida")
-        if texto == MENSAGENS[chave]["padrao"]:
+        if texto == padrao:
             ModeloMensagem.objects.filter(chave=chave).delete()
         else:
             ModeloMensagem.objects.update_or_create(chave=chave, defaults={"texto": texto})

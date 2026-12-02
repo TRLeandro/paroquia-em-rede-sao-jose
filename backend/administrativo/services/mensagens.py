@@ -53,10 +53,20 @@ def nome_mes(mes):
     return f"{MESES[mes.mes - 1]} de {mes.ano}"
 
 
+def padrao_mensagem(chave):
+    from .instituicao import obter_configuracao
+
+    texto = MENSAGENS[chave]["padrao"]
+    sistema = obter_configuracao()["sistema_nome"]
+    if sistema != "Paróquia em Rede" and texto.startswith("Paróquia em Rede:"):
+        return f"{sistema}:{texto[len('Paróquia em Rede:'):]}"
+    return texto
+
+
 def texto_modelo(chave):
     from ..models import ModeloMensagem
     salvo = ModeloMensagem.objects.filter(chave=chave).values_list("texto", flat=True).first()
-    return salvo or MENSAGENS[chave]["padrao"]
+    return salvo or padrao_mensagem(chave)
 
 
 def renderizar(chave, **contexto):

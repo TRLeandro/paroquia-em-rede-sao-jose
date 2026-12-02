@@ -70,6 +70,16 @@ ACOES = {
         "partial_update": "funcoes.editar",
         "destroy": "funcoes.excluir",
     },
+    "ConfiguracaoInstituicaoView": {"GET": "instituicao.consultar", "PATCH": "instituicao.editar"},
+    "ConfiguracaoInstituicaoRestaurarView": {"POST": "instituicao.editar"},
+    "ConfiguracaoInstituicaoLogoView": {"POST": "instituicao.editar", "DELETE": "instituicao.editar"},
+    "ComunidadeViewSet": {
+        "list": "comunidades.consultar",
+        "retrieve": "comunidades.consultar",
+        "create": "comunidades.cadastrar",
+        "partial_update": "comunidades.editar",
+        "destroy": "comunidades.excluir",
+    },
 }
 
 
