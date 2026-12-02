@@ -25,8 +25,23 @@ class MissaTest(ComWhatsAppFalso, BaseAPITest):
     def test_crud(self):
         r = self.c.post("/api/missas/", self.dados, format="json")
         self.assertStatus(r, 201)
-        self.assertEqual(set(r.data), {"id", "escala_mes", "nome", "data", "cor_liturgica", "tipo_missa", "vagas", "ultima_hora",
-                                       "celebracao_id"})
+        self.assertEqual(
+            set(r.data),
+            {
+                "id",
+                "escala_mes",
+                "nome",
+                "data",
+                "cor_liturgica",
+                "tipo_missa",
+                "comunidade_id",
+                "comunidade_nome",
+                "comunidade_sigla",
+                "vagas",
+                "ultima_hora",
+                "celebracao_id",
+            },
+        )
         self.assertEqual(r.data["vagas"], [{"pastoral_id": self.cor.pk, "pastoral_nome": "Coroinhas", "vagas": 2}])
         url = f"/api/missas/{r.data['id']}/"
         self.assertStatus(self.c.patch(url, {"nome": "Alterada", "vagas": [{"pastoral_id": self.aco.pk, "vagas": 3}]},

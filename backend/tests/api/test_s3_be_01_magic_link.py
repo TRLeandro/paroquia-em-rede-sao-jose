@@ -36,7 +36,10 @@ class MagicLinkTest(ComWhatsAppFalso, BaseAPITest):
         self.assertEqual(set(r.data), {"membro_nome", "pastoral_nome", "mes", "ano", "fim_coleta", "missas", "selecionadas"})
         self.assertEqual(r.data["membro_nome"], "Ana")
         self.assertEqual([m["id"] for m in r.data["missas"]], [self.m1.pk, self.m2.pk])
-        self.assertEqual(set(r.data["missas"][0]), {"id", "nome", "data", "tipo_missa"})
+        self.assertEqual(
+            set(r.data["missas"][0]),
+            {"id", "nome", "data", "tipo_missa", "comunidade_id", "comunidade_nome", "comunidade_sigla"},
+        )
 
     def test_salva_selecionadas(self):
         r = self.salvar([self.m1.pk])

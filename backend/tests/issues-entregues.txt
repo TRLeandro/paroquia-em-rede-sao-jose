@@ -38,3 +38,7 @@ calendario-liturgico
 acessos
 
 coordenacoes
+
+# White-Label institucional e comunidades/capelas
+instituicao
+comunidades
