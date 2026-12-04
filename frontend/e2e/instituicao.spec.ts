@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-const BRAIN_DIR = '/home/leandro/.gemini/antigravity/brain/ba9b712b-5426-400a-8689-2939e8abf7bb';
-
 for (const width of [360, 1440]) {
   test(`White-Label: personaliza identidade, cria comunidade e exibe na tela pública (${width}px)`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/configuracoes');
     await expect(page).toHaveURL(/\/login\?returnUrl=/);
@@ -49,7 +47,7 @@ for (const width of [360, 1440]) {
       true,
     );
     await page.screenshot({
-      path: `${BRAIN_DIR}/configuracoes-whitelabel-${width}.png`,
+      path: testInfo.outputPath(`configuracoes-whitelabel-${width}.png`),
       fullPage: true,
     });
   });
