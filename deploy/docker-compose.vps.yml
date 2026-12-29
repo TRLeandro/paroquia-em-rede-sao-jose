@@ -109,12 +109,14 @@ services:
     command: celery -A config worker -B --loglevel=INFO --concurrency=1 --schedule /tmp/celerybeat-schedule
     mem_limit: 300m
 
+  # Opcional: ative com `--profile evolution` quando WHATSAPP_BACKEND=evolution (preencha EVOLUTION_API_KEY no deploy/.env).
   evolution-api:
+    profiles: ["evolution"]
     image: evoapicloud/evolution-api:v2.3.7
     restart: unless-stopped
     environment:
       SERVER_URL: http://localhost:${EVOLUTION_PORT:-8080}
-      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?Defina EVOLUTION_API_KEY no deploy/.env}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-}
       DATABASE_ENABLED: "true"
       DATABASE_PROVIDER: postgresql
       DATABASE_CONNECTION_URI: postgresql://${EVOLUTION_DB_USER:-${DB_USER:-paroquia_app}}:${EVOLUTION_DB_PASSWORD:-${DB_PASSWORD}}@postgres:5432/${EVOLUTION_DB_NAME:-${DB_NAME:-paroquia}}?schema=evolution_api

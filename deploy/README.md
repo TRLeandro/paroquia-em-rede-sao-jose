@@ -189,20 +189,29 @@ Se várias instâncias compartilharem o mesmo servidor, use um diretório e `COM
    cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
    ```
    Preencha no `deploy/.env` (nunca commitar):
-   - `COMPOSE_PROJECT_NAME` único (ex.: `paroquia_matriz`) e `EVOLUTION_PORT` único em loopback (ex.: `8080`, `8081`...).
+   - `COMPOSE_PROJECT_NAME` único (ex.: `paroquia_matriz`) e, se usar o modo `evolution`, `EVOLUTION_PORT` único em loopback (ex.: `8080`, `8081`...).
    - `APP_DOMAIN`, `DJANGO_ALLOWED_HOSTS` (igual a `APP_DOMAIN`), `FRONTEND_URL=https://<APP_DOMAIN>`, `CSRF_TRUSTED_ORIGINS=https://<APP_DOMAIN>` e `CORS_ALLOWED_ORIGINS=https://<APP_DOMAIN>`.
    - `DJANGO_SECRET_KEY`, `DJANGO_ADMIN_URL`, `ADMIN_BASIC_USER`/`ADMIN_BASIC_HASH`, `HEALTH_BASIC_USER`/`HEALTH_BASIC_HASH`/`HEALTH_ALLOWED_IPS` (hashes gerados com `caddy hash-password` e cada `$` escapado como `$$` no `.env`).
-   - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `EVOLUTION_API_KEY`, credenciais SMTP (`EMAIL_*`) e fallbacks iniciais `PAROQUIA_SISTEMA_NOME`, `PAROQUIA_NOME_CURTO`, `PAROQUIA_NOME_COMPLETO`, `PAROQUIA_SECRETARIA_LABEL`, `PAROQUIA_SECRETARIA_CONTATO`, `PAROQUIA_LGPD_ARMAZENAMENTO`, `PAROQUIA_COR_PRIMARIA` e `PAROQUIA_PDF_MODELO` (depois ajustáveis pela interface em Configurações).
+   - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `WHATSAPP_BACKEND` (`manual` ou `evolution`), `EVOLUTION_API_KEY` (obrigatória apenas quando `WHATSAPP_BACKEND=evolution`), credenciais SMTP (`EMAIL_*`) e fallbacks iniciais `PAROQUIA_SISTEMA_NOME`, `PAROQUIA_NOME_CURTO`, `PAROQUIA_NOME_COMPLETO`, `PAROQUIA_SECRETARIA_LABEL`, `PAROQUIA_SECRETARIA_CONTATO`, `PAROQUIA_LGPD_ARMAZENAMENTO`, `PAROQUIA_COR_PRIMARIA` e `PAROQUIA_PDF_MODELO` (depois ajustáveis pela interface em Configurações).
 3. **Subir os containers e criar a conta raiz:**
+   - **Modo manual (enxuto, -350 MB RAM, sem chip dedicado):** configure `WHATSAPP_BACKEND=manual` no `deploy/.env` e use o comando padrão (não sobe `evolution-api`):
+     ```bash
+     docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env up -d --build
+     ```
+   - **Modo automático (com Evolution API):** configure `WHATSAPP_BACKEND=evolution` e preencha `EVOLUTION_API_KEY` no `deploy/.env`, subindo com `--profile evolution`:
+     ```bash
+     docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env --profile evolution up -d --build
+     ```
+   Em seguida, inicialize os dados e valide a saúde da API:
    ```bash
-   docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env up -d --build
    docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env exec api python manage.py criar_pastorais
    docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env exec api python manage.py criar_administrador
    docker compose -f deploy/docker-compose.vps.yml --env-file deploy/.env exec api python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/health/').read())"
    ```
    A migration inicial aplicada pelo entrypoint já registra as permissões de instituição e comunidades no catálogo.
-4. **Parear o WhatsApp da instância:**
-   Com túnel SSH na porta configurada em `EVOLUTION_PORT`:
+4. **Parear o WhatsApp da instância (aplica-se apenas ao modo `evolution`):**
+   No modo `manual`, este passo não se aplica (os envios usam links `wa.me` diretamente na interface).
+   No modo `evolution`, abra um túnel SSH na porta configurada em `EVOLUTION_PORT`:
    ```bash
    ssh -L 8080:localhost:8080 usuario@IP_DA_VPS
    ```
