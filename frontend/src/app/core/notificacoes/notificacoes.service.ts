@@ -39,7 +39,13 @@ export class NotificacoesService {
     const global = hasRole(user, MANAGER_ROLES);
     const lista: Notificacao[] = [];
     const wa = this.whatsapp();
-    if (hasRole(user, ['whatsapp.consultar']) && wa && !wa.conectado) {
+    if (
+      hasRole(user, ['whatsapp.consultar']) &&
+      user.whatsapp_modo !== 'manual' &&
+      wa &&
+      wa.modo !== 'manual' &&
+      !wa.conectado
+    ) {
       const admin = hasRole(user, ['whatsapp.reconectar']);
       lista.push({
         id: 'whatsapp',
@@ -133,7 +139,8 @@ export class NotificacoesService {
       ]);
       this.mes.set(meses[0] ?? null);
       this.painel.set(painel);
-      if (hasRole(this.auth.currentUser(), ['whatsapp.consultar']))
+      const usuario = this.auth.currentUser();
+      if (hasRole(usuario, ['whatsapp.consultar']) && usuario?.whatsapp_modo !== 'manual')
         this.api
           .whatsappStatus()
           .subscribe({ next: (s) => this.whatsapp.set(s), error: () => undefined });

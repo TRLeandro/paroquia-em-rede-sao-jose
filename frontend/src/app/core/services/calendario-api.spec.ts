@@ -162,6 +162,36 @@ describe('Contrato HTTP do MVP', () => {
       method: 'GET',
       path: '/api/dashboard/?ano=2026&mes=10',
     },
+    {
+      name: 'links de coleta sem filtro',
+      call: (a) => a.linksColeta(7).subscribe(),
+      method: 'GET',
+      path: '/api/escalas-mes/7/links-coleta/',
+    },
+    {
+      name: 'links de coleta por pastoral',
+      call: (a) => a.linksColeta(7, 3).subscribe(),
+      method: 'GET',
+      path: '/api/escalas-mes/7/links-coleta/?pastoral=3',
+    },
+    {
+      name: 'links LGPD sem filtro',
+      call: (a) => a.linksLgpd().subscribe(),
+      method: 'GET',
+      path: '/api/membros/links-lgpd/',
+    },
+    {
+      name: 'links LGPD por pastoral',
+      call: (a) => a.linksLgpd(3).subscribe(),
+      method: 'GET',
+      path: '/api/membros/links-lgpd/?pastoral=3',
+    },
+    {
+      name: 'link LGPD individual',
+      call: (a) => a.linkLgpdMembro(42).subscribe(),
+      method: 'GET',
+      path: '/api/membros/42/link-lgpd/',
+    },
   ];
   it.each(cases)('$name usa método, rota e corpo do contrato', (c) => {
     c.call(api);

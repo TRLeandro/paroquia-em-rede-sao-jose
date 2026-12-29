@@ -91,4 +91,5 @@ export interface EnviarAvisoResponse {
   status: string;
   destinatario: string;
   enviado_para_responsavel: boolean;
+  wa_url?: string;
 }

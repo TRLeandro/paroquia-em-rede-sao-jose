@@ -260,9 +260,9 @@
             </div>
           </dl>
           <div class="divider"></div>
-          <div style="display: flex; align-items: center; gap: 12px">
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
             <span class="ic lg i-file" style="color: var(--muted)"></span>
-            <div style="flex: 1; min-width: 0">
+            <div style="flex: 1 1 200px; min-width: 0">
               <div style="font-weight: 500">Consentimento LGPD</div>
               <div class="xs">
                 @if (membro.data_consentimento_lgpd) {
@@ -272,6 +272,16 @@
                 }
               </div>
             </div>
+            @if (podeEnviarLinkLgpd(membro)) {
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                [disabled]="enviandoLinkLgpd()"
+                (click)="enviarLinkLgpd(membro)"
+              >
+                <span class="ic sm i-message" aria-hidden="true"></span>Enviar link LGPD
+              </button>
+            }
           </div>
         </div>
       </div>

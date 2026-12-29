@@ -1,0 +1,565 @@
+<app-dialogo
+  title="Envio manual pelo WhatsApp"
+  width="1120px"
+  [divisor]="true"
+  (closed)="fechado.emit()"
+>
+  <span dialog-actions class="badge b-navy">Modo manual</span>
+  <button
+    dialog-actions
+    type="button"
+    class="icon-btn"
+    data-action="toggle-help"
+    aria-label="Como funciona o envio manual"
+    [attr.aria-expanded]="ajudaAberta()"
+    aria-controls="emw-help-note"
+    (click)="ajudaAberta.set(!ajudaAberta())"
+  >
+    <svg
+      class="emw-ic"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </svg>
+  </button>
+
+  <div class="emw-root">
+    @if (ajudaAberta()) {
+      <div
+        id="emw-help-note"
+        class="note n-navy emw-help"
+        role="region"
+        aria-label="Como funciona o envio manual"
+      >
+        <svg
+          class="emw-ic"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </svg>
+        <div>
+          <strong>Como funciona:</strong> sem servidor de WhatsApp, o sistema prepara os links
+          individuais <span class="emw-mono">wa.me</span> com o texto pronto e o telefone correto
+          (ou do responsável legal, se o membro for menor). Ao clicar em <strong>WhatsApp</strong>,
+          seu WhatsApp abre com a mensagem preenchida para apenas confirmar o envio.
+        </div>
+      </div>
+    }
+
+    @if (abasDisponiveis().length > 0) {
+      <div class="emw-tabs" role="tablist" aria-label="Fluxos de envio manual">
+        @for (aba of abasDisponiveis(); track aba.id) {
+          <button
+            type="button"
+            class="emw-tab"
+            [id]="'emw-tab-' + aba.id"
+            [class.on]="abaAtiva() === aba.id"
+            role="tab"
+            [attr.aria-selected]="abaAtiva() === aba.id"
+            [attr.aria-controls]="'emw-panel-' + aba.id"
+            (click)="selecionarAba(aba.id)"
+          >
+            <span>{{ aba.label }}</span>
+            @if (aba.id === 'coleta' && contadorColeta() !== null) {
+              <span class="emw-tab-cnt num">{{ contadorColeta() }}</span>
+            } @else if (aba.id === 'lgpd' && contadorLgpd() !== null) {
+              <span class="emw-tab-cnt num">{{ contadorLgpd() }}</span>
+            }
+          </button>
+        }
+      </div>
+
+      @if (abaAtiva() === 'coleta' || abaAtiva() === 'lgpd') {
+        <section
+          [id]="'emw-panel-' + abaAtiva()"
+          role="tabpanel"
+          [attr.aria-labelledby]="'emw-tab-' + abaAtiva()"
+        >
+          @if (carregandoAtual()) {
+            <div class="emw-state" role="status">Carregando...</div>
+          } @else if (erroAtual()) {
+            <div class="note n-red emw-error" role="alert">
+              <span class="ic i-alert" aria-hidden="true"></span>
+              <div class="emw-error-text">{{ erroAtual() }}</div>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="tentarNovamente()">
+                Tentar novamente
+              </button>
+            </div>
+          } @else {
+            <div class="emw-strip">
+              <div class="emw-strip-main">
+                <span class="emw-strip-icon" aria-hidden="true">
+                  <svg
+                    class="emw-ic"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 6v6l4 2" />
+                  </svg>
+                </span>
+                <div>
+                  <div class="emw-strip-title num">{{ resumoProgresso().titulo }}</div>
+                  <div class="emw-strip-sub num">{{ resumoProgresso().subtitulo }}</div>
+                </div>
+              </div>
+              <div class="emw-meter-wrap">
+                <div class="emw-meter-labels num">
+                  <span>{{ resumoProgresso().labelEsquerda }}</span>
+                  <span>{{ resumoProgresso().labelDireita }}</span>
+                </div>
+                <div
+                  class="emw-meter-track"
+                  role="img"
+                  aria-label="Progresso dos envios e respostas"
+                >
+                  <div class="emw-meter-done" [style.width.%]="resumoProgresso().pctDone"></div>
+                  <div class="emw-meter-sent" [style.width.%]="resumoProgresso().pctSent"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="emw-grid">
+              <div class="panel emw-panel">
+                <div class="emw-toolbar">
+                  <div class="emw-search-wrap">
+                    <svg
+                      class="emw-ic emw-search-ic"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.35-4.35" />
+                    </svg>
+                    <input
+                      type="search"
+                      class="emw-input emw-input-search"
+                      placeholder="Buscar por nome, responsável ou pastoral"
+                      aria-label="Buscar por nome, responsável ou pastoral"
+                      [ngModel]="busca()"
+                      (ngModelChange)="busca.set($event)"
+                    />
+                  </div>
+                  @if (pastoraisDisponiveis().length > 1) {
+                    <select
+                      class="emw-select"
+                      aria-label="Filtrar por pastoral"
+                      [value]="pastoralFiltro() ?? ''"
+                      (change)="selecionarPastoralFiltro($any($event.target).value)"
+                    >
+                      <option value="">Todas as pastorais</option>
+                      @for (p of pastoraisDisponiveis(); track p.id) {
+                        <option [value]="p.id">{{ p.nome }}</option>
+                      }
+                    </select>
+                  }
+                </div>
+
+                <div class="emw-chips" aria-label="Filtrar por situação">
+                  @for (chip of chipsSituacao(); track chip.id) {
+                    <button
+                      type="button"
+                      class="emw-chip"
+                      [class.on]="situacaoFiltro() === chip.id"
+                      [attr.aria-pressed]="situacaoFiltro() === chip.id"
+                      (click)="situacaoFiltro.set(chip.id)"
+                    >
+                      {{ chip.label }} <span class="num">{{ chip.count }}</span>
+                    </button>
+                  }
+                </div>
+
+                <div class="emw-list-hd" aria-hidden="true">
+                  <span>Membro e pastoral</span>
+                  <span>Destinatário</span>
+                  <span>Situação</span>
+                  <span class="emw-align-right">Envio</span>
+                </div>
+
+                @for (item of itensFiltrados(); track item.membro_id) {
+                  <div
+                    class="emw-row"
+                    [class.sel]="itemSelecionado()?.membro_id === item.membro_id"
+                    (click)="selecionarItem(item.membro_id)"
+                  >
+                    <button
+                      type="button"
+                      class="emw-person emw-person-btn"
+                      [attr.aria-pressed]="itemSelecionado()?.membro_id === item.membro_id"
+                      [attr.aria-label]="'Selecionar ' + item.nome + ' para revisar a mensagem'"
+                      (click)="$event.stopPropagation(); selecionarItem(item.membro_id)"
+                    >
+                      <span class="avatar emw-av" [class]="classeAvatar(item)">
+                        {{ iniciaisDe(item.nome) }}
+                      </span>
+                      <span class="emw-person-meta">
+                        <span class="emw-member-name">{{ item.nome }}</span>
+                        <span class="emw-member-sub">{{ subtituloMembro(item) }}</span>
+                      </span>
+                    </button>
+
+                    <div class="emw-phone-cell num">
+                      @if (item.sem_telefone) {
+                        <span class="emw-no-phone">Sem telefone</span>
+                        <span class="emw-phone-hint">Atualize o cadastro</span>
+                      } @else {
+                        <span>{{ formatarTelefone(item.destinatario_telefone) }}</span>
+                        <span class="emw-phone-hint">
+                          {{ item.para_responsavel ? 'WhatsApp do resp.' : 'WhatsApp próprio' }}
+                        </span>
+                      }
+                    </div>
+
+                    <div class="emw-status-cell">
+                      <span class="badge" [class]="classeBadge(item)">
+                        <span class="dot"></span>{{ situacaoItem(item) }}
+                      </span>
+                    </div>
+
+                    <div class="emw-row-actions">
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        [class.btn-primary]="
+                          situacaoItem(item) === 'Falta enviar' && podeAbrirWhatsapp(item)
+                        "
+                        [class.btn-secondary]="
+                          situacaoItem(item) !== 'Falta enviar' || !podeAbrirWhatsapp(item)
+                        "
+                        data-action="wa"
+                        [disabled]="!podeAbrirWhatsapp(item)"
+                        [attr.aria-label]="'Abrir WhatsApp para ' + item.nome"
+                        (click)="$event.stopPropagation(); abrirWhatsApp(item)"
+                      >
+                        WhatsApp
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        data-action="copy"
+                        [attr.aria-label]="'Copiar link de ' + item.nome"
+                        (click)="$event.stopPropagation(); copiarLink(item)"
+                      >
+                        Copiar
+                      </button>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="emw-empty">
+                    {{
+                      itensAtuais().length === 0
+                        ? 'Nenhum membro encontrado.'
+                        : 'Nenhum membro encontrado com os filtros atuais.'
+                    }}
+                  </div>
+                }
+
+                <div class="emw-panel-ft">
+                  <span class="num">
+                    Mostrando {{ itensFiltrados().length }} de {{ itensAtuais().length }} membros
+                  </span>
+                  <span>Clique em uma linha para revisar a mensagem antes de enviar.</span>
+                </div>
+              </div>
+
+              <aside
+                class="panel emw-panel emw-preview-pane"
+                aria-label="Prévia do envio no WhatsApp"
+              >
+                <div class="emw-panel-hd">
+                  <h3 class="emw-panel-title">Prévia do envio no WhatsApp</h3>
+                  <span class="badge b-neutral">Link wa.me</span>
+                </div>
+                <div class="emw-preview-body">
+                  @if (itemSelecionado(); as sel) {
+                    <div class="emw-dest-box">
+                      <span class="emw-dest-lbl">Destinatário da mensagem</span>
+                      <span class="emw-dest-name">{{ sel.destinatario_nome }}</span>
+                      @if (sel.sem_telefone) {
+                        <span class="emw-dest-phone emw-no-phone">Sem telefone</span>
+                      } @else {
+                        <span class="emw-dest-phone num">
+                          {{ formatarTelefone(sel.destinatario_telefone) }}
+                        </span>
+                      }
+                      @if (sel.para_responsavel) {
+                        <div class="emw-dest-minor">
+                          <svg
+                            class="emw-ic-sm"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                          </svg>
+                          <span>
+                            Membro menor de 18 anos: o envio vai automaticamente para o responsável
+                            legal.
+                          </span>
+                        </div>
+                      }
+                    </div>
+
+                    @if (sel.sem_telefone) {
+                      <div class="note n-gold emw-inline-note" role="note">
+                        <span class="ic i-alert" aria-hidden="true"></span>
+                        <div>
+                          Sem telefone cadastrado para envio pelo WhatsApp. Copie o link ou a
+                          mensagem e envie por outro meio, ou atualize o cadastro.
+                        </div>
+                      </div>
+                    }
+
+                    <div class="emw-msg-card">
+                      <div class="emw-msg-meta">
+                        <span>
+                          {{
+                            abaAtiva() === 'lgpd'
+                              ? 'Mensagem: Termo LGPD'
+                              : 'Mensagem: Pedido de disponibilidade'
+                          }}
+                        </span>
+                        <span class="badge" [class]="classeBadge(sel)">
+                          {{ situacaoItem(sel) }}
+                        </span>
+                      </div>
+                      <div class="emw-msg-bubble">{{ sel.mensagem }}</div>
+                    </div>
+
+                    <div class="emw-preview-actions">
+                      <button
+                        type="button"
+                        class="btn btn-primary"
+                        data-action="preview-wa"
+                        [disabled]="!podeAbrirWhatsapp(sel)"
+                        (click)="abrirWhatsApp(sel)"
+                      >
+                        <svg
+                          class="emw-ic"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M22 2 11 13" />
+                          <path d="M22 2 15 22l-4-9-9-4 20-7z" />
+                        </svg>
+                        Abrir no WhatsApp
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-secondary"
+                        data-action="preview-copy"
+                        (click)="copiarMensagem(sel)"
+                      >
+                        <svg
+                          class="emw-ic"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="9" y="9" width="13" height="13" rx="2" />
+                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                        </svg>
+                        Copiar mensagem
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="emw-empty">Selecione um membro para visualizar a mensagem.</div>
+                  }
+                </div>
+              </aside>
+            </div>
+          }
+        </section>
+      } @else if (abaAtiva() === 'pdf') {
+        <section id="emw-panel-pdf" role="tabpanel" aria-labelledby="emw-tab-pdf">
+          <div class="emw-pdf-grid">
+            <div class="panel emw-panel">
+              <div class="emw-panel-hd">
+                <h3 class="emw-panel-title">Fechamento do mês sem servidor de WhatsApp</h3>
+                <span class="badge b-green">Passo único no grupo</span>
+              </div>
+              <div class="emw-pdf-body">
+                <div class="note n-gold emw-inline-note">
+                  <svg
+                    class="emw-ic"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6" />
+                  </svg>
+                  <div>
+                    <strong>Atenção:</strong> links <span class="emw-mono">wa.me</span> enviam
+                    apenas texto e não anexam PDF automaticamente. Baixe o PDF geral e compartilhe
+                    no grupo do WhatsApp da pastoral.
+                  </div>
+                </div>
+
+                <ol class="emw-steps">
+                  <li class="emw-step">
+                    <span class="emw-step-num num">1</span>
+                    <div>
+                      <div class="emw-step-title">Escolha o recorte do PDF</div>
+                      <div class="emw-step-desc">
+                        Gere a escala completa ou filtrada por comunidade quando a paróquia utiliza
+                        capelas.
+                      </div>
+                    </div>
+                  </li>
+                  <li class="emw-step">
+                    <span class="emw-step-num num">2</span>
+                    <div>
+                      <div class="emw-step-title">Baixe o arquivo gerado pelo sistema</div>
+                      <div class="emw-step-desc">
+                        Documento organizado com datas, horários e membros escalados do mês.
+                      </div>
+                    </div>
+                  </li>
+                  <li class="emw-step">
+                    <span class="emw-step-num num">3</span>
+                    <div>
+                      <div class="emw-step-title">Envie o PDF no grupo com o aviso pronto</div>
+                      <div class="emw-step-desc">
+                        Copie a legenda ao lado e cole junto do arquivo PDF no grupo da pastoral.
+                      </div>
+                    </div>
+                  </li>
+                </ol>
+
+                @if (usaComunidades() && comunidades().length > 0) {
+                  <div>
+                    <label for="emw-comunidade-select" class="emw-field-lbl">
+                      Comunidade para o PDF geral
+                    </label>
+                    <select
+                      id="emw-comunidade-select"
+                      class="emw-select emw-select-full"
+                      [value]="comunidadeSelecionadaId() ?? ''"
+                      (change)="selecionarComunidade($any($event.target).value)"
+                    >
+                      <option value="">Todas as comunidades</option>
+                      @for (c of comunidades(); track c.id) {
+                        <option [value]="c.id">{{ c.nome }} ({{ c.sigla }})</option>
+                      }
+                    </select>
+                  </div>
+                }
+
+                <div class="emw-pdf-actions">
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    data-action="download-pdf"
+                    (click)="emitirBaixarPdf()"
+                  >
+                    <svg
+                      class="emw-ic"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <path d="M7 10l5 5 5-5" />
+                      <path d="M12 15V3" />
+                    </svg>
+                    Baixar PDF geral da escala
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-action="copy-group-msg"
+                    (click)="copiarLegendaGrupo()"
+                  >
+                    <svg
+                      class="emw-ic"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                    Copiar aviso para o grupo
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <aside class="panel emw-panel" aria-label="Texto sugerido para o grupo">
+              <div class="emw-panel-hd">
+                <h3 class="emw-panel-title">Texto pronto para o grupo</h3>
+                <span class="badge b-navy">Legenda do PDF</span>
+              </div>
+              <div class="emw-preview-body">
+                <div class="emw-msg-card">
+                  <div class="emw-msg-meta">
+                    <span>Grupo da pastoral</span>
+                    <span>PDF anexo</span>
+                  </div>
+                  <div class="emw-msg-bubble">{{ legendaGrupo() }}</div>
+                </div>
+                <p class="emw-preview-foot">
+                  No modo manual não há envio automático em privado nem lembrete 24h antes da missa.
+                  O compartilhamento no grupo substitui essa etapa em um único passo.
+                </p>
+              </div>
+            </aside>
+          </div>
+        </section>
+      }
+    } @else {
+      <div class="emw-empty">Nenhum fluxo de envio manual disponível para o seu perfil.</div>
+    }
+  </div>
+</app-dialogo>

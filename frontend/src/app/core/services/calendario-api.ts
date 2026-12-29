@@ -16,6 +16,8 @@ import {
   FuncaoExercida,
   FuncaoPastoral,
   HorarioSemanal,
+  LinkLgpdItem,
+  LinksColetaResponse,
   MensagemModelo,
   Missa,
   MissaPayload,
@@ -83,6 +85,9 @@ export interface CalendarioApi {
   ciencia(token: string): Observable<Ciencia>;
   confirmar(token: string): Observable<Ciencia>;
   dashboard(ano: number, mes: number, pastoral?: number): Observable<Dashboard>;
+  linksColeta(mesId: number, pastoral?: number): Observable<LinksColetaResponse>;
+  linksLgpd(pastoral?: number): Observable<LinkLgpdItem[]>;
+  linkLgpdMembro(membroId: number): Observable<LinkLgpdItem>;
   whatsappStatus(atualizar?: boolean): Observable<WhatsAppStatus>;
   whatsappReconectar(): Observable<WhatsAppPareamento>;
 }
@@ -93,6 +98,7 @@ export interface WhatsAppStatus {
   conectado: boolean;
   desde: string;
   verificado_em: string;
+  modo?: 'manual' | 'automatico';
 }
 export interface WhatsAppPareamento extends WhatsAppStatus {
   qrcode: string;
@@ -279,6 +285,19 @@ export class HttpCalendarioApi implements CalendarioApi {
     return this.http.get<Dashboard>(`${this.base}dashboard/`, {
       params: this.params(pastoral).set('ano', ano).set('mes', mes),
     });
+  }
+  linksColeta(mesId: number, pastoral?: number) {
+    return this.http.get<LinksColetaResponse>(`${this.base}escalas-mes/${mesId}/links-coleta/`, {
+      params: this.params(pastoral),
+    });
+  }
+  linksLgpd(pastoral?: number) {
+    return this.http.get<LinkLgpdItem[]>(`${this.base}membros/links-lgpd/`, {
+      params: this.params(pastoral),
+    });
+  }
+  linkLgpdMembro(membroId: number) {
+    return this.http.get<LinkLgpdItem>(`${this.base}membros/${membroId}/link-lgpd/`);
   }
   whatsappStatus(atualizar = false) {
     return this.http.get<WhatsAppStatus>(`${this.base}whatsapp/status/`, {

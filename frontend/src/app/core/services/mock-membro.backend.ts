@@ -188,6 +188,16 @@ export class MockMembroBackend implements MembroBackend {
       const menor = idade(m.data_nascimento)! < 18;
       const telefone = menor ? m.responsavel?.telefone : m.telefone;
       if (!telefone) mockError(400, 'Sem telefone cadastrado.');
+      if (this.auth.currentUser()?.whatsapp_modo === 'manual') {
+        const digitos = telefone!.replace(/\D/g, '');
+        const numero = digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos;
+        return of({
+          status: 'MANUAL',
+          destinatario: telefone!,
+          enviado_para_responsavel: menor,
+          wa_url: `https://wa.me/${numero}?text=${encodeURIComponent(payload.mensagem.trim())}`,
+        });
+      }
       return of({ status: 'ENVIADO', destinatario: telefone!, enviado_para_responsavel: menor });
     });
   }

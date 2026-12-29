@@ -8,19 +8,25 @@ import { BehaviorSubject, Subject, throwError } from 'rxjs';
 import { authMembros, providersMembros } from '../../../../testing/membros';
 import { MembroService } from '../../../core/services/membro.service';
 import { MembroDetalhe } from '../../../core/models/membro.model';
+import { ToastService } from '../../../shared/services/toast.service';
 import { PerfilMembroComponent } from './perfil-membro';
 describe('Perfil dedicado do membro', () => {
   const params = new BehaviorSubject(convertToParamMap({ id: '2' }));
   let auth: ReturnType<typeof authMembros>;
+  let linkLgpdMembro: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     params.next(convertToParamMap({ id: '2' }));
     auth = authMembros();
+    linkLgpdMembro = vi.fn();
     TestBed.configureTestingModule({
       imports: [PerfilMembroComponent],
       providers: [
         provideRouter([]),
         ...providersMembros(auth),
-        { provide: CALENDARIO_API, useValue: { funcoesMembro: () => of([]) } },
+        {
+          provide: CALENDARIO_API,
+          useValue: { funcoesMembro: () => of([]), linkLgpdMembro },
+        },
         { provide: ViewportScroller, useValue: { scrollToPosition: vi.fn() } },
         { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],
@@ -85,5 +91,113 @@ describe('Perfil dedicado do membro', () => {
     expect(f.componentInstance.perfil()).toBeNull();
     f.componentInstance.tentarNovamente();
     expect(f.componentInstance.perfil()?.id).toBe(2);
+  });
+  it('enviarLinkLgpd abre wa.me seguro em modo manual e respeita anonimizado', () => {
+    auth.currentUser.set({ ...auth.currentUser()!, whatsapp_modo: 'manual' });
+    params.next(convertToParamMap({ id: '1' }));
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    linkLgpdMembro.mockReturnValueOnce(
+      of({
+        membro_id: 1,
+        nome: 'Voluntário Aprovado',
+        pastoral_id: 1,
+        pastoral_nome: 'Coroinhas',
+        menor: false,
+        destinatario_nome: 'Voluntário Aprovado',
+        destinatario_telefone: '63999990001',
+        para_responsavel: false,
+        sem_telefone: false,
+        link: 'https://exemplo.test/l/tok-1',
+        mensagem: 'Aceite LGPD',
+        wa_url: 'https://wa.me/5563999990001?text=LGPD',
+      }),
+    );
+    const f = criar();
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const c = f.componentInstance;
+    const membro = c.perfil()!;
+    expect(c.podeEnviarLinkLgpd(membro)).toBe(true);
+    expect(c.podeEnviarLinkLgpd({ ...membro, anonimizado: true })).toBe(false);
+
+    c.enviarLinkLgpd(membro);
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://wa.me/5563999990001?text=LGPD',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    expect(toast).toHaveBeenCalledWith('Conversa aberta no WhatsApp para Voluntário Aprovado.');
+    openSpy.mockRestore();
+  });
+  it('enviarLinkLgpd copia link quando sem_telefone é verdadeiro', async () => {
+    auth.currentUser.set({ ...auth.currentUser()!, whatsapp_modo: 'manual' });
+    params.next(convertToParamMap({ id: '1' }));
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const originalExecCommand = document.execCommand;
+    document.execCommand = vi.fn(() => true);
+    linkLgpdMembro.mockReturnValueOnce(
+      of({
+        membro_id: 1,
+        nome: 'Voluntário Aprovado',
+        pastoral_id: 1,
+        pastoral_nome: 'Coroinhas',
+        menor: false,
+        destinatario_nome: 'Voluntário Aprovado',
+        destinatario_telefone: '',
+        para_responsavel: false,
+        sem_telefone: true,
+        link: 'https://exemplo.test/l/tok-1',
+        mensagem: 'Aceite LGPD',
+        wa_url: '',
+      }),
+    );
+    const f = criar();
+    const infoSpy = vi.spyOn(TestBed.inject(ToastService), 'info');
+    f.componentInstance.enviarLinkLgpd(f.componentInstance.perfil()!);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('Sem telefone cadastrado'));
+    document.execCommand = originalExecCommand;
+    openSpy.mockRestore();
+  });
+  it('enviarLinkLgpd exibe erro de segurança quando há telefone mas wa_url é insegura', () => {
+    auth.currentUser.set({ ...auth.currentUser()!, whatsapp_modo: 'manual' });
+    params.next(convertToParamMap({ id: '1' }));
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    linkLgpdMembro.mockReturnValueOnce(
+      of({
+        membro_id: 1,
+        nome: 'Voluntário Aprovado',
+        pastoral_id: 1,
+        pastoral_nome: 'Coroinhas',
+        menor: false,
+        destinatario_nome: 'Voluntário Aprovado',
+        destinatario_telefone: '63999990001',
+        para_responsavel: false,
+        sem_telefone: false,
+        link: 'https://exemplo.test/l/tok-1',
+        mensagem: 'Aceite LGPD',
+        wa_url: 'javascript:alert(1)',
+      }),
+    );
+    const f = criar();
+    const errSpy = vi.spyOn(TestBed.inject(ToastService), 'error');
+    const infoSpy = vi.spyOn(TestBed.inject(ToastService), 'info');
+    f.componentInstance.enviarLinkLgpd(f.componentInstance.perfil()!);
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(infoSpy).not.toHaveBeenCalled();
+    expect(errSpy).toHaveBeenCalledWith('Não foi possível abrir o link do WhatsApp com segurança.');
+    openSpy.mockRestore();
+  });
+  it('enviarLinkLgpd exibe toast de erro quando a API falha', () => {
+    auth.currentUser.set({ ...auth.currentUser()!, whatsapp_modo: 'manual' });
+    params.next(convertToParamMap({ id: '1' }));
+    linkLgpdMembro.mockReturnValueOnce(
+      throwError(() => ({ status: 503, error: { detail: 'Falha ao gerar link.' } })),
+    );
+    const f = criar();
+    const errSpy = vi.spyOn(TestBed.inject(ToastService), 'error');
+    f.componentInstance.enviarLinkLgpd(f.componentInstance.perfil()!);
+    expect(errSpy).toHaveBeenCalledWith('Falha ao gerar link.');
   });
 });

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { MembroDetalhe } from '../src/app/core/models/membro.model';
 import { expect, test, Page } from '@playwright/test';
 import { INSTITUICAO_PADRAO } from '../src/app/core/instituicao/instituicao.model';
@@ -1370,3 +1371,149 @@ test('boot carrega identidade pública e configurações salva identidade/comuni
   await expect(page.locator('.brand-name')).toContainText('Escala Nova');
   expect(instituicao.version).toBe(2);
 });
+
+for (const width of [1280, 360]) {
+  test(`Envio manual pelo WhatsApp HTTP funciona em ${width}px sem overflow, erros ou violações axe`, async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    await page.addInitScript(() => {
+      (window as unknown as { __openedWa?: unknown[] }).__openedWa = [];
+      window.open = (...args: unknown[]) => {
+        (window as unknown as { __openedWa: unknown[] }).__openedWa.push(args);
+        return null;
+      };
+    });
+
+    const state = await backend(page);
+    state.user = structuredClone(usuarios[1]);
+    state.user.whatsapp_modo = 'manual';
+
+    const month = {
+      id: 7,
+      ano: 2027,
+      mes: 1,
+      status_calendario: 'HOMOLOGADO',
+      status_escala: 'EM_COLETA',
+      inicio_coleta: '2026-12-20T09:00:00-03:00',
+      fim_coleta: '2026-12-31T18:00:00-03:00',
+    };
+    await page.clock.setFixedTime(new Date('2027-01-10T12:00:00Z'));
+
+    await page.route('**/api/funcoes/escolha/**', (r) => r.fulfill({ json: [] }));
+    await page.route('**/api/comunidades/escolha/**', (r) => r.fulfill({ json: [] }));
+    await page.route('**/api/missas/**', (r) => r.fulfill({ json: [] }));
+    await page.route('**/api/membros/links-lgpd/**', (r) =>
+      r.fulfill({
+        json: [
+          {
+            membro_id: 201,
+            nome: 'Davi Mendes',
+            pastoral_id: 1,
+            pastoral_nome: 'Coroinhas',
+            menor: true,
+            destinatario_nome: 'Juliana Mendes',
+            destinatario_telefone: '63900000201',
+            para_responsavel: true,
+            sem_telefone: false,
+            link: 'https://exemplo.test/l/token-lgpd-201',
+            mensagem: 'Paróquia em Rede: termo LGPD de Davi Mendes.',
+            wa_url: 'https://wa.me/5563900000201?text=LGPD',
+          },
+        ],
+      }),
+    );
+    await page.route('**/api/escalas-mes/**', (r) => {
+      const path = new URL(r.request().url()).pathname;
+      if (path.endsWith('/links-coleta/')) {
+        return r.fulfill({
+          json: {
+            escala_mes_id: 7,
+            ano: 2027,
+            mes: 1,
+            fim_coleta: '2026-12-31T18:00:00-03:00',
+            membros: [
+              {
+                membro_id: 101,
+                nome: 'Lucas Henrique Dias',
+                pastoral_id: 1,
+                pastoral_nome: 'Coroinhas',
+                menor: true,
+                destinatario_nome: 'Marcos Dias',
+                destinatario_telefone: '63900000101',
+                para_responsavel: true,
+                sem_telefone: false,
+                respondeu: false,
+                link: 'https://exemplo.test/d/token-coleta-101',
+                mensagem: 'Paróquia em Rede: informe sua disponibilidade para janeiro de 2027.',
+                wa_url: 'https://wa.me/5563900000101?text=Coleta',
+              },
+            ],
+          },
+        });
+      }
+      if (path.endsWith('/escala/')) {
+        return r.fulfill({
+          json: {
+            status_escala: 'EM_COLETA',
+            missas: [],
+          },
+        });
+      }
+      return r.fulfill({ json: [month] });
+    });
+
+    await page.setViewportSize({ width, height: 900 });
+    await login(page, '/escalas');
+    // Ignora os 401 iniciais do boot antes do login; erros após autenticação devem ser zero.
+    consoleErrors.length = 0;
+    await page.getByRole('button', { name: 'Envio manual', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Envio manual pelo WhatsApp' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Lucas Henrique Dias')).toBeVisible();
+    expect(await dialog.textContent()).not.toContain('\u2014');
+
+    const checkDialogAndAxe = async () => {
+      const overflowPage = await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      );
+      expect(overflowPage).toBe(true);
+      const overflowDialog = await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+      expect(overflowDialog).toBe(true);
+      const axe = await new AxeBuilder({ page })
+        .include('dialog')
+        .withTags(['wcag2a', 'wcag2aa'])
+        .analyze();
+      expect(
+        axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+      ).toEqual([]);
+    };
+
+    await checkDialogAndAxe();
+
+    await dialog.getByRole('button', { name: 'Abrir WhatsApp para Lucas Henrique Dias' }).click();
+    const opened = await page.evaluate(
+      () => (window as unknown as { __openedWa: unknown[] }).__openedWa,
+    );
+    expect(opened).toEqual([
+      ['https://wa.me/5563900000101?text=Coleta', '_blank', 'noopener,noreferrer'],
+    ]);
+    expect(await page.evaluate(() => localStorage.getItem('paroquia:envio-manual:coleta:7'))).toBe(
+      '[101]',
+    );
+
+    await dialog.getByRole('tab', { name: /Termo LGPD pendente/ }).click();
+    await expect(dialog.getByText('Davi Mendes', { exact: true })).toBeVisible();
+    await checkDialogAndAxe();
+
+    await dialog.getByRole('tab', { name: /Escala publicada \(PDF\)/ }).click();
+    await expect(dialog.getByRole('button', { name: 'Baixar PDF geral da escala' })).toBeVisible();
+    await checkDialogAndAxe();
+
+    expect(consoleErrors).toEqual([]);
+  });
+}

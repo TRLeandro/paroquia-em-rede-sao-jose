@@ -13,6 +13,7 @@ export interface AuthUser {
   conta_ativa: boolean;
   permissoes: Concessao[];
   precisa_aceitar_lgpd?: boolean;
+  whatsapp_modo?: 'manual' | 'automatico';
 }
 export interface AuthResponse {
   user: AuthUser;
@@ -60,6 +61,9 @@ export function validUser(value: unknown): value is AuthUser {
     typeof u.email === 'string' &&
     typeof u.raiz === 'boolean' &&
     u.conta_ativa === true &&
+    (u.whatsapp_modo === undefined ||
+      u.whatsapp_modo === 'manual' ||
+      u.whatsapp_modo === 'automatico') &&
     Array.isArray(u.permissoes) &&
     u.permissoes.every(
       (p) =>

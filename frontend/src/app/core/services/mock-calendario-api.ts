@@ -16,6 +16,10 @@ import {
   FuncaoExercida,
   FuncaoPastoral,
   HorarioSemanal,
+  LinkColetaItem,
+  LinkLgpdItem,
+  LinkManualBase,
+  LinksColetaResponse,
   MensagemModelo,
   Missa,
   MissaPayload,
@@ -932,15 +936,150 @@ export class MockCalendarioApi implements CalendarioApi {
       missas_com_vagas_abertas: this.masses.filter((x) => x.escala_mes === m?.id).length,
     });
   }
+  private montarWaUrl(telefone: string, mensagem: string): string {
+    const digitos = telefone.replace(/\D/g, '');
+    if (!digitos) return '';
+    const numero = digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos;
+    return `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`;
+  }
+  private linksBase(): Array<{
+    membro_id: number;
+    nome: string;
+    pastoral_id: number;
+    pastoral_nome: string;
+    menor: boolean;
+    destinatario_nome: string;
+    destinatario_telefone: string;
+    respondeu: boolean;
+  }> {
+    return [
+      {
+        membro_id: 1,
+        nome: 'Lucas Oliveira',
+        pastoral_id: 1,
+        pastoral_nome: 'Coroinhas',
+        menor: true,
+        destinatario_nome: 'Mariana Oliveira',
+        destinatario_telefone: '63999990101',
+        respondeu: true,
+      },
+      {
+        membro_id: 2,
+        nome: 'Ana Santos',
+        pastoral_id: 1,
+        pastoral_nome: 'Coroinhas',
+        menor: false,
+        destinatario_nome: 'Ana Santos',
+        destinatario_telefone: '63999990102',
+        respondeu: false,
+      },
+      {
+        membro_id: 3,
+        nome: 'Pedro Almeida',
+        pastoral_id: 2,
+        pastoral_nome: 'Acólitos',
+        menor: true,
+        destinatario_nome: 'Carlos Almeida',
+        destinatario_telefone: '63999990201',
+        respondeu: false,
+      },
+      {
+        membro_id: 4,
+        nome: 'Maria Costa',
+        pastoral_id: 2,
+        pastoral_nome: 'Acólitos',
+        menor: false,
+        destinatario_nome: 'Maria Costa',
+        destinatario_telefone: '63999990202',
+        respondeu: true,
+      },
+    ];
+  }
+  private montarItemLink(
+    p: ReturnType<MockCalendarioApi['linksBase']>[number],
+    link: string,
+    mensagem: string,
+  ): LinkManualBase {
+    return {
+      membro_id: p.membro_id,
+      nome: p.nome,
+      pastoral_id: p.pastoral_id,
+      pastoral_nome: p.pastoral_nome,
+      menor: p.menor,
+      destinatario_nome: p.destinatario_nome,
+      destinatario_telefone: p.destinatario_telefone,
+      para_responsavel: p.menor,
+      sem_telefone: !p.destinatario_telefone.replace(/\D/g, ''),
+      link,
+      mensagem,
+      wa_url: this.montarWaUrl(p.destinatario_telefone, mensagem),
+    };
+  }
+  linksColeta(mesId: number, pastoral?: number) {
+    const user = this.auth.currentUser();
+    if (!pode(user, 'disponibilidades.consultar')) return this.fail(403, 'sem_permissao');
+    if (pastoral !== undefined && !pode(user, 'disponibilidades.consultar', pastoral))
+      return this.fail(403, 'sem_permissao');
+    const m = this.month(mesId);
+    if (!m) return this.fail(404, 'mes_invalido');
+    if (m.status_escala !== 'EM_COLETA') return this.fail(400, 'coleta_fechada');
+    const membros: LinkColetaItem[] = this.linksBase()
+      .filter(
+        (p) =>
+          (!pastoral || p.pastoral_id === pastoral) &&
+          pode(user, 'disponibilidades.consultar', p.pastoral_id),
+      )
+      .map((p) => {
+        const link = `https://app.exemplo.local/d/mock-coleta-${m.id}-${p.membro_id}`;
+        const mensagem = `Olá! Informe a disponibilidade de ${p.nome} em ${String(m.mes).padStart(2, '0')}/${m.ano}: ${link}`;
+        return { ...this.montarItemLink(p, link, mensagem), respondeu: p.respondeu };
+      });
+    return this.copy<LinksColetaResponse>({
+      escala_mes_id: m.id,
+      ano: m.ano,
+      mes: m.mes,
+      fim_coleta: m.fim_coleta ?? '',
+      membros,
+    });
+  }
+  private montarLgpd(p: ReturnType<MockCalendarioApi['linksBase']>[number]): LinkLgpdItem {
+    const link = `https://app.exemplo.local/l/mock-lgpd-${p.membro_id}`;
+    const mensagem = `Olá! Confirme o termo de consentimento LGPD de ${p.nome}: ${link}`;
+    return this.montarItemLink(p, link, mensagem);
+  }
+  linksLgpd(pastoral?: number) {
+    const user = this.auth.currentUser();
+    if (!pode(user, 'lgpd.reenviar')) return this.fail(403, 'sem_permissao');
+    if (pastoral !== undefined && !pode(user, 'lgpd.reenviar', pastoral))
+      return this.fail(403, 'sem_permissao');
+    return this.copy(
+      this.linksBase()
+        .filter(
+          (p) =>
+            (!pastoral || p.pastoral_id === pastoral) && pode(user, 'lgpd.reenviar', p.pastoral_id),
+        )
+        .map((p) => this.montarLgpd(p)),
+    );
+  }
+  linkLgpdMembro(membroId: number) {
+    const user = this.auth.currentUser();
+    if (!pode(user, 'lgpd.reenviar')) return this.fail(403, 'sem_permissao');
+    const p = this.linksBase().find((x) => x.membro_id === membroId);
+    if (!p) return this.fail(404, 'nao_encontrado');
+    if (!pode(user, 'lgpd.reenviar', p.pastoral_id)) return this.fail(403, 'sem_permissao');
+    return this.copy(this.montarLgpd(p));
+  }
   whatsappStatus() {
     if (!pode(this.auth.currentUser(), 'whatsapp.consultar'))
       return this.fail(403, 'sem_permissao');
     const agora = new Date().toISOString();
+    const modo = this.auth.currentUser()?.whatsapp_modo ?? 'automatico';
     return of<WhatsAppStatus>({
-      estado: 'open',
+      estado: modo === 'manual' ? 'manual' : 'open',
       conectado: true,
       desde: agora,
       verificado_em: agora,
+      modo,
     });
   }
   whatsappReconectar() {

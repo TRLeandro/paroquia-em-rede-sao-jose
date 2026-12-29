@@ -1,4 +1,8 @@
 import { InfoDialogoComponent } from '../../shared/components/info-dialogo/info-dialogo';
+import {
+  AbaEnvioManual,
+  EnvioManualWhatsappComponent,
+} from '../../shared/components/envio-manual-whatsapp/envio-manual-whatsapp';
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -26,7 +30,13 @@ type Filtro = 'all' | 'vaga' | 'fds' | 'solene';
 
 @Component({
   selector: 'app-escalas',
-  imports: [CommonModule, FormsModule, DialogoComponent, InfoDialogoComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    DialogoComponent,
+    InfoDialogoComponent,
+    EnvioManualWhatsappComponent,
+  ],
   templateUrl: './escalas.html',
   styleUrl: './escalas.css',
 })
@@ -37,6 +47,18 @@ export class EscalasComponent extends MonthlyPage {
   readonly pastoralDlg = signal(false);
   readonly pdfDlg = signal(false);
   readonly infoAberta = signal(false);
+  readonly envioManualAberto = signal(false);
+  readonly envioManualAba = signal<AbaEnvioManual | null>(null);
+  readonly podeEnvioManual = computed(() => {
+    const pastoral = this.pastoralSel() || undefined;
+    return (
+      this.auth.currentUser()?.whatsapp_modo === 'manual' &&
+      ((this.monthState()?.status_escala === 'EM_COLETA' &&
+        this.can('disponibilidades.consultar', pastoral)) ||
+        this.can('lgpd.reenviar', pastoral) ||
+        (!!this.monthState() && this.can('escalas.exportar_pdf', pastoral)))
+    );
+  });
   pdfComunidadeId: number | null = null;
   private readonly pastoralSel = signal(0);
 
@@ -143,6 +165,10 @@ export class EscalasComponent extends MonthlyPage {
     }
     this.pdfComunidadeId = null;
     this.pdfDlg.set(true);
+  }
+  abrirEnvioManual(aba: AbaEnvioManual | null = null) {
+    this.envioManualAba.set(aba);
+    this.envioManualAberto.set(true);
   }
   async confirmarDownloadPdf() {
     await this.download(this.pdfComunidadeId ?? undefined);

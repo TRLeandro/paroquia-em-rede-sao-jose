@@ -3,7 +3,12 @@
     <div>
       <h1 class="h1">Membros</h1>
     </div>
-    <div class="hd-actions" style="display: flex; gap: 8px; align-items: center">
+    <div class="hd-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+      @if (podeLinksLgpd()) {
+        <button type="button" class="btn btn-secondary" (click)="linksLgpdAbertos.set(true)">
+          <span class="ic i-file" aria-hidden="true"></span>Links LGPD
+        </button>
+      }
       @if (podeGerirCoordenadores()) {
         <button type="button" class="btn btn-secondary" (click)="coordenadoresAbertos.set(true)">
           <span class="ic i-users" aria-hidden="true"></span>Usuários
@@ -214,4 +219,7 @@
 
 @if (coordenadoresAbertos()) {
   <app-coordenadores (closed)="coordenadoresAbertos.set(false)" />
+}
+@if (linksLgpdAbertos()) {
+  <app-envio-manual-whatsapp [abaInicial]="'lgpd'" (fechado)="linksLgpdAbertos.set(false)" />
 }

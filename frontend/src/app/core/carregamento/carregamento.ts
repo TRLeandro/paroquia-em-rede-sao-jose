@@ -57,7 +57,8 @@ export const carregamentoInterceptor: HttpInterceptorFn = (req, next) => {
 };
 
 /** Rotas que nunca vão para a memória: sessão, estado ao vivo e links públicos. */
-const NAO_GUARDAR = /\/(auth|whatsapp|notificacoes|publico|seguranca|csrf)\//;
+const NAO_GUARDAR =
+  /\/(auth|whatsapp|notificacoes|publico|seguranca|csrf|links-coleta|links-lgpd|link-lgpd)\//;
 /** Depois disso a cópia guardada é velha demais até para mostrar enquanto atualiza. */
 const VALIDADE_MS = 10 * 60 * 1000;
 

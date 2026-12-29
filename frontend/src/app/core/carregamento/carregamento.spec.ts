@@ -60,4 +60,16 @@ describe('Memória das telas', () => {
       await p;
     }
   });
+
+  it.each([
+    '/api/escalas-mes/1/links-coleta/',
+    '/api/membros/links-lgpd/',
+    '/api/membros/1/link-lgpd/',
+  ])('nunca guarda rota com tokens manuais %s', async (url) => {
+    for (let i = 0; i < 2; i++) {
+      const p = firstValueFrom(http.get(url));
+      ctrl.expectOne(url).flush({ tentativa: i });
+      expect(await p).toEqual({ tentativa: i });
+    }
+  });
 });

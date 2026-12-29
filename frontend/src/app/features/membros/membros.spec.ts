@@ -1,7 +1,7 @@
 import { usuarioTeste } from '../../../testing/auth-stub';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { authMembros, providersMembros } from '../../../testing/membros';
 import { MembroService } from '../../core/services/membro.service';
 import { ToastService } from '../../shared/services/toast.service';
@@ -193,5 +193,106 @@ describe('MembrosComponent integrado', () => {
     expect(toast).toHaveBeenCalledWith(expect.stringContaining(texto));
     expect(component.avisoTexto()).toBe('Mensagem preservada');
     expect(fixture.nativeElement.querySelector('.modal-body [role="alert"]')).toBeNull();
+  });
+  it('em modo manual (wa_url preenchido) abre wa.me com noopener,noreferrer e mostra toast específico', () => {
+    const waUrl = 'https://wa.me/5563900000111?text=Aviso';
+    vi.spyOn(service, 'enviarAviso').mockReturnValue(
+      of({
+        status: 'MANUAL',
+        destinatario: '63900000111',
+        enviado_para_responsavel: false,
+        wa_url: waUrl,
+      }),
+    );
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const membro = component.todosMembros()[0];
+    component.abrirModalAviso(membro);
+    component.avisoTexto.set('Aviso manual');
+    component.enviarAviso();
+    expect(openSpy).toHaveBeenCalledWith(waUrl, '_blank', 'noopener,noreferrer');
+    expect(toast).toHaveBeenCalledWith(`Conversa aberta no WhatsApp para ${membro.nome}.`);
+    expect(component.isAvisoOpen()).toBe(false);
+    openSpy.mockRestore();
+  });
+  it('em modo automático (sem wa_url) não chama window.open e preserva toast atual', () => {
+    vi.spyOn(service, 'enviarAviso').mockReturnValue(
+      of({
+        status: 'ENVIADO',
+        destinatario: '63900000111',
+        enviado_para_responsavel: false,
+      }),
+    );
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const membro = component.todosMembros()[0];
+    component.abrirModalAviso(membro);
+    component.avisoTexto.set('Aviso automático');
+    component.enviarAviso();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(`Aviso enviado para ${membro.nome} com sucesso!`);
+    openSpy.mockRestore();
+  });
+  it('em modo manual com enviado_para_responsavel abre wa.me e menciona o responsável no toast', () => {
+    const waUrl = 'https://wa.me/5563900000100?text=AvisoResp';
+    vi.spyOn(service, 'enviarAviso').mockReturnValue(
+      of({
+        status: 'MANUAL',
+        destinatario: '63900000100',
+        enviado_para_responsavel: true,
+        wa_url: waUrl,
+      }),
+    );
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const membro = component.todosMembros().find((m) => m.id === 2)!;
+    component.abrirModalAviso(membro);
+    component.avisoTexto.set('Aviso ao responsável');
+    component.enviarAviso();
+    expect(openSpy).toHaveBeenCalledWith(waUrl, '_blank', 'noopener,noreferrer');
+    expect(toast).toHaveBeenCalledWith(
+      `Conversa aberta no WhatsApp para o responsável de ${membro.nome}.`,
+    );
+    openSpy.mockRestore();
+  });
+  it('em modo manual com wa_url insegura não chama window.open', () => {
+    vi.spyOn(service, 'enviarAviso').mockReturnValue(
+      of({
+        status: 'MANUAL',
+        destinatario: '63900000111',
+        enviado_para_responsavel: false,
+        wa_url: 'javascript:alert(1)',
+      }),
+    );
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const errToast = vi.spyOn(TestBed.inject(ToastService), 'error');
+    const membro = component.todosMembros()[0];
+    component.abrirModalAviso(membro);
+    component.avisoTexto.set('Teste URL insegura');
+    component.enviarAviso();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(errToast).toHaveBeenCalled();
+    openSpy.mockRestore();
+  });
+  it('em modo manual com wa_url vazia não exibe toast de envio automático', () => {
+    vi.spyOn(service, 'enviarAviso').mockReturnValue(
+      of({
+        status: 'MANUAL',
+        destinatario: '---',
+        enviado_para_responsavel: false,
+        wa_url: '',
+      }),
+    );
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const successToast = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const errToast = vi.spyOn(TestBed.inject(ToastService), 'error');
+    const membro = component.todosMembros()[0];
+    component.abrirModalAviso(membro);
+    component.avisoTexto.set('Teste sem URL');
+    component.enviarAviso();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(successToast).not.toHaveBeenCalled();
+    expect(errToast).toHaveBeenCalled();
+    openSpy.mockRestore();
   });
 });

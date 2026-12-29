@@ -195,3 +195,28 @@ export interface PreviaCalendario {
   /** Celebrações do ano que já estão em missas e serão mantidas. */
   mantidas: number;
 }
+export interface LinkManualBase {
+  membro_id: number;
+  nome: string;
+  pastoral_id: number;
+  pastoral_nome: string;
+  menor: boolean;
+  destinatario_nome: string;
+  destinatario_telefone: string;
+  para_responsavel: boolean;
+  sem_telefone: boolean;
+  link: string;
+  mensagem: string;
+  wa_url: string;
+}
+export interface LinkColetaItem extends LinkManualBase {
+  respondeu: boolean;
+}
+export interface LinksColetaResponse {
+  escala_mes_id: number;
+  ano: number;
+  mes: number;
+  fim_coleta: string;
+  membros: LinkColetaItem[];
+}
+export type LinkLgpdItem = LinkManualBase;

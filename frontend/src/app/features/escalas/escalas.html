@@ -9,6 +9,16 @@
       </div>
     </div>
     <div class="hd-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+      @if (podeEnvioManual()) {
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="busy()"
+          (click)="abrirEnvioManual()"
+        >
+          <span class="ic i-message" aria-hidden="true"></span>Envio manual
+        </button>
+      }
       @if (monthState() && schedule().length > 0) {
         <button
           class="btn btn-secondary"
@@ -656,4 +666,16 @@
 }
 @if (infoAberta()) {
   <app-info-dialogo chave="escalarMissa" (closed)="infoAberta.set(false)" />
+}
+@if (envioManualAberto()) {
+  <app-envio-manual-whatsapp
+    [mes]="monthState()"
+    [mesLabel]="monthLabel"
+    [comunidades]="communities()"
+    [usaComunidades]="instituicao.usaComunidades()"
+    [abaInicial]="envioManualAba()"
+    [pastoralInicial]="scope()"
+    (baixarPdf)="download($event)"
+    (fechado)="envioManualAberto.set(false)"
+  />
 }

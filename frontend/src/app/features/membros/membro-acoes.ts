@@ -6,6 +6,7 @@ import { DesativacaoMembro, MembroItem, ModoDesativacao } from '../../core/model
 import { AuthPerfilService } from '../../core/services/auth-perfil.service';
 import { MembroService } from '../../core/services/membro.service';
 import { ToastService } from '../../shared/services/toast.service';
+import { urlWhatsappSegura } from '../../shared/utils/whatsapp-manual';
 export interface AvisoTemplate {
   label: string;
   texto: string;
@@ -119,6 +120,20 @@ export abstract class MembroAcoes {
         next: (res) => {
           this.isEnviandoAviso.set(false);
           this.fecharModalAviso();
+
+          if (res.status === 'MANUAL' || res.wa_url) {
+            const urlSegura = urlWhatsappSegura(res.wa_url);
+            if (!urlSegura) {
+              this.toastService.error('Não foi possível abrir o link do WhatsApp com segurança.');
+              return;
+            }
+            window.open(urlSegura, '_blank', 'noopener,noreferrer');
+            const destinatarioManual = res.enviado_para_responsavel
+              ? `o responsável de ${membro.nome}`
+              : membro.nome;
+            this.toastService.success(`Conversa aberta no WhatsApp para ${destinatarioManual}.`);
+            return;
+          }
 
           const destinatarioInfo = res.enviado_para_responsavel
             ? `enviado ao responsável de ${membro.nome}`

@@ -7,6 +7,10 @@ import { MembroDetalhe, MembroItem } from '../../../core/models/membro.model';
 import { MembroAcoes } from '../membro-acoes';
 import { MembroDialogosComponent } from '../membro-dialogos';
 import { InfoDialogoComponent } from '../../../shared/components/info-dialogo/info-dialogo';
+import {
+  copiarTextoAreaTransferencia,
+  urlWhatsappSegura,
+} from '../../../shared/utils/whatsapp-manual';
 import { telefoneFormatado } from '../../../core/services/membro-data';
 import { FuncaoExercida, FuncaoPastoral } from '../../../core/models/calendario.model';
 import { CALENDARIO_API } from '../../../core/services/calendario-api';
@@ -97,6 +101,58 @@ export class PerfilMembroComponent extends MembroAcoes implements OnInit {
   /** Vezes servindo na função para ficar 100% apto (barra completa e dourada). */
   readonly limiteApto = 10;
   readonly infoHabilidades = signal(false);
+  readonly enviandoLinkLgpd = signal(false);
+  podeEnviarLinkLgpd(membro: MembroDetalhe): boolean {
+    return (
+      this.authService.usuario()?.whatsapp_modo === 'manual' &&
+      !membro.data_consentimento_lgpd &&
+      !membro.anonimizado &&
+      membro.ativo === true &&
+      membro.status_aprovacao === 'APROVADO' &&
+      this.pode('lgpd.reenviar', membro.pastoral.id)
+    );
+  }
+  enviarLinkLgpd(membro: MembroDetalhe): void {
+    if (this.enviandoLinkLgpd() || !this.podeEnviarLinkLgpd(membro)) return;
+    this.enviandoLinkLgpd.set(true);
+    this.mvpApi
+      .linkLgpdMembro(membro.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.enviandoLinkLgpd.set(false)),
+      )
+      .subscribe({
+        next: (item) => {
+          if (item.sem_telefone) {
+            void copiarTextoAreaTransferencia(item.link).then((ok) => {
+              if (ok) {
+                this.toastService.info(
+                  'Sem telefone cadastrado. Link LGPD copiado para a área de transferência.',
+                );
+              } else {
+                this.toastService.error(
+                  'Sem telefone cadastrado e não foi possível copiar o link automaticamente.',
+                );
+              }
+            });
+            return;
+          }
+          const urlSegura = urlWhatsappSegura(item.wa_url);
+          if (!urlSegura) {
+            this.toastService.error('Não foi possível abrir o link do WhatsApp com segurança.');
+            return;
+          }
+          window.open(urlSegura, '_blank', 'noopener,noreferrer');
+          const destino = item.para_responsavel ? item.destinatario_nome : item.nome;
+          this.toastService.success(`Conversa aberta no WhatsApp para ${destino}.`);
+        },
+        error: (err: { error?: { detail?: string } }) => {
+          this.toastService.error(
+            err?.error?.detail ?? 'Não foi possível gerar o link LGPD. Tente novamente.',
+          );
+        },
+      });
+  }
   usoPct(servidas: number) {
     return Math.min(100, Math.round((100 * servidas) / this.limiteApto));
   }

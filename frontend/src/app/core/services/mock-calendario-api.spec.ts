@@ -132,4 +132,86 @@ describe('MVP simulado', () => {
     await expect(firstValueFrom(api.disponibilidade(token))).rejects.toMatchObject({ status });
     await expect(firstValueFrom(api.confirmar(token))).rejects.toMatchObject({ status });
   });
+
+  it('linksColeta exige coleta aberta e retorna menor com responsável e adulto', async () => {
+    const m = await firstValueFrom(api.criarMes(2026, 10));
+    await firstValueFrom(api.acaoMes(m.id, 'gerar-missas'));
+    await firstValueFrom(api.acaoMes(m.id, 'homologar-calendario'));
+    await expect(firstValueFrom(api.linksColeta(m.id))).rejects.toMatchObject({
+      status: 400,
+      error: { code: 'coleta_fechada' },
+    });
+
+    const fim = '2026-10-25T18:00:00-03:00';
+    await firstValueFrom(api.acaoMes(m.id, 'abrir-coleta', { fim_coleta: fim }));
+    const res = await firstValueFrom(api.linksColeta(m.id));
+    expect(res.escala_mes_id).toBe(m.id);
+    expect(res.ano).toBe(2026);
+    expect(res.mes).toBe(10);
+    expect(res.fim_coleta).toBe(fim);
+    expect(res.membros.some((x) => x.menor && x.para_responsavel)).toBe(true);
+    expect(res.membros.some((x) => !x.menor && !x.para_responsavel)).toBe(true);
+
+    const filtrados = await firstValueFrom(api.linksColeta(m.id, 1));
+    expect(filtrados.membros.length).toBeGreaterThan(0);
+    expect(filtrados.membros.every((x) => x.pastoral_id === 1)).toBe(true);
+  });
+
+  it('linksColeta retorna 404 para mês inexistente', async () => {
+    await expect(firstValueFrom(api.linksColeta(99999))).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('linksLgpd e linkLgpdMembro retornam dados fictícios respeitando filtro', async () => {
+    const todos = await firstValueFrom(api.linksLgpd());
+    expect(todos.some((x) => x.menor && x.para_responsavel)).toBe(true);
+    expect(todos.some((x) => !x.menor && !x.para_responsavel)).toBe(true);
+
+    const p1 = await firstValueFrom(api.linksLgpd(1));
+    expect(p1.length).toBeGreaterThan(0);
+    expect(p1.every((x) => x.pastoral_id === 1)).toBe(true);
+
+    const individual = await firstValueFrom(api.linkLgpdMembro(todos[0].membro_id));
+    expect(individual.membro_id).toBe(todos[0].membro_id);
+    expect(individual.wa_url).toContain('https://wa.me/');
+  });
+
+  it('bloqueia links manuais fora do alcance de pastoral com 403', async () => {
+    const m = await firstValueFrom(api.criarMes(2026, 10));
+    await firstValueFrom(api.acaoMes(m.id, 'gerar-missas'));
+    await firstValueFrom(api.acaoMes(m.id, 'homologar-calendario'));
+    await firstValueFrom(
+      api.acaoMes(m.id, 'abrir-coleta', { fim_coleta: '2026-10-25T18:00:00-03:00' }),
+    );
+    const todosLgpd = await firstValueFrom(api.linksLgpd());
+    const membroOutraPastoral = todosLgpd.find((x) => x.pastoral_id === 2)!;
+
+    const auth = TestBed.inject(AuthService) as unknown as {
+      currentUser: { set: (u: unknown) => void; (): unknown };
+    };
+    const coord = authStub('COORDENADOR').currentUser();
+    auth.currentUser.set(coord);
+
+    await expect(firstValueFrom(api.linksColeta(m.id, 2))).rejects.toMatchObject({ status: 403 });
+    await expect(firstValueFrom(api.linksLgpd(2))).rejects.toMatchObject({ status: 403 });
+    await expect(
+      firstValueFrom(api.linkLgpdMembro(membroOutraPastoral.membro_id)),
+    ).rejects.toMatchObject({ status: 403 });
+
+    const permitido = await firstValueFrom(api.linksLgpd());
+    expect(permitido.every((x) => x.pastoral_id === 1)).toBe(true);
+  });
+
+  it('whatsappStatus expõe modo conforme usuário autenticado', async () => {
+    const auto = await firstValueFrom(api.whatsappStatus());
+    expect(auto.modo).toBe('automatico');
+
+    const auth = TestBed.inject(AuthService) as unknown as {
+      currentUser: { set: (u: unknown) => void; (): Record<string, unknown> };
+    };
+    auth.currentUser.set({ ...auth.currentUser(), whatsapp_modo: 'manual' });
+    const manual = await firstValueFrom(api.whatsappStatus());
+    expect(manual.modo).toBe('manual');
+    expect(manual.estado).toBe('manual');
+    expect(manual.conectado).toBe(true);
+  });
 });

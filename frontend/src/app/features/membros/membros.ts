@@ -11,10 +11,18 @@ import { MembroAcoes } from './membro-acoes';
 import { MembroDialogosComponent } from './membro-dialogos';
 import { AuthService } from '../../core/auth/auth.service';
 import { pode, pastoraisPermitidas } from '../../core/auth/permissions';
+import { EnvioManualWhatsappComponent } from '../../shared/components/envio-manual-whatsapp/envio-manual-whatsapp';
 @Component({
   selector: 'app-membros',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MembroDialogosComponent, CoordenadoresComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    MembroDialogosComponent,
+    CoordenadoresComponent,
+    EnvioManualWhatsappComponent,
+  ],
   templateUrl: './membros.html',
   styleUrl: './membros.css',
 })
@@ -24,6 +32,12 @@ export class MembrosComponent extends MembroAcoes implements OnInit {
   readonly erro = signal('');
   private readonly auth = inject(AuthService);
   readonly coordenadoresAbertos = signal(false);
+  readonly linksLgpdAbertos = signal(false);
+  readonly podeLinksLgpd = computed(
+    () =>
+      this.auth.currentUser()?.whatsapp_modo === 'manual' &&
+      pode(this.auth.currentUser(), 'lgpd.reenviar'),
+  );
   readonly podeGerirCoordenadores = computed(
     () =>
       pode(this.auth.currentUser(), 'coordenacoes.gerenciar') ||
