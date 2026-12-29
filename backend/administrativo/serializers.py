@@ -85,6 +85,7 @@ class PastoralSerializer(serializers.ModelSerializer):
 class ResponsavelSerializer(serializers.ModelSerializer):
     nome = serializers.CharField(source="nome_completo", max_length=150)
     telefone = serializers.CharField(max_length=20)
+    data_nascimento = serializers.DateField(required=True, allow_null=False)
 
     class Meta:
         model = Responsavel
@@ -128,6 +129,7 @@ class MembroSerializer(serializers.ModelSerializer):
             # Manter também a coleção de erros por campo do cadastro original.
             self.fields["nome"].required = True
             self.fields["data_nascimento"].required = True
+            self.fields["data_nascimento"].allow_null = False
 
     class Meta:
         model = Membro
@@ -169,7 +171,11 @@ class MembroSerializer(serializers.ModelSerializer):
         elif "pessoa_version" in attrs:
             raise serializers.ValidationError("Selecione uma Pessoa para informar sua versão.")
         if "pessoa_id" not in attrs and not self.partial:
-            faltantes = {campo: "Este campo é obrigatório." for campo in ("nome_completo", "data_nascimento") if campo not in attrs}
+            faltantes = {
+                campo: "Este campo é obrigatório."
+                for campo in ("nome_completo", "data_nascimento")
+                if attrs.get(campo) is None
+            }
             if faltantes:
                 if "nome_completo" in faltantes:
                     faltantes["nome"] = faltantes.pop("nome_completo")
@@ -177,7 +183,8 @@ class MembroSerializer(serializers.ModelSerializer):
         nascimento = attrs.get("data_nascimento", getattr(self.instance, "data_nascimento", None))
         if nascimento is not None and nascimento > date.today():
             raise serializers.ValidationError({"data_nascimento": "A data de nascimento não pode estar no futuro."})
-        menor = nascimento is not None and calcular_idade(nascimento) < 18
+        idade = calcular_idade(nascimento)
+        menor = idade is not None and idade < 18
 
         if "responsavel" in attrs:
             responsavel = attrs["responsavel"]
@@ -289,7 +296,7 @@ class MembroListagemSerializer(serializers.ModelSerializer):
     def get_lgpd_aceito(self, membro) -> bool:
         return membro.data_consentimento_lgpd is not None
 
-    def get_idade(self, membro) -> int:
+    def get_idade(self, membro) -> int | None:
         return calcular_idade(membro.data_nascimento)
 
 

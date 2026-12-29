@@ -112,7 +112,9 @@ export class CadastroMembroComponent implements OnInit {
               : pessoa.telefone;
           this.formMembro.patchValue({
             nome: pessoa.nome_completo,
-            dataNascimento: pessoa.data_nascimento.split('-').reverse().join('/'),
+            dataNascimento: pessoa.data_nascimento
+              ? pessoa.data_nascimento.split('-').reverse().join('/')
+              : '',
             telefone: telefoneFormatado(telefoneExibido),
           });
         },
@@ -180,12 +182,15 @@ export class CadastroMembroComponent implements OnInit {
             this.responsavelExistente.set(!!membro.responsavel);
             this.formMembro.patchValue({
               nome: membro.nome,
-              dataNascimento: membro.data_nascimento.split('-').reverse().join('/'),
+              dataNascimento: membro.data_nascimento
+                ? membro.data_nascimento.split('-').reverse().join('/')
+                : '',
               pastoral: membro.pastoral_id,
               telefone: telefoneFormatado(membro.telefone),
               nomeResponsavel: membro.responsavel?.nome ?? '',
-              dataNascimentoResponsavel:
-                membro.responsavel?.data_nascimento.split('-').reverse().join('/') ?? '',
+              dataNascimentoResponsavel: membro.responsavel?.data_nascimento
+                ? membro.responsavel.data_nascimento.split('-').reverse().join('/')
+                : '',
               telefoneResponsavel: telefoneFormatado(membro.responsavel?.telefone),
             });
           } else {

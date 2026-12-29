@@ -239,7 +239,8 @@ Decisão do mantenedor em 08/11/2026. `membros.ocultar` (Ocultar no sistema) é 
 
 ### Cadastro e edição
 
-- Nome e data de nascimento são obrigatórios, e a data não pode estar no futuro.
+- Nome e data de nascimento são obrigatórios no cadastro e na edição pela API/interface, e a data não pode estar no futuro.
+- **Carga administrativa sem data de nascimento (decisão aprovada em 29/12/2026):** o comando `python manage.py importar_membros` pode criar `Membro` a partir de CSV local com `data_nascimento` vazia (`None`), sem inventar datas fictícias. Até que a data seja completada, a interface exibe `"Não informada"`, `idade` é `null` e o destinatário de mensagens usa o telefone cadastrado (ou o do responsável, se houver vínculo sem telefone próprio). `data_consentimento_lgpd` continua nascendo vazia.
 - Menor de 18 anos exige responsável com nome, telefone e data de nascimento.
 - Adulto exige telefone próprio. O telefone do menor é opcional.
 - Cadastro e edição exigem suas permissões no alcance da pastoral; edição confere origem e destino.

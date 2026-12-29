@@ -213,7 +213,8 @@ def get_cliente():
 
 
 def e_menor(membro):
-    return calcular_idade(membro.data_nascimento) < MAIORIDADE
+    idade = calcular_idade(membro.data_nascimento)
+    return idade is not None and idade < MAIORIDADE
 
 
 def destinatario(membro):
@@ -221,4 +222,6 @@ def destinatario(membro):
     if e_menor(membro):
         responsavel = membro.responsavel
         return responsavel.telefone if responsavel else ""
+    if membro.data_nascimento is None and membro.responsavel_id and not (membro.telefone or "").strip():
+        return membro.responsavel.telefone
     return membro.telefone

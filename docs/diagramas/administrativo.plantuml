@@ -34,7 +34,7 @@ abstract class CelebracaoBase {
 class Pessoa {
     nome_completo: Char(150)
     telefone: Char(20) [blank]
-    data_nascimento: Date
+    data_nascimento: Date [0..1]
     ativo: Boolean = true
     data_consentimento_lgpd: DateTime [0..1]
     anonimizar_em: DateTime [0..1]

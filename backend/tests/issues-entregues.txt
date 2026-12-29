@@ -45,3 +45,6 @@ comunidades
 
 # Modo manual do WhatsApp
 whatsapp-manual
+
+# Importação administrativa de membros em lote
+importar-membros

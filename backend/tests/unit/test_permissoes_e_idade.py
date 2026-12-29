@@ -76,3 +76,6 @@ class IdadeTest(SimpleTestCase):
     def test_nascido_em_29_de_fevereiro(self):
         self.assertEqual(self.idade(date(2008, 2, 29), date(2026, 2, 28)), 17)
         self.assertEqual(self.idade(date(2008, 2, 29), date(2026, 3, 1)), 18)
+
+    def test_sem_data_nascimento_retorna_none(self):
+        self.assertIsNone(self.idade(None, date(2026, 10, 3)))

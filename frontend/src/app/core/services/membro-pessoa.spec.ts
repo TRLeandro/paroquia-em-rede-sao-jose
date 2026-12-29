@@ -17,7 +17,7 @@ it('mock reutiliza a Pessoa pelo mesmo ID e impede filiação repetida', async (
     pessoa_id: 104,
     pessoa_version: detalhe.version,
     nome: detalhe.nome_completo,
-    data_nascimento: detalhe.data_nascimento,
+    data_nascimento: detalhe.data_nascimento!,
     telefone: detalhe.telefone,
     pastoral_id: 1,
   };

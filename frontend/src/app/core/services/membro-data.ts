@@ -1,4 +1,5 @@
-export function nascimentoISO(value: string): string | null {
+export function nascimentoISO(value: string | null | undefined): string | null {
+  if (!value) return null;
   const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
   const iso = br ? `${br[3]}-${br[2]}-${br[1]}` : value;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
@@ -14,7 +15,7 @@ export function nascimentoISO(value: string): string | null {
     ? iso
     : null;
 }
-export function idade(value: string): number | null {
+export function idade(value: string | null | undefined): number | null {
   const iso = nascimentoISO(value);
   if (!iso) return null;
   const [ano, mes, dia] = iso.split('-').map(Number);
@@ -30,4 +31,3 @@ export function telefoneFormatado(value: string | undefined | null): string {
   if (digits.length !== 10 && digits.length !== 11) return value ?? '';
   return `(${digits.slice(0, 2)}) ${digits.slice(2, -4)}-${digits.slice(-4)}`;
 }
-

@@ -39,12 +39,14 @@ class PodeGerirAcessos(BasePermission):
 
 
 class PessoaContaSerializer(serializers.ModelSerializer):
+    data_nascimento = serializers.DateField(required=True, allow_null=False)
+
     class Meta:
         model = Pessoa
         fields = ["nome_completo", "data_nascimento", "telefone"]
 
     def validate_data_nascimento(self, valor):
-        if valor > timezone.localdate():
+        if valor is not None and valor > timezone.localdate():
             raise serializers.ValidationError("Nascimento não pode estar no futuro.")
         return valor
 

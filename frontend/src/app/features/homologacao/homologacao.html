@@ -99,10 +99,14 @@
               <div>
                 <dt>Data de nascimento</dt>
                 <dd class="num">
-                  {{ m.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }} ({{
-                    idade(m.data_nascimento)
-                  }}
-                  anos)
+                  @if (m.data_nascimento) {
+                    {{ m.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }} ({{
+                      idade(m.data_nascimento)
+                    }}
+                    anos)
+                  } @else {
+                    Não informada
+                  }
                 </dd>
               </div>
               <div>

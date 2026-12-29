@@ -22,11 +22,11 @@ from rest_framework.views import APIView
 
 from .models import Membro, Pessoa, StatusAprovacao
 from .permissions import PermissaoDaAcao
+from .services import whatsapp
 from .services.acessos import exigir, filtrar
 from .services.anonimizacao import anonimizar
 from .services.magic_link import TokenInvalido, ler_token
 from .services.whatsapp_manual import payload_link_lgpd
-from .utils import calcular_idade
 
 TERMO_URL = "/termos/termo-lgpd-v2.pdf"
 
@@ -81,7 +81,7 @@ class LgpdPublicaView(APIView):
         return membro
 
     def resposta(self, m):
-        menor = calcular_idade(m.data_nascimento) < 18
+        menor = whatsapp.e_menor(m)
         return Response(
             {
                 "membro_nome": m.nome_completo,
@@ -103,7 +103,7 @@ class LgpdPublicaView(APIView):
         AceiteSerializer(data=request.data).is_valid(raise_exception=True)
         if not m.data_consentimento_lgpd:
             m.data_consentimento_lgpd = registrar_aceite(m)
-            if m.responsavel_id and calcular_idade(m.data_nascimento) < 18:
+            if m.responsavel_id and whatsapp.e_menor(m):
                 registrar_aceite(m.responsavel)
         return self.resposta(m)
 

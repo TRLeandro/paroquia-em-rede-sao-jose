@@ -200,4 +200,24 @@ describe('Perfil dedicado do membro', () => {
     f.componentInstance.enviarLinkLgpd(f.componentInstance.perfil()!);
     expect(errSpy).toHaveBeenCalledWith('Falha ao gerar link.');
   });
+  it('exibe "Não informada" quando data_nascimento é null', () => {
+    const service = TestBed.inject(MembroService);
+    vi.spyOn(service, 'obterPorId').mockReturnValueOnce(
+      of({
+        id: 1,
+        nome: 'Importado Sem Data',
+        data_nascimento: null,
+        telefone: '63999990001',
+        pastoral_id: 1,
+        pastoral: { id: 1, nome: 'Coroinhas' },
+        status_aprovacao: 'APROVADO',
+        ativo: true,
+        responsavel: null,
+        data_consentimento_lgpd: null,
+      }),
+    );
+    const f = criar();
+    expect(f.componentInstance.idade(f.componentInstance.perfil()!)).toBeNull();
+    expect(f.nativeElement.textContent).toContain('Não informada');
+  });
 });

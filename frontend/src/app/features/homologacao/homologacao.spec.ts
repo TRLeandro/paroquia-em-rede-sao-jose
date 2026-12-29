@@ -138,4 +138,21 @@ describe('HomologacaoComponent', () => {
       'RECUSADO',
     );
   });
+
+  it('exibe "Não informada" quando data_nascimento do membro pendente é null', () => {
+    component.membroAtual.set({
+      id: 99,
+      nome: 'Pendente Sem Data',
+      data_nascimento: null,
+      telefone: '63999990099',
+      pastoral_id: 1,
+      pastoral: { id: 1, nome: 'Coroinhas' },
+      status_aprovacao: 'PENDENTE',
+      ativo: true,
+      responsavel: null,
+      data_consentimento_lgpd: null,
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Não informada');
+  });
 });

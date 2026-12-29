@@ -97,7 +97,7 @@ export class HomologacaoComponent implements OnInit {
       .join('')
       .toUpperCase();
   }
-  idade(value: string) {
+  idade(value: string | null | undefined) {
     return this.membroService.calcularIdade(value);
   }
   readonly confirmarAprovacaoAberto = signal(false);

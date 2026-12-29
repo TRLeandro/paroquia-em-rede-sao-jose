@@ -39,6 +39,8 @@ A lista abre o perfil do membro; ações aparecem somente quando autorizadas. Ge
 Telefone: adulto exige o do membro; menor exige o do responsável e o do membro é opcional.
 O responsável é obrigatório para menores de 18 anos.
 
+Para registros importados pelo comando administrativo `importar_membros`, `data_nascimento` pode vir `null` nas respostas de leitura (`GET /api/membros/{id}/` e `GET /api/membros/pessoas-disponiveis/{id}/`) e `idade` pode vir `null` em `GET /api/membros/`. As operações `POST`/`PUT` pela API e interface continuam exigindo `data_nascimento`.
+
 ## Estado, homologação e LGPD
 
 - Cadastro nasce `APROVADO` quando o autor possui `membros.homologar` na pastoral do novo membro; caso contrário nasce `PENDENTE`. A permissão de cadastrar sozinha não concede aprovação.

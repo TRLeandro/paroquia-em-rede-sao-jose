@@ -1,4 +1,4 @@
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { MembroDetalhe } from '../../../core/models/membro.model';
 import { providersMembros } from '../../../../testing/membros';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -237,5 +237,28 @@ describe('CadastroMembroComponent', () => {
     expect(component.formMembro.valid).toBe(true);
     component.formMembro.get('dataNascimentoResponsavel')!.setValue('');
     expect(component.formMembro.invalid).toBe(true);
+  });
+
+  it('carrega membro existente com data_nascimento null em modo edição sem lançar erro', () => {
+    vi.spyOn(membroService, 'obterPorId').mockReturnValueOnce(
+      of({
+        id: 77,
+        nome: 'Importado Sem Data',
+        data_nascimento: null,
+        telefone: '63999990077',
+        pastoral_id: 1,
+        pastoral: { id: 1, nome: 'Coroinhas' },
+        status_aprovacao: 'APROVADO',
+        ativo: true,
+        responsavel: null,
+        data_consentimento_lgpd: null,
+      }),
+    );
+    component.membroId = 77;
+    component.modoEdicao = true;
+    component.carregar();
+    expect(component.carregado()).toBe(true);
+    expect(component.formMembro.get('nome')?.value).toBe('Importado Sem Data');
+    expect(component.formMembro.get('dataNascimento')?.value).toBe('');
   });
 });

@@ -50,7 +50,7 @@ class DefaultEntity(models.Model):
 class Pessoa(DefaultEntity):
     nome_completo = models.CharField("nome completo", max_length=150)
     telefone = models.CharField("telefone", max_length=20, blank=True)
-    data_nascimento = models.DateField("data de nascimento")
+    data_nascimento = models.DateField("data de nascimento", null=True, blank=True)
     ativo = models.BooleanField("ativo", default=True)
     # Data em que a pessoa (ou o responsável, no caso de menor) aceitou o termo da LGPD.
     # Vazio = ainda não consentiu.

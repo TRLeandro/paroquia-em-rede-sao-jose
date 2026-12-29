@@ -9,7 +9,7 @@ export interface ResponsavelLegal {
 export interface MembroDTO {
   id?: number;
   nome: string;
-  data_nascimento: string;
+  data_nascimento: string | null;
   telefone?: string;
   pastoral_id: number;
   responsavel?: ResponsavelLegal | null;
@@ -44,16 +44,17 @@ export interface MembroResumo {
   lgpd_aceito?: boolean;
 }
 
-export type MembroEscrita = Pick<
-  MembroDTO,
-  'nome' | 'data_nascimento' | 'telefone' | 'pastoral_id' | 'responsavel'
-> & { pessoa_id?: number; pessoa_version?: number };
+export type MembroEscrita = Pick<MembroDTO, 'nome' | 'telefone' | 'pastoral_id' | 'responsavel'> & {
+  data_nascimento: string;
+  pessoa_id?: number;
+  pessoa_version?: number;
+};
 export interface PessoaParaMembro {
   id: number;
   nome_completo: string;
 }
 export interface PessoaParaMembroDetalhe extends PessoaParaMembro {
-  data_nascimento: string;
+  data_nascimento: string | null;
   telefone: string;
   version: number;
 }

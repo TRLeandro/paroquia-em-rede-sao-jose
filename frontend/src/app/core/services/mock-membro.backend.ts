@@ -64,7 +64,7 @@ export function membrosMock(): MembroDetalhe[] {
       nome: pastorais.find((p) => p.id === (m.id === 5 ? 2 : 1))!.nome,
     },
     responsavel:
-      idade(m.data_nascimento)! < 18
+      (idade(m.data_nascimento) ?? 18) < 18
         ? { nome: 'Responsável Teste', telefone: '63999990100', data_nascimento: '1980-01-01' }
         : null,
     data_consentimento_lgpd: null,
@@ -74,7 +74,7 @@ export function resumoMembro(m: MembroDetalhe): MembroResumo {
   return {
     id: m.id,
     nome: m.nome,
-    idade: idade(m.data_nascimento)!,
+    idade: idade(m.data_nascimento),
     telefone: m.telefone ?? '',
     pastoral: m.pastoral.nome,
     status_aprovacao: m.status_aprovacao!,
@@ -118,7 +118,7 @@ export class MockMembroBackend implements MembroBackend {
   dadosPessoaisParaAcesso(id: number) {
     this.authorize('acessos.gerenciar');
     const m = this.membros.find((m) => m.id === id);
-    return m ? { data_nascimento: m.data_nascimento, telefone: m.telefone ?? '' } : null;
+    return m ? { data_nascimento: m.data_nascimento ?? '', telefone: m.telefone ?? '' } : null;
   }
   alterarDadosPessoaisParaAcesso(
     id: number,
@@ -185,7 +185,7 @@ export class MockMembroBackend implements MembroBackend {
       const m = this.find(id);
       this.canWrite(m.pastoral_id, 'membros.enviar_aviso');
       if (!payload.mensagem.trim()) mockError(400, 'Mensagem obrigatória.');
-      const menor = idade(m.data_nascimento)! < 18;
+      const menor = (idade(m.data_nascimento) ?? 18) < 18;
       const telefone = menor ? m.responsavel?.telefone : m.telefone;
       if (!telefone) mockError(400, 'Sem telefone cadastrado.');
       if (this.auth.currentUser()?.whatsapp_modo === 'manual') {

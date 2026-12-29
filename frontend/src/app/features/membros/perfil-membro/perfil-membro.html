@@ -225,9 +225,13 @@
             <div>
               <dt>Data de nascimento</dt>
               <dd class="num">
-                {{ membro.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }}
-                @if (idade(membro) !== null) {
-                  ({{ idade(membro) }} anos)
+                @if (membro.data_nascimento) {
+                  {{ membro.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }}
+                  @if (idade(membro) !== null) {
+                    ({{ idade(membro) }} anos)
+                  }
+                } @else {
+                  Não informada
                 }
               </dd>
             </div>
