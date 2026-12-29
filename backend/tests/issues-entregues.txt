@@ -42,3 +42,6 @@ coordenacoes
 # White-Label institucional e comunidades/capelas
 instituicao
 comunidades
+
+# Modo manual do WhatsApp
+whatsapp-manual

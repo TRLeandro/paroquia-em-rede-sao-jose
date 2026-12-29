@@ -178,7 +178,30 @@ class EspelhoTerminalWhatsAppClient(WhatsAppService):
         return self.real.conectar()
 
 
+class ManualWhatsAppClient(WhatsAppService):
+    """Cliente do modo manual: não faz rede nem registra mensagens, telefones ou tokens."""
+
+    def enviar(self, telefone, texto):
+        return True
+
+    def enviar_documento(self, telefone, arquivo, nome, legenda):
+        return True
+
+    def estado(self):
+        return "manual"
+
+    def conectar(self):
+        raise WhatsAppIndisponivel("Envio configurado em modo manual.")
+
+
+def modo_whatsapp() -> str:
+    """Retorna 'manual' quando o envio é feito pelo operador; senão 'automatico'."""
+    return "manual" if settings.WHATSAPP_BACKEND == "manual" else "automatico"
+
+
 def get_cliente():
+    if settings.WHATSAPP_BACKEND == "manual":
+        return ManualWhatsAppClient()
     if settings.WHATSAPP_BACKEND == "evolution":
         cliente = EvolutionApiWhatsAppClient()
         if getattr(settings, "WHATSAPP_NO_TERMINAL", False) and settings.DEBUG:

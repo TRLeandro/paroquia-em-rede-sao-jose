@@ -9,7 +9,8 @@ from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiTypes, extend_schema, extend_schema_view, inline_serializer
+from django.utils.cache import patch_cache_control
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
@@ -66,6 +67,7 @@ from .services.escala import ALGORITMOS, gerar_previa
 from .services.magic_link import TokenExpirado, TokenInvalido, ler_token, validar_token
 from .services.mensagens import MENSAGENS, VARIAVEL, padrao_mensagem, renderizar
 from .services.pdf import gerar_pdf
+from .services.whatsapp_manual import payload_link_coleta
 
 
 def erro(detail, code="estado_invalido", status=400):
@@ -208,6 +210,65 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
             mes.status_calendario = "HOMOLOGADO"
             mes.save()
         return Response(self.get_serializer(mes).data)
+
+    @extend_schema(
+        parameters=[OpenApiParameter("pastoral", int, required=False)],
+        responses={200: inline_serializer("LinksColetaResposta", {
+            "escala_mes_id": serializers.IntegerField(),
+            "ano": serializers.IntegerField(),
+            "mes": serializers.IntegerField(),
+            "fim_coleta": serializers.DateTimeField(),
+            "membros": inline_serializer("LinkColetaMembro", {
+                "membro_id": serializers.IntegerField(),
+                "nome": serializers.CharField(),
+                "pastoral_id": serializers.IntegerField(),
+                "pastoral_nome": serializers.CharField(),
+                "menor": serializers.BooleanField(),
+                "destinatario_nome": serializers.CharField(),
+                "destinatario_telefone": serializers.CharField(allow_blank=True),
+                "para_responsavel": serializers.BooleanField(),
+                "sem_telefone": serializers.BooleanField(),
+                "link": serializers.CharField(),
+                "mensagem": serializers.CharField(),
+                "wa_url": serializers.CharField(allow_blank=True),
+                "respondeu": serializers.BooleanField(),
+            }, many=True),
+        })},
+    )
+    @action(detail=True, methods=["get"], url_path="links-coleta")
+    def links_coleta(self, request, pk=None):
+        pastoral = escopo(request)
+        mes = self.get_object()
+        if mes.status_escala != "EM_COLETA" or not mes.fim_coleta or timezone.now() >= mes.fim_coleta:
+            erro("A coleta deste mês não está aberta.", "coleta_fechada")
+        membros_qs = (
+            Membro.objects.filter(
+                ativo=True,
+                status_aprovacao="APROVADO",
+                data_consentimento_lgpd__isnull=False,
+                pastoral__vagas__missa__escala_mes=mes,
+                pastoral__vagas__vagas__gt=0,
+            )
+            .select_related("pastoral", "responsavel")
+            .distinct()
+            .order_by("nome_completo")
+        )
+        membros_qs = filtrar(membros_qs, request.user, "disponibilidades.consultar", campo="pastoral_id")
+        if pastoral is not None:
+            membros_qs = membros_qs.filter(pastoral_id__in=pastoral)
+        membros = list(membros_qs)
+        respondidos = set(
+            Disponibilidade.objects.filter(missa__escala_mes=mes, membro__in=membros).values_list("membro_id", flat=True)
+        )
+        response = Response({
+            "escala_mes_id": mes.pk,
+            "ano": mes.ano,
+            "mes": mes.mes,
+            "fim_coleta": mes.fim_coleta,
+            "membros": [payload_link_coleta(m, mes, m.pk in respondidos) for m in membros],
+        })
+        patch_cache_control(response, no_store=True, private=True)
+        return response
 
     @extend_schema(request=ColetaSerializer)
     @action(detail=True, methods=["post"], url_path="abrir-coleta")

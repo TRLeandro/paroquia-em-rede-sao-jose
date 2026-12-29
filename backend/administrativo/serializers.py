@@ -15,10 +15,14 @@ class UsuarioLogadoSerializer(serializers.ModelSerializer):
     raiz = serializers.BooleanField(read_only=True)
     permissoes = serializers.SerializerMethodField()
     precisa_aceitar_lgpd = serializers.SerializerMethodField()
+    whatsapp_modo = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ["id", "pessoa_id", "nome_completo", "email", "raiz", "conta_ativa", "permissoes", "precisa_aceitar_lgpd"]
+        fields = [
+            "id", "pessoa_id", "nome_completo", "email", "raiz", "conta_ativa",
+            "permissoes", "precisa_aceitar_lgpd", "whatsapp_modo",
+        ]
 
     @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_permissoes(self, usuario):
@@ -28,6 +32,10 @@ class UsuarioLogadoSerializer(serializers.ModelSerializer):
     def get_precisa_aceitar_lgpd(self, usuario) -> bool:
         from .lgpd import precisa_aceitar
         return precisa_aceitar(usuario)
+
+    def get_whatsapp_modo(self, usuario) -> str:
+        from .services import whatsapp
+        return whatsapp.modo_whatsapp()
 
 
 class RecuperarSenhaSerializer(serializers.Serializer):

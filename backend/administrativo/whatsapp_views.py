@@ -16,10 +16,11 @@ class WhatsAppStatusView(APIView):
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
+        modo_atual = whatsapp.modo_whatsapp()
         dados = conexao_whatsapp.estado_atual()
-        if dados is None or request.query_params.get("atualizar") == "1":
+        if dados is None or request.query_params.get("atualizar") == "1" or dados.get("modo") != modo_atual:
             dados = conexao_whatsapp.verificar()
-        return Response(dados)
+        return Response({**dados, "modo": dados.get("modo", modo_atual)})
 
 
 class WhatsAppReconectarView(APIView):

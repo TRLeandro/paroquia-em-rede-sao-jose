@@ -20,7 +20,13 @@ CHAVE = "whatsapp:conexao"
 
 
 def estado_atual():
-    return cache.get(CHAVE)
+    dados = cache.get(CHAVE)
+    if dados is None:
+        return None
+    modo = whatsapp.modo_whatsapp()
+    if dados.get("modo") != modo:
+        return None
+    return {**dados, "modo": modo}
 
 
 def _avisar_admins(conectado):
@@ -47,17 +53,24 @@ def _avisar_admins(conectado):
 
 def verificar():
     """Consulta a Evolution, guarda o estado e avisa os Administradores se mudou."""
+    modo = whatsapp.modo_whatsapp()
+    agora = timezone.now()
+    anterior = cache.get(CHAVE)
+    if modo == "manual":
+        mudou = anterior is None or anterior.get("modo") != modo or anterior.get("estado") != "manual"
+        desde = agora if mudou else anterior["desde"]
+        dados = {"estado": "manual", "conectado": True, "modo": modo, "desde": desde, "verificado_em": agora}
+        cache.set(CHAVE, dados, None)
+        return dados
     try:
         estado = whatsapp.get_cliente().estado()
     except whatsapp.WhatsAppIndisponivel:
         estado = "inacessivel"
     conectado = estado == "open"
-    agora = timezone.now()
-    anterior = cache.get(CHAVE)
     mudou = anterior is None or anterior["conectado"] != conectado
     desde = agora if mudou else anterior["desde"]
     if mudou and (anterior is not None or not conectado):
         _avisar_admins(conectado)
-    dados = {"estado": estado, "conectado": conectado, "desde": desde, "verificado_em": agora}
+    dados = {"estado": estado, "conectado": conectado, "modo": modo, "desde": desde, "verificado_em": agora}
     cache.set(CHAVE, dados, None)
     return dados

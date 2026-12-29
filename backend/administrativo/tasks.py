@@ -151,6 +151,8 @@ def anonimizar_vencidos():
 
 @shared_task
 def vigiar_whatsapp():
+    if whatsapp.modo_whatsapp() == "manual":
+        return "manual"
     from .services.conexao_whatsapp import verificar
     return verificar()["estado"]
 

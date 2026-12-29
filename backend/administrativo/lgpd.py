@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -22,8 +22,10 @@ from rest_framework.views import APIView
 
 from .models import Membro, Pessoa, StatusAprovacao
 from .permissions import PermissaoDaAcao
+from .services.acessos import exigir, filtrar
 from .services.anonimizacao import anonimizar
 from .services.magic_link import TokenInvalido, ler_token
+from .services.whatsapp_manual import payload_link_lgpd
 from .utils import calcular_idade
 
 TERMO_URL = "/termos/termo-lgpd-v2.pdf"
@@ -137,6 +139,74 @@ class ReenviarLinkLgpdView(APIView):
             raise ValidationError({"detail": "Somente membros aprovados e ativos recebem o link."})
         agendar_link(membro)
         return Response({"status": "agendado"})
+
+
+def _link_lgpd_serializer(nome="LinkLgpdMembro", many=False):
+    return inline_serializer(nome, {
+        "membro_id": serializers.IntegerField(),
+        "nome": serializers.CharField(),
+        "pastoral_id": serializers.IntegerField(),
+        "pastoral_nome": serializers.CharField(),
+        "menor": serializers.BooleanField(),
+        "destinatario_nome": serializers.CharField(),
+        "destinatario_telefone": serializers.CharField(allow_blank=True),
+        "para_responsavel": serializers.BooleanField(),
+        "sem_telefone": serializers.BooleanField(),
+        "link": serializers.CharField(),
+        "mensagem": serializers.CharField(),
+        "wa_url": serializers.CharField(allow_blank=True),
+    }, many=many)
+
+
+class LinksLgpdView(APIView):
+    """GET /api/membros/links-lgpd/: lista links LGPD pendentes para envio manual."""
+
+    permission_classes = [PermissaoDaAcao]
+
+    @extend_schema(
+        parameters=[OpenApiParameter("pastoral", OpenApiTypes.INT, location=OpenApiParameter.QUERY, required=False)],
+        responses={200: _link_lgpd_serializer("LinkLgpdMembroLista", many=True)},
+    )
+    def get(self, request):
+        pastoral_param = request.query_params.get("pastoral")
+        pastoral_id = None
+        if pastoral_param is not None and pastoral_param != "":
+            if not (pastoral_param.isascii() and pastoral_param.isdigit()) or int(pastoral_param) < 1:
+                raise ValidationError({"pastoral": "Pastoral inválida."})
+            pastoral_id = int(pastoral_param)
+            exigir(request.user, "lgpd.reenviar", pastoral_id)
+        qs = (
+            Membro.objects.filter(
+                ativo=True,
+                status_aprovacao=StatusAprovacao.APROVADO,
+                data_consentimento_lgpd__isnull=True,
+                anonimizado=False,
+            )
+            .select_related("pastoral", "responsavel")
+            .order_by("nome_completo")
+        )
+        qs = filtrar(qs, request.user, "lgpd.reenviar", campo="pastoral_id", pastoral_id=pastoral_id)
+        response = Response([payload_link_lgpd(m) for m in qs])
+        patch_cache_control(response, no_store=True, private=True)
+        return response
+
+
+class LinkLgpdMembroView(APIView):
+    """GET /api/membros/<pk>/link-lgpd/: link LGPD individual para envio manual."""
+
+    permission_classes = [PermissaoDaAcao]
+
+    @extend_schema(responses={200: _link_lgpd_serializer("LinkLgpdMembro")})
+    def get(self, request, pk):
+        membro = get_object_or_404(Membro.objects.select_related("pastoral", "responsavel"), pk=pk)
+        self.check_object_permissions(request, membro)
+        if membro.data_consentimento_lgpd:
+            raise ValidationError({"detail": "Este membro já aceitou o termo."})
+        if not (membro.ativo and membro.status_aprovacao == StatusAprovacao.APROVADO and not membro.anonimizado):
+            raise ValidationError({"detail": "Somente membros aprovados e ativos recebem o link."})
+        response = Response(payload_link_lgpd(membro))
+        patch_cache_control(response, no_store=True, private=True)
+        return response
 
 
 class ReativarMembroView(APIView):

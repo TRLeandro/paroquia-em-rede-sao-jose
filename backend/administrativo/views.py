@@ -8,6 +8,7 @@ from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.cache import patch_cache_control
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from drf_spectacular.types import OpenApiTypes
@@ -46,6 +47,7 @@ from .serializers import (
 from .services import whatsapp
 from .services.acessos import encerrar_sessoes, exigir, filtrar
 from .services.anonimizacao import anonimizar_vencidos
+from .services.whatsapp_manual import montar_wa_url
 
 MENSAGEM_RECUPERACAO = "Instruções enviadas por e-mail se cadastrado."
 
@@ -397,6 +399,7 @@ class EnviarAvisoMembroView(APIView):
             "status": serializers.CharField(),
             "destinatario": serializers.CharField(),
             "enviado_para_responsavel": serializers.BooleanField(),
+            "wa_url": serializers.CharField(required=False),
         })},
     )
     def post(self, request, pk):
@@ -407,11 +410,21 @@ class EnviarAvisoMembroView(APIView):
         mensagem = serializer.validated_data["mensagem"]
 
         telefone = whatsapp.destinatario(membro)
-        if not telefone:
+        if not telefone or (whatsapp.modo_whatsapp() == "manual" and not whatsapp.normalizar_telefone(telefone)):
             raise ValidationError({
                 "detail": "O membro (ou o responsável legal) não tem telefone cadastrado. Atualize o cadastro.",
             })
         para_responsavel = whatsapp.e_menor(membro)
+
+        if whatsapp.modo_whatsapp() == "manual":
+            response = Response({
+                "status": "MANUAL",
+                "destinatario": telefone,
+                "enviado_para_responsavel": para_responsavel,
+                "wa_url": montar_wa_url(telefone, mensagem),
+            })
+            patch_cache_control(response, no_store=True, private=True)
+            return response
 
         try:
             whatsapp.get_cliente().enviar(telefone, mensagem)
