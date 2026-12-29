@@ -11,7 +11,7 @@ O cliente de WhatsApp é selecionado pela variável `WHATSAPP_BACKEND` (padrão 
 | `WHATSAPP_BACKEND` | Cliente (`services/whatsapp.py`) | `whatsapp_modo` / `modo` | Comportamento |
 | --- | --- | --- | --- |
 | `manual` | `ManualWhatsAppClient` | `"manual"` | Sem chamadas de rede, sem pareamento, sem QR Code e sem registro de mensagens, telefones ou tokens em logs. O operador envia links `wa.me` pelo próprio WhatsApp |
-| `evolution` | `EvolutionApiWhatsAppClient` | `"automatico"` | Disparo automático via Evolution API v2 (serviço opcional `evolution-api` com `profiles: ["evolution"]` em `deploy/docker-compose.vps.yml`) |
+| `evolution` | `EvolutionApiWhatsAppClient` | `"automatico"` | Disparo automático via Evolution API v2 (serviço opcional `evolution-api` com `profiles: ["evolution"]` em `deploy/docker-compose.vps.yml` e `deploy/docker-compose.prod.yml`) |
 | `console` | `ConsoleWhatsAppClient` | `"automatico"` | Somente desenvolvimento: imprime e registra destinatário e mensagem completa no terminal/log |
 
 Valores diferentes de `manual`, `evolution` e `console` levantam `RuntimeError("WHATSAPP_BACKEND inválido.")` em `get_cliente()`.

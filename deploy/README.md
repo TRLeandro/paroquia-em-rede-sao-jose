@@ -75,10 +75,11 @@ de homologação acessível por HTTPS ou a futura implantação autorizada.
 ## 1. Azure
 
 1. **PostgreSQL Flexible Server** (North Central US, B1ms; Brazil South sem capacidade para a conta de estudante). Rede: acesso público só do IP da VM. SSL obrigatório.
-   Crie os dois bancos e usuários (no Cloud Shell ou `psql`):
+   Crie o banco e usuário principal (no Cloud Shell ou `psql`); `evolution_app` e `evolution` só são necessários quando `WHATSAPP_BACKEND=evolution`:
    ```sql
    CREATE USER paroquia_app WITH PASSWORD '...';
    CREATE DATABASE paroquia OWNER paroquia_app;
+   -- Apenas se usar WHATSAPP_BACKEND=evolution:
    CREATE USER evolution_app WITH PASSWORD '...';
    CREATE DATABASE evolution OWNER evolution_app;
    ```
@@ -99,13 +100,16 @@ cd /opt/paroquia
 cp deploy/.env.example deploy/.env && nano deploy/.env    # preencha tudo
 chmod 600 deploy/.env
 mkdir -p deploy/certs && nano deploy/certs/origin.pem && nano deploy/certs/origin-key.pem && chmod 600 deploy/certs/*
+# Modo manual (WHATSAPP_BACKEND=manual, sem evolution-api):
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+# Modo automático (WHATSAPP_BACKEND=evolution, sobe também evolution-api):
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env --profile evolution up -d --build
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api python manage.py criar_pastorais
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api python manage.py criar_administrador
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/api/health/').read())"
 ```
 
-**Conectar o WhatsApp** (painel da Evolution não fica público): do seu PC,
+**Conectar o WhatsApp** (apenas quando `WHATSAPP_BACKEND=evolution`; painel da Evolution não fica público): do seu PC,
 `ssh -L 8080:localhost:8080 azureuser@IP_DA_VM`, abra `http://localhost:8080/manager`,
 use a `EVOLUTION_API_KEY`, crie a instância `paroquia` e leia o QR Code com o celular do sistema.
 
@@ -126,9 +130,10 @@ sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh
 | Comando de build | `npm ci && npm run build:cloudflare` |
 | Diretório de saída | `dist/frontend/browser` |
 | Variável de ambiente | `NODE_VERSION` = valor de `frontend/.nvmrc` |
+| Variável de ambiente (opcional) | `API_URL` (ex.: `https://api-saojose.paroquiaemrede.com.br/api`; omitida usa `https://api.paroquiaemrede.com.br/api`) |
 
-Depois do primeiro build: **Custom domains** > adicione `paroquiaemrede.com.br` e `www.paroquiaemrede.com.br`.
-O endereço da API está em `frontend/src/environments/environment.cloudflare.ts` (`https://api.paroquiaemrede.com.br/api`).
+Depois do primeiro build: **Custom domains** > adicione `paroquiaemrede.com.br` e `www.paroquiaemrede.com.br` (ou o subdomínio da paróquia, como `saojose.paroquiaemrede.com.br`).
+O endereço padrão da API fica em `frontend/src/environments/environment.cloudflare.ts` e pode ser sobrescrito por `API_URL` no painel do Cloudflare Pages (aceita URL `https://...` ou caminho relativo same-origin como `/api`), permitindo hospedar outras paróquias em projetos Pages separados sem editar código. No plano gratuito da Cloudflare, use subdomínio de 1º nível para a API (ex.: `api-saojose.paroquiaemrede.com.br`, nunca `api.saojose.paroquiaemrede.com.br`).
 
 ## 4. GitHub
 
@@ -145,6 +150,7 @@ dc logs -f api           # logs da API
 dc exec api python manage.py enviar_links_lgpd --simular
 dc restart worker        # reinicia Celery (worker + agendador)
 ```
+No modo `evolution`, inclua `--profile evolution` ao subir ou reiniciar o serviço `evolution-api`.
 
 
 ### Avisos de login

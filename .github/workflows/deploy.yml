@@ -32,7 +32,11 @@ jobs:
             cd /opt/paroquia
             git fetch --depth 1 origin master
             git reset --hard origin/master
-            docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build --remove-orphans
+            PROFILE_ARGS=""
+            if grep -Eq "^[[:space:]]*WHATSAPP_BACKEND[[:space:]]*=[[:space:]]*['\"]?evolution['\"]?([[:space:]]*(#.*)?)?$" deploy/.env; then
+              PROFILE_ARGS="--profile evolution"
+            fi
+            docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env $PROFILE_ARGS up -d --build --remove-orphans
             docker image prune -f
             # Espera a API responder antes de dar o deploy como concluído.
             # Checagem por dentro da VM: a API só aceita conexões vindas do Cloudflare.
