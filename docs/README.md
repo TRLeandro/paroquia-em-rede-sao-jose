@@ -26,6 +26,7 @@ não crie outro modelo de dados ou outra lista de regras para representar o mesm
 - [Membros e LGPD](contracts/frontend-membros.md).
 - [Calendário do mês, horários, missas e importação litúrgica](contracts/calendario-liturgico.md).
 - [Disponibilidade, escala, funções e convocação de última hora](contracts/missas-manuais.md).
+- [Envio manual pelo WhatsApp (wa.me)](contracts/whatsapp-manual.md).
 
 ## Planejamento e histórico
 

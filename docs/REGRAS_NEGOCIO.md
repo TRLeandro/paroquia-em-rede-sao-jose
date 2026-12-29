@@ -4,7 +4,7 @@ Comportamento implementado: entidades, fluxos, validações e regras de domínio
 geral e o progresso estão em [CONTEXTO_PROJETO.md](CONTEXTO_PROJETO.md), e os atributos
 de cada entidade, no [diagrama de classes](diagramas/administrativo.plantuml).
 
-**Última revisão:** 02/12/2026. Conferência documental do código local (branch `feat/white-label-configuravel`), incluindo alterações ainda não commitadas; não comprova implantação.
+**Última revisão:** 29/12/2026. Conferência documental do código local (branch `feat/whatsapp-envio-manual`), incluindo alterações ainda não commitadas; não comprova implantação.
 
 Este é o índice consolidado das regras implementadas no repositório. A autorização usa permissões por ação e alcance. Os contratos detalham HTTP e os casos de uso detalham as ações
 na interface; os documentos históricos não substituem essas referências.
@@ -278,7 +278,7 @@ antecede o consentimento e tem as condições próprias da seção 4.
 ### Aviso individual
 
 - A mensagem é obrigatória e não fica registrada no sistema.
-- O envio acontece na própria requisição; falha do gateway retorna 502 `whatsapp_indisponivel`.
+- O envio ocorre na própria requisição; falha do gateway retorna 502 `whatsapp_indisponivel`. Em modo `WHATSAPP_BACKEND=manual`, não há disparo externo: a API retorna `200` com `status: "MANUAL"`, `wa_url` e `Cache-Control: no-store, private` para abertura pelo operador no WhatsApp.
 - Sem telefone do destinatário, retorna erro de validação.
 - Este envio não exige atividade, aprovação ou aceite LGPD; a exigência de membro apto
   aplica-se aos fluxos de coleta, escala e convocação.
@@ -291,7 +291,7 @@ antecede o consentimento e tem as condições próprias da seção 4.
 - O aceite de um menor grava a data no membro e no responsável.
 - Todas as contas comuns aceitam no primeiro acesso; apenas a raiz é isenta.
 - O link vale 30 dias e só funciona para membro ativo e aprovado.
-- O reenvio exige membro ativo, aprovado e ainda sem aceite.
+- O reenvio exige membro ativo, aprovado e ainda sem aceite. Em modo `WHATSAPP_BACKEND=manual`, o operador consulta os links individuais em `GET /api/membros/links-lgpd/` ou `GET /api/membros/{id}/link-lgpd/` (com `lgpd.reenviar` no alcance da pastoral e `Cache-Control: no-store, private`) e envia manualmente via `wa.me`; ver [whatsapp-manual.md](contracts/whatsapp-manual.md).
 - O termo vigente é um PDF fixo, `/termos/termo-lgpd-v2.pdf`. Não há versionamento nem reaceite.
 - Os textos explicativos exibidos na tela de aceite e nos avisos (nome do sistema, rótulo e contato da secretaria, texto de armazenamento LGPD) são parametrizáveis em `ConfiguracaoInstituicao`, mantendo fallback para as variáveis `PAROQUIA_*` e os valores padrão do Santuário Nossa Senhora de Fátima sem alterar o PDF estático.
 
@@ -403,7 +403,7 @@ O contrato completo está em [calendario-liturgico.md](contracts/calendario-litu
 
 ## 7. Coleta de disponibilidade
 
-- Abrir a coleta envia o link aos membros aptos de pastorais com vagas positivas no mês.
+- Abrir a coleta envia o link aos membros aptos de pastorais com vagas positivas no mês. Em modo `WHATSAPP_BACKEND=manual`, não há disparo automático pela API: o operador abre a central de envio manual e obtém os links individuais em `GET /api/escalas-mes/{id}/links-coleta/?pastoral=` (`disponibilidades.consultar` no alcance da pastoral, `Cache-Control: no-store, private`, com `sem_telefone: true` e `wa_url: ""` quando não houver telefone). Ver [whatsapp-manual.md](contracts/whatsapp-manual.md).
 - O envio ocorre uma única vez. Quem se torna apto depois não recebe o link automaticamente.
 - O link `/d/:token` funciona enquanto a escala estiver `EM_COLETA` e antes de `fim_coleta`.
 - Depois disso, retorna 410 `prazo_encerrado`. Token ou membro inválido retorna 404 `link_invalido`.
@@ -495,12 +495,13 @@ membro apto, com exceção do link LGPD, que precede o aceite.
 | `enviar_lembretes_24h` | 10 min | Avisa escalações de meses publicados e convocações diretas |
 | `encerrar_coletas_expiradas` | 1 min | Move `EM_COLETA` vencida para `EM_MONTAGEM` |
 | `anonimizar_vencidos` | 1 min | Anonimiza desligados com prazo vencido |
-| `vigiar_whatsapp` | 5 min | Guarda o estado da conexão e avisa por e-mail contas ativas com `whatsapp.reconectar` |
+| `vigiar_whatsapp` | 5 min | Em modo automático, guarda o estado da conexão e avisa por e-mail contas ativas com `whatsapp.reconectar`. Em `WHATSAPP_BACKEND=manual`, retorna `"manual"` sem consultar gateway nem enviar e-mail |
 | `expirar_contadores_login` | 1 hora | Remove contadores de falhas cuja janela começou há mais de um dia |
 
 - Se o lembrete falhar, a marca é desfeita e a próxima rodada tenta de novo. Os demais
   envios registram a falha no log e seguem para o próximo membro, sem reenvio.
 - Lembretes não pedem ciência.
+- **Modo manual (`WHATSAPP_BACKEND=manual`):** o cliente `ManualWhatsAppClient` não realiza chamadas de rede nem registra mensagens, telefones ou tokens em logs. O operador obtém links `wa.me` autenticados (com alcance por pastoral, `Cache-Control: no-store, private` e `sem_telefone: true` quando não há número cadastrado) na central de envio manual. Esse modo elimina deliberadamente o envio automático individual do PDF da escala e o lembrete automático 24h antes da missa; na publicação, o PDF geral é baixado e compartilhado manualmente no grupo. A marcação de "Link enviado" fica apenas no `localStorage` do navegador, guardando somente IDs numéricos inteiros (`membro_id`). Contrato em [whatsapp-manual.md](contracts/whatsapp-manual.md).
 
 ### Edição de mensagens
 
@@ -544,7 +545,7 @@ acrescenta controles à aplicação nem determina uma mudança de implementaçã
 | --- | --- | --- |
 | Formulário desatualizado | A gestão de contas/modelos e de concessões simplificadas exige versões do cliente. A filiação de Pessoa existente também exige `pessoa_version`. Nos demais formulários, o bloqueio otimista cobre colisões no servidor e não impede toda sobrescrita por formulário antigo | `DefaultEntity._do_update`, serializers |
 | Aceite administrativo | O guard do frontend exige aceite de contas comuns. A API informa `precisa_aceitar_lgpd` e oferece a rota de aceite, mas não bloqueia as demais rotas por esse motivo | `auth.guards.ts`, `lgpd.py` |
-| Entrega de mensagens | Enfileirar ou aceitar no gateway não comprova entrega ao destinatário. Não há outbox; só os lembretes tentam novamente automaticamente após falha do gateway | `tasks.py`, `SECURITY.md` |
+| Entrega de mensagens | Enfileirar ou aceitar no gateway não comprova entrega ao destinatário. Não há outbox; só os lembretes tentam novamente automaticamente após falha do gateway. Em `WHATSAPP_BACKEND=manual`, não há automação de entrega, nem envio individual automático do PDF da escala, nem lembrete automático 24h; o marcador local "Link enviado" registra apenas o clique no botão do navegador (somente IDs inteiros em `localStorage`) e não comprova envio no WhatsApp | `tasks.py`, `whatsapp_manual.py`, `SECURITY.md` |
 
 ### Transição implementada
 

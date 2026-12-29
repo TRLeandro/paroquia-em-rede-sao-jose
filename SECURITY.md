@@ -88,10 +88,20 @@ limites esperados, não certifica que todos os controles estejam implementados.
 
 ### Estado atual e limites
 
-O envio de WhatsApp tem dois clientes, escolhidos por `WHATSAPP_BACKEND`. `evolution`
-envia pelo gateway Evolution API e é o valor de exemplo para produção. `console`
-imprime e registra em log o destinatário e a mensagem completa, inclusive Magic Links
-válidos: é só para desenvolvimento com dados fictícios, nunca para produção.
+O envio de WhatsApp tem três clientes, escolhidos por `WHATSAPP_BACKEND`. `evolution`
+envia pelo gateway Evolution API (serviço opcional sob `profiles: ["evolution"]` no
+`deploy/docker-compose.vps.yml`). `manual` usa `ManualWhatsAppClient`, sem chamadas de
+rede nem registro de mensagens, telefones ou tokens em logs, e delega o envio ao
+operador via links `wa.me`. `console` imprime e registra em log o destinatário e a
+mensagem completa, inclusive Magic Links válidos: é só para desenvolvimento com dados
+fictícios, nunca para produção.
+
+Superfície e mitigações das rotas autenticadas do modo manual (`GET /api/escalas-mes/{id}/links-coleta/`, `GET /api/membros/links-lgpd/`, `GET /api/membros/{id}/link-lgpd/` e `POST /api/membros/{id}/enviar-aviso/` em `WHATSAPP_BACKEND=manual`):
+
+- **Autorização e alcance:** exigem `disponibilidades.consultar`, `lgpd.reenviar` ou `membros.enviar_aviso`, sempre filtrados pelo alcance por pastoral do usuário autenticado. Parâmetro `?pastoral=` fora do alcance retorna `403`, e parâmetro inválido (incluindo dígitos não-ASCII em `links-lgpd`) retorna `400`.
+- **Proteção contra cache e persistência:** todas essas respostas enviam `Cache-Control: no-store, private`. No frontend, `memoriaTelasInterceptor` exclui `links-coleta`, `links-lgpd`, `link-lgpd` e `whatsapp` do cache em memória. Nenhum token, link, mensagem, nome ou telefone é gravado em `localStorage` ou logs (a marcação "Link enviado" guarda apenas IDs numéricos inteiros).
+- **Abertura segura de links externos:** `urlWhatsappSegura()` exige protocolo `https:` e hostname exato `wa.me` antes de abrir a conversa, e todas as chamadas `window.open` usam `noopener,noreferrer`.
+- **Menores e ausência de telefone:** menores de 18 anos recebem `para_responsavel: true` com nome e telefone do responsável legal; sem telefone válido, a API retorna `sem_telefone: true` e `wa_url: ""`. Contrato completo em [whatsapp-manual.md](docs/contracts/whatsapp-manual.md).
 
 Limites conhecidos dos controles atuais:
 

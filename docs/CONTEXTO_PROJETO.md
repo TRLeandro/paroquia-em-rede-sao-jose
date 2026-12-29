@@ -17,7 +17,7 @@ pronto e o que falta. Regras de domínio ficam em [REGRAS_NEGOCIO.md](REGRAS_NEG
 e o modelo de dados, no [diagrama de classes](diagramas/administrativo.plantuml).
 O [índice da documentação](README.md) explica o papel de cada fonte.
 
-**Última revisão documental:** 02/12/2026, com base no código local da branch `feat/white-label-configuravel` e nas alterações ainda não commitadas. Não comprova implantação em produção.
+**Última revisão documental:** 29/12/2026, com base no código local da branch `feat/whatsapp-envio-manual` e nas alterações ainda não commitadas. Não comprova implantação em produção.
 
 > Gestão de usuários, permissões e modelos de grupo implementada localmente em 06/11/2026. A aplicação das migrations depende do ambiente; esta revisão não consultou nem alterou bancos ou produção.
 
@@ -59,7 +59,7 @@ Párocos e coordenadores continuam sendo pessoas da organização, mas seus tít
 | PDF | ReportLab | `backend/administrativo/services/pdf.py` |
 | Interface | Angular 22 standalone e zoneless, TypeScript 6, Material, Tailwind 4, Node 24 | `frontend/` |
 | Testes | Django test e pytest; Vitest; Playwright com axe | `backend/tests/`, `frontend/e2e/` |
-| Mensagens | WhatsApp pela Evolution API; e-mail por SMTP | `backend/administrativo/services/` |
+| Mensagens | WhatsApp (`manual` via links `wa.me`, Evolution API ou `console` em dev); e-mail por SMTP | `backend/administrativo/services/` |
 | Produção | Docker Compose em VM Azure, Caddy, gunicorn, PostgreSQL gerenciado, Cloudflare Pages | `deploy/` |
 
 ## 3. Estrutura do repositório
@@ -90,7 +90,7 @@ Párocos e coordenadores continuam sendo pessoas da organização, mas seus tít
 | Bloqueio de linha em `EscalaMes` | Serializa calendário, montagem e publicação | `calendario_views.py` |
 | Bloqueio otimista por `version` | Cada gravação confere a versão lida; a colisão vira 409 `conflito_versao` | `DefaultEntity._do_update` |
 | Envios após o commit | Operação revertida não gera mensagem | `transaction.on_commit` |
-| Cliente de WhatsApp atrás de uma interface | `console` em desenvolvimento e `evolution` em produção; testes usam um falso | `services/whatsapp.py` |
+| Cliente de WhatsApp atrás de uma interface | `console` em desenvolvimento, `evolution` para envio automático e `manual` para links `wa.me` sem servidor de WhatsApp; testes usam um falso | `services/whatsapp.py`, `services/whatsapp_manual.py` |
 | Rotinas no Celery Beat | Encerram coletas, enviam lembretes, anonimizam e vigiam o WhatsApp | `config/settings.py` |
 | Textos de WhatsApp editáveis | O padrão fica no código e a alteração, em `ModeloMensagem` | `services/mensagens.py` |
 | JWT com refresh rotativo e lista de bloqueio | Sessão revogável invalida access e refresh no logout | `config/settings.py` |
@@ -141,7 +141,7 @@ só as etiquetas de `backend/tests/issues-entregues.txt` bloqueiam o merge.
 | Painel e PDF | Indicadores operacionais e PDF em modelo configurável (`padrao` ou `grade_pastorais` em paisagem com isolamento por pastoral e filtro opcional por comunidade) e individual compacto no WhatsApp | RF 8 e UC 5.5 |
 | Configurações | Tela filtrada por permissões para identidade institucional (textos, cor WCAG AA, logotipo, modelo de PDF), comunidades/capelas, pastorais, calendário litúrgico, funções e mensagens | RF 9 |
 | Comunidades e capelas | Cadastro de capelas/igrejas (`Comunidade`), vínculo opcional em horários/missas, geração por `(data, comunidade_id)` e exibição condicional quando ativa | RF 3, RF 4, RF 6 |
-| WhatsApp | Vigia de conexão, aviso por e-mail e reconexão por QR Code | RF 9, UC 9.4 |
+| WhatsApp | Vigia de conexão, aviso por e-mail e reconexão por QR Code (automático); envio manual assistido por links `wa.me` (coleta, LGPD, aviso individual e PDF geral) | RF 9, UC 9.4 |
 | Deploy | Compose de produção (VM Azure + Cloudflare Pages) e stack VPS self-hosted same-origin (`docker-compose.vps.yml`, `Caddyfile.vps`, `Dockerfile.frontend`, `backup-postgres.sh`) | RNF |
 
 ### Evidência de validação
@@ -237,3 +237,7 @@ No frontend, o interceptor `memoriaTelasInterceptor` guarda GETs (stale-while-re
 ### Identidade White-Label, comunidades e deploy VPS
 
 As migrations `0034_instituicao_e_comunidades` e `0035_permissoes_instituicao_comunidades` criam o singleton `ConfiguracaoInstituicao`, a entidade `Comunidade`, a FK opcional `CelebracaoBase.comunidade` (`PROTECT`) e registram as 6 novas permissões (`instituicao.consultar`, `instituicao.editar`, `comunidades.consultar`, `comunidades.cadastrar`, `comunidades.editar`, `comunidades.excluir`), negadas por padrão para contas comuns e modelos. A identidade consolida banco → variáveis `PAROQUIA_*` → padrão do Santuário de Fátima, mantendo `/termos/termo-lgpd-v2.pdf` estático, validação WCAG AA `>= 4,5:1` contra branco e upload de logotipo sanitizado via `Pillow` (PNG/JPEG/WEBP até 256 KB, re-encode sem EXIF e `X-Content-Type-Options: nosniff`). `gerar_missas` checa duplicidade por `(data, comunidade_id)` e o PDF suporta estratégia `padrao` ou `grade_pastorais` (paisagem com isolamento estrito por pastoral e filtro `?comunidade=`), preservando o formato compacto individual no WhatsApp. No frontend, `InstituicaoService` carrega no boot via `provideAppInitializer` e `tema-instituicao.ts` aplica os tokens dinâmicos nas três camadas CSS. Para operação self-hosted em VPS, foram adicionados `deploy/docker-compose.vps.yml`, `deploy/Caddyfile.vps` (same-origin), `deploy/Dockerfile.frontend` e `deploy/scripts/backup-postgres.sh`. Contrato completo em [instituicao-comunidades.md](contracts/instituicao-comunidades.md).
+
+### Modo manual de WhatsApp
+
+Entrega local em 29/12/2026 (branch `feat/whatsapp-envio-manual`), sem novas migrations. Quando `WHATSAPP_BACKEND=manual`, o backend usa `ManualWhatsAppClient` (sem rede nem logs de mensagens, telefones ou tokens), expõe `whatsapp_modo: "manual"` em `GET /api/auth/me/` e no login, e devolve `estado: "manual"`, `conectado: true` e `modo: "manual"` em `GET /api/whatsapp/status/` (com `POST /api/whatsapp/reconectar/` retornando `200` sem QR Code e `vigiar_whatsapp` sem envio de e-mail). As rotas autenticadas `GET /api/escalas-mes/{id}/links-coleta/`, `GET /api/membros/links-lgpd/` e `GET /api/membros/{id}/link-lgpd/` (além do retorno `status: "MANUAL"` + `wa_url` em `POST /api/membros/{id}/enviar-aviso/`) reutilizam as permissões existentes (`disponibilidades.consultar`, `lgpd.reenviar` e `membros.enviar_aviso`) e respondem com `Cache-Control: no-store, private`. No frontend, a central `<app-envio-manual-whatsapp>` (Escalas e Membros) organiza os fluxos de Coleta, LGPD e PDF geral; no `docker-compose.vps.yml`, o serviço `evolution-api` passou a ser opcional sob `profiles: ["evolution"]`. Contrato completo em [whatsapp-manual.md](contracts/whatsapp-manual.md).

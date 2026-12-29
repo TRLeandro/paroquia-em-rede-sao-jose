@@ -8,7 +8,7 @@ A identidade autenticada precisa identificar Usuario e Pessoa sem confundir os I
 
 Cada configuração identifica uma permissão do catálogo, permitir/negar e, somente para alcance por pastoral, Todas ou IDs selecionados. Ausência significa negar; catálogo fornece tipo fixo e dependências. Não confiar em nomes de grupo ou claims antigas. Leituras auxiliares da gestão retornam dados mínimos e não substituem autorização operacional de membros.
 
-Identidade: `{id,pessoa_id,nome_completo,email,raiz,conta_ativa,permissoes,precisa_aceitar_lgpd}`. Cada concessão contém `{codigo,permitido,todas_pastorais,pastorais:[id]}`. A resposta de gestão usa `nome_completo`, acrescenta `version`, `ultimo_modelo_id` (ID histórico anulável, somente leitura), `ultimo_modelo_nome` e `ultimo_modelo_aplicado_em`.
+Identidade: `{id,pessoa_id,nome_completo,email,raiz,conta_ativa,permissoes,precisa_aceitar_lgpd,whatsapp_modo}`. O campo `whatsapp_modo?: "manual" | "automatico"` é devolvido por `GET /api/auth/me/` e pelas respostas `{"user": ...}` de login (`POST /api/auth/login/` e `POST /api/auth/login/codigo/`), indicando se o envio pelo WhatsApp opera em modo manual (`WHATSAPP_BACKEND=manual`) ou automático (`evolution`/`console`). No mesmo padrão, `GET /api/whatsapp/status/` inclui o campo `modo` (`"manual" | "automatico"`), retornando `estado: "manual"` e `conectado: true` em modo manual; ver [whatsapp-manual.md](whatsapp-manual.md). Cada concessão contém `{codigo,permitido,todas_pastorais,pastorais:[id]}`. A resposta de gestão usa `nome_completo`, acrescenta `version`, `ultimo_modelo_id` (ID histórico anulável, somente leitura), `ultimo_modelo_nome` e `ultimo_modelo_aplicado_em`.
 
 ## Autenticação por cookies e sessão revogável
 

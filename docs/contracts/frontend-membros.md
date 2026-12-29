@@ -27,8 +27,10 @@ A lista abre o perfil do membro; ações aparecem somente quando autorizadas. Ge
 | PATCH `/api/membros/{id}/desativar/` | `{modo: "TEMPORARIO" \| "DESLIGAR"}` | `{id,ativo,...}` |
 | PATCH `/api/membros/{id}/reativar/` | sem corpo | Desfaz a desativação ou cancela o desligamento agendado |
 | POST `/api/membros/{id}/revogar-consentimento/` | `{confirmacao: <nome completo>}` | Anonimiza na hora, com `lgpd.revogar` no alcance |
-| POST `/api/membros/{id}/enviar-aviso/` | `{mensagem}` | Aviso pelo WhatsApp (menor: telefone do responsável) |
+| POST `/api/membros/{id}/enviar-aviso/` | `{mensagem}` | Aviso pelo WhatsApp (menor: telefone do responsável). Em `WHATSAPP_BACKEND=manual`, retorna `status: "MANUAL"`, `wa_url` e `Cache-Control: no-store, private`; ver [whatsapp-manual.md](whatsapp-manual.md) |
 | POST `/api/membros/{id}/reenviar-lgpd/` | sem corpo | Reenvia o link do termo |
+| GET `/api/membros/links-lgpd/` | `?pastoral=` opcional | Exige `lgpd.reenviar` no alcance; retorna lista de links LGPD pendentes com `wa_url` e `Cache-Control: no-store, private`; ver [whatsapp-manual.md](whatsapp-manual.md) |
+| GET `/api/membros/{id}/link-lgpd/` | sem corpo | Exige `lgpd.reenviar` no alcance do membro; retorna link LGPD individual com `wa_url` e `Cache-Control: no-store, private`; ver [whatsapp-manual.md](whatsapp-manual.md) |
 | GET `/api/membros/{id}/funcoes/` | sem corpo | Quantas vezes serviu em cada função (`servidas`, `agendadas`, `proxima`) |
 | PATCH `/api/membros/{id}/habilidades/` | `{habilidades: [funcao_id]}` | `membros.editar`; só funções ativas da pastoral do membro. Editado no perfil |
 | GET `/api/publico/lgpd/{token}/` | sem corpo | Contexto do termo e membro, sem login |
@@ -52,8 +54,10 @@ O responsável é obrigatório para menores de 18 anos.
 - **Revogar consentimento:** exige `lgpd.revogar` no alcance, a pedido do titular; anonimiza na hora.
 - A confirmação de recusa e a desativação não pedem motivo.
 - O aviso individual é síncrono, não persiste o texto e não exige atividade, aprovação
-  ou aceite. Falha do gateway retorna 502 `whatsapp_indisponivel`; os envios automáticos
-  do ciclo mensal usam Celery após o commit.
+  ou aceite. Em modo automático, falha do gateway retorna 502 `whatsapp_indisponivel`;
+  os envios automáticos do ciclo mensal usam Celery após o commit. Em `WHATSAPP_BACKEND=manual`,
+  retorna `200` com `status: "MANUAL"`, `wa_url` e `Cache-Control: no-store, private`, sem
+  chamar gateway externo; ver [whatsapp-manual.md](whatsapp-manual.md).
 
 ## Mock e limites
 
