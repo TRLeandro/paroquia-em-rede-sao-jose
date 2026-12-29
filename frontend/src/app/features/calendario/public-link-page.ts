@@ -1,4 +1,4 @@
-import { Directive, inject, OnInit, signal } from '@angular/core';
+import { computed, Directive, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CALENDARIO_API } from '../../core/services/calendario-api';
@@ -18,6 +18,23 @@ export class PublicLinkPage implements OnInit {
   readonly busy = signal(false);
   readonly saved = signal(false);
   readonly error = signal('');
+  readonly activeCalendarDay = signal<number | null>(null);
+  readonly missasPorDia = computed(() => {
+    const map = new Map<number, Disponibilidade['missas']>();
+    for (const m of [...(this.data()?.missas ?? [])].sort((a, b) => a.data.localeCompare(b.data))) {
+      const day = Number(m.data.slice(8, 10));
+      const list = map.get(day);
+      if (list) list.push(m);
+      else map.set(day, [m]);
+    }
+    return map;
+  });
+  readonly hasMultiMassDay = computed(() => {
+    for (const list of this.missasPorDia().values()) {
+      if (list.length > 1) return true;
+    }
+    return false;
+  });
   get monthName() {
     const d = this.data();
     return d ? new Date(d.ano, d.mes - 1).toLocaleDateString('pt-BR', { month: 'long' }) : '';
@@ -134,21 +151,68 @@ export class PublicLinkPage implements OnInit {
       .replace('.', '');
     return `${ini} a ${fim} ${mes}`;
   }
-  hasMass(day: number) {
-    return this.data()?.missas.some((m) => Number(m.data.slice(8, 10)) === day) ?? false;
+  missasDoDia(day: number): Disponibilidade['missas'] {
+    return this.missasPorDia().get(day) ?? [];
   }
-  scrollToDay(day: number) {
-    const data = this.data();
-    if (!data) return;
-    const offset = new Date(data.ano, data.mes - 1, 1).getDay();
-    document
-      .getElementById(`semana-${Math.floor((day + offset - 1) / 7)}`)
-      ?.scrollIntoView({ block: 'start' });
+  hasMass(day: number): boolean {
+    return this.missasDoDia(day).length > 0;
   }
-  marked(day: number) {
-    return this.data()?.missas.some(
-      (m) => Number(m.data.slice(8, 10)) === day && this.selected().includes(m.id),
+  markedCount(day: number): number {
+    const selected = this.selected();
+    return this.missasDoDia(day).filter((m) => selected.includes(m.id)).length;
+  }
+  marked(day: number): boolean {
+    return this.markedCount(day) > 0;
+  }
+  daySelectionState(day: number): 'none' | 'partial' | 'all' {
+    const total = this.missasDoDia(day).length;
+    const count = this.markedCount(day);
+    if (!total || count === 0) return 'none';
+    return count === total ? 'all' : 'partial';
+  }
+  private formatHora(data: string): string {
+    const d = new Date(data);
+    if (isNaN(d.getTime())) return data.slice(11, 16);
+    return d.toLocaleTimeString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'America/Sao_Paulo',
+    });
+  }
+  dayAriaLabel(day: number): string {
+    const missas = this.missasDoDia(day);
+    if (missas.length === 1) {
+      return `Dia ${day} de ${this.monthName}: ${missas[0].nome} às ${this.formatHora(missas[0].data)}`;
+    }
+    const count = this.markedCount(day);
+    if (count === 0) {
+      return `Dia ${day} de ${this.monthName}: ${missas.length} missas, nenhuma marcada. Escolher horários`;
+    }
+    return `Dia ${day} de ${this.monthName}: ${count} de ${missas.length} missas marcadas. Escolher horários`;
+  }
+  onCalendarDayClick(day: number) {
+    if (this.busy()) return;
+    const missas = this.missasDoDia(day);
+    if (missas.length === 0) return;
+    if (missas.length === 1) {
+      this.activeCalendarDay.set(null);
+      this.toggle(missas[0].id);
+      return;
+    }
+    this.activeCalendarDay.update((current) => (current === day ? null : day));
+  }
+  toggleAllDay(day: number) {
+    if (this.busy()) return;
+    const ids = this.missasDoDia(day).map((m) => m.id);
+    if (!ids.length) return;
+    this.saved.set(false);
+    const allSelected = ids.every((id) => this.selected().includes(id));
+    this.selected.update((curr) =>
+      allSelected ? curr.filter((id) => !ids.includes(id)) : [...new Set([...curr, ...ids])],
     );
+  }
+  closeCalendarDay() {
+    this.activeCalendarDay.set(null);
   }
   async ngOnInit() {
     await this.load();
@@ -156,6 +220,7 @@ export class PublicLinkPage implements OnInit {
   async load() {
     this.state.set('loading');
     this.error.set('');
+    this.activeCalendarDay.set(null);
     try {
       if (this.isScience) this.science.set(await firstValueFrom(this.api.ciencia(this.token)));
       else {

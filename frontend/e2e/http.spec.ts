@@ -1517,3 +1517,103 @@ for (const width of [1280, 360]) {
     expect(consoleErrors).toEqual([]);
   });
 }
+
+test('Disponibilidade HTTP: clique em dia único e seletor rápido em dia com múltiplas missas', async ({
+  page,
+}) => {
+  let putBody: unknown = null;
+  await page.route('**/api/publico/disponibilidade/**', (r) => {
+    if (r.request().method() === 'PUT') {
+      putBody = r.request().postDataJSON();
+      return r.fulfill({
+        json: {
+          membro_nome: 'Membro HTTP',
+          pastoral_nome: 'Coroinhas',
+          mes: 10,
+          ano: 2026,
+          fim_coleta: '2026-10-31T23:59:00-03:00',
+          missas: [
+            {
+              id: 10,
+              nome: 'Missa Dominical Manhã',
+              data: '2026-10-04T08:00:00-03:00',
+              tipo_missa: 'DOMINICAL',
+            },
+            {
+              id: 11,
+              nome: 'Missa Dominical Noite',
+              data: '2026-10-04T19:00:00-03:00',
+              tipo_missa: 'DOMINICAL',
+            },
+            {
+              id: 12,
+              nome: 'Missa Dominical',
+              data: '2026-10-11T08:00:00-03:00',
+              tipo_missa: 'DOMINICAL',
+            },
+          ],
+          selecionadas: (putBody as { missas: number[] }).missas,
+        },
+      });
+    }
+    return r.fulfill({
+      json: {
+        membro_nome: 'Membro HTTP',
+        pastoral_nome: 'Coroinhas',
+        mes: 10,
+        ano: 2026,
+        fim_coleta: '2026-10-31T23:59:00-03:00',
+        missas: [
+          {
+            id: 10,
+            nome: 'Missa Dominical Manhã',
+            data: '2026-10-04T08:00:00-03:00',
+            tipo_missa: 'DOMINICAL',
+          },
+          {
+            id: 11,
+            nome: 'Missa Dominical Noite',
+            data: '2026-10-04T19:00:00-03:00',
+            tipo_missa: 'DOMINICAL',
+          },
+          {
+            id: 12,
+            nome: 'Missa Dominical',
+            data: '2026-10-11T08:00:00-03:00',
+            tipo_missa: 'DOMINICAL',
+          },
+        ],
+        selecionadas: [],
+      },
+    });
+  });
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/d/token-cal-multi');
+
+  const dia11 = page.locator('button.cal-d[aria-label^="Dia 11 de "]');
+  await dia11.click();
+  await expect(dia11).toHaveAttribute('aria-pressed', 'true');
+
+  const dia4 = page.locator('button.cal-d[aria-label^="Dia 4 de "]');
+  await dia4.click();
+  await expect(dia4).toHaveAttribute('aria-expanded', 'true');
+  const picker = page.locator('#dp-day-picker');
+  await expect(picker).toBeVisible();
+  await picker.getByRole('button', { name: /19:00/ }).click();
+
+  await expect(dia4).toHaveClass(/partial/);
+  await expect(page.getByRole('checkbox', { name: /04\/10 19:00/ })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(page.getByRole('checkbox', { name: /04\/10 08:00/ })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+
+  await page.getByRole('button', { name: 'Salvar minha disponibilidade' }).click();
+  await expect(page.getByRole('status')).toContainText('Resposta salva.');
+  expect(putBody).toEqual({ missas: [12, 11] });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

@@ -23,7 +23,7 @@
 | Passo | Ação do Ator | Resposta do Sistema |
 | :---: | :--- | :--- |
 | **1** | Abre o link recebido no WhatsApp. | Mostra o prazo e as missas do mês da pastoral do membro, agrupadas por semana. |
-| **2** | Marca as missas em que pode servir e clica em Salvar. | Grava a seleção (substitui a anterior). |
+| **2** | Marca as missas em que pode servir (pela lista semanal ou clicando nos dias do calendário: direto para 1 missa, ou pelo seletor de horários inline quando há 2 ou mais missas no dia) e clica em Salvar. | Grava a seleção (substitui a anterior). |
 
 ---
 

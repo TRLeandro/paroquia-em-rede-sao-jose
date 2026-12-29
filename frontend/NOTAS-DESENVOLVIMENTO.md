@@ -57,7 +57,10 @@ O seed atual cria dados de domínio fictícios, sem contas ou modelos. Crie a ra
   hora; não é exigida na coleta nem nos lembretes regulares.
 - Salvar disponibilidade fica abaixo do calendário na coluna lateral a partir
   de 720px; no celular há ação fixa. Breakpoint desktop 1024px e container query
-  de 540px. Seleção usa `button role="checkbox"`, com Espaço e Enter nativos.
+  de 540px. Os dias com missa no calendário são botões (`aria-pressed` para 1
+  missa, `aria-expanded` com seletor rápido inline para 2+ missas),
+  sincronizados com as linhas da lista (`button role="checkbox"`, com Espaço e
+  Enter nativos).
 - Tabelas largas de membros rolam dentro do painel, inclusive no celular.
   O formulário fica bloqueado durante a carga para não sobrescrever digitação
   com uma resposta atrasada da API.

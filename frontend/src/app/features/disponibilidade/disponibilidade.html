@@ -49,7 +49,11 @@
           <div class="dp-prazo-s">{{ prazoTexto }}</div>
         </section>
 
-        <section class="dp-card dp-cal" aria-label="Resumo do mês">
+        <section
+          class="dp-card dp-cal"
+          aria-label="Calendário do mês"
+          (keydown.escape)="closeCalendarDay()"
+        >
           <div class="dp-cal-hd">
             <h2 class="h3">{{ mesAno }}</h2>
             <span
@@ -59,8 +63,8 @@
               >{{ selected().length }} {{ selected().length === 1 ? 'marcada' : 'marcadas' }}</span
             >
           </div>
-          <div aria-hidden="true">
-            <div class="cal" style="margin-bottom: 6px">
+          <div>
+            <div class="cal" style="margin-bottom: 6px" aria-hidden="true">
               @for (d of ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']; track $index) {
                 <div class="cal-h">{{ d }}</div>
               }
@@ -68,23 +72,107 @@
             <div class="cal">
               @for (day of calendar; track $index) {
                 @if (day) {
-                  <div
-                    class="cal-d num"
-                    [class.none]="!hasMass(day)"
-                    [class.free]="hasMass(day) && !marked(day)"
-                    [class.picked]="marked(day)"
-                    (click)="hasMass(day) && scrollToDay(day)"
-                  >
-                    {{ day }}
-                  </div>
+                  @if (hasMass(day)) {
+                    <button
+                      type="button"
+                      class="cal-d num"
+                      [class.free]="daySelectionState(day) === 'none'"
+                      [class.partial]="daySelectionState(day) === 'partial'"
+                      [class.picked]="daySelectionState(day) === 'all'"
+                      [class.open]="activeCalendarDay() === day"
+                      [class.multi]="missasDoDia(day).length > 1"
+                      [attr.aria-pressed]="missasDoDia(day).length === 1 ? marked(day) : null"
+                      [attr.aria-expanded]="
+                        missasDoDia(day).length > 1 ? activeCalendarDay() === day : null
+                      "
+                      [attr.aria-controls]="
+                        missasDoDia(day).length > 1 && activeCalendarDay() === day
+                          ? 'dp-day-picker'
+                          : null
+                      "
+                      [attr.aria-label]="dayAriaLabel(day)"
+                      [disabled]="busy()"
+                      (click)="onCalendarDayClick(day)"
+                    >
+                      {{ day }}
+                    </button>
+                  } @else {
+                    <div class="cal-d num none" aria-hidden="true">{{ day }}</div>
+                  }
                 } @else {
-                  <div></div>
+                  <div aria-hidden="true"></div>
                 }
               }
             </div>
+            @if (activeCalendarDay(); as openDay) {
+              @if (missasDoDia(openDay).length > 1) {
+                <div
+                  id="dp-day-picker"
+                  class="dp-day-picker"
+                  role="region"
+                  [attr.aria-label]="'Horários do dia ' + openDay + ' de ' + monthName"
+                >
+                  <div class="dp-day-picker-hd">
+                    <span class="dp-day-picker-title num"
+                      >Dia {{ openDay }} · {{ dow(missasDoDia(openDay)[0].data) }}</span
+                    >
+                    <div class="dp-day-picker-actions">
+                      <button
+                        type="button"
+                        class="dp-day-picker-all"
+                        [disabled]="busy()"
+                        (click)="toggleAllDay(openDay)"
+                      >
+                        {{
+                          daySelectionState(openDay) === 'all' ? 'Desmarcar todas' : 'Marcar todas'
+                        }}
+                      </button>
+                      <button
+                        type="button"
+                        class="dp-day-picker-close"
+                        aria-label="Fechar horários do dia"
+                        (click)="closeCalendarDay()"
+                      >
+                        <span class="ic i-x" aria-hidden="true"></span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="dp-day-picker-list">
+                    @for (m of missasDoDia(openDay); track m.id) {
+                      <button
+                        type="button"
+                        class="dp-day-opt"
+                        [class.on]="selected().includes(m.id)"
+                        [attr.aria-pressed]="selected().includes(m.id)"
+                        [disabled]="busy()"
+                        (click)="toggle(m.id)"
+                      >
+                        <span class="dp-day-opt-info">
+                          <b class="num">{{ m.data | date: 'HH:mm' : '-0300' }}</b>
+                          <span class="dp-day-opt-name">
+                            {{ m.nome }}
+                            @if (instituicao.usaComunidades() && m.comunidade_nome) {
+                              · {{ m.comunidade_nome }}
+                            }
+                          </span>
+                        </span>
+                        <span class="box" aria-hidden="true">
+                          <span class="ic i-check"></span>
+                        </span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            }
             <div class="dp-legend">
-              <span><i class="lg-free"></i>Dia com missa (toque para ir até ele)</span
-              ><span><i class="lg-pick"></i>Dia com missa marcada</span>
+              <span
+                ><i class="lg-free" aria-hidden="true"></i>Dia com missa (toque para marcar)</span
+              >
+              @if (hasMultiMassDay()) {
+                <span><i class="lg-part" aria-hidden="true"></i>Parte das missas</span>
+              }
+              <span><i class="lg-pick" aria-hidden="true"></i>Dia marcado</span>
             </div>
           </div>
         </section>
