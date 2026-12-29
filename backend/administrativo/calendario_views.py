@@ -156,46 +156,54 @@ class EscalaMesViewSet(viewsets.GenericViewSet):
     def gerar_missas(self, request, pk=None):
         mes = self.mes_bloqueado()
         editavel(mes)
-        criadas, mantidas = 0, []
+        mantidas = []
         dias = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
         ultimo = monthrange(mes.ano, mes.mes)[1]
         # Celebração padrão de cada dia (calendário importado): define nome e cor da missa gerada.
         padroes = padroes_do_periodo(date(mes.ano, mes.mes, 1), date(mes.ano, mes.mes, ultimo) + timedelta(days=1))
+        horarios_por_dia = defaultdict(list)
+        for horario in HorarioSemanal.objects.select_related("comunidade").prefetch_related("vagas"):
+            if horario.comunidade_id and not horario.comunidade.ativa:
+                continue
+            horarios_por_dia[horario.dia_semana].append(horario)
+        existentes = set(mes.missas.values_list("data", "comunidade_id"))
+        novas_missas, vagas_por_missa = [], []
         for dia in range(1, ultimo + 1):
             data = date(mes.ano, mes.mes, dia)
-            horarios = (
-                HorarioSemanal.objects.select_related("comunidade")
-                .prefetch_related("vagas")
-                .filter(dia_semana=(data.weekday() + 1) % 7)
-            )
-            for horario in horarios:
-                if horario.comunidade_id and not horario.comunidade.ativa:
-                    continue
+            for horario in horarios_por_dia.get((data.weekday() + 1) % 7, ()):
                 instante = timezone.make_aware(datetime.combine(data, horario.hora))
-                if mes.missas.filter(data=instante, comunidade_id=horario.comunidade_id).exists():
+                chave = (instante, horario.comunidade_id)
+                if chave in existentes:
                     rotulo = f"{dias[horario.dia_semana]} {horario.hora:%H:%M}"
                     if horario.comunidade_id:
                         rotulo = f"{rotulo} {horario.comunidade.sigla}"
                     mantidas.append(rotulo)
                     continue
+                existentes.add(chave)
                 dia_liturgico = data + timedelta(days=1) if data.weekday() == 5 and horario.tipo_missa == "DOMINICAL" else data
                 cel = padroes.get(dia_liturgico)
-                s = MissaSerializer(
-                    data={
-                        "escala_mes": mes.pk,
-                        "nome": cel.nome if cel else horario.nome,
-                        "data": instante,
-                        "tipo_missa": "SOLENE" if cel and cel.tipo_missa == "SOLENE" else horario.tipo_missa,
-                        "cor_liturgica": cel.cor_liturgica if cel else horario.cor_liturgica,
-                        "celebracao_id": cel.pk if cel else None,
-                        "comunidade_id": horario.comunidade_id,
-                        "vagas": [{"pastoral_id": v.pastoral_id, "vagas": v.vagas} for v in horario.vagas.all()],
-                    }
+                novas_missas.append(
+                    Missa(
+                        escala_mes=mes,
+                        nome=cel.nome if cel else horario.nome,
+                        data=instante,
+                        tipo_missa="SOLENE" if cel and cel.tipo_missa == "SOLENE" else horario.tipo_missa,
+                        cor_liturgica=cel.cor_liturgica if cel else horario.cor_liturgica,
+                        celebracao=cel,
+                        comunidade_id=horario.comunidade_id,
+                    )
                 )
-                s.is_valid(raise_exception=True)
-                s.save()
-                criadas += 1
-        return Response({"criadas": criadas, "mantidas": mantidas})
+                vagas_por_missa.append(list(horario.vagas.all()))
+        if novas_missas:
+            criadas = Missa.objects.bulk_create(novas_missas)
+            novas_vagas = [
+                VagasPastoral(missa=missa, pastoral_id=v.pastoral_id, vagas=v.vagas)
+                for missa, vagas in zip(criadas, vagas_por_missa)
+                for v in vagas
+            ]
+            if novas_vagas:
+                VagasPastoral.objects.bulk_create(novas_vagas)
+        return Response({"criadas": len(novas_missas), "mantidas": mantidas})
 
     @extend_schema(request=None)
     @action(detail=True, methods=["post"], url_path="homologar-calendario")

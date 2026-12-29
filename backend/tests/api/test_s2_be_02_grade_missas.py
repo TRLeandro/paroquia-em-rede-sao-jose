@@ -1,7 +1,10 @@
 """S2-BE-02: horários, parametrização por pastoral e geração idempotente."""
-from datetime import time
+from datetime import date, time
 
-from administrativo.models import ConfiguracaoTipoMissa, HorarioSemanal, Missa
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
+from administrativo.models import CelebracaoLiturgica, Comunidade, ConfiguracaoTipoMissa, HorarioSemanal, Missa, VagasPastoral
 from tests import fabricas as f
 from tests.base import BaseAPITest, issue
 
@@ -78,3 +81,64 @@ class GradeTest(BaseAPITest):
         r = self.c.post("/api/horarios-semanais/", {"dia_semana": 3, "hora": "19:00", "vagas": []}, format="json")
         self.assertEqual(r.data["vagas"], [])
         self.assertEqual(HorarioSemanal.objects.count(), 2)
+
+    def test_geracao_em_lote_mantem_numero_constante_de_queries(self):
+        cal = f.calendario(2026, 12)
+        url = f"/api/escalas-mes/{cal.pk}/gerar-missas/"
+        psj = Comunidade.objects.create(nome="Paróquia São José", sigla="PSJ", ativa=True)
+        nsr = Comunidade.objects.create(nome="Nossa Senhora do Rosário", sigla="NSR", ativa=True)
+        inativa = Comunidade.objects.create(nome="Capela Desativada", sigla="DES", ativa=False)
+
+        CelebracaoLiturgica.objects.create(
+            data=date(2026, 12, 25),
+            nome="Natal do Senhor",
+            cor_liturgica="BRANCO",
+            grau="S",
+            tipo_missa="SOLENE",
+            padrao=True,
+        )
+        grade = [
+            (0, time(7, 30), "Missa Dominical", "DOMINICAL", psj),
+            (0, time(10, 0), "Missa Dominical", "DOMINICAL", psj),
+            (0, time(17, 0), "Missa Dominical", "DOMINICAL", nsr),
+            (0, time(19, 30), "Missa Dominical", "DOMINICAL", psj),
+            (2, time(19, 30), "Missa Semanal", "COMUM", psj),
+            (3, time(19, 30), "Missa Semanal", "COMUM", psj),
+            (4, time(19, 30), "Missa Semanal", "COMUM", psj),
+            (5, time(19, 30), "Missa Semanal", "COMUM", psj),
+            (6, time(18, 0), "Missa Semanal", "COMUM", nsr),
+        ]
+        for dia, hora, nome, tipo, com in grade:
+            h = HorarioSemanal.objects.create(dia_semana=dia, hora=hora, nome=nome, tipo_missa=tipo, comunidade=com)
+            h.vagas.create(pastoral=self.cor, vagas=4)
+            h.vagas.create(pastoral=self.aco, vagas=2)
+
+        # Horário duplicado dentro da própria grade (mesmo dia, hora e comunidade) e horário em comunidade inativa.
+        dup = HorarioSemanal.objects.create(
+            dia_semana=0, hora=time(7, 30), nome="Missa Dominical", tipo_missa="DOMINICAL", comunidade=psj
+        )
+        dup.vagas.create(pastoral=self.cor, vagas=4)
+        dup.vagas.create(pastoral=self.aco, vagas=2)
+        ignorado = HorarioSemanal.objects.create(
+            dia_semana=0, hora=time(9, 0), nome="Ignorada", tipo_missa="COMUM", comunidade=inativa
+        )
+        ignorado.vagas.create(pastoral=self.cor, vagas=2)
+
+        # Dez/2026: 4 dom, 5 ter, 5 qua, 5 qui, 4 sex, 4 sáb => 4*4 + 5 + 5 + 5 + 4 + 4 = 39 únicas.
+        with CaptureQueriesContext(connection) as ctx_primeira:
+            r1 = self.c.post(url)
+        self.assertStatus(r1, 200)
+        self.assertEqual(r1.data["criadas"], 39)
+        self.assertEqual(r1.data["mantidas"], ["Dom 07:30 PSJ"] * 4)
+        self.assertEqual(Missa.objects.filter(escala_mes=cal).count(), 39)
+        self.assertEqual(VagasPastoral.objects.filter(missa__escala_mes=cal).count(), 39 * 2)
+        natal = Missa.objects.get(escala_mes=cal, data=f.quando(2026, 12, 25, 19, 30), comunidade=psj)
+        self.assertEqual((natal.nome, natal.tipo_missa, natal.cor_liturgica), ("Natal do Senhor", "SOLENE", "BRANCO"))
+        self.assertLessEqual(len(ctx_primeira), 15, f"queries na primeira geração: {len(ctx_primeira)}")
+
+        with CaptureQueriesContext(connection) as ctx_segunda:
+            r2 = self.c.post(url)
+        self.assertStatus(r2, 200)
+        self.assertEqual(r2.data["criadas"], 0)
+        self.assertEqual(len(r2.data["mantidas"]), 43)
+        self.assertLessEqual(len(ctx_segunda), 15, f"queries na segunda geração: {len(ctx_segunda)}")
